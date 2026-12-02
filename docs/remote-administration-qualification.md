@@ -72,6 +72,12 @@ viewer disconnect. The private journal uses a fixed component, with zero
 PID and numeric detail. Export includes aggregate counts.
 [Sharing activity](remote-screen-sharing.md#review-sharing-activity)
 
+An approved share now records a fixed cause when the local user stops it,
+the viewer disconnects, the session switches, the display blanks, or the
+desktop prepares to sleep. The headless compositor checked event order and
+the private journal fields, including a connection closed before approval.
+[Screen sharing stop attribution qualification](remote-screen-sharing.md#screen-sharing-stop-attribution-qualification)
+
 The same journal now records local approvals to send or receive clipboard
 text or files, and to receive an audio clip. Native compositor tests checked
 the approval counts, fixed fields and owner-only journal mode.
@@ -212,6 +218,12 @@ kind from one retained snapshot of the caller's journal. Both architectures
 verified the kind and component filters, the distinction between an absent
 boot and an empty match set, and the root-only system journal boundary.
 [Boot comparison qualification](system-diagnostics.md#boot-comparison-qualification)
+
+`vinix-diagnostics compare-boots` can also apply the same inclusive uptime
+window to both boots. `vinix-admin diagnostics compare-boots` compares all
+retained events in the caller's default journal. Both guest architectures
+checked inclusive boundaries, empty windows and ordinary account access.
+[Boot comparison uptime qualification](system-diagnostics.md#boot-comparison-uptime-qualification)
 
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
@@ -1026,6 +1038,12 @@ and changed enrollments across the same pinned hosts and directory scope.
 The workstation checks covered principal and status changes, reenrollment,
 digest and scope refusals, and the existing single-account selection flow.
 [Fleet directory comparison](fleet-directory-comparison.md#verification)
+
+`vinix-ssh-directory --export-fleet-changes` verifies the same pinned
+receipts and reports counts of added, removed and changed enrollments.
+Offline replays from both guest architectures checked exact counts and
+refused mismatched host or authority scope before emitting a report.
+[Count-only directory export qualification](fleet-directory-comparison.md#count-only-export-qualification)
 
 ## Release verification
 
