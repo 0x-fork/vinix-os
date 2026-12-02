@@ -176,3 +176,54 @@ fn inspect_audit(directory string, path string, expected string) !int {
 	}
 	return if matches { 0 } else { 3 }
 }
+
+struct VerifiedAudit {
+	format        int = 1
+	architecture  string
+	audit_sha256  string
+	review_sha256 string
+	lock_sha256   string
+	hosts         []AuditHostStatus
+}
+
+fn verify_audit(audit_directory string, audit_pin string, review_directory string, review_pin string, lock_path string) !int {
+	if !pkgcore.digest_valid(audit_pin) { return error('supply a complete audit SHA-256') }
+	audit := load_audit(audit_directory, audit_pin)!
+	receipt := load_approved_receipt(review_directory, review_pin)!
+	if audit.review_sha256 != review_pin {
+		return error('the audit records a different approved fleet receipt')
+	}
+	if audit.architecture != receipt.architecture || audit.lock_sha256 != receipt.lock_sha256 {
+		return error('the audit differs from the review architecture or deployment lock')
+	}
+	mut captured := audit.entries.clone()
+	mut reviewed := receipt.entries.clone()
+	captured.sort(a.host.name < b.host.name)
+	reviewed.sort(a.host.name < b.host.name)
+	if captured.map(it.host.name) != reviewed.map(it.host.name) {
+		return error('the audit does not cover the complete reviewed host set')
+	}
+	versions := locked_versions(lock_path, receipt.lock_sha256, receipt.architecture, receipt.names)!
+	mut hosts := []AuditHostStatus{cap: captured.len}
+	mut matches := true
+	for index, entry in captured {
+		approved := reviewed[index]
+		if entry.host != approved.host {
+			return error('${entry.host.name} differs from the pinned reviewed host')
+		}
+		mut proposal := checked_locked_review(approved, versions)!
+		proposal.close()
+		mut report := checked_saved_report(audit, entry, versions)!
+		hosts << AuditHostStatus{entry.host.name, if report.matches { 'match' } else { 'drift' }}
+		matches = matches && report.matches
+		report.close()
+	}
+	println(json2.encode(VerifiedAudit{
+		architecture:  audit.architecture
+		audit_sha256:  audit.sha256
+		review_sha256: audit.review_sha256
+		lock_sha256:   audit.lock_sha256
+		hosts:         hosts
+	}))
+	return if matches { 0 } else { 3 }
+}

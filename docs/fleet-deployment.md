@@ -188,6 +188,30 @@ These commands return 0 for a complete match, 3 for complete coverage with
 drift, and 1 on failure. The recorded generations and package rows describe
 installed metadata at the time each host was checked.
 
+### Verify coverage against the approved review offline
+
+Keep the approved fleet review and its SHA-256 alongside the saved audit and
+its SHA-256. `verify-audit` uses both digests and the original deployment
+lock to verify that the audit covered every host and package in that review.
+
+```sh
+/tmp/vinix-fleet verify-audit nightly-full-coverage "$audit_sha256" \
+    nightly-review "$approved_receipt_sha256" editor-lock.json
+```
+
+The command checks the architecture, lock, embedded review digest and all
+pinned host fields. It also verifies the locked package rows and versions in
+every proposal and audit report. A valid audit for a subset of reviewed
+hosts fails verification. No SSH connection or inventory file is required.
+
+Standard output is one format-1 JSON object with `architecture`,
+`audit_sha256`, `review_sha256`, `lock_sha256`, and a `hosts` array ordered by
+alias. Each host has its recorded `match` or `drift` status. Exit status 0
+means every verified host matched, 3 means verified coverage contains drift,
+and 1 means verification failed and no JSON was written. Use `inspect-audit`
+to read the saved package rows. The results describe the saved reports at
+the time of collection.
+
 ### Compare two saved coverage reports
 
 Pass the two audit digests recorded when saving coverage and the original
@@ -226,7 +250,9 @@ publication for both complete match and drift outcomes. Rollout checks cover
 alias ordering, terminal approval, receipt and inventory preflight, an
 unreviewed inventory entry and stop on the first unconfirmed host. Proposal
 comparison checks use a path without SSH and verify exact approval, package
-changes and deterministic output.
+changes and deterministic output. Offline audit verification also checks both
+approval digests, the complete reviewed host set, pinned host fields and
+locked package coverage on both sides.
 
 ```sh
 v -cc cc -path '@vlib|@vmodules|.' -o /tmp/fleet-fixture tests/fleet/run.c.v

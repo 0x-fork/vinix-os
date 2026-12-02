@@ -24,6 +24,19 @@ fn public_key(byte u8) string {
 }
 
 fn review_reply(name string) pkgprotocol.Review {
+	editor := pkgprotocol.ReviewPackage{
+		id:           'editor'
+		name:         'Editor workbench'
+		version:      '1.2.3'
+		architecture: 'aarch64'
+		kind:         'native'
+		repository:   'organization'
+		public_key:   'c'.repeat(64)
+		license:      'MIT'
+		action:       'install'
+		requested:    true
+	}
+	runtime := pkgprotocol.ReviewPackage{...editor, id: 'runtime', name: 'Runtime', version: '2.3.4', requested: false}
 	return pkgprotocol.Review{
 		format:       2
 		architecture: 'aarch64'
@@ -32,18 +45,7 @@ fn review_reply(name string) pkgprotocol.Review {
 		generation:   2
 		names:        ['editor']
 		requested:    ['editor']
-		rows:         [pkgprotocol.ReviewPackage{
-			id:           'editor'
-			name:         'Editor workbench'
-			version:      '1.2.3'
-			architecture: 'aarch64'
-			kind:         'native'
-			repository:   'organization'
-			public_key:   'c'.repeat(64)
-			license:      'MIT'
-			action:       'install'
-			requested:    true
-		}]
+		rows:         [editor, runtime]
 		disk_needed:  4096
 	}
 }
@@ -509,6 +511,83 @@ fn qualify_audit_save_all(fleet string, work string, inventory string, log strin
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
 }
 
+fn qualify_audit_verification(fleet string, work string, log string, env map[string]string) ! {
+	receipt := work + '/all-audit-review'
+	proposal := os.read_file(receipt + '/review.tsv')!
+	approved := sha256.hexhash(proposal)
+	deployment := work + '/lock.json'
+	lock_pin := sha256.hexhash(fixture_lock)
+	mut offline := env.clone()
+	offline['PATH'] = work + '/no-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	initial := calls(log)!
+	help := capture(fleet, ['--help'], offline)!
+	check(help.status == 0 && help.stdout.contains('verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK'),
+		'offline full audit verification was missing from help')!
+	for suffix, second in {'': 'drift', '-matched': 'match'} {
+		dir := work + '/saved-audit-all' + suffix
+		pin := sha256.hexhash(os.read_file(dir + '/audit.tsv')!)
+		args := ['verify-audit', dir, pin, receipt, approved, deployment]
+		result := capture(fleet, args, offline)!
+		status := if second == 'match' { 0 } else { 3 }
+		expected := '{"format":1,"architecture":"aarch64","audit_sha256":"${pin}","review_sha256":"${approved}","lock_sha256":"${lock_pin}","hosts":[{"host":"first","status":"match"},{"host":"second","status":"${second}"}]}\n'
+		check(result.status == status && result.stdout == expected && result.stderr == '',
+			'wrong verified audit output: ${result.status} ${result.stdout}${result.stderr}')!
+		os.write_file(work + '/verified-audit${suffix}.json', result.stdout)!
+	}
+	modified := work + '/modified-audit'
+	os.mkdir(modified, mode: 0o700)!
+	audit_path := modified + '/audit.tsv'
+	saved := os.read_file(work + '/saved-audit-all/audit.tsv')!
+	lines := saved.split_into_lines()
+	fields := lines.last().split('\t')
+	omission := fields[..6].join('\t') + '\t' + base64.encode_str(json2.encode(audit_reply(lock_pin, true, 'missing-dependency')))
+	for invalid, message in {
+		lines[..3].join('\n') + '\n': 'complete reviewed host set'
+		saved.replace('second\t127.0.0.2', 'other\t127.0.0.2'): 'complete reviewed host set'
+		saved.replace(public_key(`b`), public_key(`c`)): 'pinned reviewed host'
+		saved.replace('${lock_location}\t', '/home/alex/other.json\t'): 'pinned reviewed host'
+		saved.replace(approved, 'f'.repeat(64)): 'different approved fleet receipt'
+		saved.replace(lock_pin, 'f'.repeat(64)): 'review architecture or deployment lock'
+		saved.replace('\naarch64\t', '\nx86_64\t'): 'review architecture or deployment lock'
+		[lines[0], lines[1], lines[2], omission].join('\n') + '\n': 'complete locked package set'
+	} {
+		os.write_file(audit_path, invalid)!
+		refused := capture(fleet, ['verify-audit', modified, sha256.hexhash(invalid), receipt, approved, deployment], offline)!
+		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains(message),
+			'audit verification did not refuse ${message}: ${refused.stderr}')!
+	}
+	os.write_file(audit_path, saved)!
+	pin := sha256.hexhash(saved)
+	for audit_pin, review_pin in {'': approved, 'f'.repeat(64): approved, pin: 'f'.repeat(64)} {
+		refused := capture(fleet, ['verify-audit', modified, audit_pin, receipt, review_pin, deployment], offline)!
+		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('SHA-256'),
+			'verification accepted a missing or stale pin')!
+	}
+	no_review_pin := capture(fleet, ['verify-audit', modified, pin, receipt, '', deployment], offline)!
+	check(no_review_pin.status == 1 && no_review_pin.stdout == '' && no_review_pin.stderr.contains('receipt SHA-256'),
+		'verification accepted a missing review pin')!
+	args := ['verify-audit', modified, pin, receipt, approved, deployment]
+	os.write_file(deployment, fixture_lock + ' ')!
+	wrong_lock := capture(fleet, args, offline)!
+	os.write_file(deployment, fixture_lock)!
+	check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
+		'verification accepted different deployment lock bytes')!
+	mut proposal_lines := proposal.split_into_lines()
+	review := review_reply('second')
+	proposal_lines[2] = receipt_review_row(proposal_lines[2], pkgprotocol.Review{...review, rows: review.rows[..1]})
+	incomplete := proposal_lines.join('\n') + '\n'
+	new_approval := sha256.hexhash(incomplete)
+	os.write_file(receipt + '/review.tsv', incomplete)!
+	bound_to_incomplete := saved.replace(approved, new_approval)
+	os.write_file(audit_path, bound_to_incomplete)!
+	bad_review := capture(fleet, ['verify-audit', modified, sha256.hexhash(bound_to_incomplete), receipt,
+		new_approval, deployment], offline)!
+	os.write_file(receipt + '/review.tsv', proposal)!
+	check(bad_review.status == 1 && bad_review.stdout == '' && bad_review.stderr.contains('review differs from the complete locked package set')
+		&& calls(log)! == initial, 'verification accepted an incomplete proposal or reached SSH')!
+}
+
 fn qualify_audit_all(fleet string, work string, inventory string, log string, mut env map[string]string) ! {
 	config := work + '/inventory.tsv'
 	receipt := work + '/all-audit-review'
@@ -698,10 +777,11 @@ fn qualify(fleet string, work string) ! {
 	qualify_saved_audit(fleet, work, digest, log, mut env)!
 	qualify_audit_comparison(fleet, work, digest, log, env)!
 	qualify_audit_save_all(fleet, work, inventory, log, mut env)!
+	qualify_audit_verification(fleet, work, log, env)!
 	qualify_audit_all(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline comparison, ordered rollout and proposal comparison')
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification and comparison, ordered rollout and proposal comparison')
 }
 
 fn main() {
