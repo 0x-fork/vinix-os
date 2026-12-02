@@ -805,6 +805,46 @@ guest workspaces and published executable. It is
 `~/.local/state/vinix/section18-group-freeze.pmUStB.tar.gz` with SHA-256
 `8c9300de520285c6e8ee23fc84c025acc0b763c2a37afe2c6049eb531c6e3565`.
 
+### Group effective freeze qualification
+
+Revision `6cf81e92d` passed the complete `process-counts` fixture on
+AArch64 HVF and x86-64 TCG with the retained peak-memory kernels. Both
+guests verified thaw, direct freeze and an ancestor freeze that leaves
+the descendant's local setting off. Each rejected a same-device bind
+over either freeze file and kept the other file readable. UID 1000 read
+the effective state at its namespace root. Two consecutive batches of
+1,000 repeated controller reads kept all slab classes flat.
+
+All 17 native reader, 81 integration and 16 lifetime and heap checks
+passed. They covered missing, malformed and substituted event snapshots,
+all six desktop languages in the narrow layout, and zero retained bytes
+across repeated Groups sampling and drawing. The sampling fixture checked
+that a visible card skips the extra read when its freeze fields are off
+screen, then reads the value for fields that scroll into the viewport.
+
+Over 200 verified reads, `cgroup.events` averaged 0.60 ms in AArch64 HVF
+and 14.05 ms in x86-64 TCG under the host load of those runs. The comparable
+`cgroup.freeze` means were 0.018 ms and 0.226 ms. A viewport up to 755
+pixels high can show at most one freeze field. The 8,192-pixel window
+surface cap allows up to eleven, which projects to about 155 ms of read
+time per refresh at the observed x86-64 TCG mean. An effective freeze
+field receives its value on the next one-second refresh after scrolling.
+
+The standard hook built the exact source revision and published version
+`3090679152 18453192` with SHA-256
+`1f9d4c2fcd2d1a8ac14400f545bbd2b8cfa09e263d86b4268dea66ea838a0942`.
+The [live install fixture](live-sync/README.md) verified that the AArch64
+graphics guest installed the published bytes and version with the expected
+ownership and permissions. The packaged desktop kept its checksum and QMP
+recorded guest-initiated shutdown.
+
+The archive contains the committed patch, input pins, native logs, guest
+workspaces and published executable. It is
+`~/.local/state/vinix/section18-effective-freeze.A6EMZs.tar.gz` with SHA-256
+`6c110849477b122265a9982eefb361dc30763dc37166bca7bbc50ba3016ee9fd`.
+The sibling `.restoration-audit` compared all 3,170 entries in the restored
+workspace with the originals and verified the hard links.
+
 ### Group disk limit types qualification
 
 Revision `7664db5c6` passed the complete `process-counts` fixture on AArch64
