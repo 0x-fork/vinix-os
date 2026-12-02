@@ -26,10 +26,23 @@ proportional compositor memory in decimal megabytes.
 | Apps | 55.0 MB | 54.9 MB |
 | Window drag | 55.0 MB | 54.9 MB |
 
-The candidate was transferred to the M1 and its checksum matched.
-Administrator authentication is required to replace the running executable.
-The physical M1 compositor's memory with the candidate remains unmeasured.
-
-The evidence archive is
+The baseline and build evidence archive is
 `~/.local/state/vinix/m1-desktop-rss.AAdriu/m1-desktop-memory.tar.gz`.
 Its SHA-256 is `ad2e8ba963be1afd677a6f3bdfdfafd2469f4053ba25bc04f64ffae3c6acff1a`.
+
+## Physical M1 reload
+
+The candidate containing commit `3f57ed19a` was installed and reloaded over
+SSH. The installed SHA-256 matched the candidate, and the compositor mapped
+the new executable inode and published its ready marker. The session used
+its configured software renderer and reopened Witty, Settings and Activity
+Monitor. The earlier software-renderer snapshot of the old compositor showed
+145,840 KiB RSS from `/proc/<pid>/stat`.
+
+Four samples of the replacement over 69 seconds measured 75,680, 75,696,
+75,712 and 75,712 KiB RSS. The page count in `/proc/<pid>/stat` agreed with
+the sum of mapping RSS in `smaps`. Peak sampled RSS was 73.9 MiB.
+
+The live evidence archive is
+`~/.local/state/vinix/m1-desktop-rss.AAdriu/m1-live-reload.tar.gz`.
+Its SHA-256 is `9403a54e3eaa49a63d88e2ade2eceaa552cf42961bb49a811a2f1f9b48296c48`.
