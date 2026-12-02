@@ -713,6 +713,7 @@ fn (mut this PtySlave) write(handle voidptr, buf voidptr, _loc u64, count u64) ?
 	bytes := unsafe { &u8(buf) }
 	mut pair := this.pair
 	mut written := u64(0)
+	mut published := u64(0)
 	pair.l.acquire()
 	if pair.termios.c_lflag & termios.tostop != 0 {
 		permission := pair.job_check_locked(userland.sigttou)
@@ -727,24 +728,28 @@ fn (mut this PtySlave) write(handle voidptr, buf voidptr, _loc u64, count u64) ?
 			u64(1)
 		}
 		for pair.output.room() < needed {
-			if !pair.master_open {
-				pair.l.release()
-				if written != 0 {
-					return i64(written)
-				}
-				errno.set(errno.eio)
-				return none
+			master_open := pair.master_open
+			blocking := master_open && open_handle.flags & resource.o_nonblock == 0
+			// A terminal reading via poll cannot drain a full queue until this
+			// write publishes the bytes it already accepted.
+			progress := written != published
+			if progress {
+				pair.refresh_status_locked()
+				published = written
 			}
-			if open_handle.flags & resource.o_nonblock != 0 {
-				pair.l.release()
-				if written != 0 {
-					return i64(written)
-				}
-				errno.set(errno.eagain)
-				return none
-			}
+			generation := if blocking { event.generation(mut this.event) } else { u64(0) }
 			pair.l.release()
-			event.await_one(mut this.event, true) or {
+			if progress {
+				event.trigger(mut pair.master.event, false)
+			}
+			if !blocking {
+				if written != 0 {
+					return i64(written)
+				}
+				errno.set(if master_open { errno.eagain } else { errno.eio })
+				return none
+			}
+			event.await_one_from_generation(mut this.event, true, generation) or {
 				if written != 0 { return i64(written) }
 				errno.set(proc.interrupted_errno)
 				return none

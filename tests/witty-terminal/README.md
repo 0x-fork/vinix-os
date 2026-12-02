@@ -60,3 +60,29 @@ Both passed static ELF inspection.
 
 The test ISO, binaries, QEMU screenshots and serial output, host test logs,
 and checksums are saved together. [Artifacts](/Users/alex/.local/state/vinix/witty-keys.YfWniK)
+
+## Terminal output with a full PTY queue
+
+The guest writes 48 KiB to a raw PTY slave in one call. It waits for `POLLIN`
+on the master before reading and checks the bytes it receives. The blocking
+write must complete while the reader drains the queue. The nonblocking write
+must make its partial output readable immediately.
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/witty-terminal/run.v \
+  --arch aarch64 --kernel /path/to/kernel/bin/vinix --state-dir /external/pty-output
+```
+
+Both cases failed on the ARM64 M1 deployment kernel from `a486039a5` and
+passed on ARM64 QEMU with `c341a4805` plus this PTY change. The guest test
+executable was byte-identical for both runs.
+
+In the ARM64 Witty desktop image above, `btop --utf-force` initially painted
+empty panels and advanced only after a click in the terminal. With the same
+desktop image and the rebuilt kernel, its CPU, memory, and process panels
+populated on launch and continued updating while the pointer stayed still.
+
+The serial logs, screenshots, and checksums are retained outside Git.
+`SHA256SUMS` has SHA-256
+`914c587f8026239ec75f4d240aa287df9cc6abe031df134a1445e943c1cac69e`.
+[Artifacts](/Users/alex/.local/state/vinix/witty-idle.Ib2NL6)
