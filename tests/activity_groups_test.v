@@ -60,7 +60,7 @@ fn test_activity_groups_match_full_path_and_sample_identity() ! {
 	assert b.path == '/team-b/worker' && b.count == 1
 	assert b.descendants_text == '—'
 	assert b.descendant_limit_text == '—' && b.depth_limit_text == '—'
-	assert b.local_freeze_label() == '—'
+	assert b.local_freeze_label() == '—' && b.effective_freeze_label() == '—'
 	assert b.gpu_ns == none && b.gpu_text == '—'
 	assert b.disk_read_text == '—' && b.disk_write_text == '—'
 	assert b.disk_read_ops_text == '—' && b.disk_write_ops_text == '—'
@@ -114,6 +114,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	descendant_limit_file := hierarchy + '/batch/cgroup.max.descendants'
 	depth_limit_file := hierarchy + '/batch/cgroup.max.depth'
 	freeze_file := hierarchy + '/batch/cgroup.freeze'
+	group_events_file := hierarchy + '/batch/cgroup.events'
 	cpu_file := hierarchy + '/batch/cpu.stat'
 	cpu_limit_file := hierarchy + '/batch/cpu.max'
 	memory_file := hierarchy + '/batch/resource.pressure'
@@ -132,6 +133,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	os.write_file(descendant_limit_file, '17\n')!
 	os.write_file(depth_limit_file, '3\n')!
 	os.write_file(freeze_file, '0\n')!
+	os.write_file(group_events_file, 'populated 1\nfrozen 0\n')!
 	os.write_file(cpu_file, 'usage_usec 9250000\nuser_usec 9000000\nsystem_usec 250000\nnr_periods 29\nthrottled_usec 1750000\n')!
 	os.write_file(cpu_limit_file, '25000 100000\n')!
 	pressure_snapshot := 'level warning\ngeneration 4\nmemory_current 4194304\nmemory_max 18446744073709551615\nmemory_high 2097152\nmemory_max_events 0\nmemory_high_events 7\ncpu_throttled_events 42\nio_throttled_events 0\nmemory_peak 6291456\nswap_max_events 27\n'
@@ -152,6 +154,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	os.write_file(misleading + '/batch/cgroup.max.descendants', 'max\n')!
 	os.write_file(misleading + '/batch/cgroup.max.depth', '0\n')!
 	os.write_file(misleading + '/batch/cgroup.freeze', '1\n')!
+	os.write_file(misleading + '/batch/cgroup.events', 'populated 1\nfrozen 1\n')!
 	os.write_file(misleading + '/batch/cpu.stat', 'usage_usec 222\n')!
 	os.write_file(misleading + '/batch/cpu.max', '9000 9000\n')!
 	os.write_file(misleading + '/batch/resource.pressure', 'memory_current 123456\nmemory_peak 9876543\nswap_max_events 789\n')!
@@ -181,6 +184,8 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	assert live.topology.max_descendants? == 17 && live.topology.max_depth? == 3
 	assert live.local_freeze == ?bool(false)
 	assert app.groups.rows[0].local_freeze_label() == tr('activity.groups.freeze_off')
+	assert live.effective_freeze == ?bool(false)
+	assert app.groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_off')
 	assert live.cpu_ns? == 9_250_000_000
 	assert live.cpu_user_ns? == 9_000_000_000 && live.cpu_system_ns? == 250_000_000
 	assert live.cpu_throttled_ns? == 1_750_000_000
@@ -275,10 +280,11 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	free_tree(tree)
 
 	os.write_file(policy_file, '1\n')!
-	os.write_file(freeze_file, '1\n')!
+	os.write_file(group_events_file, 'populated 1\nfrozen 1\n')!
 	app.groups.sample(&app.monitor, proc_root)
 	assert app.groups.rows[0].live?.oom_policy? == .whole_group
-	assert app.groups.rows[0].live?.local_freeze == ?bool(true)
+	assert app.groups.rows[0].live?.local_freeze == ?bool(false)
+	assert app.groups.rows[0].live?.effective_freeze == ?bool(true)
 	begin_frame_elements()
 	narrow := app.groups.build(440, app.groups.content_height(), 120, 400)
 	limit_top := f64(activity_group_top + 180)
@@ -316,12 +322,16 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	freeze_top := topology_top + 40
 	assert narrow.children.any(it.text == tr('activity.groups.local_freeze')
 		&& it.frame.y == freeze_top && it.frame.x + it.frame.width <= 220)
-	assert narrow.children.any(it.text == tr('activity.groups.freeze_on')
+	assert narrow.children.any(it.text == tr('activity.groups.freeze_off')
 		&& it.frame.y == freeze_top + 18 && it.frame.x + it.frame.width <= 220)
-	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_types')
+	assert narrow.children.any(it.text == tr('activity.groups.effective_freeze')
 		&& it.frame.y == freeze_top && it.frame.x >= 220 && it.frame.x + it.frame.width <= 440)
-	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_both_rates')
+	assert narrow.children.any(it.text == tr('activity.groups.freeze_on')
 		&& it.frame.y == freeze_top + 18 && it.frame.x >= 220 && it.frame.x + it.frame.width <= 440)
+	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_types')
+		&& it.frame.y == freeze_top + 40 && it.frame.x + it.frame.width <= 220)
+	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_both_rates')
+		&& it.frame.y == freeze_top + 58 && it.frame.x + it.frame.width <= 220)
 	free_tree(narrow)
 	for invalid in ['', '0', '2\n', '0\n1\n']! {
 		os.write_file(freeze_file, invalid)!
@@ -335,6 +345,18 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	os.symlink(misleading + '/batch/cgroup.freeze', freeze_file)!
 	app.groups.sample(&app.monitor, proc_root)
 	assert app.groups.rows[0].live?.local_freeze == none
+	assert app.groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
+	for invalid in ['', 'populated 1\nfrozen 1', 'frozen 2\n', 'frozen 0\nfrozen 1\n']! {
+		os.write_file(group_events_file, invalid)!
+		app.groups.sample(&app.monitor, proc_root)
+		assert app.groups.rows[0].effective_freeze_label() == '—'
+	}
+	os.rm(group_events_file)!
+	app.groups.sample(&app.monitor, proc_root)
+	assert app.groups.rows[0].effective_freeze_label() == '—'
+	os.symlink(misleading + '/batch/cgroup.events', group_events_file)!
+	app.groups.sample(&app.monitor, proc_root)
+	assert app.groups.rows[0].effective_freeze_label() == '—'
 
 	os.write_file(descendant_limit_file, '0\n')!
 	os.write_file(depth_limit_file, 'max\n')!
@@ -751,6 +773,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 		assert table['activity.groups.cpu_period'] != table['activity.groups.cpu_periods_elapsed']
 		assert table['activity.groups.live_memory'] != table['activity.groups.memory_peak']
 		assert table['activity.groups.freeze_on'] != table['activity.groups.freeze_off']
+		assert table['activity.groups.local_freeze'] != table['activity.groups.effective_freeze']
 		for key in ['activity.view.groups', 'activity.groups.scope', 'activity.groups.skipped',
 			'activity.groups.rss', 'activity.groups.live_count', 'activity.groups.sampled_count',
 			'activity.groups.live_cpu', 'activity.groups.sampled_cpu', 'activity.groups.live_memory', 'activity.groups.memory_peak',
@@ -759,7 +782,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.cpu_quota', 'activity.groups.cpu_period', 'activity.groups.cpu_periods_elapsed',
 			'activity.groups.io_throttles', 'activity.groups.descendants',
 			'activity.groups.descendant_limit', 'activity.groups.depth_limit',
-			'activity.groups.local_freeze', 'activity.groups.freeze_on', 'activity.groups.freeze_off',
+			'activity.groups.local_freeze', 'activity.groups.effective_freeze', 'activity.groups.freeze_on',
+			'activity.groups.freeze_off',
 			'activity.groups.memory_high', 'activity.groups.memory_limit', 'activity.groups.memory_high_events',
 			'activity.groups.memory_limit_events', 'activity.groups.unlimited',
 			'activity.groups.memory_oom_events', 'activity.groups.memory_oom_targets',
@@ -782,7 +806,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				'activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',
 				'activity.groups.memory_peak', 'activity.groups.cpu_periods_elapsed',
 				'activity.groups.swap_limit_events', 'activity.groups.descendants',
-				'activity.groups.descendant_limit', 'activity.groups.depth_limit', 'activity.groups.local_freeze']! {
+				'activity.groups.descendant_limit', 'activity.groups.depth_limit',
+				'activity.groups.local_freeze', 'activity.groups.effective_freeze']! {
 				for face in fonts {
 					if face.size == 11 && face.raster_scale == 1 && !face.bold && !face.mono {
 						assert face.text_width(text) <= 208, '${language.code()} ${key}: label exceeds its column'

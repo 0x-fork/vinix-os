@@ -38,8 +38,10 @@ for that control at the displayed group. Ancestor settings and the absolute
 depth limit still apply. An unavailable value displays as a dash.
 
 Activity Monitor reads `cgroup.freeze` for **Local freeze**. The local
-setting can be off while an ancestor freezes the group. `cgroup.events`
-reports inherited freezing and whether the subtree is populated.
+setting can be off while **Effective freeze** is on because an ancestor
+froze the group. The latter reads `frozen` from the verified `cgroup.events`
+file. Activity Monitor checks that state on refresh when the field is
+visible, since reading the file also reports subtree population.
 
 | Control | Enforcement and accounting |
 | --- | --- |

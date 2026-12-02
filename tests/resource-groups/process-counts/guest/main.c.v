@@ -254,38 +254,76 @@ fn expect_local_freeze(directory i32, device u64, buffer &u8, expected bool) ! {
 	if local != expected { return error('local freeze ${local}, expected ${expected}') }
 }
 
+fn expect_effective_freeze(directory i32, device u64, buffer &u8, expected bool) ! {
+	frozen := activitygroupio.effective_freeze(directory, device, buffer) or {
+		return error('could not read the verified effective freezer state')
+	}
+	if frozen != expected { return error('effective freeze ${frozen}, expected ${expected}') }
+}
+
 fn check_group_local_freeze() ! {
 	ancestor := open_group(parent)!
 	defer { C.close(ancestor) }
 	descendant := open_group(leaf)!
 	defer { C.close(descendant) }
 	device := u64(os.stat(parent + counts_name)!.dev)
-	mut data := [3]u8{}
+	mut data := [128]u8{}
 	source := parent + '/cgroup.freeze'
 	target := leaf + '/cgroup.freeze'
+	source_events := parent + '/cgroup.events'
+	target_events := leaf + '/cgroup.events'
 	expect_local_freeze(ancestor, device, &data[0], false)!
 	expect_local_freeze(descendant, device, &data[0], false)!
+	expect_effective_freeze(ancestor, device, &data[0], false)!
+	expect_effective_freeze(descendant, device, &data[0], false)!
 	write_control(source, '1', 0)!
 	expect_local_freeze(ancestor, device, &data[0], true)!
 	expect_local_freeze(descendant, device, &data[0], false)!
-	if !os.read_file(leaf + '/cgroup.events')!.contains('\nfrozen 1\n') {
-		return error('the descendant did not inherit the effective freeze')
-	}
+	expect_effective_freeze(ancestor, device, &data[0], true)!
+	expect_effective_freeze(descendant, device, &data[0], true)!
 	if C.mount(&char(source.str), &char(target.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
 		return error('bind cgroup.freeze: errno ${last_error()}')
 	}
 	mounted := activitygroupio.local_freeze(descendant, device, &data[0])
+	effective_while_local_mounted := activitygroupio.effective_freeze(descendant, device, &data[0])
 	if C.umount2(&char(target.str), 0) != 0 {
 		return error('unmount cgroup.freeze: errno ${last_error()}')
 	}
 	if mounted != none { return error('accepted a same-device substitute for cgroup.freeze') }
+	if effective_while_local_mounted != ?bool(true) {
+		return error('local freeze mount obscured effective freeze')
+	}
+	if C.mount(&char(source_events.str), &char(target_events.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+		return error('bind cgroup.events: errno ${last_error()}')
+	}
+	mounted_effective := activitygroupio.effective_freeze(descendant, device, &data[0])
+	local_while_events_mounted := activitygroupio.local_freeze(descendant, device, &data[0])
+	if C.umount2(&char(target_events.str), 0) != 0 {
+		return error('unmount cgroup.events: errno ${last_error()}')
+	}
+	if mounted_effective != none { return error('accepted a same-device substitute for cgroup.events') }
+	if local_while_events_mounted != ?bool(false) {
+		return error('events mount obscured local freeze')
+	}
 	write_control(target, '1', 0)!
 	write_control(source, '0', 0)!
 	expect_local_freeze(ancestor, device, &data[0], false)!
 	expect_local_freeze(descendant, device, &data[0], true)!
+	expect_effective_freeze(ancestor, device, &data[0], false)!
+	expect_effective_freeze(descendant, device, &data[0], true)!
 	write_control(target, '0', 0)!
 	expect_local_freeze(descendant, device, &data[0], false)!
+	expect_effective_freeze(descendant, device, &data[0], false)!
+	measure_reads := 200
+	local_start := time.sys_mono_now()
+	for _ in 0 .. measure_reads { expect_local_freeze(ancestor, device, &data[0], false)! }
+	local_read_ns := (time.sys_mono_now() - local_start) / u64(measure_reads)
+	effective_start := time.sys_mono_now()
+	for _ in 0 .. measure_reads { expect_effective_freeze(ancestor, device, &data[0], false)! }
+	effective_read_ns := (time.sys_mono_now() - effective_start) / u64(measure_reads)
+	report('HWTEST INFO cgroup freeze average of ${measure_reads} verified reads: local ${local_read_ns} ns effective ${effective_read_ns} ns')
 	report('HWTEST CASE verified local freeze, inherited freeze and same-device bind refusal PASS')
+	report('HWTEST CASE verified effective freeze through inheritance, thaw and independent bind refusal PASS')
 }
 
 fn group_pressure(directory i32, device u64, buffer &u8) !activitygroupio.PressureSummary {
@@ -988,6 +1026,7 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	expect_descendant_groups(directory, device, &data[0], 4)!
 	expect_topology_limits(directory, device, &data[0], 9, 4)!
 	expect_local_freeze(directory, device, &data[0], false)!
+	expect_effective_freeze(directory, device, &data[0], false)!
 	tasks := read_group_tasks(parent, true)!
 	peak := tasks.peak or { return error('ordinary namespace member could not read its task peak') }
 	denials := tasks.denials or { return error('ordinary namespace member could not read its task denials') }
@@ -1051,6 +1090,7 @@ fn check_namespaces(group_fd i32, ancestor_fd i32) ! {
 	report('HWTEST CASE ordinary UID read its namespace root descendant groups PASS')
 	report('HWTEST CASE ordinary UID read its namespace root topology limits PASS')
 	report('HWTEST CASE ordinary UID read its namespace root local freeze PASS')
+	report('HWTEST CASE ordinary UID read its namespace root effective freeze PASS')
 	report('HWTEST CASE caller PID and cgroup namespaces guard inherited count and identity descriptors PASS')
 }
 
@@ -1065,6 +1105,8 @@ fn check_retention(fd i32) ! {
 	defer { C.close(depth_limit_fd) }
 	freeze_fd := open_read(parent + '/cgroup.freeze')!
 	defer { C.close(freeze_fd) }
+	group_events_fd := open_read(parent + '/cgroup.events')!
+	defer { C.close(group_events_fd) }
 	disk_fd := open_read(parent + '/io.stat')!
 	defer { C.close(disk_fd) }
 	disk_limit_fd := open_read(parent + '/io.max')!
@@ -1096,6 +1138,7 @@ fn check_retention(fd i32) ! {
 			|| C.pread(descendants_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(depth_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(freeze_fd, unsafe { &buffer[0] }, 64, 0) != 2
+			|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
 			|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 			|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1120,6 +1163,7 @@ fn check_retention(fd i32) ! {
 				|| C.pread(descendants_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(depth_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(freeze_fd, unsafe { &buffer[0] }, 64, 0) != 2
+				|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
 				|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 				|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1141,6 +1185,7 @@ fn check_retention(fd i32) ! {
 				report('HWTEST CASE the repeated read batches included pressure snapshots with peak charged memory PASS')
 				report('HWTEST CASE the repeated read batches included cgroup topology and limits PASS')
 				report('HWTEST CASE the repeated read batches included cgroup local freeze PASS')
+				report('HWTEST CASE the repeated read batches included cgroup effective freeze PASS')
 				return
 			}
 		} else {

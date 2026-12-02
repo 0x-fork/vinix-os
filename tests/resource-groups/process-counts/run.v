@@ -39,6 +39,7 @@ fn main() {
 					'HWTEST CASE verified descendant groups through creation, removal and same-device bind refusal PASS',
 					'HWTEST CASE verified zero, finite and unlimited topology limits, with enforcement and bind refusal PASS',
 					'HWTEST CASE verified local freeze, inherited freeze and same-device bind refusal PASS',
+					'HWTEST CASE verified effective freeze through inheritance, thaw and independent bind refusal PASS',
 					'HWTEST CASE verified split CPU time after exit',
 					'HWTEST CASE group pressure reported CPU throttle events',
 					'HWTEST CASE verified scheduled CPU throttle time',
@@ -76,10 +77,12 @@ fn main() {
 					'HWTEST CASE ordinary UID read its namespace root descendant groups PASS',
 					'HWTEST CASE ordinary UID read its namespace root topology limits PASS',
 					'HWTEST CASE ordinary UID read its namespace root local freeze PASS',
+					'HWTEST CASE ordinary UID read its namespace root effective freeze PASS',
 					'HWTEST CASE two consecutive batches of 1000 count, identity, task, OOM and disk-stat reads kept all slab classes flat PASS',
 					'HWTEST CASE the repeated read batches included pressure snapshots with peak charged memory PASS',
 					'HWTEST CASE the repeated read batches included cgroup topology and limits PASS',
 					'HWTEST CASE the repeated read batches included cgroup local freeze PASS',
+					'HWTEST CASE the repeated read batches included cgroup effective freeze PASS',
 					'HWTEST PASS process-counts']
 				ending:       .poweroff
 				timeout:      120

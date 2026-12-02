@@ -29,13 +29,23 @@ pub fn topology_limits(directory int, device u64, buffer &u8) TopologyLimits {
 	}
 }
 
-// cgroup.freeze reports the group's own setting. Reading cgroup.events for
-// the inherited state would also walk the process table for populated.
+// cgroup.freeze reports the group's own setting.
 pub fn local_freeze(directory int, device u64, buffer &u8) ?bool {
 	data := verified_control_text(directory, c'cgroup.freeze', device, buffer, 3)?
 	return match data {
 		'0\n' { false }
 		'1\n' { true }
+		else { none }
+	}
+}
+
+// cgroup.events reports whether the group is frozen locally or by an ancestor.
+pub fn effective_freeze(directory int, device u64, buffer &u8) ?bool {
+	data := verified_control_text(directory, c'cgroup.events', device, buffer, 128)?
+	if data.len == 0 || data[data.len - 1] != `\n` { return none }
+	return match control_field(data, 'frozen ')? {
+		'0' { false }
+		'1' { true }
 		else { none }
 	}
 }

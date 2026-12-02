@@ -2384,6 +2384,9 @@ activity.groups.depth_limit
 activity.groups.local_freeze
 Локальная пауза
 -----
+activity.groups.effective_freeze
+Фактическая пауза
+-----
 activity.groups.freeze_on
 Включено
 -----

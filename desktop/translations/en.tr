@@ -2384,6 +2384,9 @@ Depth limit
 activity.groups.local_freeze
 Local freeze
 -----
+activity.groups.effective_freeze
+Effective freeze
+-----
 activity.groups.freeze_on
 On
 -----

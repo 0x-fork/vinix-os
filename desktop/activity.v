@@ -847,7 +847,9 @@ fn (mut a ActivityApp) sample_panels() {
 	a.resources.checkpoint_history(a.resources.last_ms, false)
 	a.gpu.sample(mut a.resources)
 	a.energy.sample(&a.monitor)
-	if a.view == .groups && !a.inspector_open { a.groups.sample(&a.monitor, '/proc') }
+	if a.view == .groups && !a.inspector_open {
+		a.groups.sample(&a.monitor, '/proc', scroll: a.panel_scroll, height: a.panel_height)
+	}
 	if a.inspector_open { a.refresh_inspector() }
 }
 

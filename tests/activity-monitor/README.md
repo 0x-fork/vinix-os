@@ -148,8 +148,11 @@ on the number of descendant groups and nesting levels below it. The view
 shows `0` for a zero limit, **Unlimited** for `max`, and a dash when a limit
 cannot be verified.
 **Local freeze** reports the group's own `cgroup.freeze` value as **On** or
-**Off**, with a dash when the control cannot be verified. An ancestor can
-still freeze a group whose local setting is off.
+**Off**. **Effective freeze** reads the `frozen` state from `cgroup.events`.
+An ancestor can freeze a group whose local setting is off. Each field shows
+a dash when its own control is unavailable. The normal one-second refresh
+checks effective freeze for each visible field. A field scrolled into view
+gets its value on the next refresh.
 **Group CPU time** reads the kernel's cumulative CPU time for the group and
 its descendants, including work retained after members exit. **Sampled CPU
 time** sums the cumulative time of currently sampled members when the kernel
@@ -259,8 +262,9 @@ unverified cgroup mounts use sampled counts.
 Activity Monitor opens `cpu.stat`, `cpu.max`, `resource.pressure`, `io.stat`,
 `io.max`, `memory.events`, `memory.oom.group`, `memory.swap.current`,
 `memory.swap.max`, `pids.current`, `pids.max`, `pids.peak`, `pids.events`,
-`cgroup.stat`, `cgroup.max.descendants` and `cgroup.max.depth` relative to
-the same pinned directory as the verified process-count file.
+`cgroup.stat`, `cgroup.max.descendants`, `cgroup.max.depth`, `cgroup.freeze`
+and `cgroup.events` relative to the same pinned directory as the verified
+process-count file.
 Live lookups refuse links and nested mounts.
 Reading the pressure snapshot avoids a fresh walk of process page tables.
 For the global cgroup root, Groups displays sampled CPU and resident memory

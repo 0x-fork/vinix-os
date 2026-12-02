@@ -2383,6 +2383,9 @@ activity.groups.depth_limit
 activity.groups.local_freeze
 個別の一時停止
 -----
+activity.groups.effective_freeze
+一時停止状態
+-----
 activity.groups.freeze_on
 有効
 -----

@@ -2383,6 +2383,9 @@ activity.groups.depth_limit
 activity.groups.local_freeze
 本组暂停
 -----
+activity.groups.effective_freeze
+实际暂停
+-----
 activity.groups.freeze_on
 开启
 -----

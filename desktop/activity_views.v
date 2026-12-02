@@ -158,7 +158,9 @@ fn (mut a ActivityApp) switch_view(view ActivityView) {
 	a.search_focused = false
 	a.panel_scroll = 0
 	a.panel_dragging = false
-	if view == .groups && !a.monitor.paused { a.groups.sample(&a.monitor, '/proc') }
+	if view == .groups && !a.monitor.paused {
+		a.groups.sample(&a.monitor, '/proc', height: a.panel_height)
+	}
 }
 
 fn (mut a ActivityApp) handle_view(action string) bool {
