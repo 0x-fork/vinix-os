@@ -30,6 +30,39 @@ The transport supports t8103 internal panels and the 12.3 and
 13.3/13.5-compatible IOMFB layouts advertised by the m1n1 device tree. The
 M1 Air can also use the transport for optional native panel modesetting.
 
+## m1n1 handoff on the M1 Air
+
+On J313, `boot handshake timed out waiting for HELLO` can persist after a
+Vinix redeploy. The Vinix EFI deploy script leaves m1n1 in place. An older
+m1n1 can start the DCP handshake and fail to grant its boot buffers when the
+DCP DART is locked. The next kernel then inherits a lit framebuffer and a
+DCP that does not respond to an RTKit wake. The m1n1 change below extends the
+existing DCP tables and reserves the new pages for the next stage.
+[m1n1 locked DCP DART support](https://github.com/omacom/m1n1/commit/7e00d5484e12de88b6b319c61d1b04ad0d57d1c2)
+
+For the J313 boot image layout with device trees followed by gzip-compressed
+U-Boot, build raw stage 2 from a revision with this change and prepare a
+candidate using a copy of the installed `/m1n1/boot.bin`.
+
+```sh
+v run tools/apple-backlight/replace_m1n1_stage2.v \
+    boot-original.bin /path/to/m1n1/build/m1n1.bin test-stage2
+```
+
+The tool writes `test-stage2/boot.bin` and prints the image and retained
+payload checksums. Keep the original image for restoration before replacing
+`/m1n1/boot.bin` on the mounted EFI partition. The replacement takes effect
+on the next firmware boot. On that boot, check for `/dev/apple-panel-bl`
+and verify that changing brightness in Settings changes the physical panel.
+
+The December 3, 2026 J313 check used Vinix `a486039a5` and installed m1n1
+`v1.4.21`. The kernel adopted both locked DART roots and timed out waiting for
+`HELLO`. The candidate built from `7e00d548` preserved all 23 device trees and
+U-Boot byte for byte. The running Mac stayed on its original boot, so physical
+brightness remains unverified with the candidate. The external evidence archive
+is `~/.local/state/vinix/m1-brightness-redeploy.ZCanHa.tar.gz` with SHA256
+`856de85238416677c8c81eeb64b7cbd35530ea51897f6ab517961452a76a064a`.
+
 ## What is implemented
 
 `kernel/gpu/dcp/backlight/core/core.v` is native V with no heap allocation,
