@@ -55,12 +55,24 @@ fn hosts(args []string) ! {
 		print(networkhosts.list()!)
 		return
 	}
+	if args == ['list-json'] {
+		println(networkhosts.list_json()!)
+		return
+	}
 	if args.len == 3 && args[0] == 'review-set' && args[2] != '' {
 		print(networkhosts.review(args[1], args[2])!.text())
 		return
 	}
+	if args.len == 3 && args[0] == 'review-set-json' && args[2] != '' {
+		println(networkhosts.review(args[1], args[2])!.json())
+		return
+	}
 	if args.len == 2 && args[0] == 'review-remove' {
 		print(networkhosts.review(args[1], '')!.text())
+		return
+	}
+	if args.len == 2 && args[0] == 'review-remove-json' {
+		println(networkhosts.review(args[1], '')!.json())
 		return
 	}
 	if args.len == 4 && args[0] == 'apply-set' && args[3] != '' {
@@ -71,7 +83,7 @@ fn hosts(args []string) ! {
 		networkhosts.apply(args[1], args[2], '')!
 		return
 	}
-	return error('usage: vinix-system hosts list | review-set HOST ADDRESS | review-remove HOST | apply-set FINGERPRINT HOST ADDRESS | apply-remove FINGERPRINT HOST')
+	return error('usage: vinix-system hosts list | list-json | review-set HOST ADDRESS | review-set-json HOST ADDRESS | review-remove HOST | review-remove-json HOST | apply-set FINGERPRINT HOST ADDRESS | apply-remove FINGERPRINT HOST')
 }
 
 fn dns(args []string) ! {

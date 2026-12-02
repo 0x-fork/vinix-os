@@ -37,6 +37,24 @@ configuration when replacing the root volume.
 These mappings affect name lookup only. Set the upstream resolver independently
 through [managed DNS profiles](managed-dns.md).
 
+### Read the inventory and reviews as JSON
+
+```sh
+vinix-admin network hosts-json
+vinix-admin network hosts-review-set-json build.corp.example 192.0.2.20
+vinix-admin network hosts-review-remove-json build.corp.example
+```
+
+Each command writes one version 1 JSON object. The inventory's `entries`
+array lists managed `host` and `address` pairs in file order. An empty
+managed section yields an empty array. Reviews contain the normalized
+`host`, `old_address`, `new_address`, and `fingerprint`. An addition has a
+null `old_address` and a removal has a null `new_address`.
+
+The JSON commands use the same checks and caller permissions as the text
+commands. Pass the JSON fingerprint to the existing administrator apply
+command with the reviewed hostname and, for a set operation, the address.
+
 ## Qualification
 
 The host profile tests and static builds passed on 2026-12-01. The

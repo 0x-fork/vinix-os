@@ -139,6 +139,10 @@ pub fn list() !string {
 	return result.join('\n') + '\n'
 }
 
+pub fn list_json() !string {
+	return parse(Store{}.inspect()!)!.json()
+}
+
 pub fn review(host string, address string) !Review {
 	return plan(Store{}.inspect()!, host, address)
 }

@@ -23,6 +23,20 @@ fn test_managed_records_preserve_other_hosts_and_sort() ! {
 	assert plan(removed.content, 'z.business.example', '')!.content == sample_hosts
 }
 
+fn test_json_lists_only_managed_entries_and_reviews_keep_the_existing_fingerprint() ! {
+	assert parse(sample_hosts)!.json() == '{"version":1,"entries":[]}'
+	first := plan(sample_hosts, 'Z.BUSINESS.EXAMPLE', '2001:0DB8:0:0::1')!
+	assert first.json() == '{"version":1,"host":"z.business.example","old_address":null,"new_address":"2001:db8::1","fingerprint":"${first.fingerprint}"}'
+	assert first.text().ends_with('fingerprint\t${first.fingerprint}\n')
+	second := plan(first.content, 'a.business.example', '192.0.2.123')!
+	assert parse(second.content)!.json() == '{"version":1,"entries":[{"host":"a.business.example","address":"192.0.2.123"},{"host":"z.business.example","address":"2001:db8::1"}]}'
+	updated := plan(second.content, 'A.BUSINESS.EXAMPLE', '192.0.2.124')!
+	assert updated.json() == '{"version":1,"host":"a.business.example","old_address":"192.0.2.123","new_address":"192.0.2.124","fingerprint":"${updated.fingerprint}"}'
+	removed := plan(updated.content, 'a.business.example', '')!
+	assert removed.json() == '{"version":1,"host":"a.business.example","old_address":"192.0.2.124","new_address":null,"fingerprint":"${removed.fingerprint}"}'
+	assert removed.text().ends_with('fingerprint\t${removed.fingerprint}\n')
+}
+
 fn test_profile_refuses_reserved_aliases_bad_addresses_and_corrupt_blocks() ! {
 	for host in ['unknown\nservice', '..example', 'alias.EXAMPLE', 'remote.localhost', '127.0.0.8',
 		'-bad'] {
@@ -71,12 +85,14 @@ fn test_apply_rejects_stale_or_substituted_review_and_publishes_whole_file() ! {
 	os.chmod(path, 0o600)!
 	assert !accepted(store, change.fingerprint, 'build.example', '192.0.2.9')
 	assert os.lstat(path)!.mode & 0o777 == 0o600
+	if _ := store.inspect() { assert false, 'inspection accepted a private hosts file' }
 
 	outside := os.join_path(directory, 'outside')
 	os.write_file(outside, sample_hosts)!
 	os.rm(path)!
 	os.symlink(outside, path)!
 	assert !accepted(store, change.fingerprint, 'build.example', '192.0.2.9')
+	if _ := store.inspect() { assert false, 'inspection followed a hosts symlink' }
 	assert os.read_file(outside)! == sample_hosts
 	assert os.is_link(path)
 }

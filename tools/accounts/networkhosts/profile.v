@@ -2,6 +2,7 @@
 module networkhosts
 
 import crypto.sha256
+import json2
 
 const begin_marker = '# BEGIN VINIX MANAGED HOSTS v1'
 const end_marker = '# END VINIX MANAGED HOSTS v1'
@@ -137,4 +138,30 @@ fn plan(current string, input_host string, input_address string) !Review {
 
 pub fn (review Review) text() string {
 	return 'vinix-hosts-review\t1\nhost\t${review.host}\nold\t${review.old_address}\nnew\t${review.new_address}\nfingerprint\t${review.fingerprint}\n'
+}
+
+struct HostsReport {
+	version int = 1
+	entries []Entry
+}
+
+struct ReviewReport {
+	version     int = 1
+	host        string
+	old_address ?string @[json_null]
+	new_address ?string @[json_null]
+	fingerprint string
+}
+
+fn (profile Profile) json() string {
+	return json2.encode(HostsReport{entries: profile.entries})
+}
+
+pub fn (review Review) json() string {
+	return json2.encode(ReviewReport{
+		host:        review.host
+		old_address: if review.old_address == '' { none } else { review.old_address }
+		new_address: if review.new_address == '' { none } else { review.new_address }
+		fingerprint: review.fingerprint
+	})
 }

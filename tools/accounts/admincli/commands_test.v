@@ -26,6 +26,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['network', 'dns-json', '/etc/resolv.conf'], ['network', 'dns-review-static-json'],
 		['network', 'dns-review-static-json', '127.0.0.1', '::1'],
 		['network', 'dns-review-dhcp-json', '127.0.0.1'],
+		['network', 'hosts-json', '/etc/hosts'], ['network', 'hosts-review-set-json', 'example.test'],
+		['network', 'hosts-review-remove-json', 'example.test', '192.0.2.1'],
 		['updates', 'status-json', '--system'],
 		['network', 'ipv4-profile-cancel'], ['network', 'ipv4-profile-cancel', 'one', 'two'],
 		['network', 'ipv4-profile-trial-status', 'one'], ['network', 'ipv4-profile-trial-status-json', 'one'],
@@ -129,6 +131,19 @@ fn test_managed_dns_json_reports_run_with_the_callers_credentials() ! {
 	assert review.program == '/usr/sbin/vinix-system'
 	assert review.argv(servers, false) == ['dns', 'review-static-json', ...servers]
 	assert review.argv(servers, true) == ['dns', 'review-static-json', ...servers]
+}
+
+fn test_managed_hosts_json_reports_run_with_the_callers_credentials() ! {
+	for verb, spec in {
+		'hosts-json': ['list-json']
+		'hosts-review-set-json': ['review-set-json', 'example.test', '192.0.2.1']
+		'hosts-review-remove-json': ['review-remove-json', 'example.test']
+	} {
+		command := find(['network', verb, ...spec[1..]])!
+		assert command.program == '/usr/sbin/vinix-system'
+		assert command.argv(spec[1..], false) == ['hosts', ...spec]
+		assert command.argv(spec[1..], true) == ['hosts', ...spec]
+	}
 }
 
 fn test_network_trial_finish_uses_named_administrator_actions() ! {
