@@ -18,6 +18,21 @@ pub mut:
 	write_ops   u64
 }
 
+pub struct DiskRates {
+pub:
+	read_bytes_per_second  f64
+	write_bytes_per_second f64
+}
+
+// A rollback in either direction invalidates the whole disk interval.
+pub fn disk_rates(current DiskIo, previous DiskIo, elapsed_ms u64) ?DiskRates {
+	if current.read_ops < previous.read_ops || current.write_ops < previous.write_ops { return none }
+	return DiskRates{
+		read_bytes_per_second: activityhistory.rate(current.read_bytes, previous.read_bytes, elapsed_ms)?
+		write_bytes_per_second: activityhistory.rate(current.write_bytes, previous.write_bytes, elapsed_ms)?
+	}
+}
+
 pub struct DiskLimits {
 pub:
 	devices        int

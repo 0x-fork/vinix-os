@@ -2413,6 +2413,12 @@ activity.groups.disk_read_ops
 activity.groups.disk_write_ops
 ディスク書き込み回数
 -----
+activity.groups.disk_read_rate
+ディスク読み取り速度
+-----
+activity.groups.disk_write_rate
+ディスク書き込み速度
+-----
 activity.groups.disk_limit_devices
 ローカル I/O 制限のあるデバイス
 -----

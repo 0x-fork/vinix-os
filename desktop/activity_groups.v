@@ -5,10 +5,11 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 832
+const activity_group_height = 872
 const activity_group_empty_height = 22
-const activity_group_control_top = 340
 const activity_group_control_row_height = 40
+const activity_group_status_top = 260
+const activity_group_control_top = activity_group_status_top + 3 * activity_group_control_row_height
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
 const activity_group_memory_breakdown_top = activity_group_control_top + 11 * activity_group_control_row_height
 const activity_group_field_height = 38
@@ -24,6 +25,11 @@ struct ActivityGroupIdentity {
 	inode  u64
 }
 
+fn (identity ActivityGroupIdentity) compare(other ActivityGroupIdentity) int {
+	if identity.device != other.device { return if identity.device < other.device { -1 } else { 1 } }
+	return if identity.inode < other.inode { -1 } else if identity.inode > other.inode { 1 } else { 0 }
+}
+
 struct ActivityGroupCounts {
 	direct  u64
 	subtree u64
@@ -32,6 +38,12 @@ struct ActivityGroupCounts {
 struct ActivityGroupMemorySample {
 	identity  ActivityGroupIdentity
 	breakdown activitygroupio.MemoryBreakdown
+}
+
+struct ActivityGroupDiskSample {
+	identity ActivityGroupIdentity
+	io       activitygroupio.DiskIo
+	at_ms    i64
 }
 
 struct ActivityGroupAccounting {
@@ -56,6 +68,7 @@ struct ActivityGroupAccounting {
 	swap         activitygroupio.SwapSnapshot
 	swap_limit_events ?u64
 	disk_io      ?activitygroupio.DiskIo
+	disk_sampled_ms i64
 	disk_limits  ?activitygroupio.DiskLimits
 	pressure     ?activitygroupio.PressureSummary
 	tasks        activitygroupio.TaskSnapshot
@@ -95,6 +108,8 @@ mut:
 	disk_write_text string = '—'
 	disk_read_ops_text  string = '—'
 	disk_write_ops_text string = '—'
+	disk_read_rate_text string = '—'
+	disk_write_rate_text string = '—'
 	disk_limit_devices_text string = '—'
 	cpu_throttles_text string = '—'
 	cpu_throttle_time_text string = '—'
@@ -116,6 +131,7 @@ mut:
 	memory_viewport ActivityGroupViewport
 	memory_next int
 	memory_samples [activity_group_memory_slots]ActivityGroupMemorySample
+	disk_samples []ActivityGroupDiskSample
 }
 
 @[params]
@@ -287,6 +303,12 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 	} else {
 		activitygroupio.MemoryBreakdown{}
 	}
+	disk_io := if siblings_verified {
+		activitygroupio.disk_io(directory, identity.device, root_path, buffer, activity_group_read_limit)
+	} else {
+		none
+	}
+	disk_sampled_ms := if disk_io != none { monotonic_millis() } else { i64(0) }
 	return ActivityGroupAccounting{
 		identity: identity
 		counts: counts
@@ -308,7 +330,8 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 		oom_policy: if siblings_verified { activitygroupio.memory_oom_policy(directory, identity.device, buffer) } else { none }
 		swap: if siblings_verified { activitygroupio.swap_snapshot(directory, identity.device, root_path, buffer) } else { activitygroupio.SwapSnapshot{} }
 		swap_limit_events: pressure.swap_limit_events
-		disk_io: if siblings_verified { activitygroupio.disk_io(directory, identity.device, root_path, buffer, activity_group_read_limit) } else { none }
+		disk_io: disk_io
+		disk_sampled_ms: disk_sampled_ms
 		disk_limits: if siblings_verified { activitygroupio.disk_limits(directory, identity.device, buffer, activity_group_read_limit) } else { none }
 		pressure: pressure.summary
 		tasks: if siblings_verified { activitygroupio.task_snapshot(directory, identity.device, root_path, buffer) } else { activitygroupio.TaskSnapshot{} }
@@ -386,6 +409,7 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 	groups.clear_rows()
 	if monitor.error != '' {
 		groups.reset_memory_samples(ActivityGroupViewport{})
+		groups.disk_samples.clear()
 		return
 	}
 	if groups.buffer.len == 0 && monitor.rows.len > 0 {
@@ -514,9 +538,52 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 	groups.memory_next = if groups.memory_next + 1 < memory_slot { groups.memory_next + 1 } else { 0 }
 }
 
+fn (groups &ActivityGroups) previous_disk_sample(identity ActivityGroupIdentity) ?ActivityGroupDiskSample {
+	mut first := 0
+	mut end := groups.disk_samples.len
+	for first < end {
+		middle := first + (end - first) / 2
+		sample := groups.disk_samples[middle]
+		order := sample.identity.compare(identity)
+		if order == 0 { return sample }
+		if order < 0 {
+			first = middle + 1
+		} else {
+			end = middle
+		}
+	}
+	return none
+}
+
+// Only the polling path consumes a baseline. Reuse the existing verified
+// snapshots, then retain exactly the groups measured on this refresh.
+fn (mut groups ActivityGroups) sample_disk_rates() {
+	for mut row in groups.rows {
+		live := row.live or { continue }
+		io := live.disk_io or { continue }
+		previous := groups.previous_disk_sample(live.identity) or { continue }
+		if live.disk_sampled_ms <= previous.at_ms { continue }
+		rates := activitygroupio.disk_rates(io, previous.io, u64(live.disk_sampled_ms - previous.at_ms)) or { continue }
+		row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
+		row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
+	}
+	groups.disk_samples.clear()
+	unsafe { groups.disk_samples.flags |= .noslices }
+	for row in groups.rows {
+		live := row.live or { continue }
+		io := live.disk_io or { continue }
+		if live.disk_sampled_ms <= 0 { continue }
+		groups.disk_samples << ActivityGroupDiskSample{live.identity, io, live.disk_sampled_ms}
+	}
+	groups.disk_samples.sort_with_compare(fn (a &ActivityGroupDiskSample, b &ActivityGroupDiskSample) int {
+		return a.identity.compare(b.identity)
+	})
+}
+
 fn (mut groups ActivityGroups) clear() {
 	groups.clear_rows()
 	groups.reset_memory_samples(ActivityGroupViewport{})
+	groups.disk_samples.clear()
 }
 
 fn (mut groups ActivityGroups) reset_memory_samples(viewport ActivityGroupViewport) {
@@ -554,6 +621,8 @@ fn (mut groups ActivityGroups) clear_rows() {
 			row.disk_write_text.free()
 			row.disk_read_ops_text.free()
 			row.disk_write_ops_text.free()
+			row.disk_read_rate_text.free()
+			row.disk_write_rate_text.free()
 			row.disk_limit_devices_text.free()
 			row.cpu_throttles_text.free()
 			row.cpu_throttle_time_text.free()
@@ -577,6 +646,7 @@ fn (mut groups ActivityGroups) free() {
 	unsafe {
 		groups.rows.free()
 		groups.buffer.free()
+		groups.disk_samples.free()
 	}
 }
 
@@ -658,7 +728,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 	}
 	last := (scroll + viewport - activity_group_top) / activity_group_height + 1
 	end := if last < groups.rows.len { last } else { groups.rows.len }
-	mut children := frame_elements(2 + if end > first { (end - first) * 84 } else { 0 })
+	mut children := frame_elements(2 + if end > first { (end - first) * 88 } else { 0 })
 	if scroll < activity_group_top {
 		if groups.skipped > 0 {
 			count := groups.skipped.str()
@@ -703,10 +773,12 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 		}
 		detail_values := [row.cpu_user_text, row.cpu_system_text,
 			row.disk_read_text, row.disk_write_text, row.disk_read_ops_text,
-			row.disk_write_ops_text, row.disk_limit_devices_text, row.memory_peak_text]!
+			row.disk_write_ops_text, row.disk_read_rate_text, row.disk_write_rate_text,
+			row.disk_limit_devices_text, row.memory_peak_text]!
 		for metric, title in ['activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
+			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 			'activity.groups.disk_limit_devices', 'activity.groups.memory_peak']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span
@@ -723,7 +795,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 			'activity.groups.cpu_throttle_time', 'activity.groups.descendants']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span
-			top := y + 220 + (metric / 2) * 40
+			top := y + activity_group_status_top + (metric / 2) * activity_group_control_row_height
 			children << ui2.label('', tr(title), ui2.rect(f64(x), f64(top), f64(span), 18),
 				ui2.TextStyle{ color: body_muted, size: 11 })
 			children << ui2.label('', status_values[metric], ui2.rect(f64(x), f64(top + 18), f64(span), 20),

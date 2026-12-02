@@ -226,13 +226,24 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[0].tasks_text == '17' && groups.rows[0].task_limit_label() == '64'
 	assert groups.rows[0].task_peak_text == '21' && groups.rows[0].task_denials_text == '3'
 	assert groups.rows[1].task_limit_label() == tr('activity.groups.unlimited')
+	groups.sample_disk_rates()
+	assert groups.disk_samples.len == 12
 	begin_frame_elements()
 	free_tree(groups.build(440, groups.content_height(), 150, 320))
 	C.vinix_heap_begin()
-	for _ in 0 .. 24 {
+	for iteration in 0 .. 24 {
 		groups.sample(unsafe { &monitor }, proc_root,
 			scroll: activity_group_top + activity_group_height,
 			height: 3 * activity_group_height)
+		for mut row in groups.rows {
+			if live := row.live {
+				row.live = ActivityGroupAccounting{...live, disk_sampled_ms: i64(iteration + 1) * 1000}
+			}
+		}
+		groups.sample_disk_rates()
+		if iteration > 0 {
+			assert groups.rows[0].disk_read_rate_text != '—' && groups.rows[11].disk_write_rate_text != '—'
+		}
 		begin_frame_elements()
 		free_tree(groups.build(440, groups.content_height(), 150, 320))
 	}

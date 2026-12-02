@@ -71,6 +71,14 @@ in microseconds from its verified `cpu.max`. `max` displays as **Unlimited**
 with its configured period, while unavailable fields display a dash.
 Ancestor quotas continue to constrain a group with an unlimited local quota.
 
+**Disk read rate** and **Disk write rate** show bytes per second for the
+group and its descendants. Activity Monitor divides the byte difference
+between two verified `io.stat` observations by their elapsed monotonic
+time. The first observation, an unavailable snapshot, a different group
+identity or a counter rollback displays a dash. Two valid observations with
+the same counters show zero. Reopening Groups or resuming sampling starts
+a new interval.
+
 `io.max` lists the group's configured device rates. Activity Monitor's
 **Devices with local I/O limits** counts distinct device IDs with at least
 one finite read or write rate in bytes or operations per second. The same

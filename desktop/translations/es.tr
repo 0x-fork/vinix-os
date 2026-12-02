@@ -2414,6 +2414,12 @@ Operaciones de lectura
 activity.groups.disk_write_ops
 Operaciones de escritura
 -----
+activity.groups.disk_read_rate
+Velocidad de lectura
+-----
+activity.groups.disk_write_rate
+Velocidad de escritura
+-----
 activity.groups.disk_limit_devices
 Discos con límites de E/S locales
 -----

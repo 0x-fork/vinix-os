@@ -2414,6 +2414,12 @@ Disk read operations
 activity.groups.disk_write_ops
 Disk write operations
 -----
+activity.groups.disk_read_rate
+Disk read rate
+-----
+activity.groups.disk_write_rate
+Disk write rate
+-----
 activity.groups.disk_limit_devices
 Devices with local I/O limits
 -----

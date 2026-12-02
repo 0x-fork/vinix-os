@@ -5,9 +5,11 @@ run the guest with a fresh state directory for each architecture.
 
 ```sh
 v -path '@vlib|@vmodules|tests/hardware-platform' run tests/resource-groups/process-counts/run.v \
-  --arch aarch64 --kernel /path/to/arm/kernel/bin/vinix --state-dir /external/cgroup-counts-arm
+  --arch aarch64 --kernel /path/to/arm/kernel/bin/vinix --scenario process-counts \
+  --state-dir /external/cgroup-counts-arm
 v -path '@vlib|@vmodules|tests/hardware-platform' run tests/resource-groups/process-counts/run.v \
-  --arch x86_64 --kernel /path/to/x86/kernel/bin/vinix --state-dir /external/cgroup-counts-x86
+  --arch x86_64 --kernel /path/to/x86/kernel/bin/vinix --scenario process-counts \
+  --state-dir /external/cgroup-counts-x86
 ```
 
 The fixture mounts a fresh hierarchy and verifies root, direct and descendant
@@ -107,6 +109,11 @@ ancestor's `io.stat` after exit. The fixture verifies the written bytes on
 the host and checks that the read disk stayed unchanged. It also exercises
 zero I/O on an idle group, the unsupported global root, the real namespace
 root as UID 1000 and refusal of a same-device bind over `io.stat`.
+The fixture uses the same rate calculation as Activity Monitor on verified
+observations before and after the transfers. Both directions report equal
+positive rates, followed by measured zero rates on the idle interval.
+Use `--scenario disk-throughput` to run the same disk checks in a fresh
+hierarchy, including the host-side disk verification.
 
 The verified `io.max` reader counts local limit devices and identifies the
 finite rate types in one snapshot. The fixture checks byte-only and both rates

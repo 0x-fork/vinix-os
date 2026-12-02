@@ -110,6 +110,15 @@ fn activity_resource_rate(current u64, previous u64, elapsed_ms u64) ?f64 {
 	return activityhistory.rate(current, previous, elapsed_ms)
 }
 
+fn activity_byte_rate_text(rate f64) string {
+	// Keep very large counters within the range of the size formatter.
+	bytes := if rate >= f64(max_u64) { u64(max_u64) } else { u64(rate) }
+	size := human_size(bytes)
+	text := tr_fill('activity.resources.rate', size)
+	unsafe { size.free() }
+	return text
+}
+
 fn activity_resource_cpu_percent(current ActivityCpuCounter, previous ActivityCpuCounter) ?f64 {
 	return activityhistory.cpu_percent(current, previous)
 }

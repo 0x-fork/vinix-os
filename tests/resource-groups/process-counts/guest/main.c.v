@@ -1247,7 +1247,7 @@ fn check_retention(fd i32) ! {
 	return error('slab classes did not settle during consecutive 1000-read batches\n${before_text}\n${after_text}')
 }
 
-fn run() ! {
+fn prepare_groups() ! {
 	os.mkdir(hierarchy)!
 	if C.mount(c'none', &char(hierarchy.str), c'cgroup2', 0, unsafe { nil }) != 0 {
 		return error('cgroup2 mount: errno ${last_error()}')
@@ -1255,6 +1255,15 @@ fn run() ! {
 	for group in [parent, branch, leaf, sibling, blocked] {
 		os.mkdir(group)!
 		expect_counts(group, 0, 0)!
+	}
+}
+
+fn run(disk_only bool) ! {
+	prepare_groups()!
+	if disk_only {
+		write_control(parent + '/cgroup.procs', '0', 0)!
+		check_group_disk_io()!
+		return
 	}
 	check_group_descendants()!
 	check_group_topology_limits()!
@@ -1295,12 +1304,18 @@ fn run() ! {
 }
 
 fn main() {
-	report('HWTEST START process-counts')
-	run() or {
-		report('HWTEST FAIL process-counts: ${err}')
+	scenario := (os.read_file('/etc/hwtest-scenario') or { '' }).trim_space()
+	if scenario !in ['process-counts', 'disk-throughput'] {
+		report('HWTEST FAIL unknown cgroup process-counts scenario')
 		C.reboot(C.RB_POWER_OFF)
 		exit(1)
 	}
-	report('HWTEST PASS process-counts')
+	report('HWTEST START ${scenario}')
+	run(scenario == 'disk-throughput') or {
+		report('HWTEST FAIL ${scenario}: ${err}')
+		C.reboot(C.RB_POWER_OFF)
+		exit(1)
+	}
+	report('HWTEST PASS ${scenario}')
 	C.reboot(C.RB_POWER_OFF)
 }

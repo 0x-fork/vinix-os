@@ -77,13 +77,7 @@ fn (mut io ActivityInspectorIo) apply(pid int, now_ms i64, snapshot ActivityInsp
 
 fn activity_inspector_io_rate_text(rate f64, valid bool) string {
 	if !valid { return tr('activity.inspector.io.unknown').clone() }
-	// Avoid an out-of-range float-to-u64 conversion for a malformed or very
-	// large synthetic counter, while keeping the stored rate exact as f64.
-	bytes := if rate >= f64(u64(-1)) { u64(-1) } else { u64(rate) }
-	size := human_size(bytes)
-	text := tr_fill('activity.resources.rate', size)
-	unsafe { size.free() }
-	return text
+	return activity_byte_rate_text(rate)
 }
 
 enum ActivityInspectTab {

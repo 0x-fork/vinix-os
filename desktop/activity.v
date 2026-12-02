@@ -849,6 +849,7 @@ fn (mut a ActivityApp) sample_panels() {
 	a.energy.sample(&a.monitor)
 	if a.view == .groups && !a.inspector_open {
 		a.groups.sample(&a.monitor, '/proc', scroll: a.panel_scroll, height: a.panel_height)
+		a.groups.sample_disk_rates()
 	}
 	if a.inspector_open { a.refresh_inspector() }
 }

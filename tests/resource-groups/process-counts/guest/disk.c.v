@@ -3,6 +3,7 @@ module main
 
 import desktop.activitygroupio
 import os
+import time
 
 #include <fcntl.h>
 #include <sys/mount.h>
@@ -94,6 +95,7 @@ fn check_group_disk_io() ! {
 	idle := activitygroupio.disk_io(descendant, device, false, &data[0], data.len) or {
 		return error('real idle group did not publish disk counters')
 	}
+	idle_ms := time.sys_mono_now() / u64(time.millisecond)
 	if idle != activitygroupio.DiskIo{} {
 		return error('real idle group did not show measured zero bytes and operations')
 	}
@@ -119,12 +121,20 @@ fn check_group_disk_io() ! {
 	child := activitygroupio.disk_io(descendant, device, false, &data[0], data.len) or {
 		return error('exited descendant lost its disk totals')
 	}
+	child_ms := time.sys_mono_now() / u64(time.millisecond)
 	ancestor := activitygroupio.disk_io(workload, device, false, &data[0], data.len) or {
 		return error('ancestor lost the disk totals of its exited descendant')
 	}
 	if child.read_bytes != group_disk_page || child.write_bytes != group_disk_page
 		|| child.read_ops != 1 || child.write_ops != 1 || ancestor != child {
 		return error('unexpected disk I/O totals: ancestor ${ancestor}, descendant ${child}')
+	}
+	if child_ms <= idle_ms { return error('disk observations had no monotonic interval') }
+	active_rates := activitygroupio.disk_rates(child, idle, child_ms - idle_ms) or {
+		return error('could not calculate disk rates from verified counters')
+	}
+	if active_rates.read_bytes_per_second <= 0 || active_rates.write_bytes_per_second != active_rates.read_bytes_per_second {
+		return error('different rates for equal bytes in the same interval')
 	}
 	pressure_after := group_pressure(descendant, device, &data[0])!
 	if pressure_after.io_throttles <= pressure_before.io_throttles {
@@ -168,10 +178,17 @@ fn check_group_disk_io() ! {
 	write_control(leaf + '/io.max', '${second_id} rbps=max wbps=max riops=max wiops=max', 0)!
 	expect_disk_limits(descendant, device, &data[0], data.len, activitygroupio.DiskLimits{})!
 	expect_disk_limits(workload, device, &data[0], data.len, operation_rate)!
+	time.sleep(2 * time.millisecond)
 	remaining := activitygroupio.disk_io(descendant, device, false, &data[0], data.len) or {
 		return error('clearing limits hid the disk totals')
 	}
 	if remaining != child { return error('clearing disk limits changed its cumulative totals') }
+	remaining_ms := time.sys_mono_now() / u64(time.millisecond)
+	if remaining_ms <= child_ms || activitygroupio.disk_rates(remaining, child, remaining_ms - child_ms) !=
+		?activitygroupio.DiskRates(activitygroupio.DiskRates{}) {
+		return error('idle follow-up snapshot did not produce measured zero rates')
+	}
+	report('HWTEST CASE verified group read and write throughput from elapsed observations, followed by measured zero PASS')
 	report('HWTEST CASE verified local disk limit devices 0 -> 1 -> 2 -> 1 -> 0, independent usage and same-device bind refusal PASS')
 	report('HWTEST CASE verified local byte rates, operation rates, both and no disk limits PASS')
 	report('HWTEST GROUP DISK I/O PASS inclusive bytes and operations after exit, 2 devices, read=${child.read_bytes} write=${child.write_bytes} rios=${child.read_ops} wios=${child.write_ops}, same-device bind refused')
