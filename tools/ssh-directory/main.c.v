@@ -15,7 +15,7 @@ import time
 
 fn C.fstat(int, &C.stat) int
 
-const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n'
+const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-changes PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n'
 const ca_limit = 128 * 1024
 const wire_timeout = 10 * time.second
 
@@ -135,9 +135,9 @@ fn run(arguments []string) ! {
 			if arguments.len != 2 { return error(usage) }
 			return inspect_fleet(arguments[1])
 		}
-		'--compare-fleet' {
+		'--compare-fleet', '--export-fleet-changes' {
 			if arguments.len != 5 { return error(usage) }
-			print(compare_fleet(arguments[1..])!)
+			print(compare_fleet(arguments[1..], arguments[0] == '--export-fleet-changes')!)
 			return
 		}
 		'--select-fleet-review' {

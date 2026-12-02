@@ -68,7 +68,8 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 	current_directory := os.join_path(work, 'current')
 	fleetcore.write_receipt(previous_directory, previous_text)!
 	fleetcore.write_receipt(current_directory, current_text)!
-	changes := compare_fleet([previous_directory, previous_digest, current_directory, current_digest])!
+	args := [previous_directory, previous_digest, current_directory, current_digest]
+	changes := compare_fleet(args, false)!
 	assert changes == [
 		fleet_changes_header,
 		'previous-sha256\t${previous_digest}',
@@ -81,11 +82,14 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 		'zulu\tbob\tadded\t\tabsent\t\t-\tfalse',
 		'',
 	].join('\n')
+	assert compare_fleet(args, true)! == '{"format":1,"added":1,"removed":1,"changed":3,"enrollment_changed":1}\n'
 	unchanged := FleetReceipt{comparison_authority, comparison_source, [
 		FleetEntry{alpha, comparison_report([dan, eve, alice, bob, carol])},
 		FleetEntry{zulu, ''},
 	]}
-	assert fleet_changes(previous, unchanged, previous_digest, sha256.hexhash(unchanged.encode()))!.count('\n') == 4
+	unchanged_rows := fleet_change_rows(previous, unchanged)!
+	assert fleet_changes_text(unchanged_rows, previous_digest, sha256.hexhash(unchanged.encode())).count('\n') == 4
+	assert fleet_changes_json(unchanged_rows) == '{"format":1,"added":0,"removed":0,"changed":0,"enrollment_changed":0}\n'
 }
 
 fn test_fleet_comparison_rejects_scope_changes() ! {
@@ -100,7 +104,7 @@ fn test_fleet_comparison_rejects_scope_changes() ! {
 		FleetReceipt{comparison_authority, accountcore.SshDirectorySource{source.server, 'd'.repeat(64), source.base}, entries}.encode(): 'different LDAP sources'
 	} {
 		current := parse_fleet_receipt(invalid)!
-		fleet_changes(previous, current, sha256.hexhash(previous.encode()), sha256.hexhash(invalid)) or {
+		fleet_change_rows(previous, current) or {
 			assert err.msg().contains(expected)
 			continue
 		}
@@ -120,15 +124,17 @@ fn test_fleet_comparison_requires_approved_receipt_digests() ! {
 	digest := sha256.hexhash(content)
 	fleetcore.write_receipt(directory, content)!
 	assert load_approved_fleet_receipt(directory, digest)!.encode() == content
-	for bad_args, reason in {
-		['--compare-fleet', directory, 'a'.repeat(64), directory, digest].join('\t'): 'previous receipt: the fleet directory receipt differs'
-		['--compare-fleet', directory, digest, directory, 'a'.repeat(64)].join('\t'): 'current receipt: the fleet directory receipt differs'
-		['--compare-fleet', directory, digest, directory, ''].join('\t'):             'current receipt: supply an approved receipt SHA-256'
-	} {
-		run(bad_args.split('\t')) or {
-			assert err.msg().contains(reason)
-			continue
+	for command in ['--compare-fleet', '--export-fleet-changes'] {
+		for bad_args, reason in {
+			[directory, 'a'.repeat(64), directory, digest].join('\t'): 'previous receipt: the fleet directory receipt differs'
+			[directory, digest, directory, 'a'.repeat(64)].join('\t'): 'current receipt: the fleet directory receipt differs'
+			[directory, digest, directory, ''].join('\t'):             'current receipt: supply an approved receipt SHA-256'
+		} {
+			run([command, ...bad_args.split('\t')]) or {
+				assert err.msg().contains(reason)
+				continue
+			}
+			assert false, 'compared a receipt without approval'
 		}
-		assert false, 'compared a receipt without approval'
 	}
 }

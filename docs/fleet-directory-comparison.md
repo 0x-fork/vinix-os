@@ -40,6 +40,25 @@ intact. To withdraw an enrollment, inspect the current receipt and use
 digest to select a single `absent` result. Authorize the account withdrawal
 on the pinned host using the existing reviewed withdrawal procedure.
 
+## Export shareable fleet change counts
+
+Use the same approved inputs to export one versioned JSON object for a
+support or fleet report.
+
+```sh
+vinix-ssh-directory --export-fleet-changes \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256"
+```
+
+The object contains `format` (currently `1`) and four counts. `added`,
+`removed`, and `changed` count the same host-account rows as the detailed
+comparison. `enrollment_changed` counts the subset of changed rows whose
+local enrollment snapshot differs. A comparison with no changes returns
+four zeroes. Both receipts and their full scope are verified offline before
+the result is printed. An invalid comparison exits with status 1 and empty
+standard output.
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and
