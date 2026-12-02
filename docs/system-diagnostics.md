@@ -936,3 +936,27 @@ The archive matched the retained workspace, including the source patch,
 native test binaries, kernel pins and both guest workspaces. It is
 `~/.local/state/vinix/section18-diagnostics-export-last.bksvfP.tar.gz` with
 SHA-256 `49a5e9707745e160142bb00527237c003dadbd694a7eb9f858d7e36b9af36dd7`.
+
+### Previous-boot selection qualification
+
+Revision `7177f001a` passed six diagnostics and administrator test files,
+the standalone native tail regression, and 18 journal tests with manual
+heap tracking. The journal tests passed address and undefined-behavior
+sanitizers. They checked that selection follows journal order when recorded
+wall time goes backward, skips untagged and incomplete records, and keeps the
+original snapshot when the journal is appended to and rotated. Repeated scans
+and tails stayed at the existing parser's allocation baseline for the same
+number of decoded records.
+
+The diagnostics scenario passed on AArch64 HVF and x86-64 TCG with the
+retained `14021c7db` kernels. The fixtures seeded earlier tagged records and
+verified exact `show` and `tail` output, count-only `export` with and without
+`--last`, inclusive uptime filtering, and the error when the caller has no
+previous boot in their journal. Root and UID 1000 read their own scopes, and
+UID 1000 was denied system scope. The x86-64 run used an extended deadline
+under host load.
+
+The archive matched the retained source patch, native test output, kernel
+pins and both guest workspaces. It is
+`~/.local/state/vinix/section18-diagnostics-previous-boot.4AkeqT.tar.gz`
+with SHA-256 `408ccc59a389e7d06bd7acfb6ffdf169808a4a8f5514624e7c7f733db60d15ba`.
