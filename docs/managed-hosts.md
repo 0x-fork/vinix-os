@@ -72,3 +72,30 @@ retained files, modes and link targets.
 | --- | --- | --- |
 | aarch64 | `section18-managed-hosts-arm64` | `b1a8fa184d53eb0008abf89527ee0b0e3b1da4d5946aad640d1d93d16f53ec80` |
 | x86_64 | `section18-managed-hosts-amd64` | `edb6c154c20c01102d7e959791ddd75ff07c432dd73740ce0f1907f5587e4cf9` |
+
+### JSON inventory and review qualification
+
+Revision `65adb3b26` passed seven native hostname, DNS, CLI and authorization
+test files. The hostname module also passed with address and
+undefined-behavior sanitizers. Tests checked an empty inventory, canonical
+IPv6 addresses, explicit null addresses for additions and removals, and
+matching text and JSON fingerprints.
+
+The `managed-hosts` scenario passed on AArch64 HVF and x86-64 TCG using the
+retained `c69c7fb04` kernels. Both guests checked caller permissions and
+rejected a path override and a reserved hostname. The inventory listed only
+the managed mapping.
+The authorized set and removal actions accepted JSON review fingerprints,
+the account fixture rejected a stale review, and libc resolved the installed
+mapping before removal.
+
+AArch64 passed the standard account harness and the focused replay. The
+focused replays used the rebuilt guest fixture, administrator CLI and system
+tool with verified authorization binaries from the managed DNS run. The
+duplicate standard x86-64 run was stopped during ISO assembly after the
+focused scenario passed.
+
+The complete archive matched the retained source patch, tool hashes, kernel
+pins, test logs and guest workspaces. It is
+`~/.local/state/vinix/section18-managed-hosts-json.WuCvZX.tar.gz` with SHA-256
+`10d70e057513695fa36a1c2f258e5f7358b54c680de73c373c8e71c173f1fba4`.
