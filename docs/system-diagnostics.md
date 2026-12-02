@@ -1007,3 +1007,22 @@ The archive matched the retained workspace, including the source patch,
 kernel pins, native test logs, and both guest workspaces. It is
 `~/.local/state/vinix/section18-boot-comparison.w9nfA9.tar.gz`
 with SHA-256 `718ce67abd98a56bc313ac20875882f600f74bb17eeee25c7dc0cc27729538b2`.
+
+### Boot comparison uptime qualification
+
+Revision `55ce1a18f` passed eight native test files and 21 journal cases
+under both heap tracking and AddressSanitizer and UndefinedBehaviorSanitizer.
+Native checks covered one-sided and inclusive bounds on both boots, an empty
+interval, reversed bounds, and repeated reads against the parser allocation
+baseline.
+
+The stock diagnostics scenario passed on AArch64 HVF and x86-64 TCG using
+retained `14021c7db` kernels. Both guests verified exact boundary matches,
+empty counts outside the window, system journal access for root and session
+journal access for UID 1000. The admin command matched direct output for
+each caller and refused a scope override. The guest builds also included
+the screen-sharing stop event identifiers.
+
+The source patch, guest workspaces, hashes, and native logs matched the
+private archive `~/.local/state/vinix/section18-boot-compare-uptime.UOeBLz.tar.gz`.
+Its SHA-256 is `c04cfa1d315307949ca148cfa950cd1c1a2c8824ff884450e13eabc30735115c`.
