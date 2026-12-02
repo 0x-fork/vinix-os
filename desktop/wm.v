@@ -1115,15 +1115,25 @@ fn (mut d Desktop) poll_apps() {
 			continue
 		}
 		mut app := d.apps[app_index]
-		if mut app is PollingApp {
-			// A minimised window still has to be polled — a shell pipe has to
-			// be drained whether or not anyone can see it — but recomposing
-			// the screen for a picture nobody is looking at is pure waste. A
-			// visible one only needs its own window repainted.
-			mut poller := PollingApp(app)
-			if poller.poll() {
-				d.damage_window(index)
+		changed := if mut app is RemoteApp {
+			if app.idle_poll_interval_ms > 0 {
+				window := &d.windows[index]
+				peek := d.peek_target()
+				app.set_poll_visible(if peek != 0 {
+					window.id == peek
+				} else {
+					window.workspace == d.current_workspace && !window.minimized
+				})
 			}
+			app.poll()
+		} else if mut app is PollingApp {
+			mut poller := PollingApp(app)
+			poller.poll()
+		} else {
+			false
+		}
+		if changed {
+			d.damage_window(index)
 		}
 	}
 }
@@ -1143,7 +1153,7 @@ fn (d &Desktop) idle_wait_interval(maximum i64, frame_interval i64) i64 {
 			continue
 		}
 		app := d.apps[window.app_index]
-		if app is RemoteApp && app.polling {
+		if app is RemoteApp && app.polling && !app.closed {
 			// Keyboard and pointer delivery can invalidate the normal deadline.
 			// Come back on the active cadence so the forced poll happens promptly.
 			if !app.poll_sampled {

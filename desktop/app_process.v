@@ -1492,6 +1492,11 @@ mut:
 	response_fd      int
 	polling          bool
 	poll_interval_ms u64
+	// Older Witty builds report only whether the window changed. Keep their
+	// active cadence for a short burst before slowing down a quiet terminal.
+	idle_poll_interval_ms u64
+	quiet_polls          u8
+	poll_visible         bool = true
 	// The application's own estimate, from its last poll reply, of when the
 	// next poll can find something new. Zero means use poll_interval_ms.
 	poll_hint_ms     u64
@@ -1576,6 +1581,8 @@ fn start_remote_app_with_timeout(factory AppFactory, mut desktop Desktop, timeou
 }
 
 const witty_terminal_path = '/usr/bin/witty'
+const witty_idle_poll_interval_ms = u64(100)
+const quiet_polls_before_idle = u8(4)
 
 /*
 // Kept separate from the installed-path wrapper so the protocol can be
@@ -1599,6 +1606,7 @@ fn start_remote_app_at_with_timeout(path string, factory AppFactory, mut desktop
 		response_fd:      process.from_child
 		polling:          factory.polling
 		poll_interval_ms: factory.poll_interval_ms
+		idle_poll_interval_ms: if path == witty_terminal_path { witty_idle_poll_interval_ms } else { u64(0) }
 		keyboard:         factory.keyboard
 		standalone:       factory.standalone
 		desktop_services: factory.desktop_services
@@ -1734,6 +1742,10 @@ fn (mut a RemoteApp) drop_tree() {
 // can make it spin or go quiet. A zero cadence is a hosted surface that is
 // polled every frame, and stays so.
 fn (a &RemoteApp) next_poll_interval() u64 {
+	if a.idle_poll_interval_ms > 0 && (!a.poll_visible
+		|| (a.poll_hint_ms == 0 && a.poll_sampled && a.quiet_polls == quiet_polls_before_idle)) {
+		return a.idle_poll_interval_ms
+	}
 	if a.poll_interval_ms == 0 || a.poll_hint_ms == 0 {
 		return a.poll_interval_ms
 	}
@@ -1748,6 +1760,21 @@ fn (a &RemoteApp) next_poll_interval() u64 {
 }
 
 const remote_poll_hint_max_ms = u64(2000)
+
+fn (mut a RemoteApp) set_poll_visible(visible bool) {
+	if visible && !a.poll_visible {
+		a.poll_sampled = false
+	}
+	a.poll_visible = visible
+}
+
+fn (mut a RemoteApp) record_poll_activity(changed bool) {
+	if changed || a.poll_hint_ms != 0 {
+		a.quiet_polls = 0
+	} else if a.quiet_polls < quiet_polls_before_idle {
+		a.quiet_polls++
+	}
+}
 
 fn (mut a RemoteApp) handle(event_id string) ! {
 	a.tree_stale = true
@@ -1855,6 +1882,9 @@ fn (mut a RemoteApp) poll() bool {
 	if !remote_app_poll_due(a.next_poll_interval(), a.poll_sampled, a.last_poll_ms, now) {
 		return false
 	}
+	if !a.poll_sampled {
+		a.quiet_polls = 0
+	}
 	reply := a.transact(.poll, 0, 0, '') or {
 		a.tree_stale = true
 		return true
@@ -1888,10 +1918,16 @@ fn (mut a RemoteApp) poll() bool {
 	} else {
 		0
 	}
+	if a.idle_poll_interval_ms > 0 {
+		a.record_poll_activity(client_changed)
+	}
 	// A quiet interactive client can use a long interval without making command
 	// output crawl: typing already forces the first poll, and a changed reply
 	// keeps polling on subsequent rendered frames until the output is drained.
-	if client_changed && a.keyboard && a.poll_interval_ms > 0 {
+	// Witty can repeat the same changed flag until it builds another frame.
+	// A hidden terminal has no frame to build, so keep polling it on the
+	// idle cadence even while that flag is set.
+	if client_changed && a.keyboard && a.poll_interval_ms > 0 && a.poll_visible {
 		a.poll_sampled = false
 	}
 	if reply.payload.cap > 0 {

@@ -284,6 +284,55 @@ fn main() {
 	assert cadence_app.next_poll_interval() == remote_poll_hint_max_ms
 	cadence_app.poll_interval_ms = 0
 	assert cadence_app.next_poll_interval() == 0
+	cadence_app.closed = true
+	assert cadence_desktop.idle_wait_interval(1000, 16) == 1000
+
+	// Exercise Witty's one-byte replies through the actual remote poll path.
+	// An explicit refresh must restore the fast cadence even when the first
+	// reply arrives before the terminal has produced any output.
+	mut witty_requests := [2]i32{}
+	mut witty_replies := [2]i32{}
+	assert C.pipe(&witty_requests[0]) == 0
+	assert C.pipe(&witty_replies[0]) == 0
+	mut witty := RemoteApp{
+		request_fd: int(witty_requests[1])
+		response_fd: int(witty_replies[0])
+		polling: true
+		keyboard: true
+		poll_interval_ms: 24
+		idle_poll_interval_ms: witty_idle_poll_interval_ms
+	}
+	for i in 0 .. int(quiet_polls_before_idle) {
+		witty.last_poll_ms = desktop_monotonic_ms() - 24
+		assert send_app_response(witty_replies[1], true, AppWireState{}, [u8(0)])
+		assert !witty.poll()
+		assert witty.next_poll_interval() == if i + 1 == int(quiet_polls_before_idle) {
+			witty_idle_poll_interval_ms
+		} else {
+			u64(24)
+		}
+	}
+	assert !remote_app_poll_due(witty.next_poll_interval(), witty.poll_sampled, 1000, 1024)
+	assert witty.next_poll_interval() == witty_idle_poll_interval_ms
+	witty.poll_sampled = false
+	assert send_app_response(witty_replies[1], true, AppWireState{}, [u8(0)])
+	assert !witty.poll()
+	assert witty.next_poll_interval() == 24
+	witty.last_poll_ms = desktop_monotonic_ms() - 24
+	assert send_app_response(witty_replies[1], true, AppWireState{}, [u8(1)])
+	assert witty.poll()
+	assert !witty.poll_sampled && witty.next_poll_interval() == 24
+	witty.set_poll_visible(false)
+	assert witty.next_poll_interval() == witty_idle_poll_interval_ms
+	witty.last_poll_ms = desktop_monotonic_ms() - witty_idle_poll_interval_ms
+	assert send_app_response(witty_replies[1], true, AppWireState{}, [u8(1)])
+	assert witty.poll()
+	assert witty.poll_sampled && witty.next_poll_interval() == witty_idle_poll_interval_ms
+	witty.set_poll_visible(true)
+	assert !witty.poll_sampled && witty.next_poll_interval() == 24
+	for fd in [witty_requests[0], witty_requests[1], witty_replies[0], witty_replies[1]]! {
+		desktop_close(fd)
+	}
 
 	mut desktop := Desktop{}
 	mut files := start_remote_app_at_with_timeout(arguments()[0], available_apps[0], mut desktop,
