@@ -72,3 +72,24 @@ with the retained `source.patch`. The build, test logs and command output
 are in `~/.local/state/vinix/section18-fleet-compare.G8PyB8`. The SHA-256 of
 the verified `checksums.sha256` is
 `8e5c17821063c2e00de7962ac0a88e88175537e6a0603f45a39fc0637240e1f0`.
+
+### Count-only export qualification
+
+Revision `301e11247` passed three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The mixed native fixture
+checked one addition, one removal, three changes and one changed local
+enrollment. The live LDAP fixture passed all 36 checks.
+
+With an empty executable path, the newly built command exported four zeroes
+from each unchanged retained AArch64 and x86-64 OpenSSH and TLS LDAP receipt
+pair. Both detailed reports matched the previous executable byte for byte.
+Separate test copies with the last host's enrollments removed counted two
+removals in one direction and two additions in the other. For both captures,
+wrong digests on either side, a different SSH user authority, a digest-pinned
+change to the last host's inventory row, and a digest-pinned truncated
+receipt all returned status 1 with empty standard output.
+
+The source patch, binaries, captured inputs, logs and fixture workspace
+matched the private archive
+`~/.local/state/vinix/section18-directory-export.6xtmvK.tar.gz`.
+Its SHA-256 is `1a0122b73f4726f4d1b36b81992b42ade2a68441ea26e478ef2dd045bd36bad3`.
