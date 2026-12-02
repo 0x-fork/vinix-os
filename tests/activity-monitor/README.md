@@ -500,6 +500,45 @@ in `~/.local/state/vinix/section18-group-io-ops.GIDBVb`. The verified sibling
 `.inventory.json` has SHA-256
 `61ce4b224fec03ccdc958155a12e46a7b96f2603b1c4ff2d2fb51cc55d548870`.
 
+### Group disk throughput qualification
+
+Revision `ae1bd7ea9` shows hierarchical disk read and write rates using
+consecutive verified `io.stat` observations and monotonic elapsed time.
+The 19 native reader, 82 Activity integration and 16 heap and lifetime
+cases passed. They covered uneven intervals, measured zero, missing or
+recreated groups, counter rollback, reentry into Groups, large counters and
+all six desktop languages. The lifetime check retained zero bytes across
+24 live refreshes. An unchanged rerun passed the existing suspend/resume
+test after the first run observed a normal child exit while waiting for it
+to stop.
+
+The focused `disk-throughput` fixture passed on AArch64 HVF and x86-64 TCG
+with the retained `14021c7db` kernels. Both guests observed equal positive
+rates for a 4 KiB read and a 4 KiB write, followed by measured zero. The
+host verified the write and the unchanged input disk, and both guests shut
+themselves down. The full `process-counts` fixture also passed on AArch64.
+The first x86-64 full run passed the disk checks and reached its deadline
+during the retention batches. A longer run passed the disk and retention
+checks, then an existing namespace child exited with status 1. The third
+run reported a change in the held leaf's memory breakdown before it reached
+the disk checks. A retained pre-change run with the same x86-64 kernel
+passed the full fixture, including the namespace checks.
+
+The standard hook published the static AArch64 app from the exact revision
+with version marker `2209123598 18463136`. An isolated guest booted its packaged
+Activity Monitor and installed the update as UID 0 with mode `0755`. It
+verified the version marker, the unchanged packaged desktop executable
+and the exact Activity Monitor SHA-256
+`9d5d797e66ea07ab1332116b81cf90896cc79a02fa46b81ac4e105e8bcdb1023`,
+then shut itself down.
+
+The source and kernel pins, full and focused scenario records, native logs,
+published app and isolated guest record are in
+`~/.local/state/vinix/section18-group-disk-rates.ENJ7Gr.tar.gz` with SHA-256
+`7192c6027c7321806fb98a78920aa0f525b85235d22ac4dc75452661c6a22814`.
+Restoration verified 3,307 entries, including file contents, paths, modes,
+ownership, symlinks and hardlinks.
+
 ### Group disk limit device qualification
 
 Revision `6f76e8da0` passed on AArch64 HVF and x86-64 TCG with the retained
