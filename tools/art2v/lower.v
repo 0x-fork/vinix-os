@@ -258,13 +258,16 @@ fn lower(body []string, params int, symbol string, index int) !string {
 	mut entry := u64(0)
 	for reg in frame.size - params .. frame.size { entry |= u64(1) << reg }
 	flow := validate_flow(instructions, targets, entry)!
-	mut used := u64(0)
+	mut read := u64(0)
+	mut written := u64(0)
 	mut labels_used := map[int]bool{}
 	for pc, inst in instructions {
 		if !flow[pc].seen { continue }
-		used |= inst.read | inst.write
+		read |= inst.read
+		written |= inst.write
 		if targets[pc] >= 0 { labels_used[targets[pc]] = true }
 	}
+	used := read | written
 
 	mut out := strings.new_builder(2048)
 	out.writeln("@[export: '${symbol}']")
@@ -275,9 +278,12 @@ fn lower(body []string, params int, symbol string, index int) !string {
 	}
 	out.writeln('fn art2v_${index}(${args.join(', ')}) i32 {')
 	for reg in 0 .. frame.size {
-		if used & (u64(1) << reg) == 0 { continue }
+		bit := u64(1) << reg
+		if used & bit == 0 { continue }
 		value := if reg < frame.size - params { '0' } else { 'a${reg - frame.size + params}' }
-		out.writeln('\tmut r${reg} := u32(${value})')
+		mutability := if written & bit != 0 { 'mut ' } else { '' }
+		out.writeln('\t${mutability}r${reg} := u32(${value})')
+		if read & bit == 0 { out.writeln('\t_ = r${reg}') }
 	}
 	for pc, inst in instructions {
 		if !flow[pc].seen { continue }

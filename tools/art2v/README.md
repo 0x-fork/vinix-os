@@ -13,7 +13,7 @@ Install Java, smali and baksmali 2.5.2 with their dependencies, Info-ZIP
 `aarch64-linux-musl-gcc`. Run the following from the Vinix checkout.
 
 ```sh
-v -path 'build-support/android|@vlib|@vmodules' -cc cc -o /tmp/art2v tools/art2v
+v -prod -path 'build-support/android|@vlib|@vmodules' -cc cc -o /tmp/art2v tools/art2v
 export ART2V_SMALI=/path/to/smali-jars
 export ART2V_ZIPALIGN=/path/to/build-tools/35.0.0/zipalign
 /tmp/art2v translate app.apk /tmp/app-art2v 'Lexample/Work;->mix(II)I'
@@ -24,10 +24,11 @@ apksigner verify app-art2v.apk
 
 Supply one or more quoted DEX method identifiers. The output directory
 contains `translated.v`, the modified DEX files, and a translation manifest.
-The build step checks the original APK's SHA-256, compiles the V, copies the
-modified DEX and native library into a new archive, and aligns the APK for
-16 KiB pages. It leaves the original APK intact. Use the original signing key
-if the translated APK must keep the app's signing identity.
+The build step checks the original APK's SHA-256, compiles the generated V
+with `-prod` and the cross-compiler with `-O3`, then copies the modified DEX
+and native library into a new archive aligned for 16 KiB pages. It leaves
+the original APK intact. Use the original signing key if the translated APK
+must keep the app's signing identity.
 
 `ART2V_JAVA`, `ART2V_V`, and `ART2V_CC` override the default executables.
 `ART2V_ZIPALIGN` defaults to `zipalign` on PATH.

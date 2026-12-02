@@ -1,5 +1,41 @@
 # art2v fixture on Vinix ARM64
 
+## Production build
+
+The translator, generated V, and guest checker were compiled with V
+`-prod`. The AArch64 shared library was linked from the generated C
+with GCC `-O3`. The recorded compiler arguments are in the production
+archive. The rebuilt shared library was byte-for-byte identical to the
+one produced by the earlier build.
+
+The rerun used the original signed baseline APK again and alternated
+launch order across five pairs in a fresh QEMU/HVF guest. All ten
+256×192 frames matched the earlier frame SHA-256 below.
+
+| Median of five launches | Original APK | Production translation |
+| --- | ---: | ---: |
+| 8,388,608-iteration integer loop after warmup | 21.72 ms | 12.02 ms |
+| Launch to first sampled frame | 405.59 ms | 365.27 ms |
+| Resident memory at that frame | 113,456 KiB | 113,424 KiB |
+
+The translated loop ran 1.81× as fast in this run. Median RSS differed by
+32 KiB, within the measured variation.
+
+The production build follows art2v source revision `200d8dd17` with the
+compiler changes in this report's commit. The archive records the exact
+source checksums and references the same retained kernel and Android runtime
+as the earlier run.
+
+Archive
+`/Users/alex/.local/state/vinix/android/art2v-20261203/prod/production-qualification.tar.gz`
+
+SHA-256
+`560fcb97c9acdb5a595d878cfad88c920d8208e8bf4fbbc69a5e242622cf40fd`
+
+## Earlier build
+
+This run used GCC `-O2` with V's default code-generation mode.
+
 The signed original and translated APKs ran through the same native Android
 launcher in a fresh QEMU/HVF Vinix guest. Five paired launches alternated
 order. All ten 256×192 WS frames matched byte for byte. The guest confirmed

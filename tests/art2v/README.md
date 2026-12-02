@@ -7,11 +7,11 @@ signatures and both ZIP layouts.
 
 ```sh
 v -path 'build-support/android|@vlib|@vmodules' -cc cc test tools/art2v
-v -path 'build-support/android|@vlib|@vmodules' -cc cc -o /tmp/art2v tools/art2v
-v -cc cc -o /tmp/art2v-fixture tests/art2v/fixture.v
+v -prod -path 'build-support/android|@vlib|@vmodules' -cc cc -o /tmp/art2v tools/art2v
+v -prod -cc cc -o /tmp/art2v-fixture tests/art2v/fixture.v
 /tmp/art2v-fixture /tmp/art2v-fixtures /tmp/art2v /path/to/build-tools/35.0.0 \
   /path/to/android.jar /path/to/smali-jars /path/to/java
-v -gc none -os linux -arch arm64 -cc aarch64-linux-musl-gcc \
+v -prod -gc none -os linux -arch arm64 -cc aarch64-linux-musl-gcc \
   -cflags '-static -Wl,-z,max-page-size=16384' -o /tmp/art2v-guest tests/art2v/guest.v
 ```
 

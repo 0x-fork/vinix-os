@@ -167,9 +167,9 @@ fn build(apk string, out string) ! {
 	native := 'lib/arm64-v8a/lib${plan.library}.so'
 	os.mkdir_all(os.join_path(scratch, os.dir(native)))!
 	generated := os.join_path(scratch, 'translated.c')
-	run_tool(tool('ART2V_V', 'v'), ['-w', '-shared', '-no-builtin', '-no-closures', '-gc', 'none',
-		'-os', 'linux', '-arch', 'arm64', '-o', generated, os.join_path(out, 'translated.v')], '')!
-	run_tool(tool('ART2V_CC', 'aarch64-linux-musl-gcc'), ['-O2', '-fPIC', '-shared', '-nostdlib',
+	run_tool(tool('ART2V_V', 'v'), ['-prod', '-w', '-shared', '-no-builtin', '-no-closures', '-gc',
+		'none', '-os', 'linux', '-arch', 'arm64', '-o', generated, os.join_path(out, 'translated.v')], '')!
+	run_tool(tool('ART2V_CC', 'aarch64-linux-musl-gcc'), ['-O3', '-fPIC', '-shared', '-nostdlib',
 		'-fno-stack-protector', '-Wl,-z,defs,-z,max-page-size=16384', '-o',
 		os.join_path(scratch, native), generated], '')!
 	for dex in plan.dex_files {
