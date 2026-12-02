@@ -186,6 +186,13 @@ caller's default journal. Both guest architectures checked filtering, exact
 count-only output and the system-journal permission boundary.
 [Recent journal export qualification](system-diagnostics.md#recent-journal-export-qualification)
 
+`vinix-diagnostics show`, `tail` and `export` can select the latest retained
+boot other than the running boot with `--previous-boot`. Selection and
+filtering share one retained snapshot. Count-only export keeps the selected
+boot identifier private. Both guest architectures verified default root and
+ordinary account scope and the response when no earlier boot is retained.
+[Previous-boot selection qualification](system-diagnostics.md#previous-boot-selection-qualification)
+
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
@@ -338,6 +345,14 @@ cleared setting and a descendant frozen through its ancestor while its own
 setting stayed off. The AArch64 graphics guest installed the exact build
 published by the standard sync hook.
 [Activity Monitor local freeze qualification](../tests/activity-monitor/README.md#group-local-freeze-qualification)
+
+The Groups view shows effective freeze alongside the local setting. An
+ancestor can freeze a group whose local setting is off. Activity Monitor
+reads the effective state during its normal refresh when the freeze fields
+are visible. Both guest architectures verified inherited freeze, thaw,
+ordinary namespace access and refusal of a mounted substitute. An isolated
+AArch64 production desktop installed the exact published build.
+[Activity Monitor effective freeze qualification](../tests/activity-monitor/README.md#group-effective-freeze-qualification)
 
 Both guests verified hierarchical CPU time through the kernel cgroup
 controller, including CPU use retained after a descendant exited. The
@@ -906,6 +921,13 @@ guests on each architecture verified drift and complete coverage, and a
 changed lock on the second target prevented publication. Both full guest
 archives restored from durable storage to their original typed inventories.
 [Full reviewed coverage qualification](fleet-deployment.md#full-reviewed-coverage-qualification)
+
+`vinix-fleet verify-audit` checks a saved audit offline against the approved
+review, deployment lock, and complete set of pinned hosts. The retained
+OpenSSH captures from both architectures verified full coverage with and
+without drift. The same replays rejected a single-host audit from a two-host
+review.
+[Offline full audit verification](fleet-deployment.md#offline-full-audit-verification-qualification)
 
 `vinix-fleet audit-all` reports `match`, `drift` or `unavailable` in JSON for
 every reviewed host in alias order. The command checks complete dependency
