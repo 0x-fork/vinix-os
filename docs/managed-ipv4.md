@@ -360,3 +360,28 @@ The archive matched the complete retained workspaces, including the initial
 account runs, final guests, production binaries, input hashes, and SSH
 transcripts. It is `~/.local/state/vinix/section18-ipv4-trial-json.UWlJvP.tar.gz`
 with SHA-256 `fb4b7e82e5ec6059e92486bb1295240558992ada377b689a509d600d9b7135b0`.
+
+### IPv4 trial journal outcome qualification
+
+Revision `d34632260` passed eight native account and IPv4 test files and
+15 journal checks with heap tracking. The native outcome test covered all
+five event names, the restore-failure mapping and the existing watchdog
+exit codes.
+
+The `managed-ipv4-trial` and `managed-ipv4-cancel` scenarios passed on
+AArch64 HVF and x86-64 TCG with the retained live-profile kernels. Both
+guests checked the fixed zero PID and detail fields, the original supervisor
+wait statuses and the aggregate counts for confirmation, explicit cancellation,
+deadline restoration and supersession. They also verified restoration when
+the cancellation requester disconnected before reading the acknowledgement.
+
+Pinned OpenSSH on each architecture used freshly production-staged
+administrator and system tools. After the address changed, a new session
+confirmed the first trial. A later trial restored the previous address at
+its deadline. The guests verified one confirmation event and one expiry
+event alongside the authorization audit and the supervisor exits.
+
+The complete archive matched the retained source patch, test logs, builders,
+guest workspaces and input hashes. It is
+`~/.local/state/vinix/section18-ipv4-trial-journal.2WOyxe.tar.gz` with SHA-256
+`a113cd04af9ab818876dc60439f49fabc9a72556530b9d65dad1dc2dbe2fe45d`.

@@ -453,6 +453,14 @@ mounted substitute. The host package store served the verified AArch64
 build.
 [Activity Monitor disk limit coverage](../tests/activity-monitor/README.md#group-disk-limit-device-qualification)
 
+The Groups view shows whether a cgroup has finite byte-rate limits,
+operation-rate limits, or both. It uses the same verified `io.max` read as
+the device count and distinguishes a verified configuration with no finite
+limits from an unavailable control. Both guest architectures exercised
+each available state and the ordinary user's cgroup namespace. An isolated
+AArch64 production desktop installed the exact published build.
+[Activity Monitor I/O limit types qualification](../tests/activity-monitor/README.md#group-disk-limit-types-qualification)
+
 The Groups view also reports the verified controller's memory pressure and
 cumulative CPU and disk throttle events. Both guests observed pressure rise
 under `memory.high` and return to normal after the workload released memory.
@@ -702,6 +710,14 @@ used a fingerprint recovered from JSON over a pinned SSH reconnect to
 confirm a trial. The local fixtures also checked supersession and refusal
 by the CLI, system tool and authorization daemon.
 [IPv4 trial JSON status qualification](managed-ipv4.md#ipv4-trial-json-status-qualification)
+
+Completed live IPv4 trials have separate fixed journal events for
+confirmation, cancellation, successful expiry restoration, supersession
+and restore failure. Both account guest architectures checked the first
+four outcomes alongside the supervisor's existing wait statuses. Pinned
+OpenSSH sessions on both architectures also verified confirmation and
+expiry after reconnecting. The native test checked the restore-failure mapping.
+[IPv4 trial journal outcome qualification](managed-ipv4.md#ipv4-trial-journal-outcome-qualification)
 
 Reviewed logical volume creation passed on AArch64 and x86-64. The fixture
 issued read-only and writable mapping requests through the installed admin
@@ -1071,6 +1087,11 @@ Both production V layers recorded the four Alpine TinyCC APKs and their
 declared licenses. The unbooted ISO fixtures matched the original package
 files and recorded the patched header separately in the file inventory.
 [TinyCC verification](alpine-userland-provenance.md#tinycc-verification)
+
+The AArch64 developer-tools overlay records source hashes and declared
+licenses for its 77 Alpine APKs. A production replay reproduced its receipt,
+and an unbooted ISO check matched packaged developer tools to their APKs.
+[Developer-tools overlay verification](alpine-userland-provenance.md#developer-tools-verification)
 
 The production AArch64 Hyprland stage recorded source hashes and declared
 licenses for 147 Alpine runtime APKs. The unbooted ISO fixture matched
