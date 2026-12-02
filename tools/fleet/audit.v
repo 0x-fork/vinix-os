@@ -10,6 +10,7 @@ import tools.sourcecommand
 import x.json2
 
 const audit_header = 'VINIX-FLEET-AUDIT-1'
+const audit_export_fields = ['architecture', 'metadata_sha256', 'public_key', 'repository', 'requested', 'sequence', 'version']!
 
 struct SavedAudit {
 	architecture string
@@ -186,7 +187,22 @@ struct VerifiedAudit {
 	hosts         []AuditHostStatus
 }
 
-fn verify_audit(audit_directory string, audit_pin string, review_directory string, review_pin string, lock_path string) !int {
+struct AuditFieldCount {
+	field string
+	count int
+}
+
+struct AuditCoverageCounts {
+	format         int = 1
+	matching_hosts int
+	drifting_hosts int
+	matching_rows  int
+	drifting_rows  int
+	drift_fields   []AuditFieldCount
+}
+
+fn verify_audit(audit_directory string, audit_pin string, review_directory string, review_pin string,
+	lock_path string, count_only bool) !int {
 	if !pkgcore.digest_valid(audit_pin) { return error('supply a complete audit SHA-256') }
 	audit := load_audit(audit_directory, audit_pin)!
 	receipt := load_approved_receipt(review_directory, review_pin)!
@@ -205,7 +221,10 @@ fn verify_audit(audit_directory string, audit_pin string, review_directory strin
 	}
 	versions := locked_versions(lock_path, receipt.lock_sha256, receipt.architecture, receipt.names)!
 	mut hosts := []AuditHostStatus{cap: captured.len}
-	mut matches := true
+	mut drifting_hosts := 0
+	mut matching_rows := 0
+	mut drifting_rows := 0
+	mut differences := map[string]int{}
 	for index, entry in captured {
 		approved := reviewed[index]
 		if entry.host != approved.host {
@@ -214,16 +233,41 @@ fn verify_audit(audit_directory string, audit_pin string, review_directory strin
 		mut proposal := checked_locked_review(approved, versions)!
 		proposal.close()
 		mut report := checked_saved_report(audit, entry, versions)!
-		hosts << AuditHostStatus{entry.host.name, if report.matches { 'match' } else { 'drift' }}
-		matches = matches && report.matches
+		if !report.matches { drifting_hosts++ }
+		if count_only {
+			for row in report.rows {
+				if row.status == 'match' {
+					matching_rows++
+				} else {
+					drifting_rows++
+				}
+				for field in row.differences { differences[field]++ }
+			}
+		} else {
+			hosts << AuditHostStatus{entry.host.name, if report.matches { 'match' } else { 'drift' }}
+		}
 		report.close()
 	}
-	println(json2.encode(VerifiedAudit{
-		architecture:  audit.architecture
-		audit_sha256:  audit.sha256
-		review_sha256: audit.review_sha256
-		lock_sha256:   audit.lock_sha256
-		hosts:         hosts
-	}))
-	return if matches { 0 } else { 3 }
+	if count_only {
+		mut field_counts := []AuditFieldCount{cap: audit_export_fields.len}
+		for field in audit_export_fields {
+			field_counts << AuditFieldCount{field, differences[field]}
+		}
+		println(json2.encode(AuditCoverageCounts{
+			matching_hosts: captured.len - drifting_hosts
+			drifting_hosts: drifting_hosts
+			matching_rows:  matching_rows
+			drifting_rows:  drifting_rows
+			drift_fields:   field_counts
+		}))
+	} else {
+		println(json2.encode(VerifiedAudit{
+			architecture:  audit.architecture
+			audit_sha256:  audit.sha256
+			review_sha256: audit.review_sha256
+			lock_sha256:   audit.lock_sha256
+			hosts:         hosts
+		}))
+	}
+	return if drifting_hosts == 0 { 0 } else { 3 }
 }

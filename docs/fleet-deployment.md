@@ -212,6 +212,30 @@ and 1 means verification failed and no JSON was written. Use `inspect-audit`
 to read the saved package rows. The results describe the saved reports at
 the time of collection.
 
+### Export shareable coverage counts offline
+
+```sh
+/tmp/vinix-fleet export-audit nightly-full-coverage "$audit_sha256" \
+    nightly-review "$approved_receipt_sha256" editor-lock.json
+```
+
+`export-audit` runs the same digest, review, lock, host, and package checks
+as `verify-audit`. It requires complete coverage of the approved fleet
+review and runs without an SSH connection. Standard output contains only
+a format-1 JSON object with `matching_hosts`, `drifting_hosts`,
+`matching_rows`, `drifting_rows`, and `drift_fields`.
+
+Each row represents one locked package on one host. `drift_fields` lists
+how many rows reported each of the fixed metadata differences
+`architecture`, `metadata_sha256`, `public_key`, `repository`, `requested`,
+`sequence`, and `version`, including zero counts. A row can increment
+several field counts. A missing package increments `drifting_rows` without
+incrementing any field count. The export omits host and package identities,
+paths, and the original metadata values.
+
+Exit status 0 means every verified host matched, 3 means verified coverage
+contains drift, and 1 means verification failed without writing JSON.
+
 ### Compare two saved coverage reports
 
 Pass the two audit digests recorded when saving coverage and the original
