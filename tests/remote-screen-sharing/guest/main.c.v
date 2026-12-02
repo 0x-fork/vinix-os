@@ -112,6 +112,19 @@ fn extended_packet(kind u8, flags u32, body []u8) []u8 {
 	return wire
 }
 
+fn expect_extended_text(viewer_fd int, plain []u8) ! {
+	header := read_bytes(viewer_fd, 8)!
+	length := -int(i32(binary.big_endian_u32_at(header, 4)))
+	if header[0] != 3 || length < 4 || length > 10 * 1024 {
+		return error('invalid outgoing extended clipboard header')
+	}
+	message := read_bytes(viewer_fd, length)!
+	if binary.big_endian_u32_at(message, 0) != u32(0x10000001)
+		|| zlib.decompress(message[4..])! != plain || readable(viewer_fd, 0) {
+		return error('outgoing extended clipboard text disagrees with the expected wire form')
+	}
+}
+
 fn unicode_clipboard_test(mut server remoteshare.Server, viewer_fd int, frame remoteshare.Frame) ! {
 	send_bytes(viewer_fd, [u8(2), 0, 0, 1, 0xc0, 0xa1, 0xe5, 0xce])!
 	server.tick(frame, false, 300)
@@ -146,16 +159,7 @@ fn unicode_clipboard_test(mut server remoteshare.Server, viewer_fd int, frame re
 	}
 	if !server.send_clipboard(copy, 340) { return error('could not send the Unicode clipboard') }
 	server.tick(frame, false, 340)
-	header := read_bytes(viewer_fd, 8)!
-	length := -int(i32(binary.big_endian_u32_at(header, 4)))
-	if header[0] != 3 || length < 4 || length > 10 * 1024 {
-		return error('invalid outgoing extended clipboard header')
-	}
-	message := read_bytes(viewer_fd, length)!
-	if binary.big_endian_u32_at(message, 0) != u32(0x10000001)
-		|| zlib.decompress(message[4..])! != plain || readable(viewer_fd, 0) {
-		return error('outgoing extended clipboard text disagrees with the expected wire form')
-	}
+	expect_extended_text(viewer_fd, plain)!
 	if !server.take_clipboard_send_completed() || server.take_clipboard_send_completed() {
 		return error('extended clipboard write did not complete exactly once')
 	}
@@ -188,6 +192,44 @@ fn unicode_clipboard_test(mut server remoteshare.Server, viewer_fd int, frame re
 	received := server.take_clipboard(420) or { return error('outgoing cancellation discarded the inbound transfer') }
 	defer { unsafe { received.free() } }
 	if received != copy { return error('inbound text changed during outgoing cancellation') }
+
+	if !server.arm_clipboard(630) || !server.send_clipboard(copy, 630) {
+		return error('could not prepare both transfers before canceling a receive')
+	}
+	server.tick(frame, false, 630)
+	server.tick(frame, false, 640)
+	if read_bytes(viewer_fd, request.len)! != request
+		|| read_bytes(viewer_fd, announcement.len)! != announcement {
+		return error('missing independent request and announcement before receive cancellation')
+	}
+	if !server.cancel_clipboard_receive(650) || server.cancel_clipboard_receive(650) {
+		return error('an active receive did not cancel exactly once')
+	}
+	send_bytes(viewer_fd, provide)!
+	send_bytes(viewer_fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])!
+	server.tick(frame, false, 660)
+	if server.clipboard_phase() != .idle || !server.clipboard_send_pending()
+		|| server.phase() != .sharing || !readable(viewer_fd, 0)
+		|| read_bytes(viewer_fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('receive cancellation accepted late text, lost the send or ended the picture')
+	}
+	send_bytes(viewer_fd, extended_packet(6, 0x02000001, []))!
+	server.tick(frame, false, 670)
+	expect_extended_text(viewer_fd, plain)!
+	if !server.take_clipboard_send_completed() || server.take_clipboard_send_completed() {
+		return error('independent send did not complete exactly once after receive cancellation')
+	}
+	if !server.arm_clipboard(680) { return error('could not rearm the canceled receive') }
+	server.tick(frame, false, 680)
+	if read_bytes(viewer_fd, request.len)! != request {
+		return error('a fresh consent did not request clipboard text')
+	}
+	send_bytes(viewer_fd, provide)!
+	server.tick(frame, false, 690)
+	if server.clipboard_phase() != .received || !server.cancel_clipboard_receive(691)
+		|| server.cancel_clipboard_receive(691) || server.take_clipboard(691) != none {
+		return error('discarding the received text did not consume it once')
+	}
 }
 
 fn submit_clip(mut server remoteshare.Server, frame remoteshare.Frame, fd int, frames int, level int) ! {
@@ -373,6 +415,7 @@ fn guest() ! {
 		return error('ordinary-account sharing test failed')
 	}
 	report('HWTEST STEP screen-sharing clipboard send canceled')
+	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')
 	report('HWTEST STEP screen-sharing audio played and revoked')
 }

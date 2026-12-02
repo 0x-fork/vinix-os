@@ -374,6 +374,63 @@ fn test_cancel_clipboard_send_closes_a_partially_written_transport_message() ! {
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }
 
+fn test_cancel_clipboard_receive_drains_late_bytes_and_preserves_outgoing_text() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0x123456)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
+
+	assert server.arm_clipboard(300)
+	send_bytes(peer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 2, `a`])
+	server.tick(frame, false, 301)
+	assert server.clipboard_phase() == .waiting && server.input[0] == `a`
+	assert server.send_clipboard('z', 302)
+	assert server.cancel_clipboard_receive(302)
+	assert !server.cancel_clipboard_receive(302)
+	assert server.clipboard_phase() == .idle && server.input[0] == 0
+	assert server.clipboard_send_pending()
+	assert !server.arm_clipboard(303)
+	server.tick(frame, false, 303)
+	assert read_bytes(peer.fd, 9)! == [u8(3), 0, 0, 0, 0, 0, 0, 1, `z`]
+	assert server.take_clipboard_send_completed()
+	send_bytes(peer.fd, [u8(`b`), 3, 0, 0, 0, 0, 0, 0, 1, 0, 1])
+	server.tick(frame, false, 304)
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0x56), 0x34, 0x12, 0]
+	assert server.take_clipboard(304) == none && server.phase() == .sharing
+
+	assert server.arm_clipboard(310)
+	send_bytes(peer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 1, `c`])
+	server.tick(frame, false, 311)
+	assert server.clipboard_phase() == .received
+	assert server.cancel_clipboard_receive(312)
+	assert server.clipboard.input[0] == 0 && server.take_clipboard(312) == none
+	assert server.arm_clipboard(320)
+	assert !server.cancel_clipboard_receive(320 + clipboard_consent_ms)
+	assert server.clipboard_phase() == .idle && server.phase() == .sharing
+}
+
+fn test_cancel_clipboard_receive_closes_a_partially_written_request() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
+	assert server.arm_clipboard(300)
+	server.queue_clipboard_control(.request, clipboard_request | clipboard_utf8, 300)
+	send_bytes(server.input_fd(), server.output[..cut_text_header])
+	server.sent = cut_text_header
+	assert server.cancel_clipboard_receive(301)
+	assert server.phase() == .off && !server.cancel_clipboard_receive(301)
+	assert read_bytes(peer.fd, cut_text_header)! == [u8(3), 0, 0, 0, 0xff, 0xff, 0xff, 0xfc]
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
 fn test_clipboard_write_completes_once_after_a_partial_write() ! {
 	mut server := Server{}
 	defer { server.stop() }

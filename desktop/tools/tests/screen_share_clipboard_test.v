@@ -179,6 +179,81 @@ fn test_screen_share_clipboard_changes_only_on_local_panel_actions() ! {
 	require_screen_share_records(desktop.home, .screen_share_clipboard_send_cancelled, 0, [])!
 	require_screen_share_records(desktop.home, .screen_share_clipboard_send_completed, 1, ['original', 'local', 'é'])!
 	require_screen_share_records(desktop.home, .screen_share_clipboard_receive_copied, 1, ['original', 'local', 'é'])!
+	require_screen_share_records(desktop.home, .screen_share_clipboard_receive_cancelled, 0, [])!
+}
+
+fn test_incoming_clipboard_cancellation_requires_local_action_and_reports_once() ! {
+	was_managed := desktop_managed_session
+	desktop_managed_session = true
+	defer { desktop_managed_session = was_managed }
+	pixels := [u32(0), 0, 0, 0]!
+	base := os.join_path(screen_share_test_root(), 'vix-clipcancel-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	defer { os.rmdir_all(base) or { panic(err) } }
+	mut desktop := Desktop{
+		running: true
+		home: os.real_path(base)
+		canvas: Canvas{ width: 2, height: 2, physical_width: 2, physical_height: 2, stride: 2,
+			pixels: unsafe { &pixels[0] } }
+	}
+	desktop.hub.initialized = true
+	desktop.hub.clipboard = &sessioncore.Exchange{}
+	now := monotonic_millis()
+	mut peer := share_clipboard_test_peer(mut desktop, now)!
+	defer {
+		desktop.stop_screen_share()
+		peer.close()
+	}
+	desktop.tray.flyout = .share
+	desktop.record_session_copy('local-original', C.getpid(), false)
+	desktop.handle_tray_action(action_screen_share_receive_text)
+	assert desktop.screen_share.clipboard_phase() == .waiting
+	mut controls := []ui2.Element{}
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	assert controls.any(it.id == action_screen_share_discard_text
+		&& it.text == tr('tray.share.text.cancel_receive'))
+	assert !controls.any(it.id == action_screen_share_copy_text)
+
+	desktop.targets << HitTarget{ action_id: action_screen_share_discard_text, world: .desktop,
+		width: 2, height: 2 }
+	desktop.screen_share_pointer(remoteshare.InputEvent{ kind: .pointer, buttons: 1 })
+	desktop.screen_share_pointer(remoteshare.InputEvent{ kind: .pointer })
+	assert desktop.screen_share.clipboard_phase() == .waiting
+	cancelled := diagnosticlog.Kind.screen_share_clipboard_receive_cancelled
+	require_screen_share_records(desktop.home, cancelled, 0, [])!
+	desktop.handle_tray_action(action_screen_share_discard_text)
+	desktop.handle_tray_action(action_screen_share_discard_text)
+	assert desktop.screen_share.clipboard_phase() == .idle && desktop.screen_share.phase() == .sharing
+	private_values := ['local-original', 'secret']
+	require_screen_share_records(desktop.home, cancelled, 1, private_values)!
+
+	offer := [u8(6), 0, 0, 0, 0, 0, 0, 6, `s`, `e`, `c`, `r`, `e`, `t`]!
+	assert desktop_write_all(peer.fd, &offer[0], u64(offer.len))
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.clipboard_phase() == .idle
+	desktop.handle_tray_action(action_screen_share_receive_text)
+	assert desktop_write_all(peer.fd, &offer[0], u64(offer.len))
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.clipboard_phase() == .received
+	controls.clear()
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	assert controls.any(it.id == action_screen_share_discard_text
+		&& it.text == tr('tray.share.text.discard'))
+	assert controls.any(it.id == action_screen_share_copy_text)
+	desktop.handle_tray_action(action_screen_share_discard_text)
+	desktop.handle_tray_action(action_screen_share_discard_text)
+	assert !desktop.screen_share_clipboard_action(action_screen_share_copy_text, now)
+	assert desktop.hub.clipboard.current.data() == 'local-original'
+	require_screen_share_records(desktop.home, cancelled, 2, private_values)!
+	require_screen_share_records(desktop.home, .screen_share_clipboard_receive_copied, 0, [])!
+
+	assert desktop.screen_share_clipboard_action(action_screen_share_receive_text, now)
+	assert desktop.screen_share_clipboard_action(action_screen_share_discard_text, now + 30_000)
+	assert desktop.screen_share.clipboard_phase() == .idle
+	desktop.handle_tray_action(action_screen_share_receive_text)
+	desktop.close_tray_flyout()
+	desktop.handle_tray_action(action_screen_share_discard_text)
+	require_screen_share_records(desktop.home, cancelled, 2, private_values)!
 }
 
 fn test_screen_share_extended_text_uses_local_sensitive_paste() ! {
@@ -547,7 +622,8 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 		for key in ['tray.share.upload.receive', 'tray.share.upload.cancel', 'tray.share.upload.waiting',
 			'tray.share.upload.ready', 'tray.share.upload.save', 'tray.share.upload.invalid',
 			'tray.share.upload.failed', 'tray.share.upload.saved', action_screen_share_allow_audio,
-			action_screen_share_cancel_audio, action_screen_share_cancel_send, 'tray.share.audio.waiting',
+			action_screen_share_cancel_audio, action_screen_share_cancel_send,
+			'tray.share.text.cancel_receive', 'tray.share.audio.waiting',
 			'tray.share.audio.playing',
 			'tray.share.audio.complete', 'tray.share.audio.failed']! {
 			text := desktop_translations[language.code()][key]

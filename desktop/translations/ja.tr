@@ -5355,6 +5355,9 @@ tray.share.text.cancel_send
 tray.share.text.receive
 接続先のテキストを受信
 -----
+tray.share.text.cancel_receive
+テキストの受信を取り消す
+-----
 tray.share.text.discard
 接続先のテキストを破棄
 -----

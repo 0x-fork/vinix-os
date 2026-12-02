@@ -298,7 +298,11 @@ fn (mut d Desktop) screen_share_clipboard_action(action string, now i64) bool {
 			if !d.screen_share.arm_clipboard(now) { return false }
 			d.report_screen_share_transfer(.screen_share_clipboard_receive_approved)
 		}
-		action_screen_share_discard_text { d.screen_share.discard_received_clipboard() }
+		action_screen_share_discard_text {
+			if d.screen_share.cancel_clipboard_receive(now) {
+				d.report_screen_share_transfer(.screen_share_clipboard_receive_cancelled)
+			}
+		}
 		action_screen_share_copy_text {
 			text := d.screen_share.take_clipboard(now) or { return false }
 			defer { unsafe { text.free() } }
@@ -387,13 +391,15 @@ fn (d &Desktop) screen_share_clipboard_controls(mut children []ui2.Element, pad 
 		children << d.tray_flyout_button(action_screen_share_send_text, tr('tray.share.text.send'), pad,
 			66, width)
 	}
-	if d.screen_share.clipboard_phase() == .idle {
+	phase := d.screen_share.clipboard_phase()
+	if phase == .idle {
 		children << d.tray_flyout_button(action_screen_share_receive_text, tr('tray.share.text.receive'), pad,
 			102, width)
 	} else {
-		children << d.tray_flyout_button(action_screen_share_discard_text, tr('tray.share.text.discard'), pad,
+		label := if phase == .waiting { 'tray.share.text.cancel_receive' } else { 'tray.share.text.discard' }
+		children << d.tray_flyout_button(action_screen_share_discard_text, tr(label), pad,
 			102, width)
-		if d.screen_share.clipboard_phase() == .received {
+		if phase == .received {
 			children << d.tray_flyout_button(action_screen_share_copy_text, tr('tray.share.text.copy'), pad,
 			138, width)
 		} else {

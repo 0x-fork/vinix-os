@@ -73,6 +73,7 @@ after the text reaches the session clipboard as sensitive data.
 | `screen_share_file_receive_approved` | Allow one incoming file |
 | `screen_share_audio_receive_approved` | Allow one incoming audio clip |
 | `screen_share_clipboard_send_cancelled` | Cancel a pending clipboard send |
+| `screen_share_clipboard_receive_cancelled` | Cancel a pending clipboard receive or discard received text |
 | `screen_share_file_send_cancelled` | Cancel a file offer or an in-progress download |
 | `screen_share_file_receive_cancelled` | Cancel a pending upload or discard an unsaved incoming file from the sharing panel |
 | `screen_share_audio_receive_cancelled` | Cancel a pending or playing audio clip |
@@ -101,10 +102,14 @@ The local session must allow app clipboard access.
   If a clipboard packet is already partly sent, cancellation closes the viewer
   connection to protect the remaining text.
 - Select **Receive viewer text**, then have the viewer copy and send text
-  using its clipboard-sharing feature. Select **Copy viewer text** to put the
-  received text in the local clipboard, or **Discard viewer text** to clear the
-  pending transfer. Copied viewer text is sensitive and excluded from clipboard
-  history and later sends.
+  using its clipboard-sharing feature. While waiting, **Cancel clipboard
+  receive** revokes the request. After text arrives, select **Copy viewer
+  text** to put it in the local clipboard or **Discard viewer text** to
+  clear it. An already approved outgoing send and the viewer stream can
+  continue when a receive is canceled. If Vinix has only partly written the
+  Extended Clipboard request, cancellation closes the viewer connection to
+  avoid leaving a partial message on the stream. Copied viewer text is
+  sensitive and excluded from clipboard history and later sends.
 
 Viewers that negotiate RFB Extended Clipboard can transfer up to 4 KiB of
 plain UTF-8 text, counted after line endings are normalized. An announced viewer

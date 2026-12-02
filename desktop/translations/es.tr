@@ -5356,6 +5356,9 @@ Cancelar el envío de texto
 tray.share.text.receive
 Recibir texto del visor
 -----
+tray.share.text.cancel_receive
+Cancelar la recepción de texto
+-----
 tray.share.text.discard
 Descartar texto del visor
 -----

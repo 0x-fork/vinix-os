@@ -150,6 +150,14 @@ pub fn (mut s Server) discard_received_clipboard() {
 	s.cancel_clipboard_packet(.request)
 }
 
+// Report whether the local action canceled a receive before its deadline.
+pub fn (mut s Server) cancel_clipboard_receive(now i64) bool {
+	if !s.clipboard_available() || s.clipboard.phase == .idle { return false }
+	active := now < s.clipboard.deadline
+	s.discard_received_clipboard()
+	return active
+}
+
 pub fn (mut s Server) send_clipboard(text string, now i64) bool {
 	if !s.clipboard_available() || s.clipboard_send_pending()
 		|| text.len == 0 || text.len > 2 * max_clipboard {

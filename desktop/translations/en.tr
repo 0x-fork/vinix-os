@@ -5365,6 +5365,9 @@ Cancel clipboard send
 tray.share.text.receive
 Receive viewer text
 -----
+tray.share.text.cancel_receive
+Cancel clipboard receive
+-----
 tray.share.text.discard
 Discard viewer text
 -----

@@ -5356,6 +5356,9 @@ tray.share.text.cancel_send
 tray.share.text.receive
 Принять текст зрителя
 -----
+tray.share.text.cancel_receive
+Отменить приём текста
+-----
 tray.share.text.discard
 Отбросить текст зрителя
 -----

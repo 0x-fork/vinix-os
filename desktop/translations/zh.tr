@@ -5355,6 +5355,9 @@ tray.share.text.cancel_send
 tray.share.text.receive
 接收观看者的文本
 -----
+tray.share.text.cancel_receive
+取消接收剪贴板文本
+-----
 tray.share.text.discard
 丢弃观看者的文本
 -----

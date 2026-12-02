@@ -5355,6 +5355,9 @@ Annuler l’envoi du texte
 tray.share.text.receive
 Recevoir le texte distant
 -----
+tray.share.text.cancel_receive
+Annuler la réception du texte
+-----
 tray.share.text.discard
 Écarter le texte distant
 -----
