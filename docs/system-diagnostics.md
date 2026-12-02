@@ -981,3 +981,24 @@ The archive matched the retained source patch, native test output, kernel
 pins and both guest workspaces. It is
 `~/.local/state/vinix/section18-diagnostics-previous-boot.4AkeqT.tar.gz`
 with SHA-256 `408ccc59a389e7d06bd7acfb6ffdf169808a4a8f5514624e7c7f733db60d15ba`.
+
+### Boot comparison qualification
+
+Revision `66b11d031` passed six native diagnostics and journal test files
+and all 21 journal cases in the manual-free and sanitizer runs. The native
+fixture checked that both counts remained tied to the original journal
+snapshot after an append and rotation. One hundred comparisons decoded the
+same records as the baseline scan without extra retained allocations.
+
+The diagnostics scenario passed on AArch64 HVF and x86-64 TCG with the
+retained `14021c7db` kernels. Root compared the system journal, and UID 1000
+compared its session journal and was denied system scope. Both runs checked
+signed deltas in both comparison orders, exact kind and component filters,
+and empty results when both boots were retained. An absent boot returned an
+error without printing its identifier. Successful reports contained only
+the schema version, event kind, and counts.
+
+The archive matched the retained workspace, including the source patch,
+kernel pins, native test logs, and both guest workspaces. It is
+`~/.local/state/vinix/section18-boot-comparison.w9nfA9.tar.gz`
+with SHA-256 `718ce67abd98a56bc313ac20875882f600f74bb17eeee25c7dc0cc27729538b2`.
