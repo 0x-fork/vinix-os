@@ -53,6 +53,10 @@ fn stage() ! {
 			return error('missing Vox runtime entry ${entry} in ${package}')
 		}
 	}
+	if !os.walk_ext(private + '/usr/share/icu', '.dat').any(os.file_name(it).starts_with('icudt')
+		&& os.file_size(it) > 0) {
+		return error('missing Vox ICU data in ${package}. Rebuild the launcher and package.')
+	}
 	os.mkdir_all(root + '/usr/libexec')!
 	destination := root + '/' + vox_dir
 	if os.exists(destination) {

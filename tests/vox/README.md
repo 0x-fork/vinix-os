@@ -99,9 +99,10 @@ The current Vox compiler uses 64-bit V `int`. The desktop still uses its pinned
 
 The VM runner's package is `$VINIX_VOX_STATE/staging`. `/usr/bin/vox` is a static V
 launcher; it preserves the desktop descriptors and executes the browser using
-Vinix's musl interpreter and the private libraries, fonts and certificates under
-`/usr/libexec/vinix-vox/root`. Executing the browser ELF directly preserves its
-executable identity when it starts script workers.
+Vinix's musl interpreter and the private libraries, fonts, certificates and ICU
+data under `/usr/libexec/vinix-vox/root`. JavaScriptCore uses the packaged ICU
+data for locale comparisons during content filtering. Executing the browser
+ELF directly preserves its executable identity when it starts script workers.
 
 The test guest runs the original browser's `--headless-smoke` first, including
 JavaScript DOM mutation, click listeners and wheel handling. It then opens Vox

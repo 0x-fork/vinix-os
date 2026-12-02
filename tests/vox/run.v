@@ -212,6 +212,7 @@ fn package(root string, work string, staging string) ! {
 	roots := [work + '/glvnd', work + '/sysroot', stable]
 	mut copied := map[string]bool{}
 	voxruntime.closure(work + '/vox', private + '/usr/bin/vox', private, roots, mut copied)!
+	voxruntime.copy_icu_data(work + '/sysroot', private)!
 	voxruntime.copy_file(stable + '/lib/ld-musl-aarch64.so.1', private + '/lib/ld-musl-aarch64.so.1')!
 	voxruntime.copy_file(work + '/launcher', staging + '/usr/bin/vox')!
 	for directory in ['etc/fonts', 'usr/share/fonts', 'etc/ssl/certs'] {

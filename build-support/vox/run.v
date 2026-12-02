@@ -16,6 +16,7 @@ fn main() {
 	os.setenv('FONTCONFIG_PATH', runtime_root + '/etc/fonts', true)
 	os.setenv('FONTCONFIG_SYSROOT', runtime_root, true)
 	os.setenv('SSL_CERT_FILE', runtime_root + '/etc/ssl/certs/ca-certificates.crt', true)
+	os.setenv('ICU_DATA', runtime_root + '/usr/share/icu', true)
 	os.setenv('GC_MARKERS', '1', true)
 	os.setenv('LD_LIBRARY_PATH', runtime_root + '/usr/lib:' + runtime_root + '/lib', true)
 	// Execute the ELF itself so /proc/self/exe remains Vox for script workers.

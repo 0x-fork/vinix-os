@@ -9,6 +9,15 @@ pub fn copy_file(source string, destination string) ! {
 	os.chmod(destination, int(os.stat(source)!.mode & 0o777))!
 }
 
+pub fn copy_icu_data(sysroot string, guest string) ! {
+	data_dir := sysroot + '/usr/share/icu'
+	data := os.walk_ext(data_dir, '.dat').filter(os.file_name(it).starts_with('icudt'))
+	if data.len != 1 || os.file_size(data[0]) == 0 {
+		return error('expected one ICU data archive in ${data_dir}. Prepare the Vox sysroot first.')
+	}
+	copy_file(data[0], guest + '/usr/share/icu/' + os.file_name(data[0]))!
+}
+
 fn library(name string, roots []string) !string {
 	for root in roots {
 		for directory in ['usr/lib', 'lib'] {
@@ -53,6 +62,7 @@ pub fn package(repo string, vox string, work string, sdk string, arch string, st
 	roots := [work + '/glvnd', work + '/sysroot', sdk]
 	mut copied := map[string]bool{}
 	closure(work + '/vox', private + '/usr/bin/vox', private, roots, mut copied)!
+	copy_icu_data(work + '/sysroot', private)!
 	loader := '/lib/ld-musl-${arch}.so.1'
 	copy_file(sdk + loader, private + loader)!
 	copy_file(work + '/launcher', staging + '/usr/bin/vox')!
