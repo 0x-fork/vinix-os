@@ -353,6 +353,8 @@ fn main() {
 	gpu_present_startup_stage(c'power settings taken up')
 
 	mut stats := FrameStats{}
+	mut damage := &FrameDamage{}
+	defer { unsafe { free(damage) } }
 	// Registration and the app picker drew into the same canvas; the desktop
 	// starts from a complete frame of its own, pointer backing included.
 	desktop.dirty = true
@@ -481,7 +483,7 @@ fn main() {
 			|| other_dirty
 		// Changes that know their area: the clock ticking, one application
 		// redrawing. See frame_damage.v.
-		mut damage := desktop.frame_damage
+		unsafe { *damage = desktop.frame_damage }
 		desktop.frame_damage = FrameDamage{}
 		if (pointer_only || damage.valid()) && !desktop.cursor_backing.box.valid {
 			// Where the pointer was last drawn is not known, so it cannot be

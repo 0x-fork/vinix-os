@@ -28,6 +28,13 @@ pub fn test(v string, args []string, work string, name string) ! {
 	$if macos { cflags << ['-x', 'objective-c', '-framework', 'Cocoa', '-framework', 'QuartzCore'] }
 	cflags << ['${work}/test.c']
 	$if macos { cflags << ['-x', 'none'] }
+	vroot := os.dir(os.real_path(os.find_abs_path_of_executable(v)!))
+	capture := vroot + '/vlib/os/execute_capture_nix.c'
+	if os.is_file(capture) { cflags << capture }
+	fontstash := vroot + '/vlib/fontstash/fontstash_impl.c'
+	if os.is_file(fontstash) {
+		cflags << ['-I', vroot + '/thirdparty/fontstash', fontstash]
+	}
 	cflags << ['${work}/presenter.o', '-lpthread', '-lm', '-o', '${work}/test']
 	run('clang', cflags)!
 	println('Running ${name}')

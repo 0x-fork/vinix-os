@@ -4,6 +4,10 @@ module main
 import desktop.windowfb
 import os
 
+#include "@VMODROOT/heap_tracker.h"
+
+fn C.vinix_heap_begin()
+fn C.vinix_heap_end() u64
 fn C.socketpair(i32, i32, i32, &i32) i32
 
 fn fb_test_server(directory string) !FramebufferServer {
@@ -24,6 +28,43 @@ fn fb_test_client_features(mut desktop Desktop, mut server FramebufferServer, fe
 
 fn fb_test_client(mut desktop Desktop, mut server FramebufferServer) !&windowfb.Connection {
 	return fb_test_client_features(mut desktop, mut server, 0)
+}
+
+fn test_framebuffer_poll_and_pointer_damage_keep_no_heap() {
+	directory := os.join_path(os.temp_dir(), 'vinix-fb-heap-${os.getpid()}')
+	mut server := fb_test_server(directory)!
+	mut desktop := Desktop{ canvas: Canvas{ width: 800, height: 600 } }
+	defer {
+		desktop.close_apps()
+		server.close()
+		os.rmdir_all(directory) or {}
+		unsafe { directory.free() }
+	}
+	mut client := fb_test_client(mut desktop, mut server)!
+	mut pending := windowfb.connect(directory + '/windows')!
+	defer {
+		client.close()
+		pending.close()
+		unsafe { free(client); free(pending) }
+	}
+	mut reply := windowfb.Message{}
+	for client.receive(unsafe { &reply })! {}
+	desktop.poll_framebuffer_server(mut server)
+	assert server.pending[0] != unsafe { nil }
+	server.deadlines[0] = ~u64(0)
+	request := windowfb.message(.present, 0, 0, 0, '')!
+	mut fb := Framebuffer{}
+	old := DamageRect{ x: 10, y: 10, w: 4, h: 4, valid: true }
+	next := DamageRect{ x: 20, y: 10, w: 4, h: 4, valid: true }
+	C.vinix_heap_begin()
+	for _ in 0 .. 100 {
+		client.send(unsafe { &request })!
+		desktop.poll_framebuffer_server(mut server)
+		assert client.receive(unsafe { &reply })! && reply.kind == .frame_done
+		fb.present_damages(&desktop.canvas, old, next)
+	}
+	kept := C.vinix_heap_end()
+	assert kept == 0, 'Framebuffer polling and pointer damage retained ${kept} bytes'
 }
 
 fn test_resize_handoff_with_pending_frame_coalescing_and_title() {

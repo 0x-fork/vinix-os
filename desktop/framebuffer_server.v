@@ -13,6 +13,7 @@ mut:
 	directory string
 	serial    u64
 	key_events bool
+	message windowfb.Message
 }
 
 struct FramebufferApp {
@@ -93,7 +94,7 @@ fn (mut d Desktop) attach_framebuffer(mut s FramebufferServer, mut c windowfb.Co
 	mut slot := -1
 	mut app := &FramebufferApp(unsafe { nil })
 	for index in 0 .. d.apps.len {
-		mut candidate := d.apps[index]
+		mut candidate := unsafe { &d.apps[index] }
 		if mut candidate is FramebufferApp {
 			if !candidate.closed { continue }
 			slot = index
@@ -136,6 +137,9 @@ fn (mut d Desktop) attach_framebuffer(mut s FramebufferServer, mut c windowfb.Co
 
 fn (mut d Desktop) poll_framebuffer_server(mut s FramebufferServer) {
 	if s.listener.fd < 0 { return }
+	// Receives overwrite the same buffer. Handlers use or clone its payload
+	// before the next receive.
+	request := unsafe { &s.message }
 	// Each pending handshake and each open window occupies one of 32 slots.
 	mut live := 0
 	for window in d.windows {
@@ -171,14 +175,13 @@ fn (mut d Desktop) poll_framebuffer_server(mut s FramebufferServer) {
 			s.drop_pending(slot)
 			continue
 		}
-		mut request := windowfb.Message{}
-		ready := c.receive(unsafe { &request }) or {
+		ready := c.receive(request) or {
 			unsafe { err.free() }
 			s.drop_pending(slot)
 			continue
 		}
 		if !ready { continue }
-		d.attach_framebuffer(mut s, mut c, unsafe { &request }) or {
+		d.attach_framebuffer(mut s, mut c, request) or {
 			unsafe { err.free() }
 			s.drop_pending(slot)
 			continue
@@ -193,7 +196,7 @@ fn (mut d Desktop) poll_framebuffer_server(mut s FramebufferServer) {
 			index++
 			continue
 		}
-		mut app := d.apps[slot]
+		mut app := unsafe { &d.apps[slot] }
 		if mut app is FramebufferApp {
 			app.sync_window(d.windows[index], d, mut s)
 			app.connection.flush() or {
@@ -203,8 +206,7 @@ fn (mut d Desktop) poll_framebuffer_server(mut s FramebufferServer) {
 			// Bound work per pass, including a client flooding PRESENT commands.
 			for _ in 0 .. 8 {
 				if app.failed { break }
-				mut request := windowfb.Message{}
-				ready := app.connection.receive(unsafe { &request }) or {
+				ready := app.connection.receive(request) or {
 					unsafe { err.free() }
 					app.failed = true
 					break
@@ -215,10 +217,10 @@ fn (mut d Desktop) poll_framebuffer_server(mut s FramebufferServer) {
 					break
 				}
 				if request.kind == .set_title && request.x == 0 && request.y == 0 && request.value == 0 && window_title_valid(request.text()) {
-					previous := app.title
-					app.title = request.text().clone()
-					d.windows[index].title = app.title
-					unsafe { previous.free() }
+					title := request.text().clone()
+					unsafe { app.title.free() }
+					app.title = title
+					d.windows[index].title = title
 					d.damage_window(index)
 					d.dirty = true
 					continue

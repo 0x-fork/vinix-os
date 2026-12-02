@@ -32,8 +32,9 @@ mut:
 pub const gpu_min_pixels = i64(32768)
 
 const scratch_chunk_bytes = u64(4) << 20
-// Scratch memory kept from frame to frame; more is given back.
-const scratch_keep_bytes = u64(32) << 20
+// Keep two ordinary chunks warm. Larger batches can still use more scratch,
+// which is released after their commands finish.
+const scratch_keep_bytes = 2 * scratch_chunk_bytes
 
 // How long the GPU may take over one batch. A frame takes milliseconds.
 const gpu_timeout_ms = 2000
@@ -137,12 +138,13 @@ fn (mut d Device) reset_scratch() {
 	mut kept := u64(0)
 	mut i := 0
 	for i < d.gpu.scratch.len {
-		kept += d.gpu.scratch[i].memory.bytes
-		if kept > scratch_keep_bytes && i > 0 {
-			d.release(d.gpu.scratch[i].memory)
+		memory := d.gpu.scratch[i].memory
+		if memory.bytes > scratch_keep_bytes - kept {
+			d.release(memory)
 			d.gpu.scratch.delete(i)
 			continue
 		}
+		kept += memory.bytes
 		d.gpu.scratch[i].used = 0
 		i++
 	}

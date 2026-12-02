@@ -37,6 +37,7 @@ mut:
 	origin_y int
 	extra [7]&Framebuffer = unsafe { [7]&Framebuffer{} }
 	extra_count int
+	pointer_damage FrameDamage
 }
 
 fn open_framebuffer(path string) !Framebuffer {
@@ -164,13 +165,13 @@ fn (mut fb Framebuffer) present_damage(canvas &Canvas, damage DamageRect) {
 // present_damages transfers two changed rectangles, such as where the pointer
 // was and where it is now, without copying everything between them.
 fn (mut fb Framebuffer) present_damages(canvas &Canvas, first DamageRect, second DamageRect) {
-	mut damage := FrameDamage{}
-	damage.add(first)
-	damage.add(second)
-	fb.present_frame_damage(canvas, damage)
+	fb.pointer_damage.count = 0
+	fb.pointer_damage.add(first)
+	fb.pointer_damage.add(second)
+	fb.present_frame_damage(canvas, unsafe { &fb.pointer_damage })
 }
 
-fn (mut fb Framebuffer) present_frame_damage(canvas &Canvas, damage FrameDamage) {
+fn (mut fb Framebuffer) present_frame_damage(canvas &Canvas, damage &FrameDamage) {
 	if fb.fd<0 { return }
 	if !damage.valid() {
 		return

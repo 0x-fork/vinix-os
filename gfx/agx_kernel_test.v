@@ -562,26 +562,23 @@ fn test_stream_words() {
 	assert unsafe { s[10] } == 0x40000000 && unsafe { s[11] } == 0
 }
 
-// A GPU device without a GPU: its scratch memory is ordinary memory, at the
-// same address for both.
-fn emulated_device() &Device {
-	bytes := u64(64) << 20
-	memory := unsafe { malloc(int(bytes)) }
-	mut device := &Device{
-		info: DeviceInfo{
-			backend:       .agx
-			name:          'emulated'
-			gpu_execution: true
-		}
-	}
-	device.gpu.scratch << ScratchChunk{
-		memory: GpuMemory{
-			cpu:     memory
-			address: u64(memory)
-			bytes:   bytes
-		}
-	}
-	return device
+fn test_gpu_scratch_commit_retains_two_chunks() {
+	mut device := recording_device()
+	defer { device.close() }
+	mut commands := device.new_command_buffer()
+	defer { commands.free() }
+
+	assert device.scratch_memory(3 * scratch_chunk_bytes) != none
+	_, first := device.scratch_memory(scratch_chunk_bytes) or { panic('missing scratch chunk') }
+	assert device.scratch_memory(scratch_chunk_bytes) != none
+	assert device.scratch_memory(scratch_chunk_bytes) != none
+	commands.flush()
+	assert device.statistics().scratch_bytes == 6 * scratch_chunk_bytes
+	commands.commit()!
+	assert device.statistics().scratch_bytes == 2 * scratch_chunk_bytes
+
+	_, reused := device.scratch_memory(scratch_chunk_bytes) or { panic('missing scratch chunk') }
+	assert reused == first
 }
 
 // Sources in the program's own memory are copied while they are recorded, and
@@ -591,7 +588,7 @@ fn emulated_device() &Device {
 fn test_staged_sources() {
 	kernel := build_agx_kernel()!
 	mut g := Random{}
-	mut device := emulated_device()
+	mut device := recording_device()
 	mut cpu := new_cpu_device()
 	for round in 0 .. 60 {
 		width := 1 + g.below(90)
@@ -650,7 +647,7 @@ fn test_staged_sources() {
 // What the GPU cannot do is done at once by the CPU, in order with the rest.
 fn test_cpu_steps_keep_the_order() {
 	mut g := Random{}
-	mut device := emulated_device()
+	mut device := recording_device()
 	// Small batches execute on the CPU, so no GPU is asked for anything.
 	mut target := with_address(random_texture(mut g, 64, 64, .xrgb8888))
 	mut cb := device.new_command_buffer()

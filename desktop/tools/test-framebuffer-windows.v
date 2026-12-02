@@ -12,7 +12,7 @@ fn cross(root string, source string, ui string, work string, v string, arch stri
 	flags := ['-nocache', '-w', '-prod', '-os', 'linux', '-arch', arch, '-gc',
 		'none', '-manualfree', '-enable-globals', '-d', 'no_segfault_handler', '-d', 'ui2_headless',
 		'-path',
-		'@vlib|' + app + '/modules|@vmodules|' + source + '|' + root + '|' + root + '/third_party']
+		'@vlib|' + app + '/modules|@vmodules|' + source + '|' + root + '|' + root + '/third_party|' + root + '/tools/accounts']
 	mut generate := flags.clone()
 	generate << ['-o', app + '/desktop.c', app]
 	workflowbuild.run(v, generate)!
@@ -68,7 +68,7 @@ fn main() {
 	// sessions have unrelated edits and generated sources in this checkout.
 	workflowbuild.run('git', ['-C', root, 'archive', 'HEAD', 'desktop', '-o', work + '/source.tar'])!
 	workflowbuild.run('tar', ['-xf', work + '/source.tar', '-C', work + '/source'])!
-	for name in ['main.v', 'wm.v', 'framebuffer_server.v', 'input.v', 'keyboard_protocol.v', 'keyboard_events.v'] {
+	for name in ['main.v', 'wm.v', 'framebuffer.v', 'framebuffer_server.v', 'input.v', 'keyboard_protocol.v', 'keyboard_events.v'] {
 		os.cp(root + '/desktop/' + name, work + '/source/desktop/' + name)!
 	}
 	os.cp(root + '/desktop/ptycore/pty.c.v', work + '/source/desktop/ptycore/pty.c.v')!
@@ -91,9 +91,10 @@ fn main() {
 	}
 	os.rm(app + '/main.v')!
 	os.cp(root + '/desktop/tools/tests/framebuffer_window_test.v', app + '/framebuffer_window_test.v')!
+	os.cp(root + '/desktop/tools/tests/heap_tracker.h', app + '/heap_tracker.h')!
 	workflowbuild.test(v, ['-nocache', '-w', '-gc', 'none', '-manualfree',
-		'-enable-globals', '-d', 'no_segfault_handler', '-d', 'ui2_headless', '-path',
-		'@vlib|' + app + '/modules|@vmodules|' + work + '/source|' + root + '|' + root + '/third_party',
+		'-enable-globals', '-d', 'no_segfault_handler', '-d', 'ui2_headless', '-d', 'track_heap', '-path',
+		'@vlib|' + app + '/modules|@vmodules|' + work + '/source|' + root + '|' + root + '/third_party|' + root + '/tools/accounts',
 		app + '/framebuffer_window_test.v'], app, 'framebuffer windows')!
 	if os.args.contains('--cross') {
 		for arch in ['arm64', 'amd64'] { cross(root, work + '/source', ui, work, v, arch)! }
