@@ -46,6 +46,13 @@ one event per outcome and kept clipboard contents out of the journal.
 Both guest architectures checked one-shot delivery over RFB sockets.
 [Clipboard outcome journal qualification](remote-screen-sharing.md#clipboard-outcome-journal-qualification)
 
+The local user can cancel a pending incoming clipboard grant or discard
+received text. An explicit action records a fixed event in the private
+session journal. Both guest architectures ignored late clipboard text after
+cancellation and verified that video and a separately approved clipboard send
+could continue.
+[Clipboard receive cancellation qualification](remote-screen-sharing.md#clipboard-receive-cancellation-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -412,6 +419,14 @@ slots across repeated reads. The host lifetime test measured zero retained
 bytes after repeated live Groups sampling and drawing.
 [Activity Monitor group memory qualification](../tests/activity-monitor/README.md#group-memory-charge-qualification)
 
+The Groups view also reports charged anonymous memory and kernel reservations
+from a verified `memory.stat`. It samples one eligible visible group per
+refresh. Both guest architectures verified the breakdown under a held
+anonymous workload, ordinary namespace access and refusal of a mounted
+substitute. An isolated AArch64 production desktop installed the exact
+published build.
+[Activity Monitor charged memory breakdown qualification](../tests/activity-monitor/README.md#group-charged-memory-breakdown-qualification)
+
 The Groups view also shows peak charged memory from the verified pressure
 snapshot. Both guests measured memory growth and reclamation and checked
 that the peak stayed available in the leaf and its ancestor after the
@@ -652,6 +667,12 @@ rejected stale and unauthorized edits, checked libc resolution, and restored
 the live DHCP source. A DNS-only pledged process could still read the normal
 resolver path. The libc query used the existing `inet` and `dns` promises.
 [Managed DNS verification](managed-dns.md#qualification)
+
+`vinix-admin network dns-json` reports the active resolver. The static and
+DHCP JSON review commands return ordered profiles and the fingerprint used
+by the existing authorized apply commands. Both guest architectures
+verified permissions and applied both profile types using JSON fingerprints.
+[Managed DNS JSON qualification](managed-dns.md#json-status-and-review-qualification)
 
 The installed-root DNS fixture passed three boots on each architecture.
 It applied a static profile on a disposable journaled ext2 root, kept the
