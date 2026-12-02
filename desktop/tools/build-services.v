@@ -5,8 +5,9 @@ module main
 import os
 import crypto.sha256
 
-const service_names = ['vinix-session', 'vinix-timesync', 'vinix-service-runner', 'vinix-diagnostics']
-const service_sources = ['session', 'timesync', 'runner', 'diagnostics']
+const service_names = ['vinix-session', 'vinix-timesync', 'vinix-service-runner', 'vinix-diagnostics',
+	'vinix-screenshot']
+const service_sources = ['session', 'timesync', 'runner', 'diagnostics', 'screenshot']
 
 fn run(program string, args []string) ! {
 	mut process := os.new_process(program)
@@ -216,7 +217,8 @@ fn main() {
 		}
 	}
 	for directory in ['services', 'sessiondaemon', 'sessionipc', 'serviceprocess', 'servicerunner',
-		'timesync', 'sessioncore', 'sessionruntime', 'diagnosticlog', 'activityhistory', 'processexits'] {
+		'timesync', 'sessioncore', 'sessionruntime', 'diagnosticlog', 'activityhistory', 'processexits',
+		'fbdevabi'] {
 		mut files := os.walk_ext(root + '/desktop/' + directory, '.v')
 		files.sort()
 		for path in files {

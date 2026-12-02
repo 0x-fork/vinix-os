@@ -850,6 +850,14 @@ presented, so Capture neither opens `/dev/fb0` nor introduces a second display
 owner. Its PNG and AVI encoders are implemented in `capture.v` and require no
 external image or media library.
 
+Run `vinix-screenshot screen.png` from a terminal in the active desktop session
+to save the primary framebuffer as a PNG. The command creates a private file
+and refuses an existing filename. Vinix applies the usual framebuffer access
+rules, which require the active local seat or an authenticated administrator
+running outside a login session.
+Use `vinix-screenshot --surface PATH window.png` to capture a readable Vinix
+window surface file. This also works over SSH for files the account can read.
+
 Utility windows are sized for the logical MacBook desktop rather than the old
 1024×768 QEMU screenshot. Shortcuts fill the available height and flow into a
 second column when needed; open-window taskbar entries share the available
