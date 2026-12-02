@@ -67,7 +67,7 @@ fn test_export_last_is_a_single_bounded_option() {
 		assert false, 'accepted invalid recent export count ${value}'
 	}
 	view_journal(['export', '--last', '256', '--uptime-from-ms', '0']) or {
-		assert err.msg() == 'diagnostics uptime bounds require --current-boot or --boot-id'
+		assert err.msg() == 'diagnostics uptime bounds require --current-boot, --previous-boot or --boot-id'
 		return
 	}
 	assert false, 'accepted unscoped recent export uptime bounds'
@@ -97,6 +97,21 @@ fn test_explicit_boot_accepts_one_selector_in_retained_journal_commands() {
 	}
 }
 
+fn test_previous_boot_is_exclusive_and_limited_to_retained_journal_reads() {
+	assert retained_options.contains('--previous-boot') && !journal_options.contains('--previous-boot')
+	for args in [['show', '--previous-boot', '--previous-boot'],
+		['show', '--previous-boot', '--current-boot'], ['show', '--current-boot', '--previous-boot'],
+		['tail', '2', '--boot-id', sample_boot, '--previous-boot'],
+		['export', '--previous-boot', '--boot-id', sample_boot],
+		['follow', '1', '--previous-boot'], ['boots', '--previous-boot']] {
+		view_journal(args) or {
+			assert err.msg().starts_with('usage: vinix-diagnostics ')
+			continue
+		}
+		assert false, 'accepted invalid previous boot selection ${args}'
+	}
+}
+
 fn test_include_retained_is_a_single_follow_option() {
 	for args in [['show', '--include-retained'], ['export', '--include-retained'],
 		['tail', '4', '--include-retained'],
@@ -123,7 +138,7 @@ fn test_tail_count_is_bounded_before_journal_access() {
 		assert false, 'accepted invalid tail count ${value}'
 	}
 	view_journal(['tail', '256', '--uptime-from-ms', '0']) or {
-		assert err.msg() == 'diagnostics uptime bounds require --current-boot or --boot-id'
+		assert err.msg() == 'diagnostics uptime bounds require --current-boot, --previous-boot or --boot-id'
 		return
 	}
 	assert false, 'accepted unscoped tail uptime bounds'

@@ -111,6 +111,23 @@ fn check_recent_export(executable string, args []string, expected string) ! {
 	}
 }
 
+fn check_previous_boot(record diagnosticlog.Event) ! {
+	args := ['--previous-boot', '--kind', record.kind.str(), '--component', record.component,
+		'--uptime-from-ms', '600000', '--uptime-to-ms', '600000']
+	expected := diagnosticlog.json_line(record) + '\n'
+	for command in [['show'], ['tail', '1']] {
+		result := run(program, [...command, ...args])
+		if result.exit_code != 0 || result.output != expected {
+			return error('previous boot ${command[0]} did not match the retained record: ${result.output}')
+		}
+	}
+	counts := '{"version":1,"events":[{"kind":"process_failed","count":1}]}'
+	check_recent_export(program, ['export', ...args], counts)!
+	check_recent_export(program, ['export', '--last', '1', ...args], counts)!
+	check_recent_export(program, ['export', '--previous-boot', '--uptime-from-ms', '600001'],
+		'{"version":1,"events":[]}')!
+}
+
 fn check_admin_boots(expected string) ! {
 	result := run(admin_program, ['diagnostics', 'boots'])
 	if result.exit_code != 0 || result.output.trim_space() != expected {
@@ -168,6 +185,11 @@ fn ordinary(boot_id string, previous_boot string) bool {
 		retained_denied := run(program, [...command, '--system', '--boot-id', previous_boot])
 		if retained_denied.exit_code != 1 || !retained_denied.output.contains('require root')
 			|| retained_denied.output.contains('"version":') {
+			return false
+		}
+		previous_denied := run(program, [...command, '--system', '--previous-boot'])
+		if previous_denied.exit_code != 1 || !previous_denied.output.contains('require root')
+			|| previous_denied.output.contains('"version":') {
 			return false
 		}
 	}
@@ -245,6 +267,10 @@ fn ordinary(boot_id string, previous_boot string) bool {
 		report(err.msg())
 		return false
 	}
+	check_session_previous_boot(previous_boot) or {
+		report(err.msg())
+		return false
+	}
 	if os.exists(app_fixture) {
 		checked := run(app_fixture, ['--app-diagnostics-integration', '--require-vinix'])
 		if checked.exit_code != 0 || !checked.output.contains('APP DIAGNOSTICS PASS') {
@@ -253,6 +279,23 @@ fn ordinary(boot_id string, previous_boot string) bool {
 		}
 	}
 	return true
+}
+
+fn check_session_previous_boot(previous_boot string) ! {
+	missing := run(program, ['export', '--previous-boot'])
+	if missing.exit_code != 1 || !missing.output.contains('no previous boot is retained')
+		|| missing.output.contains('"version":') {
+		return error('private journal without an earlier boot emitted a result: ${missing.output}')
+	}
+	prior := diagnosticlog.Event{
+		...diagnosticlog.event(.process_failed, 'private-session-previous', 1932, 7)
+		boot_id: previous_boot
+		uptime_ms: 600_000
+	}
+	previous := '${private_home}/.vinix-diagnostics/events.previous.jsonl'
+	os.write_file(previous, diagnosticlog.json_line(prior) + '\n')!
+	os.chmod(previous, 0o600)!
+	check_previous_boot(prior)!
 }
 
 fn check_kernel_boot_id(id string) ! {
@@ -520,6 +563,11 @@ fn test_guest() ! {
 	}
 	check_uptime_window(journal, boot_id)!
 	check_retained_boot(previous, boot_id)!
+	check_previous_boot(previous)!
+	previous_help := run(program, ['--help'])
+	if previous_help.exit_code != 0 || !previous_help.output.contains('--previous-boot selects') {
+		return error('previous boot selector is missing from diagnostics help')
+	}
 	check_component_export(journal)!
 	check_live_follow(journal, boot_id, 'private-system-live', program,
 		['follow', '2', '--current-boot', '--kind', 'service_started', '--component', 'private-system-live',
@@ -546,6 +594,7 @@ fn test_guest() ! {
 	report('HWTEST DIAGNOSTICS RECENT EXPORT PASS retained limit, redacted counts, filters and caller scope')
 	report('HWTEST DIAGNOSTICS UPTIME PASS inclusive endpoints, single boot, aggregate export and permissions')
 	report('HWTEST DIAGNOSTICS RETAINED BOOT PASS exact UUID selection, uptime bounds, aggregate export and permissions')
+	report('HWTEST DIAGNOSTICS PREVIOUS BOOT PASS automatic selection, caller scope and unavailable history')
 	report('HWTEST DIAGNOSTICS BOOT INVENTORY PASS retained and untagged counts with caller scope')
 	report('HWTEST DIAGNOSTICS FILTERED BOOTS PASS exact counts, combined filters, help, root and UID 1000 admin alias')
 	report('HWTEST DIAGNOSTICS TAIL PASS retained and active records, filters and caller permissions')

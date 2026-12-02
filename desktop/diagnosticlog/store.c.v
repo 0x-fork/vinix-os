@@ -331,6 +331,22 @@ fn (mut records RecordCursor) next(options ScanOptions) ?Event {
 	return none
 }
 
+fn (mut records RecordCursor) previous(options ScanOptions) ?Event {
+	// The initial offset is the buffer end. Skip bytes after the last
+	// newline because even complete JSON without that newline is uncommitted.
+	for start := records.offset - 1; start >= -1; start-- {
+		if start >= 0 && records.buffer[start] != `\n` { continue }
+		end := records.offset
+		records.offset = start
+		if end < records.buffer.len {
+			if entry := record_from_line(records.buffer, start + 1, end, options) {
+				return entry
+			}
+		}
+	}
+	return none
+}
+
 fn read_file(file File, beginning i64, options ScanOptions, visit fn (Event)) !i64 {
 	if file.size == beginning { return beginning }
 	buffer := read_file_buffer(file, beginning)!
@@ -362,18 +378,25 @@ fn (j Journal) snapshot(dir int) ![2]File {
 pub struct ScanOptions {
 pub:
 	boot_id        string
+	previous_to_boot_id string
 	kind           ?Kind
 	component      string
 	uptime_from_ms ?i64
 	uptime_to_ms   ?i64
 }
 
-fn (options ScanOptions) validate() ! {
+fn (options ScanOptions) validate(allow_previous bool) ! {
 	if options.boot_id != '' && !valid_boot_id(options.boot_id) {
 		return error('invalid diagnostics boot filter')
 	}
+	if options.previous_to_boot_id != '' && (!allow_previous || options.boot_id != ''
+		|| !valid_boot_id(options.previous_to_boot_id)) {
+		return error('invalid diagnostics previous boot filter')
+	}
 	if options.uptime_from_ms != none || options.uptime_to_ms != none {
-		if options.boot_id == '' { return error('a boot identifier is required for diagnostics uptime bounds') }
+		if options.boot_id == '' && options.previous_to_boot_id == '' {
+			return error('a boot identifier is required for diagnostics uptime bounds')
+		}
 		from := options.uptime_from_ms or { i64(0) }
 		to := options.uptime_to_ms or { max_i64 }
 		if from < 0 || to < from { return error('diagnostics uptime bounds must be nonnegative and in order') }
@@ -388,6 +411,34 @@ fn (options ScanOptions) validate() ! {
 	}
 }
 
+// Select the most recently recorded tagged boot other than the reference
+// boot. Resolve it before applying filters and use the same open snapshot
+// for selection and output, even if the journal is appended to or rotated.
+fn (options ScanOptions) resolve_retained_boot(files [2]File) !ScanOptions {
+	if options.previous_to_boot_id == '' { return options }
+	for index := files.len - 1; index >= 0; index-- {
+		if files[index].size == 0 { continue }
+		buffer := read_file_buffer(files[index], 0)!
+		mut records := &RecordCursor{buffer: buffer, offset: buffer.len}
+		defer {
+			unsafe {
+				free(records)
+				buffer.free()
+			}
+		}
+		for {
+			entry := records.previous(ScanOptions{}) or { break }
+			if entry.boot_id != '' && entry.boot_id != options.previous_to_boot_id {
+				// Transfer the decoded boot ID to the resolved selection.
+				unsafe { entry.component.free() }
+				return ScanOptions{...options, boot_id: entry.boot_id, previous_to_boot_id: ''}
+			}
+			entry.release_decoded()
+		}
+	}
+	return error('no previous boot is retained in this diagnostics journal')
+}
+
 fn (j Journal) files() ![2]File {
 	dir := j.open_directory(false)!
 	if dir < 0 {
@@ -398,14 +449,16 @@ fn (j Journal) files() ![2]File {
 }
 
 pub fn (j Journal) scan(visit fn (Event), options ScanOptions) ! {
-	options.validate()!
+	options.validate(true)!
 	files := j.files()!
 	defer {
 		files[0].close()
 		files[1].close()
 	}
+	selected := options.resolve_retained_boot(files)!
+	defer { if options.previous_to_boot_id != '' { unsafe { selected.boot_id.free() } } }
 	for file in files {
-		read_file(file, 0, options, visit)!
+		read_file(file, 0, selected, visit)!
 	}
 }
 
@@ -421,12 +474,14 @@ fn (j Journal) tail_records(count int, options ScanOptions) ![]Event {
 	if count < 1 || count > max_tail_records {
 		return error('diagnostics tail count must be 1 to ${max_tail_records}')
 	}
-	options.validate()!
+	options.validate(true)!
 	files := j.files()!
 	defer {
 		files[0].close()
 		files[1].close()
 	}
+	selected := options.resolve_retained_boot(files)!
+	defer { if options.previous_to_boot_id != '' { unsafe { selected.boot_id.free() } } }
 	mut records := []Event{cap: count}
 	for index := files.len - 1; index >= 0 && records.len < count; index-- {
 		if files[index].size == 0 { continue }
@@ -434,18 +489,16 @@ fn (j Journal) tail_records(count int, options ScanOptions) ![]Event {
 			release_tail(records)
 			return err
 		}
-		defer { unsafe { buffer.free() } }
-		// Scan backward, treating the start of the file as a line boundary.
-		// Bytes after the last newline are incomplete and do not form a row.
-		mut end := buffer.len
-		for start := buffer.len - 1; start >= -1 && records.len < count; start-- {
-			if start >= 0 && buffer[start] != `\n` { continue }
-			if end < buffer.len {
-				if event := record_from_line(buffer, start + 1, end, options) {
-					records << event
-				}
+		mut cursor := &RecordCursor{buffer: buffer, offset: buffer.len}
+		defer {
+			unsafe {
+				free(cursor)
+				buffer.free()
 			}
-			end = start
+		}
+		for records.len < count {
+			entry := cursor.previous(selected) or { break }
+			records << entry
 		}
 	}
 	return records

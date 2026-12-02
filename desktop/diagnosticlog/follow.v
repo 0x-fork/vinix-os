@@ -74,7 +74,7 @@ fn (j Journal) follow_from(seconds int, visit fn (Event), options ScanOptions, i
 	if seconds < 1 || seconds > 30 {
 		return error('diagnostics follow duration must be 1 to 30 seconds')
 	}
-	options.validate()!
+	options.validate(false)!
 	mut cursor := FollowCursor{}
 	defer { cursor.file.close() }
 	j.follow_sample(mut cursor, initial, visit, options)!

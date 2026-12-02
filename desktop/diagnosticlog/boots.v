@@ -28,7 +28,7 @@ pub fn (inventory &BootInventory) release() {
 // Group matching rows in a single retained snapshot. Keep boot identifiers
 // in order of their first matching record.
 pub fn (j Journal) boot_inventory(options ScanOptions) !BootInventory {
-	options.validate()!
+	options.validate(false)!
 	files := j.files()!
 	defer {
 		files[0].close()

@@ -137,6 +137,78 @@ fn test_boot_inventory_groups_retained_records_and_counts_untagged_rows() ! {
 	assert no_match.boots.len == 0 && no_match.untagged_records == 0
 }
 
+fn test_previous_boot_selects_by_retention_before_filters() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	base := event(.service_started, 'private-service', 1122, 0)
+	journal.append(base)!
+	current := '00112233-4455-4677-8899-aabbccddeeff'
+	prior := 'fedcba98-7654-4321-a234-56789abcdef0'
+	older := '11111111-2222-4333-8444-555555555555'
+	legacy := json_line(base)
+	old_line := json_line(Event{...base, boot_id: older, time_unix: 300, uptime_ms: 20,
+		component: 'older-only'})
+	first := json_line(Event{...base, boot_id: prior, time_unix: 200, uptime_ms: 10})
+	second := json_line(Event{...base, boot_id: prior, time_unix: 100, uptime_ms: 20})
+	current_line := json_line(Event{...base, boot_id: current, uptime_ms: 20})
+	previous := '${home}/.vinix-diagnostics/${previous_file}'
+	active := '${home}/.vinix-diagnostics/${active_file}'
+	os.write_file(previous, '${old_line}\n${first}\n')!
+	os.chmod(previous, 0o600)!
+	os.write_file(active, '${second}\n${current_line}\n${legacy}\n{"boot_id":"bogus"}\n${old_line}')!
+	assert journal.summary(previous_to_boot_id: current)!.events == [Count{.service_started, 2}]
+	assert journal.summary(previous_to_boot_id: current, component: 'older-only')!.events.len == 0
+	assert journal.summary(previous_to_boot_id: current, uptime_from_ms: 20, uptime_to_ms: 20)!.events == [Count{.service_started, 1}]
+	last := journal.tail_records(1, previous_to_boot_id: current)!
+	defer { release_tail(last) }
+	assert last.len == 1 && json_line(last[0]) == second
+	assert journal.summary_recent(1, previous_to_boot_id: current)!.events == [Count{.service_started, 1}]
+	assert journal.summary(previous_to_boot_id: prior)!.events == [Count{.service_started, 1}]
+	for options in [ScanOptions{boot_id: prior, previous_to_boot_id: current},
+		ScanOptions{previous_to_boot_id: 'invalid'}] {
+		if _ := journal.summary(options) { assert false, 'accepted invalid previous boot filter' }
+	}
+}
+
+fn test_previous_boot_resolution_keeps_its_open_snapshot() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	base := event(.service_started, 'private-service', 1122, 0)
+	current := '00112233-4455-4677-8899-aabbccddeeff'
+	prior := 'fedcba98-7654-4321-a234-56789abcdef0'
+	newer := '11111111-2222-4333-8444-555555555555'
+	if _ := journal.summary(previous_to_boot_id: current) {
+		assert false, 'an empty journal does not identify a previous boot'
+	} else {
+		assert err.msg() == 'no previous boot is retained in this diagnostics journal'
+	}
+	journal.append(base)!
+	active := '${home}/.vinix-diagnostics/${active_file}'
+	previous := '${home}/.vinix-diagnostics/${previous_file}'
+	os.write_file(active, '${json_line(Event{...base, boot_id: current})}\n${json_line(base)}\n')!
+	if _ := journal.summary(previous_to_boot_id: current) {
+		assert false, 'current and untagged records do not identify a previous boot'
+	}
+	os.write_file(active, '${json_line(Event{...base, boot_id: prior})}\n')!
+	files := journal.files()!
+	defer { files[0].close() }
+	defer { files[1].close() }
+	mut writer := os.open_append(active)!
+	writer.write_string('${json_line(Event{...base, boot_id: newer})}\n')!
+	writer.close()
+	os.mv(active, previous)!
+	options := ScanOptions{previous_to_boot_id: current}
+	selected := options.resolve_retained_boot(files)!
+	defer { unsafe { selected.boot_id.free() } }
+	assert selected.boot_id == prior
+	assert journal.summary(previous_to_boot_id: current)!.events == [Count{.service_started, 1}]
+	last := journal.tail_records(1, options)!
+	defer { release_tail(last) }
+	assert last.len == 1 && last[0].boot_id == newer
+}
+
 fn test_uptime_bounds_are_inclusive_and_boot_scoped() ! {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }
@@ -489,5 +561,39 @@ fn test_repeated_boot_inventory_releases_indexes_and_identifiers() {
 		// The same tagged rows are decoded by the baseline scan.
 		retained := C.vinix_heap_end()
 		assert retained <= parser_bytes, 'boot inventory retained ${retained} bytes, scan retained ${parser_bytes}'
+	}
+}
+
+fn test_repeated_previous_boot_reads_release_selected_identifiers() {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		base := event(.service_started, 'private-service', 1122, 0)
+		current := '00112233-4455-4677-8899-aabbccddeeff'
+		prior := 'fedcba98-7654-4321-a234-56789abcdef0'
+		journal.append(base)!
+		active := '${home}/.vinix-diagnostics/${active_file}'
+		first := json_line(Event{...base, boot_id: prior})
+		second := json_line(Event{...base, boot_id: current})
+		os.write_file(active, '${first}\n${second}\n')!
+		ignore_event := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			// Match the unfiltered decode of both rows for each selection,
+			// followed by the explicitly filtered scan and tail.
+			journal.scan(ignore_event)!
+			journal.scan(ignore_event, boot_id: prior)!
+			journal.tail(2, ignore_event)!
+			journal.tail(1, ignore_event, boot_id: prior)!
+		}
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore_event, previous_to_boot_id: current)!
+			journal.tail(1, ignore_event, previous_to_boot_id: current)!
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'previous boot retained ${retained} bytes, parser baseline ${parser_bytes}'
 	}
 }

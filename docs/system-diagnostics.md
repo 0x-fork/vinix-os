@@ -213,9 +213,15 @@ count-only `export` command for a report without boot identifiers.
 
 Use `--boot-id UUID` with `show`, `tail` or `export` to select one retained boot.
 Copy the lowercase, hyphenated `boot_id` from `boots` or the private journal.
+Use `--previous-boot` with the same commands to select the latest retained
+boot other than the running boot. Selection uses journal order across both
+files and skips untagged records. It selects the boot before applying event
+filters, so a filter that finds no records returns an empty result for that
+boot. If the journal has no tagged record from another boot, the command
+reports the missing history and exits with status 1.
 Use one boot selector per command.
 
-With `--current-boot` or `--boot-id`, `show`, `tail` and `export` accept an inclusive lower bound
+With any boot selector, `show`, `tail` and `export` accept an inclusive lower bound
 `--uptime-from-ms MS`, an inclusive upper bound `--uptime-to-ms MS`, or both.
 The numbers match `uptime_ms` on each record. Use up to 19 decimal digits
 for a value between `0` and `9223372036854775807`. The lower bound must be
@@ -227,6 +233,7 @@ counts by event type for the selected interval.
 vinix-admin diagnostics boots
 vinix-diagnostics boots --system --kind service_reload_failed --component sshd
 vinix-diagnostics show --system --current-boot --uptime-to-ms 90000
+vinix-diagnostics tail 20 --system --previous-boot --component sshd
 vinix-diagnostics show --system --boot-id "$previous_boot_id"
 vinix-diagnostics export --boot-id "$previous_boot_id" --kind process_crash \
     --uptime-from-ms 60000 --uptime-to-ms 120000
