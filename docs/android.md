@@ -9,6 +9,10 @@ this APK execution path. The runtime, its helpers and ARM64 JNI libraries
 execute directly on the ARM64 CPU. Java bytecode
 interpretation is provided by ART with its JIT disabled.
 
+[art2v](../tools/art2v/README.md) can compile selected integer methods from a
+standalone APK to V ahead of time. The translated APK uses the same native
+Android launcher, framework, and WS renderer.
+
 Vinix uses 16 KiB memory pages. The standard Alpine ART package assumes 4 KiB,
 so the builder requires a source-built ART overlay adapted for 16 KiB pages.
 The APK native-library linker also needs matching 16 KiB page rounding.
