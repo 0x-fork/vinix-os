@@ -53,6 +53,13 @@ cancellation and verified that video and a separately approved clipboard send
 could continue.
 [Clipboard receive cancellation qualification](remote-screen-sharing.md#clipboard-receive-cancellation-qualification)
 
+The private session journal records when an approved RFB viewer completes
+the handshake. The compositor records completion after writing the full
+server initialization message. The approval event records the user's
+decision before the handshake starts. Both guest transports distinguished
+completion from an expired partial handshake and refused a foreign UID.
+[RFB handshake qualification](remote-screen-sharing.md#rfb-handshake-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -468,6 +475,14 @@ counts flat, and repeated Groups draws retained zero desktop heap bytes.
 The standard hook built and published the AArch64 app to the guest-sync store.
 [Activity Monitor group disk qualification](../tests/activity-monitor/README.md#group-disk-io-qualification)
 
+The Groups view reports read and write throughput from consecutive verified
+`io.stat` byte totals for the same cgroup. It uses elapsed monotonic time and
+establishes a new baseline after a counter reset or an unavailable sample.
+Both guest architectures passed the dedicated throughput scenario. The
+full process-counts scenario also passed on AArch64, and an isolated AArch64
+desktop installed the exact published build.
+[Activity Monitor group disk throughput qualification](../tests/activity-monitor/README.md#group-disk-throughput-qualification)
+
 The Groups view also reads cumulative read and write operation counts
 from the verified `io.stat`. Both guest architectures completed one read
 and one write and measured the retained counts in the leaf and its ancestor
@@ -660,6 +675,13 @@ The managed listener also passed system journal checks on both architectures.
 The fixture observed an unexpected listener exit and a forced stop, checked
 PID and wait status as root, and verified ordinary-account refusal and the
 aggregate export. [Managed listener journal qualification](../tests/network/managed-ssh/README.md#system-journal-qualification)
+
+`vinix-admin network hosts-json` lists managed hostname mappings in JSON.
+The set and removal review commands report the normalized entry and the
+fingerprint used by the existing authorized apply actions. Both guest
+architectures verified permissions and applied set and removal reviews
+with JSON fingerprints.
+[Managed hosts JSON qualification](managed-hosts.md#json-inventory-and-review-qualification)
 
 Managed DNS passed on AArch64 and x86-64 with DHCP and a fixture DNS server.
 Each guest preserved a preseeded static profile during DHCP publication,
