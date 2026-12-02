@@ -2351,6 +2351,12 @@ Memoria imputada
 activity.groups.memory_peak
 Pico de memoria imputada
 -----
+activity.groups.memory_anonymous
+Memoria anónima
+-----
+activity.groups.memory_kernel
+Reservas del núcleo
+-----
 activity.groups.live_cpu
 CPU del grupo
 -----

@@ -223,6 +223,17 @@ with current charged memory. A measured zero displays as a byte count. The
 global root and older kernels without the field display a dash. The snapshot
 avoids the process-table and page-map walk required by `memory.peak`.
 
+**Anonymous charge** includes committed anonymous bytes, including
+nonresident backing. **Kernel reservations** shows the controller's
+conservative kernel-capacity reservations. Both are hierarchical values from
+one verified `memory.stat` read. Each one-second refresh samples at most one
+group with visible breakdown fields. In tall windows it rotates through
+them and displays previously verified values between reads while the
+viewport, group identity and control remain valid. Zero stays visible as
+zero bytes. Missing or unverified fields, including at the global cgroup
+root, show a dash. The total and peak come from the maintenance snapshot, so
+they can reflect a different instant.
+
 **Out of memory events** counts OOM enforcement decisions charged to this
 group's `memory.max`. **OOM kill targets** counts the processes selected for
 `SIGKILL`. A group with `memory.oom.group=1` can select several processes

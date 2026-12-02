@@ -126,6 +126,7 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 		os.write_file(counts_dir + '/cpu.stat', 'usage_usec 3250000\nuser_usec 3249993\nsystem_usec 7\nnr_periods 29\nthrottled_usec ${throttle}\n')!
 		os.write_file(counts_dir + '/cpu.max', if pid % 2 == 0 { '25000 100000\n' } else { 'max 75000\n' })!
 		os.write_file(counts_dir + '/resource.pressure', 'level normal\nmemory_current 4194304\nmemory_max 16777216\nmemory_high 8388608\nmemory_max_events 0\nmemory_high_events 5\ncpu_throttled_events 20\nio_throttled_events 2\nmemory_peak 6291456\nswap_max_events 11\n')!
+		os.write_file(counts_dir + '/memory.stat', 'anon 3145728\nkernel 1048576\n')!
 		os.write_file(counts_dir + '/memory.events', 'oom 2\noom_kill 4\n')!
 		os.write_file(counts_dir + '/memory.oom.group', if pid % 2 == 0 { '0\n' } else { '1\n' })!
 		os.write_file(counts_dir + '/memory.swap.current', '524288\n')!
@@ -147,6 +148,7 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	groups.sample(unsafe { &monitor }, proc_root, height: 600)
 	assert groups.rows[0].count_text == '2 / 4'
 	assert groups.rows[0].effective_freeze_label() == '—'
+	assert groups.rows[0].memory_anonymous_text == '—' && groups.rows[0].memory_kernel_text == '—'
 	groups.sample(unsafe { &monitor }, proc_root)
 	assert groups.rows[0].count_text == '2 / 4'
 	assert groups.rows[0].descendants_text == '0' && groups.rows[1].descendants_text == '1'
@@ -157,6 +159,9 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
 	assert groups.rows[1].effective_freeze_label() == '—'
 	assert groups.rows[2].effective_freeze_label() == '—'
+	assert groups.rows[0].memory_anonymous_text == human_size(3145728)
+	assert groups.rows[0].memory_kernel_text == human_size(1048576)
+	assert groups.rows[1].memory_anonymous_text == '—'
 	groups.sample(unsafe { &monitor }, proc_root,
 		scroll: activity_group_top + activity_group_height,
 		height: 3 * activity_group_height)
@@ -165,6 +170,36 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[2].effective_freeze_label() == tr('activity.groups.freeze_on')
 	assert groups.rows[3].effective_freeze_label() == tr('activity.groups.freeze_off')
 	assert groups.rows[4].effective_freeze_label() == '—'
+	assert groups.rows[0].memory_anonymous_text == '—'
+	assert groups.rows[1].memory_anonymous_text == human_size(3145728)
+	assert groups.rows[2].memory_anonymous_text == '—'
+	assert groups.rows[3].memory_anonymous_text == '—'
+	assert groups.rows[4].memory_anonymous_text == '—'
+	groups.sample(unsafe { &monitor }, proc_root,
+		scroll: activity_group_top + activity_group_height,
+		height: 3 * activity_group_height)
+	assert groups.rows[1].memory_anonymous_text == human_size(3145728)
+	assert groups.rows[2].memory_anonymous_text == human_size(3145728)
+	assert groups.rows[3].memory_anonymous_text == '—'
+	first_memory := hierarchy + '/services/21/memory.stat'
+	os.rm(first_memory)!
+	os.symlink(hierarchy + '/services/22/memory.stat', first_memory)!
+	groups.sample(unsafe { &monitor }, proc_root,
+		scroll: activity_group_top + activity_group_height,
+		height: 3 * activity_group_height)
+	assert groups.rows[1].memory_anonymous_text == '—'
+	assert groups.rows[2].memory_anonymous_text == human_size(3145728)
+	assert groups.rows[3].memory_anonymous_text == human_size(3145728)
+	count_file := hierarchy + '/services/22/' + activity_group_count_file
+	os.rename(count_file, count_file + '.former')!
+	os.write_file(count_file, 'direct 2\nsubtree 4\n')!
+	info := os.stat(count_file)!
+	os.write_file(proc_root + '/22/cgroup_identity', '22 ${info.dev} ${info.inode}\n0::/services/22\n')!
+	groups.sample(unsafe { &monitor }, proc_root,
+		scroll: activity_group_top + activity_group_height,
+		height: 3 * activity_group_height)
+	assert groups.rows[2].live != none && groups.rows[2].memory_anonymous_text == '—'
+	assert groups.rows[3].memory_anonymous_text == human_size(3145728)
 	assert groups.rows[0].cpu_text == '3.25 s'
 	assert groups.rows[0].cpu_user_text == '3.24 s' && groups.rows[0].cpu_system_text == '7 µs'
 	assert groups.rows[0].live?.memory_bytes? == 4194304
@@ -195,7 +230,9 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	free_tree(groups.build(440, groups.content_height(), 150, 320))
 	C.vinix_heap_begin()
 	for _ in 0 .. 24 {
-		groups.sample(unsafe { &monitor }, proc_root)
+		groups.sample(unsafe { &monitor }, proc_root,
+			scroll: activity_group_top + activity_group_height,
+			height: 3 * activity_group_height)
 		begin_frame_elements()
 		free_tree(groups.build(440, groups.content_height(), 150, 320))
 	}

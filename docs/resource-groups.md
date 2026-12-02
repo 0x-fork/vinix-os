@@ -115,6 +115,17 @@ than transient worker references. Migration includes the committed anonymous
 workload in destination admission. Counts and publication share the process
 table lock with membership changes. A busy page map retains its previous count.
 
+Activity Monitor's **Anonymous charge** and **Kernel reservations** show
+the corresponding bytes for the group and its descendants from verified
+`memory.stat`. Anonymous charge includes committed nonresident backing.
+The existing **Swap usage** shows the separately charged nonresident bytes.
+Zero displays as zero bytes, and a missing or unverified field displays a
+dash. The regular refresh reads at most one visible breakdown and rotates
+through multiple visible groups. Scrolling clears the prior viewport's
+samples. The view skips the global cgroup root to avoid resampling every
+process map on the machine. A verified cgroup namespace root can show its
+own group's values.
+
 Anonymous limits are checked every 16 newly committed pages. This permits
 bounded fault-batch overshoot, plus concurrent in-flight work; it is not a
 preallocation guarantee for every anonymous page. Maintenance refreshes counts

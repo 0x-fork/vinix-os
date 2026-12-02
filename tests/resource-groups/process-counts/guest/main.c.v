@@ -546,6 +546,42 @@ fn expect_memory_oom_policy(directory i32, device u64, buffer &u8,
 	if policy != expected { return error('read OOM policy ${policy}, expected ${expected}') }
 }
 
+fn check_memory_breakdown(ancestor i32, descendant i32, device u64, data &u8) ! {
+	leaf_stat := activitygroupio.memory_breakdown(descendant, device, data)
+	parent_stat := activitygroupio.memory_breakdown(ancestor, device, data)
+	leaf_anon := leaf_stat.anonymous_bytes or { return error('missing leaf anonymous charge') }
+	leaf_kernel := leaf_stat.kernel_bytes or { return error('missing leaf kernel reservation') }
+	parent_anon := parent_stat.anonymous_bytes or { return error('missing ancestor anonymous charge') }
+	parent_kernel := parent_stat.kernel_bytes or { return error('missing ancestor kernel reservation') }
+	if leaf_anon < memory_workload || leaf_kernel == 0 || parent_anon < leaf_anon || parent_kernel < leaf_kernel {
+		return error('incorrect inclusive memory breakdown: leaf ${leaf_stat}, ancestor ${parent_stat}')
+	}
+	measure_reads := 32
+	started := time.sys_mono_now()
+	for _ in 0 .. measure_reads {
+		if activitygroupio.memory_breakdown(descendant, device, data) != leaf_stat {
+			return error('the held leaf breakdown changed during repeated reads')
+		}
+	}
+	read_ns := (time.sys_mono_now() - started) / u64(measure_reads)
+	report('HWTEST INFO memory.stat mean of ${measure_reads} verified 4 MiB leaf reads: ${read_ns} ns, leaf anon ${leaf_anon} kernel ${leaf_kernel}, ancestor anon ${parent_anon} kernel ${parent_kernel}')
+}
+
+fn check_memory_breakdown_mount(descendant i32, device u64, data &u8) ! {
+	source := sibling + '/memory.stat'
+	target := leaf + '/memory.stat'
+	if C.mount(&char(source.str), &char(target.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+		return error('bind memory.stat: errno ${last_error()}')
+	}
+	defer { C.umount2(&char(target.str), 0) }
+	if activitygroupio.memory_breakdown(descendant, device, data) != activitygroupio.MemoryBreakdown{}
+		|| activitygroupio.memory_breakdown_available(descendant, device)
+		|| activitygroupio.charged_memory_bytes(descendant, device, data) == none {
+		return error('memory breakdown accepted a mounted substitute or lost its independent total')
+	}
+	report('HWTEST CASE verified memory breakdown rejects a same-device bind PASS')
+}
+
 fn check_group_memory() ! {
 	root := open_group(hierarchy)!
 	defer { C.close(root) }
@@ -568,6 +604,9 @@ fn check_group_memory() ! {
 	expect_memory_oom_events(descendant, device, &data[0], 0, 0)!
 	parent_before, parent_peak_before := await_memory_charge(ancestor, device, 0, max_u64, &data[0])!
 	leaf_before, leaf_peak_before := await_memory_charge(descendant, device, 0, max_u64, &data[0])!
+	if activitygroupio.memory_breakdown(descendant, device, &data[0]).anonymous_bytes != ?u64(0) {
+		return error('empty group did not report a verified zero anonymous charge')
+	}
 	if group_pressure(descendant, device, &data[0])!.memory != .normal {
 		return error('unlimited group did not show normal memory pressure')
 	}
@@ -599,6 +638,7 @@ fn check_group_memory() ! {
 	}
 	leaf_active, leaf_peak_active := await_memory_charge(descendant, device, leaf_before + memory_workload, max_u64, &data[0])!
 	parent_active, parent_peak_active := await_memory_charge(ancestor, device, parent_before + memory_workload, max_u64, &data[0])!
+	check_memory_breakdown(ancestor, descendant, device, &data[0])!
 	if group_pressure(descendant, device, &data[0])!.memory != .warning {
 		return error('memory charge above memory.high did not show warning pressure')
 	}
@@ -618,6 +658,11 @@ fn check_group_memory() ! {
 	expect_counts(leaf, 0, 0)!
 	leaf_after, leaf_peak_after := await_memory_charge(descendant, device, 0, leaf_active - memory_workload, &data[0])!
 	parent_after, parent_peak_after := await_memory_charge(ancestor, device, 0, parent_active - memory_workload, &data[0])!
+	if activitygroupio.memory_breakdown(descendant, device, &data[0]).anonymous_bytes != ?u64(0) {
+		return error('leaf anonymous charge did not return to zero after worker exit')
+	}
+	check_memory_breakdown_mount(descendant, device, &data[0])!
+	report('HWTEST CASE verified inclusive anonymous charge and kernel reservations with zero after exit PASS')
 	report('HWTEST CASE descendant charged memory ${leaf_before} -> ${leaf_active} -> ${leaf_after}, ancestor ${parent_before} -> ${parent_active} -> ${parent_after} PASS')
 	if leaf_peak_active <= leaf_peak_before || parent_peak_active <= parent_peak_before
 		|| leaf_peak_after < leaf_peak_active || parent_peak_after < parent_peak_active {
@@ -1008,6 +1053,10 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	if ordinary_peak < ordinary_charge || ordinary_peak < memory_workload {
 		return error('ordinary namespace member did not see the ancestor\'s peak charge')
 	}
+	breakdown := activitygroupio.memory_breakdown(directory, device, &data[0])
+	if breakdown.anonymous_bytes == none || breakdown.kernel_bytes == none {
+		return error('ordinary namespace member could not read the verified memory breakdown')
+	}
 	group_pressure(directory, device, &data[0])!
 	memory_controls := group_memory_controls(directory, device, &data[0])!
 	if memory_controls.max_bytes != u64(max_u64) || memory_controls.high_bytes != u64(max_u64) {
@@ -1078,6 +1127,7 @@ fn check_namespaces(group_fd i32, ancestor_fd i32) ! {
 	report('HWTEST CASE ordinary UID read its namespace root elapsed CPU periods PASS')
 	report('HWTEST CASE ordinary UID read its namespace root memory charge PASS')
 	report('HWTEST CASE ordinary UID read its namespace root peak memory charge PASS')
+	report('HWTEST CASE ordinary UID read its namespace root memory breakdown PASS')
 	report('HWTEST CASE ordinary UID read its namespace root pressure PASS')
 	report('HWTEST CASE ordinary UID read its namespace root memory limits and events PASS')
 	report('HWTEST CASE ordinary UID read its namespace root OOM counters PASS')

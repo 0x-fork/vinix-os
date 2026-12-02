@@ -2350,6 +2350,12 @@ activity.groups.live_memory
 activity.groups.memory_peak
 計上メモリのピーク
 -----
+activity.groups.memory_anonymous
+無名メモリ
+-----
+activity.groups.memory_kernel
+カーネル予約
+-----
 activity.groups.live_cpu
 グループの CPU 時間
 -----

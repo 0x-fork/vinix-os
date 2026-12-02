@@ -2351,6 +2351,12 @@ activity.groups.live_memory
 activity.groups.memory_peak
 Пик учтённой памяти
 -----
+activity.groups.memory_anonymous
+Анонимная память
+-----
+activity.groups.memory_kernel
+Резервы ядра
+-----
 activity.groups.live_cpu
 ЦП группы
 -----

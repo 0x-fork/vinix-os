@@ -63,6 +63,12 @@ subscriptions, refusal of a same-device bind over `resource.pressure` and
 ordinary-UID read access at a real cgroup namespace root. The same snapshot
 shows that both peaks grow and remain after the current charge falls. It
 checks that the ordinary namespace member can still read its group's peak.
+The verified `memory.stat` read also measures hierarchical anonymous charge
+and kernel reservations during the held workload. The leaf's anonymous
+charge returns to zero after exit. A same-device bind over `memory.stat`
+leaves the independently verified total available. UID 1000 can read the
+breakdown at its namespace root. The fixture times repeated verified reads
+while the 4 MiB mapping is live.
 
 The same Activity Monitor reader checks the pressure summary, local memory
 threshold and limit, and both memory event counts. The workload crosses

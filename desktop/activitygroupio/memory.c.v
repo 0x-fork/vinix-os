@@ -34,6 +34,12 @@ pub:
 	max_events   ?u64
 }
 
+pub struct MemoryBreakdown {
+pub:
+	anonymous_bytes ?u64
+	kernel_bytes    ?u64
+}
+
 pub struct MemoryOomEvents {
 pub:
 	events       ?u64
@@ -117,6 +123,25 @@ pub fn pressure_snapshot(directory int, device u64, buffer &u8) ?PressureSnapsho
 pub fn charged_memory_bytes(directory int, device u64, buffer &u8) ?u64 {
 	snapshot := pressure_snapshot(directory, device, buffer)?
 	return snapshot.memory_bytes
+}
+
+// memory.stat refreshes the group's process and page-map accounting.
+pub fn memory_breakdown(directory int, device u64, buffer &u8) MemoryBreakdown {
+	data := verified_control_text(directory, c'memory.stat', device, buffer, 256) or {
+		return MemoryBreakdown{}
+	}
+	if data.len == 0 || data[data.len - 1] != `\n` { return MemoryBreakdown{} }
+	return MemoryBreakdown{
+		anonymous_bytes: control_number(data, 'anon ')
+		kernel_bytes: control_number(data, 'kernel ')
+	}
+}
+
+// Recheck the control before displaying a previously verified sample.
+pub fn memory_breakdown_available(directory int, device u64) bool {
+	fd := open_verified_control(directory, c'memory.stat', device) or { return false }
+	C.close(fd)
+	return true
 }
 
 pub fn memory_oom_events(directory int, device u64, buffer &u8) MemoryOomEvents {

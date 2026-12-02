@@ -2350,6 +2350,12 @@ Mémoire imputée
 activity.groups.memory_peak
 Pic de mémoire imputée
 -----
+activity.groups.memory_anonymous
+Mémoire anonyme
+-----
+activity.groups.memory_kernel
+Réserves du noyau
+-----
 activity.groups.live_cpu
 CPU du groupe
 -----

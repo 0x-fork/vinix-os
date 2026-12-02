@@ -2351,6 +2351,12 @@ Charged memory
 activity.groups.memory_peak
 Peak charged memory
 -----
+activity.groups.memory_anonymous
+Anonymous charge
+-----
+activity.groups.memory_kernel
+Kernel reservations
+-----
 activity.groups.live_cpu
 Group CPU time
 -----

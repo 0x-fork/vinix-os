@@ -5,12 +5,16 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 792
+const activity_group_height = 832
 const activity_group_empty_height = 22
 const activity_group_control_top = 340
 const activity_group_control_row_height = 40
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
-const activity_group_freeze_height = 38
+const activity_group_memory_breakdown_top = activity_group_control_top + 11 * activity_group_control_row_height
+const activity_group_field_height = 38
+// A supported surface is at most 8,192 pixels high, with at most ten
+// memory-breakdown rows visible at this card spacing.
+const activity_group_memory_slots = 10
 const activity_group_read_limit = 4096
 const activity_group_mount_limit = 32768
 const activity_group_count_file = 'cgroup.vinix.processes'
@@ -25,7 +29,13 @@ struct ActivityGroupCounts {
 	subtree u64
 }
 
+struct ActivityGroupMemorySample {
+	identity  ActivityGroupIdentity
+	breakdown activitygroupio.MemoryBreakdown
+}
+
 struct ActivityGroupAccounting {
+	identity     ActivityGroupIdentity
 	counts       ActivityGroupCounts
 	descendants  ?u64
 	topology     activitygroupio.TopologyLimits
@@ -39,6 +49,7 @@ struct ActivityGroupAccounting {
 	cpu_limit    ?activitygroupio.CpuLimit
 	memory_bytes ?u64
 	memory_peak_bytes ?u64
+	memory_breakdown activitygroupio.MemoryBreakdown
 	memory       activitygroupio.MemoryControls
 	memory_oom   activitygroupio.MemoryOomEvents
 	oom_policy   ?activitygroupio.MemoryOomPolicy
@@ -69,6 +80,8 @@ mut:
 	gpu_text        string
 	memory_text     string
 	memory_peak_text        string = '—'
+	memory_anonymous_text   string = '—'
+	memory_kernel_text      string = '—'
 	memory_high_text        string = '—'
 	memory_limit_text       string = '—'
 	memory_high_events_text string = '—'
@@ -100,6 +113,9 @@ mut:
 	rows    []ActivityGroupRow
 	skipped int
 	buffer  []u8
+	memory_viewport ActivityGroupViewport
+	memory_next int
+	memory_samples [activity_group_memory_slots]ActivityGroupMemorySample
 }
 
 @[params]
@@ -229,6 +245,8 @@ fn activity_group_read_counts(fd int, identity ActivityGroupIdentity, buffer &u8
 @[params]
 struct ActivityGroupReadOptions {
 	read_effective_freeze bool
+	read_memory_breakdown bool
+	previous_memory ActivityGroupMemorySample
 }
 
 fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, root_path bool,
@@ -256,7 +274,21 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 	} else {
 		activitygroupio.CpuTimes{}
 	}
+	// A global root would resample every process map on the machine.
+	// A real group exposed as a namespace root still has its pressure snapshot.
+	memory_breakdown := if !siblings_verified || (root_path && pressure.memory_bytes == none) {
+		activitygroupio.MemoryBreakdown{}
+	} else if options.read_memory_breakdown {
+		activitygroupio.memory_breakdown(directory, identity.device, buffer)
+	} else if options.previous_memory.identity == identity
+		&& options.previous_memory.breakdown != activitygroupio.MemoryBreakdown{}
+		&& activitygroupio.memory_breakdown_available(directory, identity.device) {
+		options.previous_memory.breakdown
+	} else {
+		activitygroupio.MemoryBreakdown{}
+	}
 	return ActivityGroupAccounting{
+		identity: identity
 		counts: counts
 		descendants: if siblings_verified { activitygroupio.descendant_groups(directory, identity.device, buffer) } else { none }
 		topology: if siblings_verified { activitygroupio.topology_limits(directory, identity.device, buffer) } else { activitygroupio.TopologyLimits{} }
@@ -270,6 +302,7 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 		cpu_limit: if siblings_verified { activitygroupio.cpu_limit(directory, identity.device, buffer) } else { none }
 		memory_bytes: pressure.memory_bytes
 		memory_peak_bytes: pressure.memory_peak_bytes
+		memory_breakdown: memory_breakdown
 		memory: pressure.memory
 		memory_oom: if siblings_verified { activitygroupio.memory_oom_events(directory, identity.device, buffer) } else { activitygroupio.MemoryOomEvents{} }
 		oom_policy: if siblings_verified { activitygroupio.memory_oom_policy(directory, identity.device, buffer) } else { none }
@@ -283,7 +316,7 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 }
 
 fn activity_group_live_accounting(proc_root string, process &ActivityRow, group string,
-	mounts [16]string, buffer &u8, capacity int, read_effective_freeze bool) ?ActivityGroupAccounting {
+	mounts [16]string, buffer &u8, capacity int, options ActivityGroupReadOptions) ?ActivityGroupAccounting {
 	if mounts[0] == '' || !activity_group_absolute(group) { return none }
 	source := '${proc_root}/${process.pid_text}/cgroup_identity'
 	defer { unsafe { source.free() } }
@@ -292,8 +325,7 @@ fn activity_group_live_accounting(proc_root string, process &ActivityRow, group 
 	for mount in mounts {
 		if mount == '' { break }
 		path := if group == '/' { mount.clone() } else if mount == '/' { group.clone() } else { mount + group }
-		result := activity_group_read_accounting(path, identity, group == '/', buffer,
-			read_effective_freeze: read_effective_freeze)
+		result := activity_group_read_accounting(path, identity, group == '/', buffer, options)
 		unsafe { path.free() }
 		if live := result { return live }
 	}
@@ -345,10 +377,17 @@ fn activity_group_microseconds(value u64) string {
 	return '${microseconds} µs'
 }
 
+fn activity_group_field_visible(top int, scroll int, viewport int) bool {
+	return viewport > 0 && top < scroll + viewport && top + activity_group_field_height > scroll
+}
+
 fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string,
 	viewport ActivityGroupViewport) {
-	groups.clear()
-	if monitor.error != '' { return }
+	groups.clear_rows()
+	if monitor.error != '' {
+		groups.reset_memory_samples(ActivityGroupViewport{})
+		return
+	}
 	if groups.buffer.len == 0 && monitor.rows.len > 0 {
 		groups.buffer = []u8{len: activity_group_mount_limit}
 	}
@@ -381,17 +420,31 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 			unsafe { mount.free() }
 		}
 	}
-	// Reading cgroup.events also walks the kernel process table for populated.
-	// Check it only when the freeze fields intersect the current viewport.
+	// cgroup.events walks the process table, and memory.stat samples member
+	// page maps. Read each only while its fields intersect the viewport.
 	overflow := groups.content_height() - viewport.height
 	maximum_scroll := if overflow > 0 { overflow } else { 0 }
 	scroll := if viewport.scroll < maximum_scroll { viewport.scroll } else { maximum_scroll }
+	sampled_viewport := ActivityGroupViewport{scroll: scroll, height: viewport.height}
+	if sampled_viewport != groups.memory_viewport { groups.reset_memory_samples(sampled_viewport) }
+	mut memory_slot := 0
 	for index, mut row in groups.rows {
-		freeze_top := activity_group_top + index * activity_group_height + activity_group_freeze_top
-		read_effective_freeze := viewport.height > 0 && freeze_top < scroll + viewport.height
-			&& freeze_top + activity_group_freeze_height > scroll
+		top := activity_group_top + index * activity_group_height
+		memory_visible := memory_slot < groups.memory_samples.len
+			&& activity_group_field_visible(top + activity_group_memory_breakdown_top, scroll, viewport.height)
 		row.live = activity_group_live_accounting(proc_root, &monitor.rows[row.member], row.path, mounts,
-			groups.buffer.data, activity_group_read_limit, read_effective_freeze)
+			groups.buffer.data, activity_group_read_limit,
+			read_effective_freeze: activity_group_field_visible(top + activity_group_freeze_top, scroll, viewport.height)
+			read_memory_breakdown: memory_visible && memory_slot == groups.memory_next
+			previous_memory: if memory_visible { groups.memory_samples[memory_slot] } else { ActivityGroupMemorySample{} })
+		if memory_visible {
+			groups.memory_samples[memory_slot] = if live := row.live {
+				ActivityGroupMemorySample{live.identity, live.memory_breakdown}
+			} else {
+				ActivityGroupMemorySample{}
+			}
+			memory_slot++
+		}
 		mut cpu_time := row.cpu_ns
 		mut memory_bytes := row.rss_bytes
 		if live := row.live {
@@ -414,6 +467,8 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 			}
 			if charged := live.memory_bytes { memory_bytes = charged }
 			if peak := live.memory_peak_bytes { row.memory_peak_text = human_size(peak) }
+			if anonymous := live.memory_breakdown.anonymous_bytes { row.memory_anonymous_text = human_size(anonymous) }
+			if kernel := live.memory_breakdown.kernel_bytes { row.memory_kernel_text = human_size(kernel) }
 			high := live.memory.high_bytes or { u64(max_u64) }
 			limit := live.memory.max_bytes or { u64(max_u64) }
 			if high != max_u64 { row.memory_high_text = human_size(high) }
@@ -453,9 +508,24 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 		row.gpu_text = activity_group_time(row.gpu_ns)
 		row.memory_text = if bytes := memory_bytes { human_size(bytes) } else { '—' }
 	}
+	for index in memory_slot .. groups.memory_samples.len {
+		groups.memory_samples[index] = ActivityGroupMemorySample{}
+	}
+	groups.memory_next = if groups.memory_next + 1 < memory_slot { groups.memory_next + 1 } else { 0 }
 }
 
 fn (mut groups ActivityGroups) clear() {
+	groups.clear_rows()
+	groups.reset_memory_samples(ActivityGroupViewport{})
+}
+
+fn (mut groups ActivityGroups) reset_memory_samples(viewport ActivityGroupViewport) {
+	groups.memory_viewport = viewport
+	groups.memory_next = 0
+	groups.memory_samples = [activity_group_memory_slots]ActivityGroupMemorySample{}
+}
+
+fn (mut groups ActivityGroups) clear_rows() {
 	for row in groups.rows {
 		unsafe {
 			row.path.free()
@@ -469,6 +539,8 @@ fn (mut groups ActivityGroups) clear() {
 			row.gpu_text.free()
 			row.memory_text.free()
 			row.memory_peak_text.free()
+			row.memory_anonymous_text.free()
+			row.memory_kernel_text.free()
 			row.memory_high_text.free()
 			row.memory_limit_text.free()
 			row.memory_high_events_text.free()
@@ -586,7 +658,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 	}
 	last := (scroll + viewport - activity_group_top) / activity_group_height + 1
 	end := if last < groups.rows.len { last } else { groups.rows.len }
-	mut children := frame_elements(2 + if end > first { (end - first) * 80 } else { 0 })
+	mut children := frame_elements(2 + if end > first { (end - first) * 84 } else { 0 })
 	if scroll < activity_group_top {
 		if groups.skipped > 0 {
 			count := groups.skipped.str()
@@ -688,6 +760,21 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 			children << ui2.label('', tr(title), ui2.rect(f64(x), f64(top), f64(span), 18),
 				ui2.TextStyle{ color: body_muted, size: 11 })
 			children << ui2.label('', control_values[metric], ui2.rect(f64(x), f64(top + 18), f64(span), 20),
+				ui2.TextStyle{ color: body_text, size: 12 })
+		}
+		memory_breakdown_values := if groups.memory_viewport.scroll == scroll
+			&& groups.memory_viewport.height == viewport {
+			[row.memory_anonymous_text, row.memory_kernel_text]!
+		} else {
+			['—', '—']!
+		}
+		for metric, title in ['activity.groups.memory_anonymous', 'activity.groups.memory_kernel']! {
+			span := inner / 2
+			x := pad + metric * span
+			top := y + activity_group_memory_breakdown_top
+			children << ui2.label('', tr(title), ui2.rect(f64(x), f64(top), f64(span), 18),
+				ui2.TextStyle{ color: body_muted, size: 11 })
+			children << ui2.label('', memory_breakdown_values[metric], ui2.rect(f64(x), f64(top + 18), f64(span), 20),
 				ui2.TextStyle{ color: body_text, size: 12 })
 		}
 		children << ui2.view('', ui2.rect(f64(pad), f64(y + activity_group_height - 7), f64(inner), 1), ui2.BoxStyle{ bg: body_rule }, [])

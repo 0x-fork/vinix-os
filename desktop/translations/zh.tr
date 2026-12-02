@@ -2350,6 +2350,12 @@ activity.groups.live_memory
 activity.groups.memory_peak
 最高计量内存
 -----
+activity.groups.memory_anonymous
+无名内存
+-----
+activity.groups.memory_kernel
+内核预留
+-----
 activity.groups.live_cpu
 组 CPU 时间
 -----
