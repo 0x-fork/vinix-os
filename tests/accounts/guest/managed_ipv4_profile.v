@@ -4,6 +4,7 @@ module main
 import authclient
 import authproto
 import encoding.binary
+import json2
 import os
 
 #include <net/if.h>
@@ -13,12 +14,63 @@ const ipv4_profile_set = u64(0x89f2)
 const boot_ipv4_profile = '10.0.2.6/28,10.0.2.3'
 const replacement_ipv4_profile = '10.0.2.22/29,10.0.2.18'
 
+struct Ipv4ProfileJsonFixture {
+	address string
+	prefix  int
+	gateway string
+}
+
+struct Ipv4StatusJsonFixture {
+	version        int
+	interface_name string @[json: 'interface']
+	index          u32
+	mac            string
+	profile        Ipv4ProfileJsonFixture
+}
+
+struct Ipv4ReviewJsonFixture {
+	version        int
+	interface_name string @[json: 'interface']
+	index          u32
+	mac            string
+	before         Ipv4ProfileJsonFixture
+	after          Ipv4ProfileJsonFixture
+	fingerprint    string
+}
+
+fn require_ipv4_json_status(result Ran, expected Ipv4ProfileJsonFixture) !Ipv4StatusJsonFixture {
+	if result.status != 0 { return error('IPv4 JSON status failed: ${result.output}') }
+	status := json2.decode[Ipv4StatusJsonFixture](result.output)!
+	if status.version != 1 || status.interface_name != 'eth0' || status.index != 2
+		|| status.mac.len != 12 || status.profile != expected
+		|| result.output != json2.encode(status) + '\n' {
+		return error('unexpected IPv4 JSON status: ${result.output}')
+	}
+	return status
+}
+
+fn require_ipv4_json_review(result Ran, before Ipv4StatusJsonFixture, after Ipv4ProfileJsonFixture) !string {
+	if result.status != 0 { return error('IPv4 JSON review failed: ${result.output}') }
+	review := json2.decode[Ipv4ReviewJsonFixture](result.output)!
+	if review.version != 1 || review.interface_name != before.interface_name || review.index != before.index
+		|| review.mac != before.mac || review.before != before.profile || review.after != after
+		|| review.fingerprint.len != 64 || result.output != json2.encode(review) + '\n' {
+		return error('unexpected IPv4 JSON review: ${result.output}')
+	}
+	return review.fingerprint
+}
+
 fn profile_ioctl_denial(namespace bool) int {
 	fd := C.socket(C.AF_INET, C.SOCK_DGRAM, 0)
 	if fd < 0 { return 1 }
 	defer { C.close(fd) }
 	if namespace && C.unshare(C.CLONE_NEWNET) != 0 { return 2 }
-	return if C.ioctl(fd, ipv4_profile_set, voidptr(0)) != 0 && C.errno == C.EPERM { 0 } else { 3 }
+	if C.ioctl(fd, ipv4_profile_set, voidptr(0)) == 0 || C.errno != C.EPERM { return 3 }
+	if namespace {
+		status := run(['/usr/sbin/vinix-system', 'ipv4', 'profile-json'], '', none, none)
+		if status.status == 0 || status.output.contains('"version":') { return 4 }
+	}
+	return 0
 }
 
 fn profile_wire_denial(fingerprint string) int {
@@ -48,16 +100,28 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 	sam := must_user(db, 'sam')
 	t.start_authd()
 	cli := [admin_program, 'network']
+	before := Ipv4ProfileJsonFixture{'10.0.2.6', 28, '10.0.2.3'}
+	after := Ipv4ProfileJsonFixture{'10.0.2.22', 29, '10.0.2.18'}
+	before_status := require_ipv4_json_status(run([...cli, 'ipv4-profile-json'], '', db, sam), before)!
+	root_status := require_ipv4_json_status(run(['/usr/sbin/vinix-system', 'ipv4', 'profile-json'], '', none, none), before)!
+	t.check(root_status == before_status, 'root and ordinary account see the same live IPv4 status')
 	review := run([...cli, 'ipv4-profile-review', replacement_ipv4_profile], '', db, sam)
-	fingerprint := hosts_fingerprint(review.output)
-	if !t.check(review.status == 0 && fingerprint.len == 64
+	json_review := run([...cli, 'ipv4-profile-review-json', replacement_ipv4_profile], '', db, sam)
+	fingerprint := require_ipv4_json_review(json_review, before_status, after)!
+	if !t.check(review.status == 0 && hosts_fingerprint(review.output) == fingerprint
+		&& review.output.contains('mac\t${before_status.mac}\n')
 		&& review.output.contains('address\t10.0.2.6/28\ngateway\t10.0.2.3\n')
 		&& review.output.contains('proposed-address\t10.0.2.22/29\nproposed-gateway\t10.0.2.18\n'),
 		'ordinary account reviewed the entire profile: ${review.output}') {
 		return
 	}
-	bad := run([...cli, 'ipv4-profile-review', '10.0.2.22/29,10.0.2.3'], '', db, sam)
-	t.check(bad.status != 0 && bad.output.contains('same subnet'), 'review refuses an off-link gateway')
+	bad := run([...cli, 'ipv4-profile-review-json', '10.0.2.22/29,10.0.2.3'], '', db, sam)
+	unchanged := run([...cli, 'ipv4-profile-review-json', boot_ipv4_profile], '', db, sam)
+	wrong_link := run([...cli, 'ipv4-profile-json', 'eth1'], '', db, sam)
+	t.check(bad.status != 0 && bad.output.contains('same subnet') && !bad.output.contains('"version":')
+		&& unchanged.status != 0 && !unchanged.output.contains('"version":')
+		&& wrong_link.status == 2 && !wrong_link.output.contains('"version":'),
+		'JSON reads reject an off-link gateway, an unchanged review and interface overrides')
 	apply := [...cli, 'ipv4-profile-apply', fingerprint, replacement_ipv4_profile]
 	denied := run(apply, sam_password + '\n', db, sam)
 	t.check(denied.status != 0 && denied.output.contains('not permitted'), 'ordinary account cannot authorize the profile')
@@ -65,7 +129,8 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 	t.check(wired.status == 0, 'the daemon denies the ordinary account directly')
 	ordinary := run(['/sbin/init', 'profile-ioctl-denial', 'ordinary'], '', db, sam)
 	isolated := run(['/sbin/init', 'profile-ioctl-denial', 'namespace'], '', none, none)
-	t.check(ordinary.status == 0 && isolated.status == 0, 'kernel denies ordinary and isolated root callers')
+	t.check(ordinary.status == 0 && isolated.status == 0,
+		'kernel denies ordinary and isolated root writes and isolated JSON reads')
 	changed_request := run([...cli, 'ipv4-profile-apply', fingerprint, '10.0.2.21/29,10.0.2.18'],
 		alex_password + '\n', db, alex)
 	t.check(changed_request.status != 0 && changed_request.output.contains('review differs'), 'review binds the proposed address')
@@ -101,18 +166,22 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 		&& eth0_ipv4(fd, u64(C.SIOCGIFADDR))! == 0x1602000a
 		&& eth0_ipv4(fd, u64(C.SIOCGIFNETMASK))! == 0xf8ffffff,
 		'live status and standard interface queries report the replacement')
+	after_status := require_ipv4_json_status(run([...cli, 'ipv4-profile-json'], '', db, sam), after)!
 	gateway_transfer_from('10.0.2.22')!
 	t.check(C.ioctl(fd, ipv4_profile_set, wire.data) != 0 && C.errno == C.EAGAIN,
 		'kernel refuses a stale profile snapshot')
 
-	restore := run([...cli, 'ipv4-profile-review', boot_ipv4_profile], '', db, sam)
-	restored := run([...cli, 'ipv4-profile-apply', hosts_fingerprint(restore.output),
+	restore := run([...cli, 'ipv4-profile-review-json', boot_ipv4_profile], '', db, sam)
+	restore_fingerprint := require_ipv4_json_review(restore, after_status, before)!
+	restored := run([...cli, 'ipv4-profile-apply', restore_fingerprint,
 		boot_ipv4_profile],
 		alex_password + '\n', db, alex)
 	if !t.check(restore.status == 0 && restored.status == 0,
 		'fresh review restored the original profile: ${restored.output}') {
 		return
 	}
+	restored_json := require_ipv4_json_status(run([...cli, 'ipv4-profile-json'], '', db, sam), before)!
+	t.check(restored_json == before_status, 'ordinary JSON status shows the restored profile')
 	gateway_transfer_from('10.0.2.6')!
 	t.check(C.ioctl(fd, gateway_set, gateway_wire.data) != 0 && C.errno == C.EAGAIN,
 		'profile updates also invalidate an earlier gateway snapshot after restoration')
@@ -125,7 +194,12 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 	t.check(audit.contains('uid=${alex.uid} run network-ipv4-profile as alex: exit 0')
 		&& audit.contains('uid=${sam.uid} run network-ipv4-profile: denied'),
 		'authentication audit attributes accepted and denied requests')
+	help := run([admin_program, 'help', 'network'], '', db, sam)
+	t.check(help.status == 0 && help.output.contains('  network ipv4-profile-json\n')
+		&& help.output.contains('  network ipv4-profile-review-json ADDRESS/PREFIX,GATEWAY\n'),
+		'network help lists live IPv4 JSON status and review')
 	t.info('TFTP completed from each assigned address and again after restoration')
+	t.info('IPv4 JSON status and reviews preserved authorization, scope and fingerprints')
 }
 
 fn scenario_managed_ipv4_profile(mut t Test) {

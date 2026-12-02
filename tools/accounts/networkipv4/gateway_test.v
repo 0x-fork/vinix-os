@@ -64,3 +64,14 @@ fn test_profile_review_binds_all_changes_and_revisions() ! {
 	assert GatewayState{...state, revision: 12}.profile_fingerprint(profile) != fingerprint
 	assert GatewayState{...state, link: 4}.profile_fingerprint(profile) != fingerprint
 }
+
+fn test_json_profile_reports_only_the_interface_and_reviewed_addresses() ! {
+	state := GatewayState{link: 4, revision: 3, index: 2, address: 0x0602000a,
+		mask: 0xf0ffffff, gateway: 0x0302000a, mac: [u8(0x52), 0x54, 0, 1, 2, 3, 0, 0]!}
+	profile := parse_profile('10.0.2.22/29,10.0.2.18')!
+	current := '{"address":"10.0.2.6","prefix":28,"gateway":"10.0.2.3"}'
+	proposed := '{"address":"10.0.2.22","prefix":29,"gateway":"10.0.2.18"}'
+	assert state.status_json() == '{"version":1,"interface":"eth0","index":2,"mac":"525400010203","profile":${current}}'
+	fingerprint := state.profile_fingerprint(profile)
+	assert state.review_json(profile) == '{"version":1,"interface":"eth0","index":2,"mac":"525400010203","before":${current},"after":${proposed},"fingerprint":"${fingerprint}"}'
+}

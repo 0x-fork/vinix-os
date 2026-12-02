@@ -29,6 +29,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['network', 'hosts-json', '/etc/hosts'], ['network', 'hosts-review-set-json', 'example.test'],
 		['network', 'hosts-review-remove-json', 'example.test', '192.0.2.1'],
 		['updates', 'status-json', '--system'],
+		['network', 'ipv4-profile-json', 'eth1'], ['network', 'ipv4-profile-review-json'],
+		['network', 'ipv4-profile-review-json', 'one', 'two'],
 		['network', 'ipv4-profile-cancel'], ['network', 'ipv4-profile-cancel', 'one', 'two'],
 		['network', 'ipv4-profile-trial-status', 'one'], ['network', 'ipv4-profile-trial-status-json', 'one'],
 		['diagnostics', 'desktop-health-receipt'], ['diagnostics', 'desktop-health-receipt', 'challenge', '1000'],
@@ -144,6 +146,18 @@ fn test_managed_hosts_json_reports_run_with_the_callers_credentials() ! {
 		assert command.argv(spec[1..], false) == ['hosts', ...spec]
 		assert command.argv(spec[1..], true) == ['hosts', ...spec]
 	}
+}
+
+fn test_live_ipv4_json_reads_use_the_callers_credentials() ! {
+	status := find(['network', 'ipv4-profile-json'])!
+	assert status.program == '/usr/sbin/vinix-system'
+	assert status.argv([], false) == ['ipv4', 'profile-json']
+	assert status.argv([], true) == ['ipv4', 'profile-json']
+	profile := ['192.0.2.43/25,192.0.2.1']
+	review := find(['network', 'ipv4-profile-review-json', ...profile])!
+	assert review.program == status.program
+	assert review.argv(profile, false) == ['ipv4', 'profile-review-json', ...profile]
+	assert review.argv(profile, true) == ['ipv4', 'profile-review-json', ...profile]
 }
 
 fn test_network_trial_finish_uses_named_administrator_actions() ! {

@@ -99,6 +99,23 @@ independent. If the new profile is unreachable, recover from the console
 by reviewing and applying the known working profile or rebooting. A reboot
 or replacement attachment uses the saved boot profile.
 
+### Read the live profile and review as JSON
+
+```sh
+vinix-admin network ipv4-profile-json
+vinix-admin network ipv4-profile-review-json 192.0.2.43/25,192.0.2.1
+```
+
+Both commands return one version 1 JSON object with `interface`, `index`
+and a lowercase hexadecimal `mac`. Status has a `profile` and review has
+`before`, `after`, and `fingerprint`. Each profile contains a dotted IPv4
+`address`, a numeric `prefix` length, and a dotted IPv4 `gateway`.
+
+The commands use the same static interface checks and caller permissions as
+the text commands. Pass the JSON review fingerprint with the proposed
+profile to the authenticated `ipv4-profile-apply` or `ipv4-profile-trial`
+command.
+
 ## Try a live profile with automatic recovery
 
 Record the fingerprint from a fresh profile review and choose a window

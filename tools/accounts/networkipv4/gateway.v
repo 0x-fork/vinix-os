@@ -88,12 +88,17 @@ fn parse_profile(text string) !Profile {
 	return profile
 }
 
-fn (state GatewayState) status_text() string {
+fn (state GatewayState) profile() Profile {
 	mut prefix := 0
 	for bit in 0 .. 32 {
 		prefix += int((state.mask >> bit) & 1)
 	}
-	return 'interface\teth0\nindex\t${state.index}\nmac\t${state.mac[..6].hex()}\naddress\t${dotted(state.address)}/${prefix}\ngateway\t${dotted(state.gateway)}\n'
+	return Profile{state.address, prefix, state.gateway}
+}
+
+fn (state GatewayState) status_text() string {
+	profile := state.profile()
+	return 'interface\teth0\nindex\t${state.index}\nmac\t${state.mac[..6].hex()}\naddress\t${dotted(profile.address)}/${profile.prefix}\ngateway\t${dotted(profile.gateway)}\n'
 }
 
 fn (state GatewayState) fingerprint(gateway u32) string {

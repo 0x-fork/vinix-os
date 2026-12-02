@@ -132,6 +132,11 @@ Use `vinix-admin network routes` to see the published routes and gateways
 grouped by interface.
 [Network interface inventory](network-interface-inventory.md)
 
+`vinix-admin network ipv4-profile-json` reports the live static profile.
+Use `ipv4-profile-review-json ADDRESS/PREFIX,GATEWAY` to obtain the current
+and proposed profiles and the fingerprint for authorized application.
+[Live IPv4 JSON commands](managed-ipv4.md#read-the-live-profile-and-review-as-json)
+
 Use `vinix-admin network ipv4-profile-trial-status` or the versioned
 `ipv4-profile-trial-status-json` after reconnecting to recover an active
 static IPv4 trial's fingerprint and remaining seconds.

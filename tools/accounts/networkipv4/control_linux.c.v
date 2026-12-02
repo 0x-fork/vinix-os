@@ -66,6 +66,10 @@ fn change_profile(fd int, change ProfileChange) ! {
 fn control_profile(fd int, state GatewayState, args []string) ! {
 	profile := parse_profile(args.last())!
 	state.check_profile(profile)!
+	if args[0] == 'profile-review-json' {
+		println(state.review_json(profile))
+		return
+	}
 	if args[0] == 'profile-review' {
 		print(state.status_text())
 		println('proposed-address\t${dotted(profile.address)}/${profile.prefix}\nproposed-gateway\t${dotted(profile.gateway)}\nfingerprint\t${state.profile_fingerprint(profile)}')
@@ -83,13 +87,13 @@ pub fn run(args []string) ! {
 		profile_trial_status(args[0] == 'profile-trial-status-json')!
 		return
 	}
-	status := args.len == 1 && args[0] in ['gateway', 'profile']
-	review := args.len == 2 && args[0] in ['gateway-review', 'profile-review']
+	status := args.len == 1 && args[0] in ['gateway', 'profile', 'profile-json']
+	review := args.len == 2 && args[0] in ['gateway-review', 'profile-review', 'profile-review-json']
 	apply := args.len == 3 && args[0] in ['gateway-apply', 'profile-apply']
 	trial := args.len == 4 && args[0] == 'profile-trial'
 	finish := args.len == 2 && args[0] in ['profile-confirm', 'profile-cancel']
 	if !status && !review && !apply && !trial && !finish {
-		return error('usage: vinix-system ipv4 ACTION\n  gateway | gateway-review ADDRESS | gateway-apply FINGERPRINT ADDRESS\n  profile | profile-review ADDRESS/PREFIX,GATEWAY | profile-apply FINGERPRINT ADDRESS/PREFIX,GATEWAY\n  profile-trial FINGERPRINT ADDRESS/PREFIX,GATEWAY SECONDS | profile-trial-status | profile-trial-status-json | profile-confirm FINGERPRINT | profile-cancel FINGERPRINT')
+		return error('usage: vinix-system ipv4 ACTION\n  gateway | gateway-review ADDRESS | gateway-apply FINGERPRINT ADDRESS\n  profile | profile-json | profile-review ADDRESS/PREFIX,GATEWAY | profile-review-json ADDRESS/PREFIX,GATEWAY | profile-apply FINGERPRINT ADDRESS/PREFIX,GATEWAY\n  profile-trial FINGERPRINT ADDRESS/PREFIX,GATEWAY SECONDS | profile-trial-status | profile-trial-status-json | profile-confirm FINGERPRINT | profile-cancel FINGERPRINT')
 	}
 	if (apply || trial || finish) && C.geteuid() != 0 {
 		return error('only root may apply, confirm or cancel a live IPv4 change. Use vinix-auth.')
@@ -107,10 +111,14 @@ pub fn run(args []string) ! {
 		return
 	}
 	if status {
-		print(state.status_text())
+		if args[0] == 'profile-json' {
+			println(state.status_json())
+		} else {
+			print(state.status_text())
+		}
 		return
 	}
-	if args[0] in ['profile-review', 'profile-apply'] {
+	if args[0] in ['profile-review', 'profile-review-json', 'profile-apply'] {
 		control_profile(fd, state, args)!
 		return
 	}
