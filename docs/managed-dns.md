@@ -115,3 +115,24 @@ under `~/.local/state/vinix/section18-managed-dns-installed-reboot`. Both
 archives passed comparison against their original workspaces. The verified
 sibling `.inventory.json` has SHA-256
 `322a8fd8c2f51f0ac1b2183f8d8cef763fc8fe39b3ef1d5258b02dad41086a6f`.
+
+### JSON status and review qualification
+
+Revision `da3b69d5b` passed seven native DNS, hostname, CLI and authorization
+test files. The resolver tests also passed with address and undefined-behavior
+sanitizers. They checked exact version 1 output, an empty DHCP nameserver
+array, canonical IPv6 formatting and matching text and JSON fingerprints.
+
+The `managed-dns` scenario passed on AArch64 HVF and x86-64 TCG using the
+retained `c69c7fb04` kernels. Both guests checked the installed commands
+under root and an ordinary account. They verified nameserver ordering,
+refusal of unreadable resolver data, malformed addresses and path overrides,
+and help for all three JSON commands. The authorized apply actions accepted
+the fingerprints from JSON, recorded the administrator in the authentication
+log, and preserved stale-review refusal. The existing loopback libc query
+and DHCP restoration also passed.
+
+The archive matched the retained source patch, static account tools, kernel
+pins, test logs and both guest workspaces. It is
+`~/.local/state/vinix/section18-managed-dns-json.7gcVtB.tar.gz` with SHA-256
+`9342713fef29fd4297026cbd0d80c1e8614af9e0485857936257b21632915c52`.
