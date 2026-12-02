@@ -801,6 +801,36 @@ guest workspaces and published executable. It is
 `~/.local/state/vinix/section18-group-freeze.pmUStB.tar.gz` with SHA-256
 `8c9300de520285c6e8ee23fc84c025acc0b763c2a37afe2c6049eb531c6e3565`.
 
+### Group disk limit types qualification
+
+Revision `7664db5c6` passed the complete `process-counts` fixture on AArch64
+HVF and x86-64 TCG with the retained peak-memory kernels. Both guests checked
+byte-only, operation-only, combined and empty local limits, including a child
+with no configured limits while its parent kept an operation limit. Both
+refused a same-device bind over `io.max`, kept disk usage available and let
+UID 1000 read the configured rates at its cgroup namespace root. All slab
+classes stayed flat across two batches of 1,000 retained-control read cycles.
+The final fixture sets each device's rates independently of enumeration.
+
+All 16 native reader, 81 integration and 16 lifetime and heap checks passed.
+The Groups tests distinguished unavailable controls from an empty control,
+verified glyphs and column widths in all six desktop languages, and measured
+zero retained bytes across repeated sampling and drawing.
+
+The standard hook published version `3454935322 18451768` with SHA-256
+`75ae76df6a656436b10682f0526ef346bdf0756bb239aae869438dcb20c52b7f`.
+The [live install fixture](live-sync/README.md) verified that the AArch64
+graphics guest installed the exact executable and version with the expected
+ownership and permissions. The packaged desktop kept its checksum, and QMP
+recorded guest-initiated shutdown.
+
+The evidence archive contains the committed patch, input pins, native logs,
+guest workspaces and published executable. It is
+`~/.local/state/vinix/section18-group-io-limit-types.xdNR5P.tar.gz` with SHA-256
+`8a6998a79291fca3059b14588d039eabe8ecab3be7eaa54db165841d475ba98e`.
+The sibling `.restoration-audit` compares the complete extraction with the
+original workspace, including hard-link groups.
+
 ### Group task and limit qualification
 
 Revision `d1e72787d` passed with the retained cgroup kernels from
