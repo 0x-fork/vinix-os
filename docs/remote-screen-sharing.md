@@ -527,3 +527,32 @@ logs and complete guest workspaces are in
 The sibling `.compositor-regressions.log` also contains the remote input and
 journal lifecycle cases. Its SHA-256 is
 `b5d7f71fe998bedd5aa83dcea502bb632aabb47cb76b0b29b23098544a0900cd`.
+
+### Clipboard receive cancellation qualification
+
+Revision `d1b10c20d` passed all 20 native RFB cases, 18 heap-tracked journal
+cases, the legacy event compatibility check, and 11 headless compositor
+cases. A fresh diagnostics command listed the new event. The compositor
+verified the waiting and discard labels, checked the waiting label in all
+six desktop languages, and counted one private event per explicit dismissal
+of an active receive. Viewer input, expiration, panel closure, and repeated
+actions left the counts unchanged. The journal and its count-only export
+kept the fixture text private.
+
+The native transport tests canceled a partly received message, cleared its
+buffer, and drained the remaining bytes while preserving the outgoing text
+and framebuffer delivery. A partly written Extended Clipboard request
+closed the viewer connection. Ordinary-account RFB peers on AArch64 HVF
+and x86-64 TCG discarded a late Extended Clipboard reply and completed
+an independent Unicode send. They continued receiving pixels and discarded
+received text after fresh consent. The first guest fixture requested its
+second frame inside the server's 200 ms frame interval. Both final replays
+passed after correcting the fixture.
+
+The complete feature archive matched the retained sources, test logs
+and guest workspaces. It is
+`~/.local/state/vinix/section18-clipboard-receive-cancel.BMh2Ka.tar.gz` with SHA-256
+`f8556198c7bad1b74538a224c90aa082628b13bbbbfaebb80b1964bda1c7b506`. The sibling
+`.compositor-regressions.log` includes the remote-input and journal lifecycle
+checks and has SHA-256
+`4c291bb67953b06c083e6ad3b4d7bb9b183e7c03e41ac28530a432185dbc54f7`.
