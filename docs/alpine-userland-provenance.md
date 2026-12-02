@@ -726,6 +726,30 @@ inputs, both builds and the ISO fixtures. It is
 `~/.local/state/vinix/section18-qemu-user-provenance.FcGprb.tar.gz` with
 SHA-256 `3f3666b6d6d6ef69a1ea9f03a3a123f52ebd81dde9bd5130de950dabcc245c42`.
 
+### Developer tools verification
+
+The AArch64 production builder at `f0c6793bb` staged 77 Alpine v3.21 APKs.
+A second build verified the original index and APK digests before reusing
+the cache. That build reproduced the package selection, the receipt,
+seven checked ELF executables and the smoke script.
+GNU `grep` at its relocated path matched the exact bytes from the APK.
+
+The production ISO assembler wrapped the full developer overlay in an
+unbooted AArch64 image. Its two manifest captures were identical, and the
+release verifier checked all 8,043 initramfs entries. Bash, CMake, GDB, Git
+and Radare2 matched their original APK paths. The moved GNU `grep` and the
+locally built smoke controller appeared in the image inventory outside the
+package matches. The Ninja command alias remained a symlink.
+
+All four native receipt and image manifest test files passed. Earlier
+AArch64 and x86-64 manifests also verified.
+
+The retained production inputs, both stages and ISO fixtures are in
+`~/.local/state/vinix/section18-developer-tools-provenance.GyZJHz.tar.gz`
+with SHA-256 `a51bc5d93a7caf2d0df8668a7ff16729943d13e843571f89e9c63f27398bd845`.
+The archive contains hard links from Alpine. The live workspace passed the
+typed inventory check, and a full restore matched the source workspace.
+
 ### TinyCC verification
 
 Both production V layers built with the provenance implementation at
