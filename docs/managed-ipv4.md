@@ -402,3 +402,23 @@ The complete archive matched the retained source patch, test logs, builders,
 guest workspaces and input hashes. It is
 `~/.local/state/vinix/section18-ipv4-trial-journal.2WOyxe.tar.gz` with SHA-256
 `a113cd04af9ab818876dc60439f49fabc9a72556530b9d65dad1dc2dbe2fe45d`.
+
+### Live IPv4 JSON qualification
+
+Revision `1ff15c224` passed all eight native account and network test files.
+The three IPv4 test files also passed with AddressSanitizer and
+UndefinedBehaviorSanitizer.
+
+The focused `managed-ipv4-profile` scenario passed on AArch64 HVF and
+x86-64 TCG using retained `e4fb8cbfc` kernels and the authorization tools
+from the earlier trial qualification. Both guests ran freshly built
+administrator and system commands.
+They checked the exact JSON schema under root and an ordinary account,
+refusal in an isolated network namespace, rejection of invalid reviews,
+and equality of the text and JSON fingerprints. The administrator applied
+the new profile and later restored the previous one using a fresh JSON
+review. TFTP transfers completed at each address and after restoration.
+
+The source patch, input hashes, test logs and both guest workspaces matched
+the retained archive `~/.local/state/vinix/section18-live-ipv4-json.WJAbRo.tar.gz`.
+Its SHA-256 is `3f4985831b85b4998288dc6677fd6fe2b616bec28a1936b19a35ef1564fa26bb`.

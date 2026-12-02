@@ -207,6 +207,12 @@ boot identifier private. Both guest architectures verified default root and
 ordinary account scope and the response when no earlier boot is retained.
 [Previous-boot selection qualification](system-diagnostics.md#previous-boot-selection-qualification)
 
+`vinix-diagnostics compare-boots` returns counts and signed deltas by event
+kind from one retained snapshot of the caller's journal. Both architectures
+verified the kind and component filters, the distinction between an absent
+boot and an empty match set, and the root-only system journal boundary.
+[Boot comparison qualification](system-diagnostics.md#boot-comparison-qualification)
+
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
@@ -733,6 +739,13 @@ the previous configuration and connectivity. The checks verified the
 rtnetlink address and routes, rejected stale and unauthorized changes, and
 preserved IPv6 and DNS. [Live static profile qualification](managed-ipv4.md#live-static-profile-qualification)
 
+`vinix-admin network ipv4-profile-json` and `ipv4-profile-review-json`
+report the live static profile and a proposed change in versioned JSON.
+Both guest architectures matched the text review fingerprint, applied a
+change using that fingerprint, and restored the original profile using a
+fresh JSON review.
+[Live IPv4 JSON qualification](managed-ipv4.md#live-ipv4-json-qualification)
+
 The reviewed IPv4 trial starts an on-machine watchdog. Both guest
 architectures restored the prior profile on timeout, accepted a fresh
 authenticated confirmation, and preserved a newer profile when an
@@ -971,6 +984,12 @@ OpenSSH captures from both architectures verified full coverage with and
 without drift. The same replays rejected a single-host audit from a two-host
 review.
 [Offline full audit verification](fleet-deployment.md#offline-full-audit-verification-qualification)
+
+`vinix-fleet export-audit` uses the same offline verification and emits
+aggregate host, package-row and drift-field counts. The retained OpenSSH
+captures from both architectures returned exact counts before, during and
+after rollout. A partial audit or a different approved review produced no JSON.
+[Offline count-only audit export qualification](fleet-deployment.md#offline-count-only-audit-export-qualification)
 
 `vinix-fleet audit-all` reports `match`, `drift` or `unavailable` in JSON for
 every reviewed host in alias order. The command checks complete dependency
