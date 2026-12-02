@@ -559,3 +559,29 @@ and guest workspaces. It is
 `.compositor-regressions.log` includes the remote-input and journal lifecycle
 checks and has SHA-256
 `4c291bb67953b06c083e6ad3b4d7bb9b183e7c03e41ac28530a432185dbc54f7`.
+
+### RFB handshake qualification
+
+Revision `f3983b195` passed 21 native RFB cases, 18 heap-tracked journal
+cases and both event compatibility cases. The transport checked a partial
+handshake that expired, a peer that closed before the final write, and EOF
+discovered after a complete write in the same tick. The native upload socket
+regression passed after shortening the fixture directory to fit the Unix
+socket address. A fresh diagnostics command listed the new event.
+
+The headless compositor recorded approval, then one completion after the
+initialization response reached the approved viewer socket. It checked the
+fixed component and zero numerical fields, rejected early viewer input,
+and recorded later control revocation and stopping in order. An approved
+viewer that closed before initialization produced only approval and stop
+records.
+
+Ordinary-account RFB fixtures passed on AArch64 HVF and x86-64 TCG. They
+verified foreign-account refusal, one completion after the initialization
+response, and expiry during a second partial handshake. Framebuffer delivery,
+clipboard transfer and audio playback also passed.
+
+The private archive matched the source patch, focused native and compositor
+logs, input hashes and both guest workspaces. It is
+`~/.local/state/vinix/section18-screen-share-handshake.osA0iq.tar.gz` with SHA-256
+`03dc61f573ba357bffef9a6a285b5898f65ed2e3a30e0b145114b7fb5cef0d65`.
