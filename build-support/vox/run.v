@@ -3,6 +3,7 @@
 module main
 
 import os
+import voxbridge
 
 const runtime_root = '/usr/libexec/vinix-vox/root'
 
@@ -19,6 +20,10 @@ fn main() {
 	os.setenv('ICU_DATA', runtime_root + '/usr/share/icu', true)
 	os.setenv('GC_MARKERS', '1', true)
 	os.setenv('LD_LIBRARY_PATH', runtime_root + '/usr/lib:' + runtime_root + '/lib', true)
+	voxbridge.attach() or {
+		eprintln(err)
+		exit(1)
+	}
 	// Execute the ELF itself so /proc/self/exe remains Vox for script workers.
 	os.execvp(executable, os.args[1..]) or {
 		eprintln(err)

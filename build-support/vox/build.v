@@ -632,7 +632,8 @@ fn extras(repo string, vox string, work string, sysroot string, v string, sdk st
 	run([llvm + '/clang', ...base, '-static', '-fuse-ld=lld', '-O1', work + '/guest.c', process_runtime, '-lm',
 		'-lpthread', '-o', work + '/init'])!
 	run([v, '-memory-limit', '10G', '-os', 'linux', '-arch', varch, '-gc', 'none', '-d',
-		'no_backtrace', '-d', 'no_segfault_handler', '-o', work + '/launcher.c',
+		'no_backtrace', '-d', 'no_segfault_handler', '-path', repo + '/build-support|@vlib|@vmodules',
+		'-o', work + '/launcher.c',
 		repo + '/build-support/vox/run.v'])!
 	run([llvm + '/clang', ...base, '-static', '-fuse-ld=lld', '-O1', work + '/launcher.c', process_runtime, '-lm',
 		'-lpthread', '-o', work + '/launcher'])!

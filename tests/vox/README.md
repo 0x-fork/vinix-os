@@ -104,6 +104,12 @@ data under `/usr/libexec/vinix-vox/root`. JavaScriptCore uses the packaged ICU
 data for locale comparisons during content filtering. Executing the browser
 ELF directly preserves its executable identity when it starts script workers.
 
+The launcher gives desktop Vox a frame bridge. Once the browser has drawn
+its first frame, the bridge can answer compositor requests from the last
+complete frame while Vox handles queued input and renders the next one.
+Run `v -cc cc test build-support/voxbridge` to check the bridge with piped
+requests and a delayed browser reply.
+
 The test guest runs the original browser's `--headless-smoke` first, including
 JavaScript DOM mutation, click listeners and wheel handling. It then opens Vox
 from the desktop application factory. The VM uses the retained PTY kernel in
@@ -188,3 +194,18 @@ and zoom controls. Vinix's outer window controls provide window management.
 The renderer is compiled without C optimization to keep this development
 cross-build bounded; this workflow is a functional check, not a performance
 qualification.
+
+## M1 desktop response check
+
+On the physical M1, a driver sent native desktop requests to fresh Vox
+processes with empty profiles. The previous launcher took 7.1 seconds to
+return the first rendered frame for Wikipedia's Apple M1 article, above the
+compositor's 5-second reply deadline. The Wikipedia and World War II
+articles exceeded the driver's 22-second wait.
+
+The replacement launcher rendered those articles, Wikipedia's main page,
+and Hacker News. The longest compositor reply took 211 ms. The run reused
+Vox revision `36ef41b74ae383bf3103a3891720768a634274b1` and tested the ARM64
+launcher installed over SSH. The ARM64 and x86-64 packages passed staging.
+Logs and executable hashes are in
+`~/.local/state/vinix/vox-wikipedia.xhrWKB/`, with checksums in `SHA256SUMS`.
