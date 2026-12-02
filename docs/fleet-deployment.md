@@ -427,3 +427,25 @@ The source patch, pinned inputs, guest workspaces, binaries and logs are in
 `~/.local/state/vinix/section18-fleet-audit-all.mVRd6w`. The verified sibling
 `.inventory.json` has SHA-256
 `510f0008af361d3a7cb7cd0488c5121752514c6acecb6c13b98e36f228a363ed`.
+
+### Offline full audit verification qualification
+
+Revision `894b9617f` passed the native fleet PTY and SSH stand-in fixture and
+the deployment audit protocol tests. The fleet fixture checked missing and
+stale audit and review digests, changes to the lock and host pins, and an
+omitted dependency in either the saved proposal or audit. Both Linux
+workstation binaries linked statically.
+
+With SSH absent from the executable path, `verify-audit` replayed the three
+original coverage captures from the two AArch64 HVF guests and the two
+x86-64 TCG guests. The respective captures showed two drifted hosts, one
+matching host, and two matching hosts. The command returned 3, 3, and 0 on
+both architectures. Existing inventory verification checked the retained
+inputs before replay. On each architecture, `inspect-audit` accepted a
+one-host subset as saved data. `verify-audit` refused that subset and also
+refused a separate valid retry review, both with exit status 1 and no JSON.
+
+The complete replay archive matched the retained input copies, executable
+hashes, source patch and logs. It is
+`~/.local/state/vinix/section18-fleet-verify-audit.2iOPDS.tar.gz` with SHA-256
+`11ab26d87a6e751a2b4164b3870fd586ab3ed8c8a4519db5150fbf4ff3ecbe5a`.
