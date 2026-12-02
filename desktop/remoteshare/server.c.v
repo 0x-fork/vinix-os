@@ -50,6 +50,12 @@ enum Protocol {
 	ready
 }
 
+enum HandshakeWrite {
+	idle
+	pending
+	completed
+}
+
 pub struct Server {
 mut:
 	listener      windowfb.Listener
@@ -58,6 +64,7 @@ mut:
 	access        Access
 	deadline      i64
 	protocol      Protocol
+	handshake_write HandshakeWrite
 	width         int
 	height        int
 	source_width  int
@@ -90,6 +97,13 @@ pub fn (s &Server) phase() Phase { return s.state }
 pub fn (s &Server) controlling() bool { return s.state == .sharing && s.access == .control }
 
 pub fn (s &Server) input_pending() bool { return s.input_count != 0 }
+
+// Consume a complete ServerInit write. ClientInit alone is insufficient.
+pub fn (mut s Server) take_handshake_completed() bool {
+	if s.handshake_write != .completed { return false }
+	s.handshake_write = .idle
+	return true
+}
 
 pub fn (mut s Server) revoke_control() {
 	s.revoke_clipboard()
@@ -155,6 +169,7 @@ pub fn (mut s Server) stop() {
 	if s.output.cap > 0 { unsafe { s.output.free() } }
 	// A read can detect a disconnected viewer after the final write in this tick.
 	s = Server{
+		handshake_write: if s.handshake_write == .completed { HandshakeWrite.completed } else { .idle }
 		clipboard: ClipboardTransfer{ send_completed: s.clipboard.send_completed }
 		audio: AudioPlayback{ worker: s.audio.worker }
 	}
@@ -234,8 +249,9 @@ fn (mut s Server) flush(now i64) bool {
 	if n <= 0 { return false }
 	s.sent += n
 	s.last_write = now
-	if s.sent == s.length && s.clipboard.packet == .text {
-		s.clipboard.send_completed = true
+	if s.sent == s.length {
+		if s.handshake_write == .pending { s.handshake_write = .completed }
+		if s.clipboard.packet == .text { s.clipboard.send_completed = true }
 	}
 	return true
 }
@@ -265,6 +281,7 @@ fn (mut s Server) initialize(now i64) {
 	out[15] = 8
 	out[23] = u8(desktop_name.len)
 	for i, byte in desktop_name { out[24 + i] = byte }
+	s.handshake_write = .pending
 	s.queue(24 + desktop_name.len, now)
 }
 

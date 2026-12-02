@@ -321,7 +321,9 @@ fn session_test(ready_pipe int) ! {
 	if C.write(ready_pipe, c'1', 1) != 1 { return error('cannot signal ready') }
 	if !readable(server.input_fd(), 3000) { return error('foreign viewer did not arrive') }
 	server.tick(remoteshare.Frame{}, false, 110)
-	if server.phase() != .waiting { return error('foreign UID reached the consent prompt') }
+	if server.phase() != .waiting || server.take_handshake_completed() {
+		return error('foreign UID reached the consent prompt or completed a handshake')
+	}
 
 	mut viewer := windowfb.connect(socket_path)!
 	defer { viewer.close() }
@@ -347,10 +349,14 @@ fn session_test(ready_pipe int) ! {
 	if read_bytes(viewer.fd, 4)! != [u8(0), 0, 0, 0] { return error('RFB authorization failed') }
 	send_bytes(viewer.fd, [u8(1)])!
 	server.tick(frame, false, 190)
+	if server.take_handshake_completed() { return error('queued ServerInit was reported complete') }
 	server.tick(frame, false, 200)
 	init := read_bytes(viewer.fd, 44)!
 	if init[..4] != [u8(0), 1, 0, 1] || init[24..].bytestr() != 'Vinix Screen Sharing' {
 		return error('RFB initialization failed')
+	}
+	if !server.take_handshake_completed() || server.take_handshake_completed() {
+		return error('ServerInit did not report one completed handshake')
 	}
 	send_bytes(viewer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])!
 	server.tick(frame, true, 210)
@@ -376,6 +382,22 @@ fn session_test(ready_pipe int) ! {
 	audio_test(mut server, ready_pipe, frame)!
 	server.stop()
 	expect_eof(viewer.fd)!
+	server.invite(1000)!
+	mut partial := windowfb.connect(socket_path)!
+	defer { partial.close() }
+	server.tick(frame, false, 1001)
+	if !server.approve(frame, 1002) { return error('partial handshake approval failed') }
+	server.tick(frame, false, 1003)
+	if read_bytes(partial.fd, version.len)!.bytestr() != version {
+		return error('partial handshake server version mismatch')
+	}
+	send_bytes(partial.fd, 'RFB 0'.bytes())!
+	server.tick(frame, false, 1004)
+	server.tick(frame, false, 11_002)
+	if server.phase() != .off || server.take_handshake_completed() {
+		return error('expired partial handshake reported completion')
+	}
+	expect_eof(partial.fd)!
 }
 
 fn guest() ! {
@@ -414,6 +436,7 @@ fn guest() ! {
 	if C.waitpid(child, &status, 0) != child || status != 0 {
 		return error('ordinary-account sharing test failed')
 	}
+	report('HWTEST STEP screen-sharing handshake completed once after ServerInit')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

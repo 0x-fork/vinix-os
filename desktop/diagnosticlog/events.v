@@ -53,9 +53,10 @@ pub enum Kind {
 	ipv4_trial_superseded
 	ipv4_trial_restore_failed
 	screen_share_clipboard_receive_cancelled
+	screen_share_handshake_completed
 }
 
-const kind_count = int(Kind.screen_share_clipboard_receive_cancelled) + 1
+const kind_count = int(Kind.screen_share_handshake_completed) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

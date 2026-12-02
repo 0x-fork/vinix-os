@@ -44,15 +44,20 @@ fn (mut d Desktop) report_screen_share_change() {
 		ScreenShareLogState.view_only
 	}
 	previous := d.screen_share_log_state
-	if previous == state { return }
+	handshake_completed := d.screen_share.take_handshake_completed()
+	if previous == state && !handshake_completed { return }
 	d.screen_share_log_state = state
 	journal := diagnosticlog.session(d.home) or {
 		unsafe { err.free() }
 		return
 	}
-	if previous == .inactive {
+	if previous == .inactive && state != .inactive {
 		journal.report(diagnosticlog.event(.screen_share_started, 'screen-share', 0, 0))
 	}
+	if handshake_completed {
+		journal.report(diagnosticlog.event(.screen_share_handshake_completed, 'screen-share', 0, 0))
+	}
+	if previous == state { return }
 	if state == .control {
 		journal.report(diagnosticlog.event(.screen_share_control_granted, 'screen-share', 0, 0))
 	} else if previous == .control {

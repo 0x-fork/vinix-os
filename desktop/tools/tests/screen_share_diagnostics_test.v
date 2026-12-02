@@ -63,6 +63,31 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		diagnosticlog.Count{.screen_share_started, 1},
 		diagnosticlog.Count{.screen_share_control_granted, 1},
 	]
+	mut response := [44]u8{}
+	desktop.tick_screen_share(false)
+	sessionipc.session_read_exact(controller.fd, &response[0], 12, 100)!
+	assert unsafe { tos(&response[0], 12) } == 'RFB 003.008\n'
+	assert desktop_write_all(controller.fd, c'RFB 003.008\n', 12)
+	desktop.tick_screen_share(false)
+	desktop.tick_screen_share(false)
+	sessionipc.session_read_exact(controller.fd, &response[0], 2, 100)!
+	assert response[0] == 1 && response[1] == 1
+	choice := u8(1)
+	assert desktop_write_all(controller.fd, &choice, 1)
+	desktop.tick_screen_share(false)
+	desktop.tick_screen_share(false)
+	sessionipc.session_read_exact(controller.fd, &response[0], 4, 100)!
+	assert response[0] == 0 && response[1] == 0 && response[2] == 0 && response[3] == 0
+	assert desktop_write_all(controller.fd, &choice, 1)
+	desktop.tick_screen_share(false)
+	assert journal.summary(kind: .screen_share_handshake_completed)!.events.len == 0
+	desktop.tick_screen_share(false)
+	sessionipc.session_read_exact(controller.fd, &response[0], response.len, 100)!
+	assert unsafe { tos(&response[24], 20) } == 'Vinix Screen Sharing'
+	desktop.tick_screen_share(false)
+	assert journal.summary(kind: .screen_share_handshake_completed)!.events == [
+		diagnosticlog.Count{.screen_share_handshake_completed, 1},
+	]
 	mut descriptors := [2]i32{}
 	assert C.pipe(&descriptors[0]) == 0
 	defer {
@@ -96,7 +121,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		seen.kinds << event.kind
 	})!
 	assert seen.kinds == [diagnosticlog.Kind.screen_share_started, .screen_share_control_granted,
-		.screen_share_control_revoked, .screen_share_stopped, .screen_share_started, .screen_share_stopped]
+		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_stopped,
+		.screen_share_started, .screen_share_stopped]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	assert !os.read_file(path)!.contains('private-input')

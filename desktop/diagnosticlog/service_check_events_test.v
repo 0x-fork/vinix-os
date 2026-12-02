@@ -10,3 +10,12 @@ fn test_service_check_kinds_keep_legacy_ordinals() {
 		assert record.kind == kind && record.component == 'sshd' && record.pid == 0 && record.value == 0
 	}
 }
+
+fn test_screen_share_handshake_preserves_existing_kind_ordinals() {
+	legacy := stored_kind('43') or { panic('missing legacy clipboard kind') }
+	assert legacy == .screen_share_clipboard_receive_cancelled
+	kind := kind_named('screen_share_handshake_completed') or { panic('missing handshake kind') }
+	line := json_line(event(kind, 'screen-share', 0, 0))
+	record := decode_record(line, ScanOptions{}) or { panic('missing handshake record') }
+	assert record.kind == kind && record.component == 'screen-share' && record.pid == 0 && record.value == 0
+}

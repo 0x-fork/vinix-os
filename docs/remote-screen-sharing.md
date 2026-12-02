@@ -43,11 +43,14 @@ Read the session journal from the graphical account to review sharing activity.
 
 ```sh
 vinix-diagnostics show --session --current-boot --component screen-share
+vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
 ```
 
 `screen_share_started` marks local approval, before the viewer completes the
-RFB handshake. `screen_share_control_granted` records approval with keyboard
+RFB handshake. `screen_share_handshake_completed` records one completion when
+the server finishes writing the initialization response to the approved
+viewer socket. `screen_share_control_granted` records approval with keyboard
 and pointer access. `screen_share_control_revoked` marks the return to
 view-only access or the end of an approved share that still had control.
 `screen_share_stopped` marks the end of an approved share observed by the

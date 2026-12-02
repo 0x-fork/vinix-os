@@ -8,6 +8,8 @@ import os
 import time
 import tools.packages.audiopcm
 
+fn C.shutdown(int, int) int
+
 fn screen_share_test_root() string {
 	return os.getenv_opt('VINIX_SCREEN_SHARE_TEST_ROOT') or { os.temp_dir() }
 }
@@ -51,7 +53,7 @@ fn no_bytes_available(fd int) bool {
 	return C.recv(fd, &byte, 1, C.MSG_PEEK) < 0 && C.errno in [C.EAGAIN, C.EWOULDBLOCK]!
 }
 
-fn finish_handshake(mut server Server, peer_fd int, frame Frame, now i64, access Access) ! {
+fn queue_server_init(mut server Server, peer_fd int, frame Frame, now i64, access Access) ! {
 	if access == .view_only { assert server.approve(frame, now) }
 	else { assert server.approve_with_access(frame, now, access) }
 	server.tick(frame, true, now)
@@ -69,6 +71,11 @@ fn finish_handshake(mut server Server, peer_fd int, frame Frame, now i64, access
 	assert read_bytes(peer_fd, 4)! == [u8(0), 0, 0, 0]
 	send_bytes(peer_fd, [u8(1)])
 	server.tick(frame, false, now)
+	assert !server.take_handshake_completed()
+}
+
+fn finish_handshake(mut server Server, peer_fd int, frame Frame, now i64, access Access) ! {
+	queue_server_init(mut server, peer_fd, frame, now, access)!
 	server.tick(frame, false, now)
 	init := read_bytes(peer_fd, 24 + desktop_name.len)!
 	width, height := output_size(frame)
@@ -77,6 +84,8 @@ fn finish_handshake(mut server Server, peer_fd int, frame Frame, now i64, access
 	assert init[4..8] == [u8(32), 24, 0, 1]
 	assert get_u32(init.data, 20) == u32(desktop_name.len)
 	assert init[24..].bytestr() == desktop_name
+	assert server.take_handshake_completed()
+	assert !server.take_handshake_completed()
 }
 
 fn test_consent_and_view_only_rfb() ! {
@@ -128,6 +137,7 @@ fn test_deny_and_eager_peer_never_receive_pixels() ! {
 	mut first := connect_test_peer(mut server, 100)!
 	defer { first.close() }
 	server.stop()
+	assert !server.take_handshake_completed()
 	mut byte := u8(0)
 	assert C.recv(first.fd, &byte, 1, 0) == 0
 	mut second := connect_test_peer(mut server, 200)!
@@ -135,6 +145,7 @@ fn test_deny_and_eager_peer_never_receive_pixels() ! {
 	send_bytes(second.fd, [u8(1)])
 	server.tick(Frame{}, false, 210)
 	assert server.phase() == .off
+	assert !server.take_handshake_completed()
 	assert C.recv(second.fd, &byte, 1, 0) <= 0
 }
 
@@ -145,8 +156,41 @@ fn test_expired_consent_disconnects_without_a_handshake() ! {
 	defer { peer.close() }
 	server.tick(Frame{}, false, 100 + consent_ms)
 	assert server.phase() == .off
+	assert !server.take_handshake_completed()
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	mut partial := connect_test_peer(mut server, 100)!
+	defer { partial.close() }
+	assert server.approve(frame, 200)
+	server.tick(frame, false, 200)
+	assert read_bytes(partial.fd, version.len)! == version.bytes()
+	send_bytes(partial.fd, 'RFB 0'.bytes())
+	server.tick(frame, false, 201)
+	server.tick(frame, false, 200 + handshake_ms)
+	assert server.phase() == .off && !server.take_handshake_completed()
+
+	mut abandoned := connect_test_peer(mut server, 20_000)!
+	queue_server_init(mut server, abandoned.fd, frame, 20_001, .view_only)!
+	abandoned.close()
+	server.tick(frame, false, 20_002)
+	assert server.phase() == .off && !server.take_handshake_completed()
+
+	mut viewer := connect_test_peer(mut server, 30_000)!
+	defer { viewer.close() }
+	queue_server_init(mut server, viewer.fd, frame, 30_001, .view_only)!
+	assert C.shutdown(viewer.fd, C.SHUT_WR) == 0
+	server.tick(frame, false, 30_002)
+	assert server.phase() == .off
+	assert read_bytes(viewer.fd, 24 + desktop_name.len)![24..].bytestr() == desktop_name
+	assert server.take_handshake_completed()
+	assert !server.take_handshake_completed()
 }
 
 fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
