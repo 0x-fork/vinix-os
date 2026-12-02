@@ -137,6 +137,85 @@ fn test_boot_inventory_groups_retained_records_and_counts_untagged_rows() ! {
 	assert no_match.boots.len == 0 && no_match.untagged_records == 0
 }
 
+fn test_boot_comparison_counts_only_selected_records_across_the_snapshot() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	before := 'fedcba98-7654-4321-a234-56789abcdef0'
+	after := '00112233-4455-4677-8899-aabbccddeeff'
+	other := '11111111-2222-4333-8444-555555555555'
+	base := event(.service_started, 'private-service', 1122, 0)
+	journal.append(base)!
+	previous := '${home}/.vinix-diagnostics/${previous_file}'
+	active := '${home}/.vinix-diagnostics/${active_file}'
+	old_line := json_line(Event{...base, boot_id: before, time_unix: 100, uptime_ms: 100})
+	new_line := json_line(Event{...base, boot_id: after, time_unix: 200, uptime_ms: 200})
+	failed := json_line(Event{...base, kind: .process_failed, boot_id: after, component: 'private-other'})
+	unrelated := json_line(Event{...base, boot_id: other})
+	os.write_file(previous, '${old_line}\n${json_line(base)}\n')!
+	os.chmod(previous, 0o600)!
+	os.write_file(active, '${old_line}\n${new_line}\n${failed}\n{"boot_id":"forged"}\n${unrelated}')!
+	comparison := journal.compare_boots(before, after)!
+	defer { unsafe { comparison.events.free() } }
+	assert json2.encode(comparison) == '{"version":1,"events":[{"kind":"process_failed","before":0,"after":1,"delta":1},{"kind":"service_started","before":2,"after":1,"delta":-1}]}'
+	filtered := journal.compare_boots(after, before, kind: .service_started, component: 'private-service')!
+	defer { unsafe { filtered.events.free() } }
+	assert filtered.events == [BootEventComparison{.service_started, 1, 2, 1}]
+	empty := journal.compare_boots(before, after, kind: .service_started, component: 'private-other')!
+	defer { unsafe { empty.events.free() } }
+	assert json2.encode(empty) == '{"version":1,"events":[]}'
+	if _ := journal.compare_boots(other, after, component: 'private-other') {
+		assert false, 'an uncommitted record was accepted as a retained before boot'
+	} else {
+		assert err.msg() == 'before boot is not retained in this diagnostics journal'
+	}
+	if _ := journal.compare_boots(before, other, kind: .process_failed) {
+		assert false, 'an uncommitted record was accepted as a retained after boot'
+	} else {
+		assert err.msg() == 'after boot is not retained in this diagnostics journal'
+	}
+	for options in [ScanOptions{boot_id: after}, ScanOptions{previous_to_boot_id: after},
+		ScanOptions{uptime_from_ms: 0}, ScanOptions{uptime_to_ms: 100}] {
+		if _ := journal.compare_boots(before, after, options) {
+			assert false, 'accepted an additional boot or uptime selector'
+		}
+	}
+}
+
+fn test_boot_comparison_keeps_both_counts_in_the_open_snapshot() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	before := 'fedcba98-7654-4321-a234-56789abcdef0'
+	after := '00112233-4455-4677-8899-aabbccddeeff'
+	base := event(.service_started, 'private-service', 1122, 0)
+	journal.append(base)!
+	previous := '${home}/.vinix-diagnostics/${previous_file}'
+	active := '${home}/.vinix-diagnostics/${active_file}'
+	old_line := json_line(Event{...base, boot_id: before})
+	new_line := json_line(Event{...base, boot_id: after})
+	os.write_file(previous, '${old_line}\n')!
+	os.chmod(previous, 0o600)!
+	os.write_file(active, '${new_line}\n')!
+	files := journal.files()!
+	defer {
+		files[0].close()
+		files[1].close()
+	}
+	mut writer := os.open_append(active)!
+	writer.write_string('${new_line}\n${old_line}\n')!
+	writer.close()
+	os.mv(active, previous)!
+	os.write_file(active, '${new_line}\n')!
+	os.chmod(active, 0o600)!
+	frozen := compare_boot_snapshot(files, before, after, ScanOptions{})!
+	defer { unsafe { frozen.events.free() } }
+	live := journal.compare_boots(before, after)!
+	defer { unsafe { live.events.free() } }
+	assert frozen.events == [BootEventComparison{.service_started, 1, 1, 0}]
+	assert live.events == [BootEventComparison{.service_started, 1, 3, 2}]
+}
+
 fn test_previous_boot_selects_by_retention_before_filters() ! {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }
@@ -561,6 +640,39 @@ fn test_repeated_boot_inventory_releases_indexes_and_identifiers() {
 		// The same tagged rows are decoded by the baseline scan.
 		retained := C.vinix_heap_end()
 		assert retained <= parser_bytes, 'boot inventory retained ${retained} bytes, scan retained ${parser_bytes}'
+	}
+}
+
+fn test_repeated_boot_comparisons_release_counts_and_identifiers() {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		base := event(.service_started, 'private-service', 1122, 0)
+		before := 'fedcba98-7654-4321-a234-56789abcdef0'
+		after := '00112233-4455-4677-8899-aabbccddeeff'
+		journal.append(base)!
+		previous := '${home}/.vinix-diagnostics/${previous_file}'
+		active := '${home}/.vinix-diagnostics/${active_file}'
+		old_line := json_line(Event{...base, boot_id: before})
+		new_line := json_line(Event{...base, boot_id: after})
+		os.write_file(previous, '${old_line}\n')!
+		os.chmod(previous, 0o600)!
+		os.write_file(active, '${old_line}\n${new_line}\n')!
+		ignore_event := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore_event)!
+		}
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			comparison := journal.compare_boots(before, after)!
+			assert comparison.events.len == 1 && comparison.events[0].delta == -1
+			unsafe { comparison.events.free() }
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'boot comparison retained ${retained} bytes, scan retained ${parser_bytes}'
 	}
 }
 

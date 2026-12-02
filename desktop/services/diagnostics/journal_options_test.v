@@ -2,6 +2,36 @@
 module main
 
 const sample_boot = '00112233-4455-4677-8899-aabbccddeeff'
+const second_boot = 'fedcba98-7654-4321-a234-56789abcdef0'
+
+fn test_boot_comparison_requires_two_distinct_uuids_and_one_scope() {
+	assert help.contains('vinix-diagnostics ${compare_boots_usage}')
+	prefix := ['compare-boots', sample_boot, second_boot]
+	for args in [['compare-boots'], ['compare-boots', sample_boot],
+		[...prefix, '--system', '--session'], [...prefix, '--current-boot'],
+		[...prefix, '--boot-id', sample_boot], [...prefix, '--previous-boot'],
+		[...prefix, '--uptime-from-ms', '1'], [...prefix, '--uptime-to-ms', '1'],
+		[...prefix, '--kind', 'boot_started', '--kind', 'desktop_ready'],
+		[...prefix, '--component', 'init', '--component', 'desktop'], [...prefix, sample_boot]] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${compare_boots_usage}'
+			continue
+		}
+		assert false, 'accepted unsupported boot comparison options ${args}'
+	}
+	for args in [['compare-boots', 'bogus', second_boot], ['compare-boots', sample_boot, second_boot.to_upper()]] {
+		view_journal(args) or {
+			assert err.msg().contains('requires two canonical lowercase boot UUIDs')
+			continue
+		}
+		assert false, 'accepted invalid boot comparison UUID ${args}'
+	}
+	if _ := view_journal(['compare-boots', sample_boot, sample_boot]) {
+		assert false, 'accepted duplicate boot comparison UUIDs'
+	} else {
+		assert err.msg().contains('requires two distinct boot UUIDs')
+	}
+}
 
 fn test_boot_inventory_rejects_duplicate_and_unsupported_options() {
 	for args in [['boots', '--system', '--session'], ['boots', '--session', '--session'],

@@ -239,6 +239,27 @@ vinix-diagnostics export --boot-id "$previous_boot_id" --kind process_crash \
     --uptime-from-ms 60000 --uptime-to-ms 120000
 ```
 
+### Compare retained boots
+
+Copy two distinct boot UUIDs from `vinix-diagnostics boots` and pass them
+in before and after order. Both boots must be retained in the same journal.
+Root defaults to the system journal. Other users default to their private
+session journal. `--system` requires root, and `--session` explicitly selects
+the caller's session journal.
+
+```sh
+vinix-diagnostics compare-boots "$before_boot_id" "$after_boot_id" \
+    --kind service_restart_exhausted --component sshd
+```
+
+The command counts matching records in one snapshot of the rotated and active
+journal files. The version 1 JSON report lists each matching event kind with
+`before` and `after` counts and a signed `delta` equal to `after` minus
+`before`. A kind with no matches in either boot is omitted. When both boots
+are retained but no records match the filters, `events` is empty. If either
+boot is absent, the command names its position and exits with status 1. The
+report omits boot UUIDs, component names, timestamps and process details.
+
 ## Inspect a process or thread
 
 Use `inspect` for a single observation of a native, hosted or unsupervised

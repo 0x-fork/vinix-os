@@ -128,6 +128,28 @@ fn check_previous_boot(record diagnosticlog.Event) ! {
 		'{"version":1,"events":[]}')!
 }
 
+fn check_boot_comparison(record diagnosticlog.Event, current string, scope string) ! {
+	filters := [scope, '--kind', 'process_failed', '--component', record.component]
+	check_recent_export(program, ['compare-boots', record.boot_id, current, ...filters],
+		'{"version":1,"events":[{"kind":"process_failed","before":1,"after":0,"delta":-1}]}')!
+	check_recent_export(program, ['compare-boots', current, record.boot_id, ...filters],
+		'{"version":1,"events":[{"kind":"process_failed","before":0,"after":1,"delta":1}]}')!
+	check_recent_export(program, ['compare-boots', record.boot_id, current, '--component', 'no-such-component'],
+		'{"version":1,"events":[]}')!
+	missing_boot := '00000000-0000-4000-8000-000000000000'
+	missing := run(program, ['compare-boots', record.boot_id, missing_boot, ...filters])
+	if missing.exit_code != 1 || !missing.output.contains('after boot is not retained')
+		|| missing.output.contains('"events":') || missing.output.contains(missing_boot) {
+		return error('boot comparison accepted an absent boot or exposed the identifier: ${missing.output}')
+	}
+	if scope == '--session' {
+		denied := run(program, ['compare-boots', record.boot_id, current, '--system'])
+		if denied.exit_code != 1 || !denied.output.contains('system diagnostics require root') || denied.output.contains('"events":') {
+			return error('ordinary-user boot comparison did not refuse the system journal: ${denied.output}')
+		}
+	}
+}
+
 fn check_admin_boots(expected string) ! {
 	result := run(admin_program, ['diagnostics', 'boots'])
 	if result.exit_code != 0 || result.output.trim_space() != expected {
@@ -267,7 +289,7 @@ fn ordinary(boot_id string, previous_boot string) bool {
 		report(err.msg())
 		return false
 	}
-	check_session_previous_boot(previous_boot) or {
+	check_session_previous_boot(previous_boot, boot_id) or {
 		report(err.msg())
 		return false
 	}
@@ -281,7 +303,7 @@ fn ordinary(boot_id string, previous_boot string) bool {
 	return true
 }
 
-fn check_session_previous_boot(previous_boot string) ! {
+fn check_session_previous_boot(previous_boot string, current string) ! {
 	missing := run(program, ['export', '--previous-boot'])
 	if missing.exit_code != 1 || !missing.output.contains('no previous boot is retained')
 		|| missing.output.contains('"version":') {
@@ -296,6 +318,7 @@ fn check_session_previous_boot(previous_boot string) ! {
 	os.write_file(previous, diagnosticlog.json_line(prior) + '\n')!
 	os.chmod(previous, 0o600)!
 	check_previous_boot(prior)!
+	check_boot_comparison(prior, current, '--session')!
 }
 
 fn check_kernel_boot_id(id string) ! {
@@ -564,6 +587,7 @@ fn test_guest() ! {
 	check_uptime_window(journal, boot_id)!
 	check_retained_boot(previous, boot_id)!
 	check_previous_boot(previous)!
+	check_boot_comparison(previous, boot_id, '--system')!
 	previous_help := run(program, ['--help'])
 	if previous_help.exit_code != 0 || !previous_help.output.contains('--previous-boot selects') {
 		return error('previous boot selector is missing from diagnostics help')
@@ -597,6 +621,7 @@ fn test_guest() ! {
 	report('HWTEST DIAGNOSTICS PREVIOUS BOOT PASS automatic selection, caller scope and unavailable history')
 	report('HWTEST DIAGNOSTICS BOOT INVENTORY PASS retained and untagged counts with caller scope')
 	report('HWTEST DIAGNOSTICS FILTERED BOOTS PASS exact counts, combined filters, help, root and UID 1000 admin alias')
+	report('HWTEST DIAGNOSTICS COMPARE BOOTS PASS count-only deltas, retained selection and caller scope')
 	report('HWTEST DIAGNOSTICS TAIL PASS retained and active records, filters and caller permissions')
 	report('HWTEST DIAGNOSTICS ADMIN TAIL PASS default root and session scope, help and count validation')
 	if os.exists(app_fixture) {
