@@ -36,17 +36,18 @@ On J313, `boot handshake timed out waiting for HELLO` can persist after a
 Vinix redeploy. The Vinix EFI deploy script leaves m1n1 in place. An older
 m1n1 can start the DCP handshake and fail to grant its boot buffers when the
 DCP DART is locked. The next kernel then inherits a lit framebuffer and a
-DCP that does not respond to an RTKit wake. The m1n1 change below extends the
-existing DCP tables and reserves the new pages for the next stage.
-[m1n1 locked DCP DART support](https://github.com/omacom/m1n1/commit/7e00d5484e12de88b6b319c61d1b04ad0d57d1c2)
+DCP that does not respond to an RTKit wake. The Aurora fork tested a change
+that extends the existing DCP tables and reserves the new pages for the next
+stage. [Aurora locked DCP DART change](https://github.com/omacom/m1n1/commit/7e00d5484e12de88b6b319c61d1b04ad0d57d1c2)
 
 For the J313 boot image layout with device trees followed by gzip-compressed
-U-Boot, build raw stage 2 from a revision with this change and prepare a
-candidate using a copy of the installed `/m1n1/boot.bin`.
+U-Boot, extract `m1n1.bin` from the official `m1n1-stage2-v2.0.1.zip` asset
+and prepare a candidate using a copy of the installed `/m1n1/boot.bin`.
+[Asahi Linux m1n1 2.0.1 release](https://github.com/AsahiLinux/m1n1/releases/tag/v2.0.1)
 
 ```sh
 v run tools/apple-backlight/replace_m1n1_stage2.v \
-    boot-original.bin /path/to/m1n1/build/m1n1.bin test-stage2
+    boot-original.bin m1n1.bin test-stage2
 ```
 
 The tool writes `test-stage2/boot.bin` and prints the image and retained
@@ -62,6 +63,13 @@ U-Boot byte for byte. The running Mac stayed on its original boot, so physical
 brightness remains unverified with the candidate. The external evidence archive
 is `~/.local/state/vinix/m1-brightness-redeploy.ZCanHa.tar.gz` with SHA256
 `856de85238416677c8c81eeb64b7cbd35530ea51897f6ab517961452a76a064a`.
+
+The replacement candidate uses official m1n1 `v2.0.1` (`5e3a756398`) with
+the same device trees and U-Boot. The release asset checksum matched and
+both parts of the candidate passed byte-for-byte readback. Hardware testing
+is pending. The external evidence archive is
+`~/.local/state/vinix/m1-brightness-m1n1-2.0.1.J5ZesW.tar.gz` with SHA256
+`28d6e18dd9166ff8303ebec1b961b7a6a86aa7663b300a6b33be46f1705afcd7`.
 
 ## What is implemented
 

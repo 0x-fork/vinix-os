@@ -7,6 +7,7 @@ import encoding.binary
 import os
 
 const stack_end = 'STACKBOT'
+const m1n1_version_marker = '##m1n1_ver##'
 const fdt_magic = u32(0xd00dfeed)
 const stage2_alignment = 0x4000
 
@@ -48,11 +49,9 @@ fn prepare(original_path string, stage2_path string, output_dir string) ! {
 	original := os.read_bytes(original_path)!
 	stage2 := os.read_bytes(stage2_path)!
 	if stage2.len < stage2_alignment || stage2.len % stage2_alignment != 0
-		|| !stage2.bytestr().ends_with(stack_end) {
+		|| stage2[stage2.len - stack_end.len..].bytestr() != stack_end
+		|| !stage2.bytestr().contains(m1n1_version_marker) {
 		return error('replacement must be a raw m1n1.bin without embedded payloads')
-	}
-	if !stage2.bytestr().contains('dart: legacy display stream is not translating') {
-		return error('replacement stage 2 is missing the locked M1 DCP DART support')
 	}
 	payload := original_payload(original)!
 	trees := check_payload(payload)!
@@ -70,7 +69,7 @@ fn prepare(original_path string, stage2_path string, output_dir string) ! {
 
 fn main() {
 	if os.args.len != 4 {
-		eprintln('Usage: replace_m1n1_stage2 ORIGINAL_BOOT_BIN FIXED_M1N1_BIN NEW_OUTPUT_DIRECTORY')
+		eprintln('Usage: replace_m1n1_stage2 ORIGINAL_BOOT_BIN RAW_M1N1_BIN NEW_OUTPUT_DIRECTORY')
 		exit(2)
 	}
 	prepare(os.args[1], os.args[2], os.args[3]) or {
