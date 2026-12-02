@@ -157,6 +157,7 @@ fn test_expired_consent_disconnects_without_a_handshake() ! {
 	server.tick(Frame{}, false, 100 + consent_ms)
 	assert server.phase() == .off
 	assert !server.take_handshake_completed()
+	assert server.take_stop_reason() == .unspecified
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }
@@ -175,12 +176,14 @@ fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof
 	server.tick(frame, false, 201)
 	server.tick(frame, false, 200 + handshake_ms)
 	assert server.phase() == .off && !server.take_handshake_completed()
+	assert server.take_stop_reason() == .unspecified
 
 	mut abandoned := connect_test_peer(mut server, 20_000)!
 	queue_server_init(mut server, abandoned.fd, frame, 20_001, .view_only)!
 	abandoned.close()
 	server.tick(frame, false, 20_002)
 	assert server.phase() == .off && !server.take_handshake_completed()
+	assert server.take_stop_reason() == .viewer_disconnected
 
 	mut viewer := connect_test_peer(mut server, 30_000)!
 	defer { viewer.close() }
@@ -191,6 +194,9 @@ fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof
 	assert read_bytes(viewer.fd, 24 + desktop_name.len)![24..].bytestr() == desktop_name
 	assert server.take_handshake_completed()
 	assert !server.take_handshake_completed()
+	server.stop()
+	assert server.take_stop_reason() == .viewer_disconnected
+	assert server.take_stop_reason() == .unspecified
 }
 
 fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
@@ -208,6 +214,7 @@ fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
 	assert server.state == .sharing && server.sent < server.length
 	server.tick(frame, false, 300 + write_timeout_ms)
 	assert server.state == .off && server.output.cap == 0
+	assert server.take_stop_reason() == .unspecified
 }
 
 fn test_geometry_change_ends_the_grant() ! {
@@ -220,6 +227,7 @@ fn test_geometry_change_ends_the_grant() ! {
 	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
 	server.tick(Frame{ ...frame, width: 1 }, true, 300)
 	assert server.phase() == .off
+	assert server.take_stop_reason() == .unspecified
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }

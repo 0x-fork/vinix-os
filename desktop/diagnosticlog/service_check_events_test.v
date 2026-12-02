@@ -19,3 +19,15 @@ fn test_screen_share_handshake_preserves_existing_kind_ordinals() {
 	record := decode_record(line, ScanOptions{}) or { panic('missing handshake record') }
 	assert record.kind == kind && record.component == 'screen-share' && record.pid == 0 && record.value == 0
 }
+
+fn test_screen_share_stop_reasons_preserve_existing_kind_ordinals() {
+	legacy := stored_kind('44') or { panic('missing legacy handshake kind') }
+	assert legacy == .screen_share_handshake_completed
+	for name in ['screen_share_stopped_locally', 'screen_share_viewer_disconnected',
+		'screen_share_stopped_session_switch', 'screen_share_stopped_display_privacy'] {
+		kind := kind_named(name) or { panic('missing screen share stop kind') }
+		line := json_line(event(kind, 'screen-share', 0, 0))
+		record := decode_record(line, ScanOptions{}) or { panic('missing stop record') }
+		assert record.kind == kind && record.component == 'screen-share' && record.pid == 0 && record.value == 0
+	}
+}

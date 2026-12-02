@@ -27,6 +27,14 @@ pub enum Access {
 	control
 }
 
+pub enum StopReason {
+	unspecified
+	local_request
+	viewer_disconnected
+	session_switch
+	display_privacy
+}
+
 pub enum InputKind {
 	key
 	pointer
@@ -65,6 +73,7 @@ mut:
 	deadline      i64
 	protocol      Protocol
 	handshake_write HandshakeWrite
+	stop_reason   StopReason
 	width         int
 	height        int
 	source_width  int
@@ -103,6 +112,14 @@ pub fn (mut s Server) take_handshake_completed() bool {
 	if s.handshake_write != .completed { return false }
 	s.handshake_write = .idle
 	return true
+}
+
+// Consume an observed cause after the approved connection has closed.
+pub fn (mut s Server) take_stop_reason() StopReason {
+	if s.state != .off { return .unspecified }
+	reason := s.stop_reason
+	s.stop_reason = .unspecified
+	return reason
 }
 
 pub fn (mut s Server) revoke_control() {
@@ -156,9 +173,15 @@ pub fn (mut s Server) invite(now i64) ! {
 	s.listener = windowfb.listen(path)!
 	s.deadline = now + invitation_ms
 	s.state = .waiting
+	s.stop_reason = .unspecified
 }
 
 pub fn (mut s Server) stop() {
+	s.stop_for(.unspecified)
+}
+
+pub fn (mut s Server) stop_for(reason StopReason) {
+	if s.state == .sharing && reason != .unspecified { s.stop_reason = reason }
 	s.listener.close()
 	if s.peer_fd >= 0 { sessionipc.desktop_close(s.peer_fd) }
 	s.cancel_file()
@@ -170,6 +193,7 @@ pub fn (mut s Server) stop() {
 	// A read can detect a disconnected viewer after the final write in this tick.
 	s = Server{
 		handshake_write: if s.handshake_write == .completed { HandshakeWrite.completed } else { .idle }
+		stop_reason: s.stop_reason
 		clipboard: ClipboardTransfer{ send_completed: s.clipboard.send_completed }
 		audio: AudioPlayback{ worker: s.audio.worker }
 	}
@@ -239,6 +263,10 @@ fn (mut s Server) queue(length int, now i64) {
 	s.last_write = now
 }
 
+fn peer_closed(socket_error int) bool {
+	return socket_error in [C.EPIPE, C.ECONNRESET, C.ENOTCONN]!
+}
+
 fn (mut s Server) flush(now i64) bool {
 	if s.sent == s.length { return true }
 	flags := $if macos { 0 } $else { C.MSG_NOSIGNAL }
@@ -246,7 +274,10 @@ fn (mut s Server) flush(now i64) bool {
 	if n < 0 && C.errno in [C.EINTR, C.EAGAIN, C.EWOULDBLOCK]! {
 		return now - s.last_write < write_timeout_ms
 	}
-	if n <= 0 { return false }
+	if n <= 0 {
+		if n < 0 && peer_closed(C.errno) { s.stop_reason = .viewer_disconnected }
+		return false
+	}
 	s.sent += n
 	s.last_write = now
 	if s.sent == s.length {
@@ -260,7 +291,10 @@ fn (mut s Server) receive(length int) int {
 	if s.used < length {
 		n := unsafe { C.recv(s.peer_fd, &s.input[s.used], u32(length - s.used), 0) }
 		if n < 0 && C.errno in [C.EINTR, C.EAGAIN, C.EWOULDBLOCK]! { return 0 }
-		if n <= 0 { return -1 }
+		if n <= 0 {
+			if n == 0 || peer_closed(C.errno) { s.stop_reason = .viewer_disconnected }
+			return -1
+		}
 		s.used += n
 	}
 	return if s.used == length { 1 } else { 0 }

@@ -45,6 +45,7 @@ fn (mut d Desktop) report_screen_share_change() {
 	}
 	previous := d.screen_share_log_state
 	handshake_completed := d.screen_share.take_handshake_completed()
+	stop_reason := d.screen_share.take_stop_reason()
 	if previous == state && !handshake_completed { return }
 	d.screen_share_log_state = state
 	journal := diagnosticlog.session(d.home) or {
@@ -65,6 +66,14 @@ fn (mut d Desktop) report_screen_share_change() {
 	}
 	if state == .inactive {
 		journal.report(diagnosticlog.event(.screen_share_stopped, 'screen-share', 0, 0))
+		kind := match stop_reason {
+			.local_request { diagnosticlog.Kind.screen_share_stopped_locally }
+			.viewer_disconnected { diagnosticlog.Kind.screen_share_viewer_disconnected }
+			.session_switch { diagnosticlog.Kind.screen_share_stopped_session_switch }
+			.display_privacy { diagnosticlog.Kind.screen_share_stopped_display_privacy }
+			.unspecified { return }
+		}
+		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))
 	}
 }
 
@@ -90,10 +99,14 @@ fn (d &Desktop) screen_share_frame() remoteshare.Frame {
 }
 
 fn (mut d Desktop) stop_screen_share() {
+	d.stop_screen_share_for(.unspecified)
+}
+
+fn (mut d Desktop) stop_screen_share_for(reason remoteshare.StopReason) {
 	defer { d.report_screen_share_change() }
 	if d.hub.dialog.transfer != .none_ { d.finish_shell_dialog('') }
 	if d.screen_share.phase() == .off { return }
-	d.screen_share.stop()
+	d.screen_share.stop_for(reason)
 	d.release_screen_share_input()
 	if d.tray.flyout == .share { d.close_tray_flyout() }
 	d.dirty = true
@@ -110,8 +123,12 @@ fn (mut d Desktop) tick_screen_share(presented bool) {
 	audio_before := d.screen_share.audio_phase()
 	d.screen_share.reap_canceled_audio()
 	if before == .off { return }
-	if !d.running || d.idle.display_off || d.idle.sleep_requested {
+	if !d.running {
 		d.stop_screen_share()
+		return
+	}
+	if d.idle.display_off || d.idle.sleep_requested {
+		d.stop_screen_share_for(.display_privacy)
 		return
 	}
 	if d.tray.flyout != .share || !d.hub.policy.clipboard_apps {
@@ -203,7 +220,7 @@ fn (mut d Desktop) handle_screen_share_action(action string) {
 				d.screen_share_failed = true
 			}
 		}
-		action_screen_share_stop { d.stop_screen_share() }
+		action_screen_share_stop { d.stop_screen_share_for(.local_request) }
 		action_screen_share_offer_file { d.open_screen_share_file_dialog(.offer) }
 		action_screen_share_cancel_file {
 			pending := d.screen_share_file_allowed() && d.screen_share.file_phase() in cancellable_file_phases

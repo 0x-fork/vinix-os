@@ -44,6 +44,7 @@ Read the session journal from the graphical account to review sharing activity.
 ```sh
 vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
+vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
 ```
 
@@ -54,7 +55,19 @@ viewer socket. `screen_share_control_granted` records approval with keyboard
 and pointer access. `screen_share_control_revoked` marks the return to
 view-only access or the end of an approved share that still had control.
 `screen_share_stopped` marks the end of an approved share observed by the
-compositor, including session lock and viewer disconnect.
+compositor. It is followed by one of these events when the compositor can
+attribute the stop.
+
+| Event | When recorded |
+| --- | --- |
+| `screen_share_stopped_locally` | The local user chooses **Stop sharing** after approving a viewer |
+| `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error during an RFB read or write |
+| `screen_share_stopped_session_switch` | The desktop ends sharing before requesting the greeter from **Super+L** or **Switch user** |
+| `screen_share_stopped_display_privacy` | The desktop ends sharing for display blanking or a sleep request |
+
+Timeout, framebuffer resizing, protocol rejection, and teardown with an
+unattributed cause use the generic stop record. An invitation that ends
+before approval creates no stop record.
 
 The compositor records successful local transfer approvals as separate event
 types. Each approval authorizes one send or one incoming transfer.
@@ -261,8 +274,9 @@ headers, expiry, discard, local-only save and refusal to overwrite a file.
 The audio tests also check clip length and framing, local-only consent,
 listener permissions, and cancellation while receiving.
 The diagnostics fixture uses real Unix socket peers and the compositor's local
-approval, keyboard and switch-user handlers. It checks event order and scope,
-repeated teardown, viewer disconnect and an unapproved pre-handshake write.
+approval, keyboard, sharing panel, switch-user and display handlers. It checks
+event order and scope, observed stop reasons, repeated teardown, generic resize
+stops and silence before approval.
 
 The native interoperability fixture runs a stock LibVNCClient 0.9.15 viewer
 against the production RFB server over a same-account Unix socket. Build the

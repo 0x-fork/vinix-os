@@ -55,6 +55,12 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	assert !os.exists(home + '/.vinix-diagnostics')
 
+	mut denied := invite_screen_share_test_peer(mut desktop)!
+	defer { denied.close() }
+	desktop.handle_screen_share_action(action_screen_share_stop)
+	assert desktop.screen_share.phase() == .off
+	assert !os.exists(home + '/.vinix-diagnostics')
+
 	mut controller := invite_screen_share_test_peer(mut desktop)!
 	defer { controller.close() }
 	desktop.handle_screen_share_action(action_screen_share_control)
@@ -114,6 +120,38 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
 
+	mut local_stop := invite_screen_share_test_peer(mut desktop)!
+	defer { local_stop.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	desktop.handle_screen_share_action(action_screen_share_open)
+	assert desktop.tray.flyout == .share
+	desktop.handle_screen_share_action(action_screen_share_stop)
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+
+	mut display_blank := invite_screen_share_test_peer(mut desktop)!
+	defer { display_blank.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	desktop.display_turn_off()
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+	desktop.display_turn_on()
+
+	mut sleep := invite_screen_share_test_peer(mut desktop)!
+	defer { sleep.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	desktop.idle.sleep_requested = true
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+	desktop.idle.sleep_requested = false
+
+	mut resize := invite_screen_share_test_peer(mut desktop)!
+	defer { resize.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	desktop.canvas.physical_width = 1
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
 		assert event.component == 'screen-share'
@@ -122,7 +160,11 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	})!
 	assert seen.kinds == [diagnosticlog.Kind.screen_share_started, .screen_share_control_granted,
 		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_stopped,
-		.screen_share_started, .screen_share_stopped]
+		.screen_share_stopped_session_switch, .screen_share_started, .screen_share_stopped,
+		.screen_share_viewer_disconnected, .screen_share_started, .screen_share_stopped,
+		.screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,
+		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
+		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	assert !os.read_file(path)!.contains('private-input')
