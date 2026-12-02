@@ -152,11 +152,15 @@ fn main() {
 	if os.getenv('VINIX_RESPONSE_FD') != '' {
 		assert arguments().len == 1
 		assert os.getenv('VINIX_REQUEST_FD').int() >= 3
+		assert os.getenv('LANG') == 'C.UTF-8'
 		os.fd_write(os.getenv('VINIX_RESPONSE_FD').int(), 'S')
 		return
 	}
 	desktop_ignore_broken_pipe()
-	check_app_diagnostics()
+	standalone_only := arguments().contains('--standalone-app-integration')
+	if !standalone_only {
+		check_app_diagnostics()
+	}
 	standalone := desktop_spawn_app(arguments()[0], 'voffice-calc', 0, 'en', true, '', 0) or {
 		panic('could not start standalone app fixture')
 	}
@@ -173,6 +177,10 @@ fn main() {
 	desktop_close(standalone.to_child)
 	desktop_close(standalone.from_child)
 	assert desktop_wait_child(standalone.pid) == 0
+	if standalone_only {
+		println('STANDALONE APP INTEGRATION PASS')
+		return
+	}
 
 	// A silent application process must not be able to hold the system session
 	// before its first framebuffer present (or during a later Settings action).

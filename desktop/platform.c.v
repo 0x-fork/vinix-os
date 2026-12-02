@@ -1122,7 +1122,8 @@ fn desktop_spawn_app(path string, app_name string, tz_offset i64, language strin
 			roblox_split_env.free()
 		}
 	}
-	mut envp := [&char(path_entry.str), &char(home_entry.str), &char(user_home_env.str), c'TERM=dumb', &char(desktop_user_entry.str),
+	// Witty passes this locale through to its shell, just like the built-in terminal.
+	mut envp := [&char(path_entry.str), &char(home_entry.str), &char(user_home_env.str), c'TERM=dumb', c'LANG=C.UTF-8', &char(desktop_user_entry.str),
 		&char(desktop_logname_entry.str), &char(desktop_shell_entry.str), &char(desktop_runtime_entry.str), &char(desktop_config_entry.str), &char(desktop_cache_entry.str), &char(desktop_data_entry.str), &char(desktop_state_entry.str),
 		if app_name == 'vinix-ios-ppsspp' { c'LD_LIBRARY_PATH=/usr/lib/vinix/ios-gles:/usr/lib' } else { c'LD_LIBRARY_PATH=/usr/lib:/usr/lib/xorg/modules' },
 		if app_name == 'vinix-ios-ppsspp' { c'LIBGL_DRIVERS_PATH=/usr/lib/vinix/ios-gles/dri' } else { c'LIBGL_DRIVERS_PATH=/usr/lib/xorg/modules/dri:/usr/lib/dri' },
