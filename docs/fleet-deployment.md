@@ -473,3 +473,23 @@ The complete replay archive matched the retained input copies, executable
 hashes, source patch and logs. It is
 `~/.local/state/vinix/section18-fleet-verify-audit.2iOPDS.tar.gz` with SHA-256
 `11ab26d87a6e751a2b4164b3870fd586ab3ed8c8a4519db5150fbf4ff3ecbe5a`.
+
+### Offline count-only audit export qualification
+
+Revision `5238d5da3` passed the native fleet PTY and SSH stand-in fixture and
+the deployment audit protocol tests. The fixture checked exact JSON, including
+overlapping metadata difference counts, as well as empty stdout after failed
+digest, host, package, and review checks. AArch64 and x86-64 Linux workstation
+binaries linked statically.
+
+With SSH absent from the executable path, `export-audit` processed the original
+AArch64 and x86-64 OpenSSH fleet captures restored from the verified archive
+above. On each architecture, the three reports counted zero, one, and two
+matching hosts and zero, two, and four matching package rows, respectively.
+Only missing packages accounted for drift in these captures. Exit statuses
+were 3, 3, and 0. The captured one-host subset and separate approved retry
+review both returned 1 with empty stdout on each architecture.
+
+The source patch, captured input bytes, binaries, and logs matched the private
+archive `~/.local/state/vinix/section18-fleet-export-audit.3HHF6d.tar.gz`, with
+SHA-256 `a689647f4946e696bef771f2d38906aa68b6f565a7785311bec16f1c75a24866`.
