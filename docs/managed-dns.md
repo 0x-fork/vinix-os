@@ -39,6 +39,26 @@ Keep `/etc/resolv.conf` with machine configuration when replacing the root
 volume. Clients with their own resolvers or DNS caches can refresh on their own
 schedule.
 
+### Read status and reviews as JSON
+
+```sh
+vinix-admin network dns-json
+vinix-admin network dns-review-static-json 192.0.2.53,2001:db8::53
+vinix-admin network dns-review-dhcp-json
+```
+
+Each command writes one version 1 JSON object. Status puts the active
+resolver in `profile`. Reviews put the active and proposed resolvers in
+`before` and `after`, with the approval `fingerprint` at the top level. Each
+profile has a `mode` of `static` or `dhcp`, and a `nameservers` array in
+resolver order. Addresses use canonical numeric form. A DHCP profile with no
+servers has an empty array.
+
+The JSON commands use the same file checks and caller permissions as the
+text commands. Pass the JSON review's fingerprint to the existing
+administrator apply command. For a static profile, supply the reviewed list
+of servers in the same order.
+
 ## Qualification
 
 ```sh

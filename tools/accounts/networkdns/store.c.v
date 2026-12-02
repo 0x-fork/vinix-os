@@ -168,18 +168,32 @@ fn (store Store) apply(fingerprint string, addresses ?string) ! {
 	}
 }
 
-pub fn status() !string {
-	store := Store{}
+fn (store Store) current_profile() !Profile {
 	directory := store.open()!
 	defer { C.close(directory) }
-	return parse_resolver(store.read(directory, active_file)!.content)!.text()
+	return parse_resolver(store.read(directory, active_file)!.content)
+}
+
+fn (store Store) review_profile(addresses ?string) !Review {
+	directory := store.open()!
+	defer { C.close(directory) }
+	return plan_resolver(store.read(directory, active_file)!, store.read(directory, dhcp_file)!, addresses)
+}
+
+pub fn status() !string {
+	return Store{}.current_profile()!.text()
+}
+
+pub fn status_json() !string {
+	return Store{}.current_profile()!.json()
 }
 
 pub fn review(addresses ?string) !string {
-	store := Store{}
-	directory := store.open()!
-	defer { C.close(directory) }
-	return plan_resolver(store.read(directory, active_file)!, store.read(directory, dhcp_file)!, addresses)!.text()
+	return Store{}.review_profile(addresses)!.text()
+}
+
+pub fn review_json(addresses ?string) !string {
+	return Store{}.review_profile(addresses)!.json()
 }
 
 pub fn apply(fingerprint string, addresses ?string) ! {

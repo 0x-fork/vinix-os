@@ -18,6 +18,20 @@ fn test_resolver_profiles_bind_inodes_and_effective_bytes() ! {
 	assert parse_resolver(first.after.content())!.manual
 }
 
+fn test_resolver_json_reports_ordered_profiles_and_the_existing_review_fingerprint() ! {
+	current := ResolverFile{10, 20, leased}
+	automatic := ResolverFile{10, 19, dhcp_header + resolver_options}
+	before := '{"mode":"dhcp","nameservers":["192.0.2.7"]}'
+	assert parse_resolver(current.content)!.json() == '{"version":1,"profile":${before}}'
+	static_review := plan_resolver(current, automatic, '192.0.2.15,2001:0DB8:0:0::4')!
+	after := '{"mode":"static","nameservers":["192.0.2.15","2001:db8::4"]}'
+	assert static_review.json() == '{"version":1,"before":${before},"after":${after},"fingerprint":"${static_review.fingerprint}"}'
+	assert static_review.text().ends_with('fingerprint\t${static_review.fingerprint}\n')
+	dhcp_review := plan_resolver(current, automatic, none)!
+	assert dhcp_review.json() == '{"version":1,"before":${before},"after":{"mode":"dhcp","nameservers":[]},"fingerprint":"${dhcp_review.fingerprint}"}'
+	assert parse_resolver(automatic.content)!.json() == '{"version":1,"profile":{"mode":"dhcp","nameservers":[]}}'
+}
+
 fn test_bad_resolver_inputs_are_refused() ! {
 	old := ResolverFile{10, 20, leased}
 	for invalid in ['', 'localhost', '127.0.0.1\nsearch site', '127.0.0.1\x00', '192.0.2.2,',
@@ -66,6 +80,7 @@ fn test_switching_links_live_dhcp_and_refuses_stale_review() ! {
 	assert store.read(fd, active_file)!.content == updated
 	os.write_file(os.join_path(directory, dhcp_file), leased)!
 	assert store.read(fd, active_file)!.content == leased
+	assert store.current_profile()!.json() == '{"version":1,"profile":{"mode":"dhcp","nameservers":["192.0.2.7"]}}'
 }
 
 fn test_store_refuses_resolver_symlinks_and_loose_modes() ! {
@@ -84,5 +99,17 @@ fn test_store_refuses_resolver_symlinks_and_loose_modes() ! {
 	}
 	if _ := store.read(fd, dhcp_file) {
 		assert false
+	}
+	if _ := store.current_profile() {
+		assert false, 'status followed an active resolver symlink'
+	}
+	os.rm(os.join_path(directory, active_file))!
+	os.write_file(os.join_path(directory, active_file), '# unmanaged resolver\nnameserver 192.0.2.7\n')!
+	os.chmod(os.join_path(directory, active_file), 0o644)!
+	if _ := store.current_profile() {
+		assert false, 'status described an unmanaged resolver as a Vinix profile'
+	}
+	if _ := store.review_profile(none) {
+		assert false, 'review accepted an unsafe resolver source'
 	}
 }

@@ -9,7 +9,7 @@
 //
 //	vinix-system power off|restart|suspend
 //	vinix-system hostname NAME
-//	vinix-system dns status|review-static|review-dhcp|apply-static|apply-dhcp
+//	vinix-system dns status|status-json|review-static|review-static-json|review-dhcp|review-dhcp-json|apply-static|apply-dhcp
 //	vinix-system interfaces
 //	vinix-system routes
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
@@ -79,12 +79,24 @@ fn dns(args []string) ! {
 		print(networkdns.status()!)
 		return
 	}
+	if args == ['status-json'] {
+		println(networkdns.status_json()!)
+		return
+	}
 	if args == ['review-dhcp'] {
 		print(networkdns.review(none)!)
 		return
 	}
+	if args == ['review-dhcp-json'] {
+		println(networkdns.review_json(none)!)
+		return
+	}
 	if args.len == 2 && args[0] == 'review-static' {
 		print(networkdns.review(args[1])!)
+		return
+	}
+	if args.len == 2 && args[0] == 'review-static-json' {
+		println(networkdns.review_json(args[1])!)
 		return
 	}
 	if args.len == 2 && args[0] == 'apply-dhcp' {
@@ -95,7 +107,7 @@ fn dns(args []string) ! {
 		networkdns.apply(args[1], args[2])!
 		return
 	}
-	return error('usage: vinix-system dns status | review-static SERVERS | review-dhcp | apply-static FINGERPRINT SERVERS | apply-dhcp FINGERPRINT')
+	return error('usage: vinix-system dns status | status-json | review-static SERVERS | review-static-json SERVERS | review-dhcp | review-dhcp-json | apply-static FINGERPRINT SERVERS | apply-dhcp FINGERPRINT')
 }
 
 fn main() {

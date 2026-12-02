@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import json2
 import net
 import os
 import time
@@ -12,6 +13,33 @@ fn C.res_query(&char, int, int, &u8, int) int
 const test_active_resolver = '/etc/resolv.conf'
 const test_dhcp_resolver = '/etc/.vinix-dhcp-resolv.conf'
 const static_boot_resolver = '# Vinix static resolver v1\nnameserver 192.0.2.53\noptions attempts:2 timeout:2\n'
+
+struct DnsProfileFixture {
+	mode        string   @[required]
+	nameservers []string @[required]
+}
+
+struct DnsReviewFixture {
+	version     int               @[required]
+	before      DnsProfileFixture @[required]
+	after       DnsProfileFixture @[required]
+	fingerprint string            @[required]
+}
+
+fn dns_json_status(mode string, nameservers []string) string {
+	profile := json2.encode(DnsProfileFixture{mode, nameservers})
+	return '{"version":1,"profile":${profile}}\n'
+}
+
+fn dns_json_review(result Ran, before DnsProfileFixture, after DnsProfileFixture) !string {
+	if result.status != 0 { return error('JSON DNS review failed: ${result.output}') }
+	review := json2.decode[DnsReviewFixture](result.output)!
+	if review.version != 1 || review.before != before || review.after != after
+		|| review.fingerprint.len != 64 || result.output != json2.encode(review) + '\n' {
+		return error('unexpected JSON DNS review: ${result.output}')
+	}
+	return review.fingerprint
+}
 
 fn managed_dns_lookup(mode string) int {
 	// Both checks read the standard resolver file without a general
@@ -80,9 +108,32 @@ fn verify_managed_dns_profile(mut t Test) ! {
 	sam := must_user(db, 'sam')
 	t.start_authd()
 	tool := ['/usr/bin/vinix-admin', 'network']
+	before := DnsProfileFixture{'static', ['192.0.2.53']}
+	static_json := run([...tool, 'dns-json'], '', db, sam)
+	root_json := run(['/usr/sbin/vinix-system', 'dns', 'status-json'], '', none, none)
+	if !t.check(static_json.status == 0 && static_json.output == dns_json_status(before.mode, before.nameservers)
+		&& root_json.status == 0 && root_json.output == static_json.output, 'ordinary and root DNS status report the same active static profile') {
+		return
+	}
+	dual_stack := run([...tool, 'dns-review-static-json', '127.0.0.1,0:0:0:0:0:0:0:1'], '', db, sam)
+	dns_json_review(dual_stack, before, DnsProfileFixture{'static', ['127.0.0.1', '::1']})!
+	bad_review := run([...tool, 'dns-review-static-json', 'resolver.invalid'], '', db, sam)
+	bad_status := run([...tool, 'dns-json', test_dhcp_resolver], '', db, sam)
+	if !t.check(bad_review.status == 1 && !bad_review.output.contains('"version":')
+		&& bad_status.status == 2 && !bad_status.output.contains('"version":'), 'DNS JSON rejects invalid addresses and file overrides') {
+		return
+	}
+	os.chmod(test_active_resolver, 0o600)!
+	private_status := run([...tool, 'dns-json'], '', db, sam)
+	os.chmod(test_active_resolver, 0o644)!
+	t.check(private_status.status == 1 && !private_status.output.contains('"version":')
+		&& !private_status.output.contains(before.nameservers[0]), 'ordinary JSON status respects active file permissions')
 	initial := run([...tool, 'dns-review-static', '127.0.0.1'], '', db, sam)
-	fingerprint := hosts_fingerprint(initial.output)
-	if !t.check(initial.status == 0 && fingerprint.len == 64, 'ordinary account can review static DNS: ${initial.output}') {
+	loopback := DnsProfileFixture{'static', ['127.0.0.1']}
+	initial_json := run([...tool, 'dns-review-static-json', '127.0.0.1'], '', db, sam)
+	fingerprint := dns_json_review(initial_json, before, loopback)!
+	if !t.check(initial.status == 0 && hosts_fingerprint(initial.output) == fingerprint,
+		'ordinary static DNS reviews use the same text and JSON fingerprint') {
 		return
 	}
 	apply := [...tool, 'dns-apply-static', fingerprint, '127.0.0.1']
@@ -94,8 +145,9 @@ fn verify_managed_dns_profile(mut t Test) ! {
 	os.write_file(test_active_resolver, changed)!
 	stale := run(apply, alex_password + '\n', db, alex)
 	t.check(stale.status != 0 && read_text(test_active_resolver) == changed, 'stale static review cannot replace new settings')
-	fresh := run([...tool, 'dns-review-static', '127.0.0.1'], '', db, alex)
-	applied := run([...tool, 'dns-apply-static', hosts_fingerprint(fresh.output), '127.0.0.1'], alex_password + '\n', db, alex)
+	fresh := run([...tool, 'dns-review-static-json', '127.0.0.1'], '', db, alex)
+	fresh_fingerprint := dns_json_review(fresh, DnsProfileFixture{'static', ['192.0.2.54']}, loopback)!
+	applied := run([...tool, 'dns-apply-static', fresh_fingerprint, '127.0.0.1'], alex_password + '\n', db, alex)
 	if !t.check(applied.status == 0, 'authorized DNS profile apply: ${applied.output}') { return }
 	mut resolver := net.listen_udp('127.0.0.1:53')!
 	spawn answer_fixture_dns(mut resolver)
@@ -104,13 +156,25 @@ fn verify_managed_dns_profile(mut t Test) ! {
 	lookup := run(['/sbin/init', 'managed-dns-lookup', 'query'], '', db, sam)
 	t.check(lookup.status == 0 && lookup.output.contains('192.0.2.70'), 'libc follows the selected nameserver under inet and dns pledges: ${lookup.output}')
 	preview := run([...tool, 'dns-review-dhcp'], '', db, sam)
-	restored := run([...tool, 'dns-apply-dhcp', hosts_fingerprint(preview.output)], alex_password + '\n', db, alex)
+	preview_json := run([...tool, 'dns-review-dhcp-json'], '', db, sam)
+	auto := DnsProfileFixture{'dhcp', source.split_into_lines().filter(it.starts_with('nameserver ')).map(it['nameserver '.len..])}
+	dhcp_fingerprint := dns_json_review(preview_json, loopback, auto)!
+	t.check(preview.status == 0 && hosts_fingerprint(preview.output) == dhcp_fingerprint, 'ordinary DHCP reviews share the same text and JSON fingerprint')
+	restored := run([...tool, 'dns-apply-dhcp', dhcp_fingerprint], alex_password + '\n', db, alex)
 	status := run([...tool, 'dns'], '', db, sam)
+	dhcp_json := run([...tool, 'dns-json'], '', db, sam)
 	t.check(restored.status == 0 && status.status == 0 && status.output.contains('mode\tdhcp')
 		&& read_text(test_active_resolver) == source, 'return to the current DHCP resolvers: ${restored.output}')
+	t.check(dhcp_json.status == 0 && dhcp_json.output == dns_json_status(auto.mode, auto.nameservers),
+		'ordinary JSON status reports the live DHCP resolver after restoration')
+	help := run(['/usr/bin/vinix-admin', 'help', 'network'], '', db, sam)
+	t.check(help.status == 0 && help.output.contains('  network dns-json\n')
+		&& help.output.contains('  network dns-review-static-json SERVERS\n')
+		&& help.output.contains('  network dns-review-dhcp-json\n'), 'administrator help lists all JSON DNS commands')
 	log := read_text('/var/log/vinix/auth.log')
 	t.check(log.contains('uid=${alex.uid} run network-dns-static as alex: exit 0')
 		&& log.contains('uid=${alex.uid} run network-dns-dhcp as alex: exit 0'), 'audit names the actor and both DNS actions')
+	t.info('DNS JSON status and reviews preserved resolver order, authorization and fingerprints')
 }
 
 fn scenario_managed_dns(mut t Test) {

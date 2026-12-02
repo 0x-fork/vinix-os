@@ -2,6 +2,7 @@
 module networkdns
 
 import crypto.sha256
+import json2
 
 const static_header = '# Vinix static resolver v1\n'
 const dhcp_header = '# Vinix DHCP resolver v1\n'
@@ -99,4 +100,37 @@ fn (profile Profile) text() string {
 
 fn (review Review) text() string {
 	return 'vinix-dns-review\t1\nold-mode\t${review.before.mode()}\nold-nameservers\t${review.before.servers.join(',')}\nnew-mode\t${review.after.mode()}\nnew-nameservers\t${review.after.servers.join(',')}\nfingerprint\t${review.fingerprint}\n'
+}
+
+struct ProfileReport {
+	mode        string
+	nameservers []string
+}
+
+struct StatusReport {
+	version int = 1
+	profile ProfileReport
+}
+
+struct ReviewReport {
+	version     int = 1
+	before      ProfileReport
+	after       ProfileReport
+	fingerprint string
+}
+
+fn (profile Profile) report() ProfileReport {
+	return ProfileReport{mode: profile.mode(), nameservers: profile.servers}
+}
+
+fn (profile Profile) json() string {
+	return json2.encode(StatusReport{profile: profile.report()})
+}
+
+fn (review Review) json() string {
+	return json2.encode(ReviewReport{
+		before:      review.before.report()
+		after:       review.after.report()
+		fingerprint: review.fingerprint
+	})
 }
