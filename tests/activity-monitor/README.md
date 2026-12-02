@@ -422,6 +422,37 @@ published application are in
 sibling `.inventory.json` has SHA-256
 `6b7a69d24eccc370590f2e0e98551eb5edd9b91b33595711554b7b6e6cf53cb4`.
 
+### Group charged-memory breakdown qualification
+
+Revision `d52f1d586` passed the process-counts guest on AArch64 HVF and
+x86-64 TCG with the retained `14021c7db` kernels. A held 4 MiB mapping
+increased anonymous charge in the leaf and its ancestor, with nonzero kernel
+reservations on both. The leaf's anonymous charge returned to zero after exit.
+A same-device bind was refused for both a fresh read and cache verification.
+The ordinary account read both fields at its cgroup namespace root.
+
+The final 32-read means were 0.25 ms on AArch64 and 20.53 ms on x86-64.
+Earlier x86-64 replays under host load averaged 33.32 to 67.80 ms per read.
+Activity Monitor budgets one `memory.stat` read per refresh. With multiple
+visible groups, each group updates once per pass through the visible groups.
+The native fixture checked invalidation on viewport changes, count-file
+identity replacement and a substituted control. It retained zero heap bytes
+after 24 sampling and drawing cycles. All 18 reader, 81 integration and
+16 lifetime and heap cases passed, including labels in all six desktop
+languages.
+
+The standard hook archived `d52f1d586` and published AArch64 version
+`3384557040 18458576`. The isolated production desktop installed the exact
+binary with the expected mode and owner and retained the packaged desktop.
+The read-back SHA-256 was
+`248a94ddbf5a91eeab7d2aee4b9265c8c5b263c4c461be6b91fd6bbc1488561a`.
+
+The archive is
+`~/.local/state/vinix/section18-group-memory-breakdown.k7FiTl.tar.gz`
+with SHA-256 `29022f9d4cd8d6e8855f8eda6c48615c9edcad447915b994ff1bdff4d9ac121c`.
+The verified restoration matched all 3,159 typed entries and hard-link
+groups in the retained source patch, guest workspaces, logs, and package.
+
 ### Group disk I/O qualification
 
 Revision `b727dd448` passed on AArch64 HVF and x86-64 TCG with the retained
