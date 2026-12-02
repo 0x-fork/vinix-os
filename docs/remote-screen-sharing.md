@@ -599,3 +599,23 @@ The private archive matched the source patch, focused native and compositor
 logs, input hashes and both guest workspaces. It is
 `~/.local/state/vinix/section18-screen-share-handshake.osA0iq.tar.gz` with SHA-256
 `03dc61f573ba357bffef9a6a285b5898f65ed2e3a30e0b145114b7fb5cef0d65`.
+
+### Screen sharing stop attribution qualification
+
+Revision `705f87bb3` passed 21 native RFB cases, 21 heap-tracked journal
+cases and three event compatibility cases. The transport distinguished
+socket closure during the final handshake write and EOF after a complete
+write from timeouts and framebuffer resizing. A new diagnostics binary
+listed all four reason kinds, and legacy numeric records remained readable.
+
+All 11 headless compositor cases passed. In the private, mode 0600 journal,
+the lifecycle fixture verified one generic stop followed by the applicable
+reason for explicit local stop, viewer disconnection, the greeter request,
+display blanking and sleep. Framebuffer resizing produced only the generic
+stop. Preapproval input and denial produced no journal records, and all
+recorded events used the fixed component with zero PID and numeric detail.
+
+The archive matched the source patch, input hashes, native and headless
+compositor logs, and the rebuilt diagnostics command. It is
+`~/.local/state/vinix/section18-share-stop.0Y3L44.tar.gz` with SHA-256
+`cbb9f0d1d61bf8fea3a3727903e1b81e3bdf7c8d53047e883f36d1b8c3876e33`.
