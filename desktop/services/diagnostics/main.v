@@ -24,8 +24,8 @@ const uptime_error = 'diagnostics uptime bounds must be decimal milliseconds fro
 const boots_options = '${scope_options} [--kind KIND]'
 const boots_usage = 'boots ${boots_options}${component_option}'
 const compare_boots_syntax = 'compare-boots BEFORE_UUID AFTER_UUID'
-const compare_boots_usage = '${compare_boots_syntax} ${boots_options}${component_option}'
-const help = 'Usage\n  vinix-diagnostics show ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics tail N ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics ${boots_usage}\n  vinix-diagnostics ${compare_boots_usage}\n  vinix-diagnostics export ${retained_options}${component_option}${uptime_options}${export_last_option}\n  vinix-diagnostics follow SECONDS ${journal_options}${component_option}${follow_replay_option}\n  vinix-diagnostics kinds\n  vinix-diagnostics inspect PID [--thread TID]\n  vinix-diagnostics observe PID [--thread TID] SECONDS [--stack]\n  vinix-diagnostics stack PID [--thread TID]\n  vinix-diagnostics failures\n  vinix-diagnostics ${failure_export_usage}\n  vinix-diagnostics crashes\n  vinix-diagnostics ${crash_export_usage}\n  vinix-diagnostics installed-ready CHALLENGE\n\nshow prints private JSON Lines records. export prints aggregate event counts.\nexport --last N counts only the last 1 to ${diagnosticlog.max_tail_records} matching retained records.\ntail prints the last 1 to ${diagnosticlog.max_tail_records} matching retained records in journal order.\nboots lists the identifiers and record counts in the retained journal.\ncompare-boots reports changes in event counts between two retained boots.\nfollow streams new private records for 1 to 30 seconds. --include-retained replays the existing snapshot first.\nRoot reads the system journal by default. Other users read their session journal.\n--current-boot limits journal commands to records from this boot.\n--previous-boot selects the most recent retained boot other than the running boot.\n--boot-id UUID selects one retained boot for show, tail or export.\nJournal uptime bounds are inclusive milliseconds and require a boot selector.\nkinds lists names accepted by --kind.\n--component selects records with an exact component identifier.\ninspect prints a read-only snapshot of an accessible task.\nobserve samples the same task once a second for 1 to 30 seconds. --stack adds its user stack to each sample.\nstack prints a bounded private sample of user instruction addresses.\nfailures lists accessible recent signal deaths and nonzero exits.\nexport-failures prints shareable counts for the caller from the current boot. Uptime bounds are inclusive.\ncrashes prints accessible recent synchronous user crash stacks.\nexport-crashes counts the caller\'s retained crash samples by signal from the current boot. Uptime bounds are inclusive.\ninstalled-ready prints the installed boot receipt after the current desktop first frame.'
+const compare_boots_usage = '${compare_boots_syntax} ${boots_options}${component_option}${uptime_options}'
+const help = 'Usage\n  vinix-diagnostics show ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics tail N ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics ${boots_usage}\n  vinix-diagnostics ${compare_boots_usage}\n  vinix-diagnostics export ${retained_options}${component_option}${uptime_options}${export_last_option}\n  vinix-diagnostics follow SECONDS ${journal_options}${component_option}${follow_replay_option}\n  vinix-diagnostics kinds\n  vinix-diagnostics inspect PID [--thread TID]\n  vinix-diagnostics observe PID [--thread TID] SECONDS [--stack]\n  vinix-diagnostics stack PID [--thread TID]\n  vinix-diagnostics failures\n  vinix-diagnostics ${failure_export_usage}\n  vinix-diagnostics crashes\n  vinix-diagnostics ${crash_export_usage}\n  vinix-diagnostics installed-ready CHALLENGE\n\nshow prints private JSON Lines records. export prints aggregate event counts.\nexport --last N counts only the last 1 to ${diagnosticlog.max_tail_records} matching retained records.\ntail prints the last 1 to ${diagnosticlog.max_tail_records} matching retained records in journal order.\nboots lists the identifiers and record counts in the retained journal.\ncompare-boots reports changes in event counts between two retained boots.\nfollow streams new private records for 1 to 30 seconds. --include-retained replays the existing snapshot first.\nRoot reads the system journal by default. Other users read their session journal.\n--current-boot limits journal commands to records from this boot.\n--previous-boot selects the most recent retained boot other than the running boot.\n--boot-id UUID selects one retained boot for show, tail or export.\nUptime bounds are inclusive milliseconds. Show, tail and export require a boot selector. compare-boots applies the same bounds to each boot.\nkinds lists names accepted by --kind.\n--component selects records with an exact component identifier.\ninspect prints a read-only snapshot of an accessible task.\nobserve samples the same task once a second for 1 to 30 seconds. --stack adds its user stack to each sample.\nstack prints a bounded private sample of user instruction addresses.\nfailures lists accessible recent signal deaths and nonzero exits.\nexport-failures prints shareable counts for the caller from the current boot. Uptime bounds are inclusive.\ncrashes prints accessible recent synchronous user crash stacks.\nexport-crashes counts the caller\'s retained crash samples by signal from the current boot. Uptime bounds are inclusive.\ninstalled-ready prints the installed boot receipt after the current desktop first frame.'
 
 // The desktop switches the console to KD_GRAPHICS on its first frame. The
 // existing ARM watchdog still sends its deeper thread dump to the console.
@@ -163,13 +163,14 @@ fn view_journal(args []string) ! {
 		else { command }
 	}
 	supports_boot_selection := command in ['show', 'tail', 'export']
+	supports_uptime := supports_boot_selection || command == 'compare-boots'
 	base_options := match command {
 		'boots', 'compare-boots' { boots_options }
 		'follow' { journal_options }
 		else { retained_options }
 	}
 	extra_options := match command {
-		'boots', 'compare-boots' { '' }
+		'boots' { '' }
 		'follow' { follow_replay_option }
 		'export' { uptime_options + export_last_option }
 		else { uptime_options }
@@ -236,17 +237,17 @@ fn view_journal(args []string) ! {
 			if !diagnosticlog.valid_component_name(component) {
 				return error('invalid diagnostics component filter')
 			}
-		} else if supports_boot_selection && option == '--uptime-from-ms' && from_ms == none && at + 1 < args.len {
+		} else if supports_uptime && option == '--uptime-from-ms' && from_ms == none && at + 1 < args.len {
 			at++
 			from_ms = uptime_bound(args[at]) or { return error(uptime_error) }
-		} else if supports_boot_selection && option == '--uptime-to-ms' && to_ms == none && at + 1 < args.len {
+		} else if supports_uptime && option == '--uptime-to-ms' && to_ms == none && at + 1 < args.len {
 			at++
 			to_ms = uptime_bound(args[at]) or { return error(uptime_error) }
 		} else {
 			return error(usage)
 		}
 	}
-	if boot_selector == '' && (from_ms != none || to_ms != none) {
+	if command != 'compare-boots' && boot_selector == '' && (from_ms != none || to_ms != none) {
 		return error('diagnostics uptime bounds require --current-boot, --previous-boot or --boot-id')
 	}
 	journal := journal_in_scope(scope)!

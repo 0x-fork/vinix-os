@@ -10,7 +10,7 @@ fn test_boot_comparison_requires_two_distinct_uuids_and_one_scope() {
 	for args in [['compare-boots'], ['compare-boots', sample_boot],
 		[...prefix, '--system', '--session'], [...prefix, '--current-boot'],
 		[...prefix, '--boot-id', sample_boot], [...prefix, '--previous-boot'],
-		[...prefix, '--uptime-from-ms', '1'], [...prefix, '--uptime-to-ms', '1'],
+		[...prefix, '--uptime-from-ms'], [...prefix, '--uptime-to-ms', '0', '--uptime-to-ms', '1'],
 		[...prefix, '--kind', 'boot_started', '--kind', 'desktop_ready'],
 		[...prefix, '--component', 'init', '--component', 'desktop'], [...prefix, sample_boot]] {
 		view_journal(args) or {
@@ -31,6 +31,22 @@ fn test_boot_comparison_requires_two_distinct_uuids_and_one_scope() {
 	} else {
 		assert err.msg().contains('requires two distinct boot UUIDs')
 	}
+}
+
+fn test_boot_comparison_validates_uptime_bounds_independently_of_other_boot_selectors() {
+	prefix := ['compare-boots', sample_boot, second_boot]
+	for args in [[...prefix, '--uptime-from-ms', '-1'], [...prefix, '--uptime-to-ms', '9223372036854775808']] {
+		view_journal(args) or {
+			assert err.msg() == uptime_error
+			continue
+		}
+		assert false, 'accepted invalid comparison uptime bounds'
+	}
+	view_journal([...prefix, '--uptime-from-ms', '2', '--uptime-to-ms', '1']) or {
+		assert err.msg() == 'diagnostics uptime bounds must be nonnegative and in order'
+		return
+	}
+	assert false, 'accepted reversed comparison uptime bounds'
 }
 
 fn test_boot_inventory_rejects_duplicate_and_unsupported_options() {

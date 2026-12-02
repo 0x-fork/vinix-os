@@ -146,6 +146,11 @@ require administrator authorization and record the caller and
 result in the authentication audit log.
 [Managed IPv4 trial](managed-ipv4.md#try-a-live-profile-with-automatic-recovery)
 
+Use `vinix-admin diagnostics compare-boots BEFORE_UUID AFTER_UUID` to compare
+event counts in your default journal. Get the two UUIDs from
+`vinix-admin diagnostics boots`.
+[Compare retained boots](system-diagnostics.md#compare-retained-boots)
+
 `vinix-admin diagnostics inspect PID` prints one JSON snapshot of the process.
 Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
 `vinix-admin diagnostics stack PID` prints a private user-stack sample.

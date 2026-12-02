@@ -265,12 +265,7 @@ fn decode_record(line string, options ScanOptions) ?Event {
 		|| (options.component != '' && record.component != options.component) {
 		return none
 	}
-	if from := options.uptime_from_ms {
-		if record.uptime_ms < from { return none }
-	}
-	if to := options.uptime_to_ms {
-		if record.uptime_ms > to { return none }
-	}
+	if !options.includes_uptime(record.uptime_ms) { return none }
 	kind := stored_kind(record.kind)?
 	if wanted := options.kind {
 		if kind != wanted { return none }
@@ -393,14 +388,23 @@ fn (options ScanOptions) validate(allow_previous bool) ! {
 		|| !valid_boot_id(options.previous_to_boot_id)) {
 		return error('invalid diagnostics previous boot filter')
 	}
-	if options.uptime_from_ms != none || options.uptime_to_ms != none {
-		if options.boot_id == '' && options.previous_to_boot_id == '' {
-			return error('a boot identifier is required for diagnostics uptime bounds')
-		}
-		from := options.uptime_from_ms or { i64(0) }
-		to := options.uptime_to_ms or { max_i64 }
-		if from < 0 || to < from { return error('diagnostics uptime bounds must be nonnegative and in order') }
+	if (options.uptime_from_ms != none || options.uptime_to_ms != none) && options.boot_id == ''
+		&& options.previous_to_boot_id == '' {
+		return error('a boot identifier is required for diagnostics uptime bounds')
 	}
+	options.validate_filters()!
+}
+
+fn (options ScanOptions) includes_uptime(uptime_ms i64) bool {
+	from := options.uptime_from_ms or { i64(0) }
+	to := options.uptime_to_ms or { max_i64 }
+	return uptime_ms >= from && uptime_ms <= to
+}
+
+fn (options ScanOptions) validate_filters() ! {
+	from := options.uptime_from_ms or { i64(0) }
+	to := options.uptime_to_ms or { max_i64 }
+	if from < 0 || to < from { return error('diagnostics uptime bounds must be nonnegative and in order') }
 	if options.component != '' && !valid_component_name(options.component) {
 		return error('invalid diagnostics component filter')
 	}

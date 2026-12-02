@@ -90,11 +90,10 @@ pub fn (j Journal) compare_boots(before_id string, after_id string, options Scan
 	if before_id == after_id {
 		return error('diagnostics compare-boots requires two distinct boot UUIDs')
 	}
-	if options.boot_id != '' || options.previous_to_boot_id != '' || options.uptime_from_ms != none
-		|| options.uptime_to_ms != none {
-		return error('diagnostics compare-boots accepts only kind and component filters')
+	if options.boot_id != '' || options.previous_to_boot_id != '' {
+		return error('diagnostics compare-boots takes its two boot UUIDs as positional arguments')
 	}
-	options.validate(false)!
+	options.validate_filters()!
 	files := j.files()!
 	defer {
 		files[0].close()
@@ -122,7 +121,8 @@ fn compare_boot_snapshot(files [2]File, before_id string, after_id string, optio
 				position := if entry.boot_id == before_id { 0 } else { 1 }
 				found[position] = true
 				wanted_kind := options.kind or { entry.kind }
-				if entry.kind == wanted_kind && (options.component == '' || entry.component == options.component) {
+				if entry.kind == wanted_kind && (options.component == '' || entry.component == options.component)
+					&& options.includes_uptime(entry.uptime_ms) {
 					counts[position][int(entry.kind)]++
 				}
 			}

@@ -249,8 +249,13 @@ the caller's session journal.
 
 ```sh
 vinix-diagnostics compare-boots "$before_boot_id" "$after_boot_id" \
-    --kind service_restart_exhausted --component sshd
+    --kind service_restart_exhausted --component sshd --uptime-to-ms 120000
 ```
+
+Use either or both of `--uptime-from-ms` and `--uptime-to-ms` to select the
+same elapsed interval in each boot. Bounds are inclusive milliseconds since
+boot. To compare all retained events in the caller's default journal, use
+`vinix-admin diagnostics compare-boots BEFORE_UUID AFTER_UUID`.
 
 The command counts matching records in one snapshot of the rotated and active
 journal files. The version 1 JSON report lists each matching event kind with

@@ -130,12 +130,25 @@ fn check_previous_boot(record diagnosticlog.Event) ! {
 
 fn check_boot_comparison(record diagnosticlog.Event, current string, scope string) ! {
 	filters := [scope, '--kind', 'process_failed', '--component', record.component]
-	check_recent_export(program, ['compare-boots', record.boot_id, current, ...filters],
-		'{"version":1,"events":[{"kind":"process_failed","before":1,"after":0,"delta":-1}]}')!
+	command := ['compare-boots', record.boot_id, current]
+	forward := '{"version":1,"events":[{"kind":"process_failed","before":1,"after":0,"delta":-1}]}'
+	check_recent_export(program, [...command, ...filters], forward)!
 	check_recent_export(program, ['compare-boots', current, record.boot_id, ...filters],
 		'{"version":1,"events":[{"kind":"process_failed","before":0,"after":1,"delta":1}]}')!
-	check_recent_export(program, ['compare-boots', record.boot_id, current, '--component', 'no-such-component'],
-		'{"version":1,"events":[]}')!
+	empty := '{"version":1,"events":[]}'
+	check_recent_export(program, [...command, '--component', 'no-such-component'], empty)!
+	uptime := record.uptime_ms.str()
+	check_recent_export(program, [...command, ...filters, '--uptime-from-ms', uptime,
+		'--uptime-to-ms', uptime], forward)!
+	check_recent_export(program, [...command, ...filters, '--uptime-from-ms',
+		(record.uptime_ms + 1).str()], empty)!
+	direct := run(program, [...command, scope])
+	admin := run(admin_program, ['diagnostics', ...command])
+	override := run(admin_program, ['diagnostics', ...command, '--system'])
+	if direct.exit_code != 0 || admin.exit_code != 0 || direct.output != admin.output
+		|| override.exit_code != 2 || override.output.contains('"events":') {
+		return error('administrative comparison did not use the caller journal: ${admin.output}')
+	}
 	missing_boot := '00000000-0000-4000-8000-000000000000'
 	missing := run(program, ['compare-boots', record.boot_id, missing_boot, ...filters])
 	if missing.exit_code != 1 || !missing.output.contains('after boot is not retained')
@@ -143,7 +156,7 @@ fn check_boot_comparison(record diagnosticlog.Event, current string, scope strin
 		return error('boot comparison accepted an absent boot or exposed the identifier: ${missing.output}')
 	}
 	if scope == '--session' {
-		denied := run(program, ['compare-boots', record.boot_id, current, '--system'])
+		denied := run(program, [...command, '--system', '--uptime-from-ms', '0'])
 		if denied.exit_code != 1 || !denied.output.contains('system diagnostics require root') || denied.output.contains('"events":') {
 			return error('ordinary-user boot comparison did not refuse the system journal: ${denied.output}')
 		}
@@ -589,8 +602,11 @@ fn test_guest() ! {
 	check_previous_boot(previous)!
 	check_boot_comparison(previous, boot_id, '--system')!
 	previous_help := run(program, ['--help'])
-	if previous_help.exit_code != 0 || !previous_help.output.contains('--previous-boot selects') {
-		return error('previous boot selector is missing from diagnostics help')
+	compare_help := run(admin_program, ['help', 'diagnostics'])
+	if previous_help.exit_code != 0 || !previous_help.output.contains('--previous-boot selects')
+		|| !previous_help.output.contains('compare-boots applies the same bounds to each boot')
+		|| compare_help.exit_code != 0 || !compare_help.output.contains('diagnostics compare-boots BEFORE_UUID AFTER_UUID') {
+		return error('retained boot comparison or selection is missing from diagnostics help')
 	}
 	check_component_export(journal)!
 	check_live_follow(journal, boot_id, 'private-system-live', program,
@@ -622,6 +638,7 @@ fn test_guest() ! {
 	report('HWTEST DIAGNOSTICS BOOT INVENTORY PASS retained and untagged counts with caller scope')
 	report('HWTEST DIAGNOSTICS FILTERED BOOTS PASS exact counts, combined filters, help, root and UID 1000 admin alias')
 	report('HWTEST DIAGNOSTICS COMPARE BOOTS PASS count-only deltas, retained selection and caller scope')
+	report('HWTEST DIAGNOSTICS COMPARE UPTIME PASS inclusive windows and default admin scope')
 	report('HWTEST DIAGNOSTICS TAIL PASS retained and active records, filters and caller permissions')
 	report('HWTEST DIAGNOSTICS ADMIN TAIL PASS default root and session scope, help and count validation')
 	if os.exists(app_fixture) {

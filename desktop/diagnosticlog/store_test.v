@@ -164,6 +164,23 @@ fn test_boot_comparison_counts_only_selected_records_across_the_snapshot() ! {
 	empty := journal.compare_boots(before, after, kind: .service_started, component: 'private-other')!
 	defer { unsafe { empty.events.free() } }
 	assert json2.encode(empty) == '{"version":1,"events":[]}'
+	window := ScanOptions{kind: .service_started, component: 'private-service', uptime_from_ms: 100,
+		uptime_to_ms: 200}
+	both_bounds := journal.compare_boots(before, after, window)!
+	defer { unsafe { both_bounds.events.free() } }
+	assert both_bounds.events == [BootEventComparison{.service_started, 2, 1, -1}]
+	upper_only := journal.compare_boots(before, after, ScanOptions{...window, uptime_from_ms: none,
+		uptime_to_ms: 100})!
+	defer { unsafe { upper_only.events.free() } }
+	assert upper_only.events == [BootEventComparison{.service_started, 2, 0, -2}]
+	lower_only := journal.compare_boots(before, after, ScanOptions{...window, uptime_from_ms: 200,
+		uptime_to_ms: none})!
+	defer { unsafe { lower_only.events.free() } }
+	assert lower_only.events == [BootEventComparison{.service_started, 0, 1, 1}]
+	outside := journal.compare_boots(before, after, ScanOptions{...window, uptime_from_ms: 101,
+		uptime_to_ms: 199})!
+	defer { unsafe { outside.events.free() } }
+	assert outside.events.len == 0
 	if _ := journal.compare_boots(other, after, component: 'private-other') {
 		assert false, 'an uncommitted record was accepted as a retained before boot'
 	} else {
@@ -175,9 +192,10 @@ fn test_boot_comparison_counts_only_selected_records_across_the_snapshot() ! {
 		assert err.msg() == 'after boot is not retained in this diagnostics journal'
 	}
 	for options in [ScanOptions{boot_id: after}, ScanOptions{previous_to_boot_id: after},
-		ScanOptions{uptime_from_ms: 0}, ScanOptions{uptime_to_ms: 100}] {
+		ScanOptions{uptime_from_ms: -1}, ScanOptions{uptime_to_ms: -1},
+		ScanOptions{uptime_from_ms: 200, uptime_to_ms: 100}] {
 		if _ := journal.compare_boots(before, after, options) {
-			assert false, 'accepted an additional boot or uptime selector'
+			assert false, 'accepted an additional boot selector or invalid uptime bounds'
 		}
 	}
 }
@@ -667,7 +685,7 @@ fn test_repeated_boot_comparisons_release_counts_and_identifiers() {
 		parser_bytes := C.vinix_heap_end()
 		C.vinix_heap_begin()
 		for _ in 0 .. 100 {
-			comparison := journal.compare_boots(before, after)!
+			comparison := journal.compare_boots(before, after, uptime_from_ms: 0, uptime_to_ms: max_i64)!
 			assert comparison.events.len == 1 && comparison.events[0].delta == -1
 			unsafe { comparison.events.free() }
 		}
