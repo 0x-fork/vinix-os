@@ -52,10 +52,24 @@ inherit.
 
 ## Build and deploy
 
-Deploy with `sudo ~/code/kek.sh desktop` and choose **Vinix** for automatic
-switching. The default deployment uses the built-in-panel profile.
+Deploy with `sudo ~/code/kek.sh` or `./deploy-to-m1.sh` and choose **Vinix**
+for automatic switching. The `desktop-brightness` profile explicitly probes
+the built-in panel and leaves automatic Type-C monitoring off.
 **Vinix on Studio Display** uses the same desktop image with the explicit
 external profile.
+
+To test a deployment already on the M1, leave the cable attached during a
+restart and select **Vinix on Studio Display** in Limine. After SSH returns,
+check the inherited framebuffer and both Type-C ports:
+
+```sh
+grep -Ei 'framebuffer:|display:|apple-typec:' /proc/bootlog
+cat /dev/display-hpd
+```
+
+One GOP at 2560×1600 with no Type-C log lines means Vinix booted on the
+built-in panel with monitoring disabled. If the Studio Display entry still
+gets 2560×1600, try a clamshell boot with an external keyboard and power.
 
 For an already installed image without that menu entry, select **Vinix**
 in Limine and press **E**. Append the following to the `cmdline:` line,

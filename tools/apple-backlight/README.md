@@ -15,10 +15,10 @@ The M1 EFI desktop deployment enables the driver for the built-in panel:
 
 The deployment writes `vinix.apple_dcp=1` and keeps the firmware display mode.
 If the panel goes blank during boot, select **Vinix without Apple DCP** in
-Limine, or redeploy with `--no-apple-dcp`. The default `desktop-gpu` and
-`desktop-brightness` profiles start DCP on the firmware's primary output.
-Use these profiles when booting on the built-in panel. The `desktop` profile
-enables automatic output selection. The `desktop-basic`, `desktop-sound`
+Limine, or redeploy with `--no-apple-dcp`. The `desktop-brightness` profile
+starts DCP on the firmware's primary output. The default `desktop-gpu`,
+`desktop` and `desktop-wifi` profiles enable automatic output selection and
+start DCP when using the built-in panel. The `desktop-basic`, `desktop-sound`
 and `studio` profiles skip the DCP probe. Shell deployments can request it
 with `--apple-dcp`.
 
