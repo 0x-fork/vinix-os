@@ -279,6 +279,37 @@ the read and a successful protected process inspection. A missing or denied
 read appears as **Unavailable**. The live row disappears after process exit
 or PID reuse.
 
+### Leader CPU affinity qualification
+
+Revision `a812e7819` passed 92 native integration cases and 16 heap and
+lifetime cases. The inspector retained zero bytes across 100 cached
+rebuilds and frames. The native cases verified compact ranges through CPU
+63, unavailable data, PID reuse, report contents and all six localizations.
+
+The [process limits fixture](#open-file-limits-qualification) passed with
+the pinned `14021c7db` kernels under AArch64 HVF and x86-64 TCG. It compared
+live root and UID 1000 masks against the scheduler and verified the process
+accounting IDs. The Arm kernel booted with CPU 0. The x86-64 child narrowed
+its mask to CPU 1. On both architectures the reader withheld a foreign
+process's mask under the existing inspection permissions.
+
+The normal Activity Monitor hook published AArch64 version
+`3004336990 18500672`. An isolated AArch64 desktop installed the exact
+published executable with SHA-256
+`c8c34bf8fc607d0c5920cb587dfa639bb0f9fb3fb22a0d78612d65a793c1d6f2`.
+The observer verified its version, ownership and permissions, and QMP
+recorded guest-initiated shutdown. [Live installation fixture](live-sync/README.md)
+
+The complete guest workspaces and the publication proof are in
+`~/.local/state/vinix/section18-activity-affinity.aK5ZGd`. The durable copies
+were independently compared with the retained files.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `arm.tar.gz` | `3de2b9746e85a7f2e941aba54573b765f6827e99f8d5da99d14c6d645b2e6b9b` |
+| `x86.tar.gz` | `c088affe0c6055ef2803401ae95db83b21b6d68896381b38d194f2c9eaeee1ad` |
+| `qualification.tar.gz` | `4ac271cba5cefa51f02d3edaa20f2822c0ad7aee8d3909e361892bcbd5e42144` |
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge
