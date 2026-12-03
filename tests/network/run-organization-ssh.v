@@ -97,6 +97,7 @@ fn run() ! {
 		stage + '/etc/ssh/sshd_config.d/90-vinix.conf')!
 	os.cp(repository + '/build-support/sshd/vinix-sshd.pam', stage + '/etc/pam.d/vinix-sshd')!
 	mut required := ['VINIX ORGANIZATION SSH: PASS', 'VINIX REVIEWED SSH RECONCILIATION: PASS',
+		'VINIX REVIEWED SSH PRINCIPAL UPDATE: PASS',
 		'VINIX HOST SSH BATCH SNAPSHOT: PASS', 'VINIX HOST SSH AUTHORITY INVENTORY: PASS',
 		'VINIX SSH CERTIFICATE RENEWAL STATUS: PASS']
 	if os.args.len == 7 {

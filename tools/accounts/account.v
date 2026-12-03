@@ -27,6 +27,7 @@
 //	vinix-account ssh-renewal-status-json NAME HORIZON_SECONDS < USER-cert.pub
 //	vinix-account ssh-revoke NAME
 //	vinix-account ssh-revoke-reviewed NAME < DIRECTORY-ABSENCE.tsv
+//	vinix-account ssh-update-principal-reviewed NAME < DIRECTORY-DRIFT.tsv
 //	vinix-account list
 //	vinix-account list-json AFTER_UID
 //	vinix-account check
@@ -78,6 +79,7 @@ fn usage() {
 	eprintln('       vinix-account [--root DIR] ssh-snapshot-batch NAME [NAME ...]')
 	eprintln('       vinix-account [--root DIR] ssh-snapshot-inventory SHA256:FINGERPRINT')
 	eprintln('       vinix-account [--root DIR] ssh-revoke-reviewed NAME < DIRECTORY-ABSENCE.tsv')
+	eprintln('       vinix-account [--root DIR] ssh-update-principal-reviewed NAME < DIRECTORY-DRIFT.tsv')
 	eprintln('       vinix-account [--root DIR] ssh-check-certificate NAME < USER-cert.pub')
 	eprintln('       vinix-account [--root DIR] ssh-renewal-status-json NAME HORIZON_SECONDS < USER-cert.pub')
 	exit(2)
@@ -434,10 +436,11 @@ fn (t Tool) organization_ssh(command string, args []string) ! {
 	public_input := match command {
 		'ssh-enroll' { accountcore.read_ssh_ca_fd(0)! }
 		'ssh-check-certificate', 'ssh-renewal-status-json' { accountcore.read_ssh_certificate_fd(0)! }
-		'ssh-revoke-reviewed' { accountcore.read_ssh_reconciliation_fd(0)! }
+		'ssh-revoke-reviewed', 'ssh-update-principal-reviewed' { accountcore.read_ssh_reconciliation_fd(0)! }
 		else { '' }
 	}
-	held := t.store.lock(command in ['ssh-enroll', 'ssh-revoke', 'ssh-revoke-reviewed'])!
+	held := t.store.lock(command in ['ssh-enroll', 'ssh-revoke', 'ssh-revoke-reviewed',
+		'ssh-update-principal-reviewed'])!
 	defer { held.release() }
 	db := t.store.load()!
 	user := db.user(args[0]) or { return error('no user ${args[0]}') }
@@ -461,6 +464,10 @@ fn (t Tool) organization_ssh(command string, args []string) ! {
 			}
 			t.store.clear_organization_ssh(user)!
 			println('revoked reviewed organization SSH access for ${user.name} (${user.uid})')
+		}
+		'ssh-update-principal-reviewed' {
+			principal := t.store.update_organization_ssh_principal(user, public_input)!
+			println('updated reviewed organization SSH principal for ${user.name} (${user.uid}) to ${principal}')
 		}
 		'ssh-check-certificate', 'ssh-renewal-status-json' {
 			enrolled, identity := t.store.organization_ssh_identity(user)!
@@ -597,7 +604,7 @@ fn main() {
 			print(output)
 		}
 		'ssh-enroll', 'ssh-status', 'ssh-revoke', 'ssh-snapshot', 'ssh-revoke-reviewed', 'ssh-check-certificate',
-		'ssh-renewal-status-json' {
+		'ssh-renewal-status-json', 'ssh-update-principal-reviewed' {
 			tool.organization_ssh(command, rest) or { fail(err.msg()) }
 		}
 		else {

@@ -79,7 +79,7 @@ fn organization_ssh_line(principal string, public_key string, expected_hash stri
 	return ssh_ca_options + principal + '" ' + key + '\n'
 }
 
-fn decode_organization_ssh(text string) !SshOrganizationIdentity {
+fn decode_organization_ssh(text string) !(SshOrganizationIdentity, string) {
 	if !text.starts_with(ssh_ca_options) || !text.ends_with('\n') {
 		return error('unrecognized organization SSH enrollment')
 	}
@@ -96,12 +96,12 @@ fn decode_organization_ssh(text string) !SshOrganizationIdentity {
 		return error('unrecognized organization SSH principal')
 	}
 	principal := line[ssh_ca_options.len..separator]
-	_, fingerprint := ssh_ed25519_public_key(line[separator + 2..])!
-	if organization_ssh_line(principal, line[separator + 2..], fingerprint)! != line {
+	key, fingerprint := ssh_ed25519_public_key(line[separator + 2..])!
+	if !valid_ssh_principal(principal) || line != ssh_ca_options + principal + '" ' + key + '\n' {
 		return error('unrecognized organization SSH enrollment')
 	}
 	return SshOrganizationIdentity{
 		principal:   principal
 		fingerprint: fingerprint
-	}
+	}, key
 }

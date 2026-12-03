@@ -65,8 +65,8 @@ Review the returned account and principal together. Enroll that pair with
 the account command on each selected Vinix host and provide the independently
 verified Ed25519 SSH authority as above. The workstation result is a proposal.
 Vinix authorizes enrollment locally and uses the local enrollment during login.
-Review again before enrolling a changed directory mapping. Revoke the local
-enrollment when the organization withdraws access.
+Reconcile the enrollment when a directory mapping changes or the organization
+withdraws access.
 
 ### Reconcile an existing enrollment with LDAP
 
@@ -90,26 +90,37 @@ principal. The command accepts one snapshot with a mail-shaped principal.
 
 The report includes the endpoint, trust digest, search base, result and
 original snapshot. `match` confirms the current principal. `drift` shows
-the directory's new principal for review before a separate `ssh-enroll`.
+the directory's new principal for review.
 `absent` requires successful empty searches for the exact `uid` and enrolled
 `mail`, followed by a second empty `uid` search over the same verified TLS
 connection. Connection, TLS and search failures, ambiguous results and a
 principal reassigned to another account produce an error with empty output.
 
-Read the report, check the directory provenance and confirm the withdrawal
+Read the report, check the directory provenance and confirm the change
 with the organization. Keep the reviewed file under administrator control.
-When the result is `absent`, the administrator can apply it explicitly on
-the original Vinix host.
+Apply a `drift` report on the original Vinix host with this command.
+
+```sh
+sudo /usr/sbin/vinix-account ssh-update-principal-reviewed alice < alice.review.tsv
+```
+
+The update atomically replaces the principal with the exact case-sensitive
+directory value and retains the local Ed25519 authority. Account settings,
+independent SSH keys and home data remain available. Future certificate logins
+use the new principal. A successful update creates a fresh enrollment revision,
+so the original review cannot be used again.
+
+Apply an `absent` report with this command.
 
 ```sh
 sudo /usr/sbin/vinix-account ssh-revoke-reviewed alice < alice.review.tsv
 ```
 
-The command verifies the report's account, UID and enrollment against the
-current store under its exclusive lock. It removes only the matching
-organization SSH enrollment. Local accounts, passwords, groups and home
-directories remain available. Restaging an enrollment requires a fresh
-review, even when the principal and authority stay the same.
+Both commands verify the account, UID, principal, authority fingerprint and
+enrollment revision under the exclusive account lock. Revocation removes
+the matching organization SSH enrollment. Local accounts, passwords, groups
+and home directories remain available. Restaging an enrollment requires a
+fresh review, even when the principal and authority stay the same.
 
 ### Review a batch of existing enrollments
 
@@ -213,6 +224,11 @@ when preparing one of those withdrawals for the host.
 Use `--list-fleet-drift` with the same approved scope to compare the enrolled
 and directory principals for each recorded mismatch.
 [List principal drift in an approved fleet review](fleet-directory-comparison.md#list-principal-drift-in-an-approved-fleet-review)
+
+Use `--select-fleet-repeated-drift` to prepare one update when two approved
+reviews agree on the enrolled account and its replacement principal. Verify
+the destination and host key before applying the review on that host.
+[Select one principal change from two approved fleet reviews](fleet-directory-comparison.md#select-one-principal-change-from-two-approved-fleet-reviews)
 
 Select an `absent` result for exactly one host and account using the
 approved SHA-256 printed by `--inspect-fleet`. The current inventory must

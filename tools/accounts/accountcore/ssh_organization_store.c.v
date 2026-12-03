@@ -67,12 +67,39 @@ fn ssh_identity_name(user User) !string {
 pub fn (s Store) enroll_organization_ssh(user User, principal string, public_key string, fingerprint string) ! {
 	name := ssh_identity_name(user)!
 	line := organization_ssh_line(principal, public_key, fingerprint)!
+	dir := s.open_organization_ssh_dir(true)!
+	defer { C.close(dir) }
+	write_organization_ssh_at(dir, name, line)!
+}
+
+// The caller holds the exclusive account lock from database load through publication.
+pub fn (s Store) update_organization_ssh_principal(user User, text string) !string {
+	review := parse_ssh_directory_review(text) or {
+		return error('expected one reviewed SSH directory drift report')
+	}
+	if review.result != 'drift' || !valid_ssh_directory_principal(review.snapshot.principal) {
+		return error('expected one reviewed SSH directory drift report')
+	}
+	name := ssh_identity_name(user)!
+	dir := s.open_organization_ssh_dir(false)!
+	if dir < 0 {
+		return error('account has no organization SSH enrollment')
+	}
+	defer { C.close(dir) }
+	enrolled, record := s.read_organization_ssh_at(dir, name)!
+	if !enrolled || record.snapshot(user) != review.snapshot {
+		return error('reviewed SSH enrollment differs from the current account enrollment')
+	}
+	line := organization_ssh_line(review.principal, record.authority, record.identity.fingerprint)!
+	write_organization_ssh_at(dir, name, line)!
+	return review.principal
+}
+
+fn write_organization_ssh_at(dir int, name string, line string) ! {
 	// Store a new generation in the authorized_keys comment. Restaging the
 	// same CA and principal must invalidate even an otherwise identical review.
 	generation := rand.bytes(16)!.hex()
 	content := line[..line.len - 1] + ssh_enrollment_generation + generation + '\n'
-	dir := s.open_organization_ssh_dir(true)!
-	defer { C.close(dir) }
 	temporary := '.' + name + '.new'
 	// Recover a temporary file left by a process that died holding the lock.
 	if C.unlinkat(dir, temporary.str, 0) != 0 && C.errno != C.ENOENT {
@@ -111,33 +138,44 @@ pub fn (s Store) enroll_organization_ssh(user User, principal string, public_key
 }
 
 pub fn (s Store) organization_ssh_identity(user User) !(bool, SshOrganizationIdentity) {
-	enrolled, identity, _ := s.read_organization_ssh(user)!
-	return enrolled, identity
+	enrolled, record := s.read_organization_ssh(user)!
+	return enrolled, record.identity
 }
 
 pub fn (s Store) organization_ssh_snapshot(user User) !SshEnrollmentSnapshot {
-	enrolled, identity, revision := s.read_organization_ssh(user)!
+	enrolled, record := s.read_organization_ssh(user)!
 	if !enrolled {
 		return error('account has no organization SSH enrollment')
 	}
-	return SshEnrollmentSnapshot{user.name, user.uid, identity.principal, identity.fingerprint, revision}
+	return record.snapshot(user)
 }
 
-fn (s Store) read_organization_ssh(user User) !(bool, SshOrganizationIdentity, string) {
+struct OrganizationSshRecord {
+	identity  SshOrganizationIdentity
+	authority string
+	revision  string
+}
+
+fn (record OrganizationSshRecord) snapshot(user User) SshEnrollmentSnapshot {
+	return SshEnrollmentSnapshot{user.name, user.uid, record.identity.principal,
+		record.identity.fingerprint, record.revision}
+}
+
+fn (s Store) read_organization_ssh(user User) !(bool, OrganizationSshRecord) {
 	name := ssh_identity_name(user)!
 	dir := s.open_organization_ssh_dir(false)!
 	if dir < 0 {
-		return false, SshOrganizationIdentity{}, ''
+		return false, OrganizationSshRecord{}
 	}
 	defer { C.close(dir) }
 	return s.read_organization_ssh_at(dir, name)
 }
 
-fn (s Store) read_organization_ssh_at(dir int, name string) !(bool, SshOrganizationIdentity, string) {
+fn (s Store) read_organization_ssh_at(dir int, name string) !(bool, OrganizationSshRecord) {
 	fd := C.openat(dir, name.str, C.O_RDONLY | C.O_NONBLOCK | C.O_NOFOLLOW | C.O_CLOEXEC)
 	if fd < 0 {
 		if C.errno == C.ENOENT {
-			return false, SshOrganizationIdentity{}, ''
+			return false, OrganizationSshRecord{}
 		}
 		return error('cannot open organization SSH enrollment')
 	}
@@ -148,10 +186,10 @@ fn (s Store) read_organization_ssh_at(dir int, name string) !(bool, SshOrganizat
 		return error('organization SSH enrollment must have a trusted owner and permissions')
 	}
 	content := read_ssh_ca_fd(fd)!
-	identity := decode_organization_ssh(content)!
+	identity, authority := decode_organization_ssh(content)!
 	// Include the file identity for legacy records written without a generation.
 	revision := sha256.hexhash('${name}\n${u64(info.st_dev)} ${u64(info.st_ino)} ${info.st_ctime}\n${content}')
-	return true, identity, revision
+	return true, OrganizationSshRecord{identity, authority, revision}
 }
 
 // The caller holds the shared account lock from database load through the
@@ -167,18 +205,17 @@ pub fn (s Store) organization_ssh_inventory(db &Database, fingerprint string) !s
 	for user in db.users {
 		if !is_person(user) { continue }
 		name := ssh_identity_name(user)!
-		enrolled, identity, revision := s.read_organization_ssh_at(dir, name) or {
+		enrolled, record := s.read_organization_ssh_at(dir, name) or {
 			return error('${user.name}: ${err.msg()}')
 		}
-		if !enrolled || fingerprint != identity.fingerprint { continue }
-		if !valid_ssh_directory_principal(identity.principal) {
+		if !enrolled || fingerprint != record.identity.fingerprint { continue }
+		if !valid_ssh_directory_principal(record.identity.principal) {
 			return error('enrollment for ${user.name} must have a directory mail principal')
 		}
 		if rows.len == max_ssh_reconciliation_batch {
 			return error('authority inventory exceeds ${max_ssh_reconciliation_batch} enrollments; nominate a smaller batch')
 		}
-		rows << SshEnrollmentSnapshot{user.name, user.uid, identity.principal, identity.fingerprint,
-			revision}.encode()
+		rows << record.snapshot(user).encode()
 	}
 	rows.sort()
 	return rows.join('')

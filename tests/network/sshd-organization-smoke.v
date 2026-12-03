@@ -139,8 +139,55 @@ fn organization_snapshot_batch(authority string, pin string, status string, opti
 	println('VINIX HOST SSH BATCH SNAPSHOT: PASS')
 }
 
-fn reviewed_revocation(work string, options []string, identity string, enrollment []string, authority string, status string) ! {
+fn reviewed_principal_update(work string, options []string, original string, replacement string,
+	enrollment []string, authority string, status string) ! {
 	account := '/usr/sbin/vinix-account'
+	update := ['ssh-update-principal-reviewed', 'org-test']
+	report := work + '/directory-drift.tsv'
+	source := 'vinix-ssh-reconciliation\t1\nserver\tdirectory.example.test:636\ntrust-sha256\t${'0'.repeat(64)}\nbase\tdc=example,dc=test\n'
+	drift := source + 'result\tdrift\ndirectory-principal\tother@example.org\n'
+	first := enrollment_snapshot(status)!
+	os.write_file(report, drift + first)!
+	account_with_input(enrollment, authority)!
+	current := enrollment_snapshot(status)!
+	stale := account_input(update, report)
+	if current == first || stale.exit_code != 1 || !stale.output.contains('differs from the current account enrollment') {
+		return error('a stale drift review was accepted after restaging')
+	}
+	os.write_file(report, source + 'result\tabsent\ndirectory-principal\t-\n' + current)!
+	if account_input(update, report).exit_code != 1 {
+		return error('the installed account tool accepted a withdrawal as a principal update')
+	}
+	os.write_file(report, drift + current)!
+	neighbor_command := [account, 'ssh-snapshot', 'org-second']
+	neighbor := checked(neighbor_command)!
+	wrong_account := account_input([update[0], 'org-second'], report)
+	if wrong_account.exit_code != 1 || !wrong_account.output.contains('differs from the current account enrollment') {
+		return error('an SSH principal review was accepted for a different account')
+	}
+	ordinary := os.exec(['/usr/bin/ssh', ...options, '-n', '-i', original, 'org-test@127.0.0.1',
+		'${account} ${update.join(" ")}'])
+	if ordinary.exit_code != 1 || !ordinary.output.contains('only root may')
+		|| enrollment_snapshot(status)! != current {
+		return error('a refused principal update changed the current enrollment')
+	}
+	account_with_input(update, report)!
+	updated := enrollment_snapshot(status.replace(enrollment[2] + '\t', 'other@example.org\t'))!
+	if updated.trim_space().all_after_last('\t') == current.trim_space().all_after_last('\t') {
+		return error('the accepted update retained the previous enrollment revision')
+	}
+	replay := account_input(update, report)
+	if replay.exit_code != 1 || !replay.output.contains('differs from the current account enrollment')
+		|| checked([account, 'ssh-snapshot', 'org-test'])! != updated
+		|| checked(neighbor_command)! != neighbor {
+		return error('principal update replay or neighboring enrollment changed the result')
+	}
+	organization_denied(options, original, 'old certificate accepted after reviewed principal update')!
+	checked(['/usr/bin/ssh', ...options, '-i', replacement, 'org-test@127.0.0.1', '/bin/true'])!
+}
+
+fn reviewed_reconciliation(work string, options []string, identity string, replacement string,
+	enrollment []string, authority string, status string) ! {
 	personal := work + '/personal'
 	home := '/home/org-test'
 	keys := home + '/.ssh/authorized_keys'
@@ -161,6 +208,18 @@ fn reviewed_revocation(work string, options []string, identity string, enrollmen
 	for path in ['/etc/passwd', '/etc/group', '/etc/shadow'] {
 		local_files[path] = os.read_file(path)!
 	}
+	reviewed_principal_update(work, options, identity, replacement, enrollment, authority, status)!
+	if checked(login)!.trim_space().all_after_last('\n') != 'personal data'
+		|| os.read_file(keys)! != personal_key {
+		return error('reviewed principal update changed the independent SSH key or home data')
+	}
+	for path, before in local_files {
+		if os.read_file(path)! != before {
+			return error('reviewed principal update changed ${path}')
+		}
+	}
+	println('VINIX REVIEWED SSH PRINCIPAL UPDATE: PASS')
+	account_with_input(enrollment, authority)!
 	// The workstation fixture qualifies the live directory report. Here the
 	// report carries the actual installed account tool's host-local snapshot.
 	report := work + '/directory-absence.tsv'
@@ -330,7 +389,7 @@ fn organization_smoke(work string, common []string) ! {
 	organization_denied(options, identity, 'certificate for a revoked enrollment accepted')!
 	account_with_input(enrollment, authority + '.pub')!
 	organization_snapshot_batch(authority + '.pub', ca_report[1], status, options, identity)!
-	reviewed_revocation(work, options, identity, enrollment, authority + '.pub', status)!
+	reviewed_reconciliation(work, options, identity, unmapped, enrollment, authority + '.pub', status)!
 	account_with_input(enrollment, authority + '.pub')!
 	checked([account, 'remove', '--remove-home', 'org-test'])!
 	account_with_input(['add', 'org-test'], '/dev/null')!
