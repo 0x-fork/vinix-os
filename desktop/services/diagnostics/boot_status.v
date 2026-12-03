@@ -6,6 +6,7 @@ import json2
 
 const boot_status_usage = 'boot-status [--current-boot|--previous-boot|--boot-id UUID]'
 const compare_boot_status_usage = 'compare-boot-status [--current-vs-previous|BEFORE_UUID AFTER_UUID]'
+const boot_status_history_usage = 'boot-status-history N'
 
 fn print_boot_status(args []string) ! {
 	previous := args == ['--previous-boot']
@@ -47,6 +48,22 @@ fn print_boot_status_comparison(args []string) ! {
 		journal.compare_boot_status(args[0], args[1])!
 	}
 	line := json2.encode(report)
+	defer { unsafe { line.free() } }
+	println(line)
+}
+
+fn print_boot_status_history(args []string) ! {
+	if args.len != 1 {
+		return error('usage: vinix-diagnostics ${boot_status_history_usage}')
+	}
+	limit := decimal(args[0]) or { 0 }
+	if limit < 1 || limit > diagnosticlog.max_boot_status_history {
+		return error('diagnostics boot-status-history requires 1 to ${diagnosticlog.max_boot_status_history} boots')
+	}
+	journal := diagnosticlog.system()!
+	history := journal.boot_status_history(limit)!
+	defer { history.release() }
+	line := json2.encode(history)
 	defer { unsafe { line.free() } }
 	println(line)
 }

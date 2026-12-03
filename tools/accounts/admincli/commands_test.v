@@ -50,6 +50,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'system-io-json'], ['diagnostics', 'system-io-json', '1', '/tmp/activity_io'],
 		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boot-status', '--current-vs-previous'],
+		['diagnostics', 'boot-status-history'], ['diagnostics', 'boot-status-history', '1', '--session'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'compare-boots', '--current-vs-previous', '--session'],
 		['diagnostics', 'compare-timelines', 'one', 'two', '1000'],
@@ -167,6 +168,9 @@ fn test_current_boot_status_uses_the_callers_credentials() ! {
 	assert pair.program == command.program && !pair.approves
 	assert pair.argv([], false) == ['compare-boot-status']
 	assert pair.argv([], true) == ['compare-boot-status']
+	history := find(['diagnostics', 'boot-status-history', '4'])!
+	assert history.program == pair.program && !history.approves
+	assert history.argv(['4'], false) == ['boot-status-history', '4']
 }
 
 fn test_account_inventory_uses_the_fixed_administrator_action() ! {

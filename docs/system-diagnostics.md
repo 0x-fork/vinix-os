@@ -105,6 +105,23 @@ time, `ready_elapsed_delta_seconds` subtracts the `before` time from the
 `after` time. Negative values mean the after boot reached its first frame
 sooner. The report contains the probe outcomes and counts.
 
+### List recent boot probe outcomes
+
+Run `vinix-admin diagnostics boot-status-history N` as root to summarize
+up to 32 recent retained boots. `vinix-diagnostics boot-status-history N`
+returns the same version 1 JSON. Pass a whole number from 1 to 32.
+
+The `boots` array is ordered by each boot's last retained journal record,
+newest first. Each row has a `boot_id` and its `boot-status` report under
+`status`. The report uses all retained probe events for each selected
+boot, including events in the rotated file. A retained boot with no probe
+events has state `no_probe_records`. Untagged records are ignored, and an
+empty system journal returns an empty array.
+
+Selection and status calculation use one system journal snapshot. The
+reports contain the selected boot UUIDs and probe summaries. Process IDs,
+component names, and absolute timestamps are omitted.
+
 ### Read live memory and swap counters
 
 Run `vinix-admin diagnostics memory-json` or `vinix-diagnostics memory-json`

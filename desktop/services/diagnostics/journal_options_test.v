@@ -90,6 +90,25 @@ fn test_boot_status_comparison_rejects_scope_overrides_and_invalid_pairs() {
 	assert false, 'accepted an invalid comparison pair'
 }
 
+fn test_boot_status_history_accepts_only_one_bounded_limit() {
+	assert help.contains('vinix-diagnostics ${boot_status_history_usage}')
+	for args in [['boot-status-history'], ['boot-status-history', '2', '--session'],
+		['boot-status-history', '2', '--boot-id', sample_boot]] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${boot_status_history_usage}'
+			continue
+		}
+		assert false, 'accepted unsupported boot history arguments ${args}'
+	}
+	for invalid in ['--system', '0', '33', '+1', '1.0', '9999999999999999999999'] {
+		view_journal(['boot-status-history', invalid]) or {
+			assert err.msg() == 'diagnostics boot-status-history requires 1 to 32 boots'
+			continue
+		}
+		assert false, 'accepted invalid boot history limit ${invalid}'
+	}
+}
+
 fn test_retention_only_accepts_one_scope() {
 	assert help.contains('vinix-diagnostics ${retention_usage}')
 	for args in [['retention', '--system', '--session'], ['retention', '--session', '--session'],
