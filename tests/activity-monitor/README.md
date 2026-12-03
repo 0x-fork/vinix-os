@@ -139,6 +139,32 @@ The post-commit hook built the AArch64 app. Live publication used that
 linked ELF after retrying the staging copy. Its SHA-256 is
 `64db0c54c0d2a968900fde345970c03bfa80dcaa1eada3a6bf99001ecb91f3ad`.
 
+## Inspector open-file limits
+
+The process inspector's **Files** tab shows the soft and hard open-file
+limits above the descriptor list. The soft limit applies to new file
+descriptors. The hard limit caps the soft limit. Activity Monitor verifies the
+selected live process's accounting ID before and after reading the
+`Max open files` row from `/proc/PID/limits`.
+
+Zero is shown as `0`. An unlimited value appears as **Unlimited**.
+Unreadable, malformed or ambiguous limits appear as **Unavailable**. The rows
+disappear when the process exits. The process report and history retain their
+existing fields.
+
+### Open-file limits qualification
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/activity-monitor/open-file-limits/run.v \
+  --arch aarch64 --kernel /path/to/vinix --state-dir /path/to/state
+```
+
+Use `x86_64` and a matching kernel for the other target. The fixture compares
+the Activity Monitor parser's results with `getrlimit(RLIMIT_NOFILE)` for
+root and a UID 1000 child. It reads the child's zero limits from the parent
+while the child is alive and checks that the accounting ID stays stable
+across both proc reads.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge

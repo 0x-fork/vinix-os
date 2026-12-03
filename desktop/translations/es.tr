@@ -2123,6 +2123,15 @@ No disponible (cerrado o permiso denegado)
 activity.inspector.files
 Archivos / Sockets
 -----
+activity.inspector.files.soft_limit
+Límite blando de archivos abiertos: {0}
+-----
+activity.inspector.files.hard_limit
+Límite estricto de archivos abiertos: {0}
+-----
+activity.inspector.files.unlimited
+Sin límite
+-----
 activity.inspector.files_unavailable
 Archivos no disponibles (proceso finalizado o permiso denegado).
 -----

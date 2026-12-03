@@ -2122,6 +2122,15 @@ Indisponible (fermé ou permission refusée)
 activity.inspector.files
 Fichiers / Sockets
 -----
+activity.inspector.files.soft_limit
+Limite souple de fichiers ouverts : {0}
+-----
+activity.inspector.files.hard_limit
+Limite stricte de fichiers ouverts : {0}
+-----
+activity.inspector.files.unlimited
+Illimitée
+-----
 activity.inspector.files_unavailable
 Fichiers ouverts indisponibles (processus terminé ou accès refusé).
 -----

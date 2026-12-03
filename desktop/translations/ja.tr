@@ -2122,6 +2122,15 @@ activity.inspector.fd_unavailable
 activity.inspector.files
 ファイル / ソケット
 -----
+activity.inspector.files.soft_limit
+開いているファイルのソフト上限：{0}
+-----
+activity.inspector.files.hard_limit
+開いているファイルのハード上限：{0}
+-----
+activity.inspector.files.unlimited
+無制限
+-----
 activity.inspector.files_unavailable
 開いているファイルを取得できません（プロセス終了、またはアクセス拒否）。
 -----

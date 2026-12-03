@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activityproc
 import os
 
 fn test_activity_inspector_command_preserves_argument_boundaries() {
@@ -37,7 +38,7 @@ fn test_activity_inspector_wraps_utf8_details_and_bounds_keyboard_scroll() {
 }
 
 fn test_activity_inspector_reports_missing_proc_data_truthfully() {
-	mut inspector := ActivityInspector{ oom_adjustment: 100 }
+	mut inspector := ActivityInspector{oom_adjustment: 100, open_file_limits: activityproc.OpenFileLimits{}}
 	defer { inspector.close() }
 	inspector.sample(2147483647)
 	assert inspector.pid == 2147483647
@@ -46,11 +47,71 @@ fn test_activity_inspector_reports_missing_proc_data_truthfully() {
 	assert !inspector.memory_available
 	assert !inspector.files_available
 	assert inspector.oom_adjustment == none
+	assert inspector.open_file_limits == none
 	assert inspector.error == tr('activity.inspector.unavailable')
 	assert inspector.command == '' && inspector.executable == ''
 	assert inspector.overview_lines.len > 0
 	assert inspector.memory_lines.len > 0
 	assert inspector.file_lines.len > 0
+}
+
+fn test_activity_inspector_open_file_limits_parse_the_proc_columns() ! {
+	kernel_row := 'Limit                     Soft Limit           Hard Limit           Units     \n' +
+		'Max processes             65535                65535                processes \n' +
+		'Max open files            1024                 1048576              files     \n' +
+		'Max locked memory         unlimited            unlimited            bytes     \n'
+	assert activityproc.open_file_limits(kernel_row)? == activityproc.OpenFileLimits{
+		soft: activityproc.OpenFileLimit{value: 1024}
+		hard: activityproc.OpenFileLimit{value: 1048576}
+	}
+	assert activityproc.open_file_limits('Max open files\t0\t0\tfiles\n')? == activityproc.OpenFileLimits{}
+	assert activityproc.open_file_limits('Max open files 18446744073709551615 unlimited files\n')? ==
+		activityproc.OpenFileLimits{
+		soft: activityproc.OpenFileLimit{value: max_u64}
+		hard: activityproc.OpenFileLimit{unlimited: true}
+	}
+	assert activityproc.open_file_limits('Max open files unlimited unlimited files\n')? ==
+		activityproc.OpenFileLimits{
+		soft: activityproc.OpenFileLimit{unlimited: true}
+		hard: activityproc.OpenFileLimit{unlimited: true}
+	}
+	for malformed in ['', 'Max processes 2 3 processes\n', 'Max open files 1 2 files', 'Max open files\n',
+		'Max open files 1 files\n', 'Max open files +1 2 files\n', 'Max open files 1 -2 files\n',
+		'Max open files 18446744073709551616 unlimited files\n', 'Max open files unlimited 2 files\n',
+		'Max open files 3 2 files\n', 'Max open files 1 2 bytes\n', 'Max open files 1 2 files extra\n',
+		'Max open files 1 2 files\x00\n', 'Max open files 1 unlimitedfiles\n',
+		'Max open files 1 2 files\n\tMax open files bad\n', 'Max open files 1 2 files\nMax open files 1 2 files\n',
+		'Max open files 1 2 files\nMax processes'] {
+		assert activityproc.open_file_limits(malformed) == none, malformed
+	}
+}
+
+fn test_activity_inspector_open_file_limits_show_only_live_verified_details() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.tab = .files
+	app.inspector.files_available = true
+	app.inspector.files = '0: /dev/tty'.clone()
+	app.inspector.rebuild_lines()
+	assert app.inspector.file_lines[0] == 'Soft open-file limit: Unavailable'
+	assert app.inspector.file_lines[1] == 'Hard open-file limit: Unavailable'
+	app.inspector.open_file_limits = activityproc.OpenFileLimits{
+		hard: activityproc.OpenFileLimit{unlimited: true}
+	}
+	app.inspector.rebuild_lines()
+	assert app.inspector.file_lines[0] == 'Soft open-file limit: 0'
+	assert app.inspector.file_lines[1] == 'Hard open-file limit: Unlimited'
+	assert app.inspector.file_lines[2] == '0: /dev/tty'
+
+	// A fresh process table has handed the same PID to a different process.
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.open_file_limits == none
+	assert app.inspector.file_lines == ['0: /dev/tty']
 }
 
 fn test_activity_inspector_oom_adjustment_accepts_only_in_range_proc_values() ! {
@@ -86,6 +147,10 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		smaps:      'Rss: 4 kB'.clone()
 		statm:      '1 1 0'.clone()
 		files:      '0: /dev/tty'.clone()
+		open_file_limits: activityproc.OpenFileLimits{
+			soft: activityproc.OpenFileLimit{value: 12345}
+			hard: activityproc.OpenFileLimit{value: 23456}
+		}
 	}
 	defer { inspector.close() }
 	home := os.join_path(os.temp_dir(), 'vinix-activity-inspector-test')
@@ -104,5 +169,6 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert report.contains('/bin/worker --task')
 	assert report.contains('Rss: 4 kB')
 	assert report.contains('0: /dev/tty')
+	assert !report.contains('12345') && !report.contains('23456')
 	assert inspector.export_status != ''
 }

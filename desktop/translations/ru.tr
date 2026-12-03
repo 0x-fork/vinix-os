@@ -2123,6 +2123,15 @@ activity.inspector.fd_unavailable
 activity.inspector.files
 Файлы / Сокеты
 -----
+activity.inspector.files.soft_limit
+Мягкий лимит открытых файлов: {0}
+-----
+activity.inspector.files.hard_limit
+Жёсткий лимит открытых файлов: {0}
+-----
+activity.inspector.files.unlimited
+Без лимита
+-----
 activity.inspector.files_unavailable
 Открытые файлы недоступны (процесс завершён или нет доступа).
 -----

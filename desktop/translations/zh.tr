@@ -2122,6 +2122,15 @@ activity.inspector.fd_unavailable
 activity.inspector.files
 文件 / 套接字
 -----
+activity.inspector.files.soft_limit
+打开文件的软限制：{0}
+-----
+activity.inspector.files.hard_limit
+打开文件的硬限制：{0}
+-----
+activity.inspector.files.unlimited
+无限制
+-----
 activity.inspector.files_unavailable
 打开的文件信息不可用（进程已退出或访问被拒绝）。
 -----

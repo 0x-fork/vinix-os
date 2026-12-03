@@ -1027,6 +1027,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.resources.pressure.normal', 'activity.resources.pressure.high',
 			'activity.resources.pressure.critical',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write', 'activity.inspector.oom_adjustment',
+			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', 'activity.inspector.files.unlimited',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 			'activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
@@ -1034,7 +1035,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.disk_limit_both_rates', 'activity.groups.disk_limit_none']! {
 			text := table[key]
 			assert text != ''
-			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment']!)
+			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment',
+				'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit']!)
 			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
 				'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {
 				for face in fonts {
