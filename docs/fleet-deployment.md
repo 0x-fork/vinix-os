@@ -692,3 +692,36 @@ inventory files.
 | --- | --- |
 | `aarch64.tar.gz` | `5d3411e7eaf4295d0a9c43661cca52973d00274749781877969011d342aa9194` |
 | `x86_64.tar.gz` | `c56078a944bc3dcb6070712191d7cf8845ac5fbdfcec94d520f2c3e121d1571a` |
+
+### Checked rollout qualification
+
+Revision `af2c18035` passed the native fleet PTY fixture and all 27 package
+protocol test files. The fleet fixture verified local refusal before SSH
+for a wrong approval digest, changed lock, and changed host pin. A stale
+proposal, an unavailable host, or an insufficient fresh disk budget left
+both hosts skipped. It also verified read-only checks in alias order before
+the first apply and stop-on-first-unconfirmed reporting after preflight.
+
+Two pinned packaged OpenSSH guests passed under QEMU 11.1.3 on each of
+AArch64 HVF and x86-64 TCG. The runs took 77 and 197 seconds including
+guest tool builds and boot media assembly. A changed lock on the second
+guest withheld the rollout before either administrator prompt. The next
+audit confirmed that the first guest still lacked the selected packages.
+After a partial rollout, a stale approval withheld a checked retry. A
+fresh approval then prompted each host in turn and confirmed both applies.
+
+The durable compact archive with the tested source patch, executable
+identities, inputs, logs and receipts is
+`~/.local/state/vinix/section18-checked-rollout.tVW4AQ/qualification.tar.gz`.
+Its SHA-256 is
+`10a14e22a7a1f09a9ddd010254776d6251e87a0c6b5ff641c7d5f56293f0505d`.
+
+The complete guest archives are in
+`~/.local/state/vinix/section18-checked-rollout.tVW4AQ/full-guests`.
+Both durable copies passed SHA-256 and complete byte and metadata
+comparison against their original guest workspaces.
+
+| Complete archive | SHA-256 |
+| --- | --- |
+| `aarch64.tar.gz` | `e4699910301d9ec812928c9526b1c8b95d3f3b1ae3b76af118547c7e6754db23` |
+| `x86_64.tar.gz` | `1cc1ffc07d15899ebe1afeff3b5c9a8ee43408844353b7e5df3654f2fee3b6c4` |
