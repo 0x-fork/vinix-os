@@ -194,6 +194,21 @@ after cancellation and closes on local lock while SSH stays connected.
 The owner-only journal records two approvals, one completed send and one
 cancellation with fixed fields and zero numeric detail.
 
+### Outgoing clipboard during video pause
+
+Use `--pause-clipboard` with the same desktop inputs as `--clipboard-send`.
+The viewer keeps one full framebuffer request pending through a manual
+pause, a local redraw in Calculator and a locally approved clipboard
+transfer. It expects an announcement and one exact Calculator value after
+the requester asks for it. Early requests and replay yield no bytes.
+After a local click on **Resume video**, the pending request returns a
+frame matching every pixel outside the button's hover repaint, including
+pixels changed during the pause. After closing the local sharing panel, a
+second frame matches every pixel. Local lock closes the viewer while the
+authenticated SSH connection stays live. The private journal places one
+clipboard approval and completion between pause and resume and records
+the stop at lock.
+
 ### One-shot incoming file
 
 Use `--file` with host curl and a desktop build that supports incoming files.
