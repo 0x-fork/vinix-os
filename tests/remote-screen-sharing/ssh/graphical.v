@@ -21,10 +21,11 @@ const lock_prefix_level = 9_000
 const lock_tail_level = 16_000
 const login_marker = 'GRAPHICAL SSH wait for login'
 
-enum Transfer {
+enum ViewerCheck {
 	none_
 	audio
 	file
+	pause
 }
 
 fn wait_marker(mut child os.Process, state string, marker string) ! {
@@ -117,7 +118,7 @@ fn greeter(mut monitor qmpclient.Monitor, state string, name string) !Greeter {
 	return error('greeter did not paint at ${name}')
 }
 
-fn drive(mut monitor qmpclient.Monitor, mut child os.Process, state string, viewer string, ssh_port u16, transfer Transfer) ! {
+fn drive(mut monitor qmpclient.Monitor, mut child os.Process, state string, viewer string, ssh_port u16, check ViewerCheck) ! {
 	wait_marker(mut child, state, login_marker)!
 	login := greeter(mut monitor, state, '01-greeter')!
 	// The test creates the session owner first. The picker focuses that
@@ -138,8 +139,8 @@ fn drive(mut monitor qmpclient.Monitor, mut child os.Process, state string, view
 	click(mut monitor, 842, 706)!
 	shot(mut monitor, state, '02-invitation')!
 	click(mut monitor, 842, 702)!
-	if viewer != '' || transfer != .none_ {
-		external_viewer(mut monitor, mut child, state, viewer, ssh_port, transfer)!
+	if viewer != '' || check != .none_ {
+		external_viewer(mut monitor, mut child, state, viewer, ssh_port, check)!
 		greeter(mut monitor, state, '05-locked')!
 		return
 	}
@@ -467,19 +468,118 @@ fn expect_rfb(mut viewer net.TcpConn, expected []u8) ! {
 	if received != expected { return error('unexpected RFB response from the desktop') }
 }
 
-// Keep one real RFB session throughout consent, transfer and revocation.
-// The upstream ppmtest example exits after about five seconds on its own.
-fn drive_transfer_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state string, ssh_port u16, rfb_port u16, remote_socket string, transfer Transfer) ! {
-	mut viewer := net.dial_tcp('127.0.0.1:${rfb_port}')!
-	defer { viewer.close() or {} }
-	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
+fn request_desktop_picture(mut viewer net.TcpConn) ! {
+	// A non-incremental request must be answered even for an unchanged desktop.
+	viewer.write([u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])!
+}
+
+fn read_desktop_picture(mut viewer net.TcpConn, path string) !hwhost.Picture {
+	viewer.set_read_deadline(time.now().add(15 * time.second))
+	expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 2, 128, 1, 224, 0, 0, 0, 0])!
+	mut raw := []u8{len: 640 * 480 * 4}
+	io.read_full(mut viewer, mut raw)!
+	mut rgb := 'P6\n640 480\n255\n'.bytes()
+	for pixel in 0 .. 640 * 480 {
+		base := pixel * 4
+		// The default little-endian RFB format puts blue first.
+		rgb << raw[base + 2]
+		rgb << raw[base + 1]
+		rgb << raw[base]
+	}
+	os.write_file_array(path, rgb)!
+	return hwhost.read_picture(rgb)
+}
+
+fn expect_quiet(mut viewer net.TcpConn, duration time.Duration, failure string) ! {
 	mut byte := []u8{len: 1}
-	viewer.set_read_deadline(time.now().add(300 * time.millisecond))
+	viewer.set_read_deadline(time.now().add(duration))
 	if _ := viewer.read(mut byte) {
-		return error('RFB started before the local approval click')
+		return error(failure)
 	} else {
 		if err.code() != net.err_timed_out_code { return err }
 	}
+}
+
+fn count_updated_pixels(before hwhost.Picture, local_before hwhost.Picture, after hwhost.Picture, local_after hwhost.Picture) int {
+	mut changed := 0
+	for y in 0 .. after.height {
+		source_y := y * local_after.height / after.height
+		for x in 0 .. after.width {
+			at := (y * after.width + x) * 3
+			local_at := (source_y * local_after.width + x * local_after.width / after.width) * 3
+			first := local_before.pixels[local_at..local_at + 3]
+			last := local_after.pixels[local_at..local_at + 3]
+			if first != last && first == before.pixels[at..at + 3]
+				&& last == after.pixels[at..at + 3] {
+				changed++
+			}
+		}
+	}
+	return changed
+}
+
+fn count_pixel_changes(before hwhost.Picture, after hwhost.Picture) !int {
+	if before.width != after.width || before.height != after.height {
+		return error('desktop geometry changed during video pause')
+	}
+	mut changed := 0
+	for pixel in 0 .. before.width * before.height {
+		at := pixel * 3
+		if before.pixels[at..at + 3] != after.pixels[at..at + 3] { changed++ }
+	}
+	return changed
+}
+
+fn drive_paused_video(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/pause-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, '04-live-sharing')!
+	first_matches := count_matching_pixels(before, local_before)!
+	// The badge opens the local panel. Pause/Resume sits to the left of Stop
+	// sharing on its bottom row.
+	click(mut monitor, 792, 752)!
+	shot(mut monitor, state, 'pause-panel-before-click')!
+	click(mut monitor, 730, 702)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local video pause recorded')!
+	paused_panel := shot(mut monitor, state, 'pause-local-panel')!
+	request_desktop_picture(mut viewer)!
+	expect_quiet(mut viewer, 800 * time.millisecond, 'RFB sent bytes during video pause')!
+	click(mut monitor, 792, 752)!
+	changed_desktop := shot(mut monitor, state, 'pause-local-panel-closed')!
+	local_changes := count_pixel_changes(paused_panel, changed_desktop)!
+	if local_changes < 1024 { return error('only ${local_changes} desktop pixels changed during video pause') }
+	expect_quiet(mut viewer, 800 * time.millisecond,
+		'RFB sent bytes after the local desktop changed during video pause')!
+	click(mut monitor, 792, 752)!
+	click(mut monitor, 730, 702)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local video resume recorded')!
+	// The original request is still outstanding. Do not send a new one.
+	after := read_desktop_picture(mut viewer, state + '/pause-rfb-resumed.ppm')!
+	local_after := shot(mut monitor, state, 'pause-local-resumed')!
+	last_matches := count_matching_pixels(after, local_after)!
+	changed := count_updated_pixels(before, local_before, after, local_after)
+	if changed < 256 { return error('only ${changed} changed desktop pixels reached the resumed viewer') }
+	click(mut monitor, 730, 702)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH second local video pause recorded')!
+	request_desktop_picture(mut viewer)!
+	expect_quiet(mut viewer, 800 * time.millisecond, 'RFB sent bytes during the second pause')!
+	key(mut monitor, ['meta_l', 'l'])!
+	return [
+		'Before pause, ${first_matches} of ${before.width * before.height} pixels matched the local desktop',
+		'No RFB bytes arrived while paused, including after ${local_changes} local desktop pixels changed',
+		'On resume, ${last_matches} pixels matched the local desktop and ${changed} changed pixels matched their respective frames',
+		'Viewer remained quiet on a new request during the second pause',
+		'',
+	].join('\n')
+}
+
+// Keep one real RFB session throughout consent, the local action and revocation.
+// The upstream ppmtest example exits after about five seconds on its own.
+fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state string, ssh_port u16, rfb_port u16, remote_socket string, check ViewerCheck) ! {
+	mut viewer := net.dial_tcp('127.0.0.1:${rfb_port}')!
+	defer { viewer.close() or {} }
+	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
+	expect_quiet(mut viewer, 300 * time.millisecond, 'RFB started before the local approval click')!
 	shot(mut monitor, state, '03-local-consent')!
 	click(mut monitor, 792, 630)!
 	viewer.set_read_deadline(time.now().add(5 * time.second))
@@ -493,27 +593,33 @@ fn drive_transfer_viewer(mut monitor qmpclient.Monitor, mut child os.Process, st
 	expect_rfb(mut viewer, [u8(2), 128, 1, 224, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0,
 		0, 0, 0, 0, 0, 0, 20])!
 	expect_rfb(mut viewer, 'Vinix Screen Sharing'.bytes())!
-	viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
-	expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
-	mut pixels := []u8{len: 16 * 16 * 4}
-	io.read_full(mut viewer, mut pixels)!
-	if pixels.all(it == 0) { return error('RFB returned a blank desktop region') }
-	shot(mut monitor, state, '04-live-sharing')!
-	match transfer {
-		.audio { external_audio(mut monitor, mut child, state, ssh_port, remote_socket)! }
-		.file { external_file(mut monitor, mut child, state, ssh_port, remote_socket)! }
-		.none_ { return error('missing graphical transfer mode') }
+	mut evidence := 'Viewer received a nonblank 16 × 16 region\n'
+	if check == .pause {
+		evidence = drive_paused_video(mut monitor, mut child, mut viewer, state)!
+	} else {
+		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
+		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
+		mut pixels := []u8{len: 16 * 16 * 4}
+		io.read_full(mut viewer, mut pixels)!
+		if pixels.all(it == 0) { return error('RFB returned a blank desktop region') }
+		shot(mut monitor, state, '04-live-sharing')!
+		match check {
+			.audio { external_audio(mut monitor, mut child, state, ssh_port, remote_socket)! }
+			.file { external_file(mut monitor, mut child, state, ssh_port, remote_socket)! }
+			else { return error('missing graphical transfer mode') }
+		}
 	}
+	mut byte := []u8{len: 1}
 	viewer.set_read_deadline(time.now().add(3 * time.second))
 	if _ := viewer.read(mut byte) {
 		return error('viewer received RFB data after local lock')
 	} else {
 		if err !is io.Eof { return err }
 	}
-	os.write_file('${state}/host-viewer-check.log', 'Viewer waited for consent\nViewer received a nonblank 16 × 16 region\nViewer reported EOF after local lock\n')!
+	os.write_file('${state}/host-viewer-check.log', 'Viewer waited for consent\n${evidence}Viewer reported EOF after local lock\n')!
 }
 
-fn external_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state string, executable string, ssh_port u16, transfer Transfer) ! {
+fn external_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state string, executable string, ssh_port u16, check ViewerCheck) ! {
 	wait_marker(mut child, state, 'GRAPHICAL SSH invitation ready')!
 	serial := os.read_file(state + '/boot/serial.log')!
 	uid_text := serial.all_after_last('ordinary desktop ready UID=').all_before('\n').trim_space()
@@ -524,11 +630,13 @@ fn external_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state st
 	mut tunnel := start_ssh_forward(state, ssh_port, 'viewer', 'share-owner', '127.0.0.1:${port}:${remote_socket}',
 		'Local forwarding listening on 127.0.0.1 port ${port}', '${state}/host-ssh.log')!
 	defer { tunnel.stop() }
-	if transfer != .none_ {
-		drive_transfer_viewer(mut monitor, mut child, state, ssh_port, port, remote_socket, transfer)!
+	if check != .none_ {
+		drive_rfb_viewer(mut monitor, mut child, state, ssh_port, port, remote_socket, check)!
 		wait_marker(mut child, state, 'GRAPHICAL SSH lock retired the active seat and invitation')!
 		wait_marker(mut child, state, 'HWTEST PASS screen-sharing-ssh')!
 		if tunnel.poll() { return error('RFB forwarding disconnected during the lock check') }
+		path := state + '/host-viewer-check.log'
+		os.write_file(path, os.read_file(path)! + 'SSH tunnel stayed connected after viewer EOF\n')!
 		return
 	}
 	mut viewer := start_viewer(executable, port, state)!
@@ -564,18 +672,20 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --file]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --file | --pause]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
 	kernel, input, services, desktop, state := os.abs_path(args[0]), os.abs_path(args[1]), os.abs_path(args[2]), os.abs_path(args[3]), os.abs_path(args[4])
-	transfer := match if args.len == 6 { args[5] } else { '' } {
-		'--audio' { Transfer.audio }
-		'--file' { Transfer.file }
-		else { Transfer.none_ }
+	check := match if args.len == 6 { args[5] } else { '' } {
+		'--audio' { ViewerCheck.audio }
+		'--file' { ViewerCheck.file }
+		'--pause' { ViewerCheck.pause }
+		else { ViewerCheck.none_ }
 	}
-	viewer := if args.len == 6 && transfer == .none_ { os.abs_path(args[5]) } else { '' }
-	external := viewer != '' || transfer != .none_
+	viewer := if args.len == 6 && check == .none_ { os.abs_path(args[5]) } else { '' }
+	external := viewer != '' || check != .none_
+	transfer := check in [.audio, .file]!
 	if viewer != '' && !os.is_executable(viewer) {
 		return error('supply an executable LibVNCClient ppmtest')
 	}
@@ -612,20 +722,21 @@ fn run() ! {
 		if external {
 			os.rm(state + '/fixture-viewer') or {}
 			os.rm(state + '/fixture-host') or {}
-			if transfer != .none_ { os.rm(state + '/fixture-other') or {} }
+			if transfer { os.rm(state + '/fixture-other') or {} }
 		}
 	}
 	if external {
-		stage_viewer_credentials(state, stage, ssh_port, transfer != .none_)!
+		stage_viewer_credentials(state, stage, ssh_port, transfer)!
 		guest_flags << ['-d', 'external_graphical_ssh']
 		nic := if arch == 'aarch64' { 'virtio-net-device' } else { 'e1000' }
 		network = ['-netdev', 'user,id=shares,restrict=on,hostfwd=tcp:127.0.0.1:${ssh_port}-10.0.2.15:${guest_ssh_port}',
 			'-device', '${nic},netdev=shares']
 	}
-	if transfer != .none_ { guest_flags << ['-d', 'graphical_ssh_transfer'] }
-	if transfer == .file { guest_flags << ['-d', 'graphical_ssh_file'] }
+	if transfer { guest_flags << ['-d', 'graphical_ssh_transfer'] }
+	if check == .file { guest_flags << ['-d', 'graphical_ssh_file'] }
+	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
 	mut sound := []string{}
-	if transfer == .audio {
+	if check == .audio {
 		guest_flags << ['-d', 'graphical_ssh_audio']
 		sound << ['-audiodev', 'wav,id=shareaudio,path=${state}/viewer.wav,out.frequency=48000']
 		sound << if arch == 'aarch64' {
@@ -671,9 +782,9 @@ fn run() ! {
 	mut monitor := qmpclient.connect_bounded(socket, u64(time.sys_mono_now() + 420 * time.second),
 		hwhost.interrupted)!
 	defer { monitor.close() }
-	drive(mut monitor, mut child, state, viewer, ssh_port, transfer)!
+	drive(mut monitor, mut child, state, viewer, ssh_port, check)!
 	monitor.command('quit', {})!
-	if transfer == .audio {
+	if check == .audio {
 		child.wait()
 		check_audio_recording(state)!
 	}

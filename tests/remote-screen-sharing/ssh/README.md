@@ -132,6 +132,34 @@ that file awaiting a save. The receiver socket stays closed, the local files
 retain their contents, and the viewer sees EOF while the SSH transports
 remain connected. The greeter paints again.
 
+### View-only video pause
+
+Use `--pause` with a desktop supporting the local **Pause video** and
+**Resume video** actions. The runner uses its built-in RFB client on the
+QEMU host with SSH forwarding under the ordinary desktop account.
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform|tools' run tests/remote-screen-sharing/ssh/graphical.v \
+  aarch64 /path/to/vinix-kernel /path/to/staged-root /path/to/account-services \
+  /path/to/vinix-desktop /path/to/new-state-dir --pause
+```
+
+After local consent, the runner compares the viewer's full picture with the
+composed QEMU desktop. It pauses video from the sharing badge, requests a
+fresh picture, and closes the local panel while the request is pending. It
+checks that the local desktop changes and each paused read times out with
+no response. The local resume click satisfies the outstanding request on
+the same connection. The runner compares the new picture with the local
+desktop, including pixels that changed since the first frame. It pauses
+once more, requests another picture, and locks locally while that request
+is pending. The viewer sees EOF, SSH stays connected, and the greeter
+returns with the invitation and active seat retired.
+
+The guest verifies the owner-only journal directory and file modes and
+checks the complete sharing event sequence. It contains two pauses, one
+resume, and one lock stop. The share records use fixed fields, zero PID
+and zero detail.
+
 The SSH fixtures opt the test accounts into `AllowStreamLocalForwarding local`
 and `AllowTcpForwarding local`. The latter also permits client-initiated TCP
 forwarding for those accounts. In the packaged OpenSSH version, disabling
