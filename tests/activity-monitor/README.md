@@ -1353,6 +1353,33 @@ The source patch, build pins, native logs, guest workspaces and published
 executable matched `~/.local/state/vinix/section18-activity-population.MmBton.tar.gz`.
 Its SHA-256 is `f647efc82da62559143abe91b126d90e3e5035ff1ecc4dc6f3f4ada273dd399a`.
 
+### Configured cpuset qualification
+
+Revision `532c93092` passed the full `process-counts` fixture on AArch64 HVF
+and x86-64 TCG with the retained `14021c7db` kernels. The guests verified
+unset local controls, explicitly selected ID zero, the effective selections
+inherited from an ancestor, and independent refusal of same-device binds
+over either configured control. An ordinary user could read both controls
+at its cgroup namespace root.
+
+All 24 native reader tests, 100 Activity integration tests, and 16 lifetime
+and heap tests passed. The scrolled fixture checked that only visible rows
+across three groups read the configured controls and retained zero heap bytes.
+The label fixture covered all six desktop languages. The Japanese
+inherited label uses glyphs available in the shipped font atlas.
+
+The normal post-commit hook published AArch64 version `541990304 18532184`.
+An isolated desktop guest installed those exact bytes and verified the
+version, file mode and ownership, and its packaged desktop checksum. QMP
+recorded a guest-initiated shutdown. The installed executable's SHA-256 is
+`b866d24c5ee8761bbf902610e39826a91952d88ce750e6561c7574be2387595f`.
+
+The complete retained source patch, native results, kernel pins, guest
+workspaces and published binary matched
+`~/.local/state/vinix/section18-activity-configured-cpuset.oGBNhb.tar.gz`.
+Its SHA-256 is
+`c2ffb51fb60a0da239c683479680acf211c0d703bfec7e3f8eacc10f5286aa66`.
+
 ### Effective cpuset qualification
 
 Revision `403c62b7e` passed the complete `process-counts` fixture on AArch64
