@@ -45,7 +45,7 @@ personal-file retention through the real package CLI.
 | Scenario | What must hold |
 | --- | --- |
 | `admin` | The installed CLI exposes scoped help and read-only network status, rejects malformed arguments and denies administrative changes to an ordinary account. Successful changes name the authenticated caller in the audit log. An oversized legacy log migrates to a private previous file. A substituted symlink leaves its target untouched, and the kernel still records the decision. |
-| `service-admin` | An ordinary account uses the installed admin CLI and its own password to start, stop, enable and disable an existing service. The worker runs as that account. Direct public mutations and a wrong password are refused. Temporary overrides end on broker restart and saved settings survive. The root audit log records successful and refused authentication actions. |
+| `service-admin` | An ordinary account uses the installed admin CLI and its own password to start, stop, enable and disable an existing service. The worker runs as that account. The JSON snapshot distinguishes saved enablement from the current session request. Root and a second account receive no snapshot from the ordinary account's broker. Direct public mutations and a wrong password are refused. Temporary overrides end on broker restart and saved settings survive. The root audit log records successful and refused authentication actions. |
 | `sudo` | The authentication service requires administrator membership and the caller's own password, honors the login throttle, and returns the elevated command's status. The command receives literal arguments, the caller's working directory and standard streams, and a fixed root environment. Root can run a command without a password. The terminal prompt hides the password and restores echo on completion and interruption. The audit log records the caller, command name and outcome. |
 | `packages` | Signed local installation through the real package CLI; a root launch re-executes it as the configured ordinary account with empty supplementary groups, empty capabilities, no new privileges and login attribution. A sandbox substitute checks the exec boundary and passes the literal document to the signed native payload, which writes private data as the user and exits with status 37. Missing launch identity fails, publisher revocation is rechecked by the ordinary child, and removal retains personal data. This checks the session handoff, not the real pledge/unveil enforcer or graphical runtime. |
 | `accounts` | A registration record written the way the desktop wrote it becomes the first administrator, with the same password and the files that were kept for it under `/root/home`, now reached through `/home`. `vinix-account` adds an administrator and an ordinary account; `/etc/shadow` is 0600 and root's; homes are 0700 and their owners'. As the ordinary account: no reading or listing another home, even of a file whose own mode would allow it; no reading `/etc/shadow`; no writing `/etc`, the action directory, a program or `/home`; reading and writing its own home and `/tmp`. The administrator's account is refused the same things. `vinix-session run` gives a process with the account's three uids and gids, its groups, empty effective, permitted and bounding capability sets, `no_new_privs`, its home as directory and environment, and a private `/run/user/<uid>`; it refuses a session for root, and refuses to run for anyone but root. Locking keeps the password and stops it matching; a short password, demoting the last administrator and `vinix-account` run by an account are refused; removing an account removes its group, memberships, password record and home. |
@@ -90,6 +90,32 @@ The complete QEMU workspaces and verified `.inventory.json` receipts are under
 
 The same directory holds `section18-service-admin-host.log` with SHA-256
 `6ee016c503165b9b340690b587358854b28da9b5c5e6e4f768183c381cc6d767`.
+
+### Service status JSON qualification
+
+Revision `72895fa5c` passed the `service-admin` QEMU scenario on AArch64 and
+x86-64. The staged desktop broker reported stopped and running services, the
+PID, the saved enablement and the current session request. The direct command
+rejected an extra operand. Root and a second ordinary account received no
+snapshot while the first account's broker was active. The three native parser
+tests passed with ASan and UBSan under manual allocation. The existing three
+service-log tests and six heap-tracked broker tests also passed.
+
+The `vinix-admin services status-json` alias in `bf4ccc288` returned the same
+bytes as the direct command on both guest architectures. The first AArch64
+alias attempt staged `/usr` with mode `0700` under the adapter's umask. The replay
+with the standard guest permissions passed. The x86-64 executable rebuilt from
+the committed alias source matched the executable in the passing ISO.
+
+On the physical M1, the verified AArch64 `vinix-session` binary queried the live
+broker over host-key-pinned SSH as UID 1000. Its empty version `1` service array
+matched the zero rows in the text output. The temporary binary was removed.
+
+The archive `~/.local/state/vinix/section18-service-status-json.3Rvd0a.tar.gz`
+records the source revisions, pinned inputs, build and guest logs, and binary
+comparisons. Its SHA-256 is
+`466cbe529b732560ada9ee4bec08e60f17577c1d919b7708309ec09e7368f01e`.
+The archive check compared every decoded entry against the retained workspace.
 
 ## What this does not cover
 
