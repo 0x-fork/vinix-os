@@ -311,6 +311,25 @@ come from a rollout still in progress. The audit describes package state
 when queried. An interactive apply uses the approved review fingerprint
 and requires administrator approval.
 
+#### Export shareable checkpoint audit counts
+
+```sh
+/tmp/vinix-fleet export-result-audit inventory.tsv nightly-rollout.jsonl nightly-review \
+    "$approved_receipt_sha256" editor-lock.json
+```
+
+The export uses the same saved history, approval, local lock, pinned SSH
+connection, and complete package coverage checks as `audit-result`. The JSON
+output contains `format` and `status` alongside `matching_rows`, `missing_rows`,
+and `changed_rows` for the selected host's locked closure. It omits host and
+package identities, paths, keys, versions, and digests. Share only standard
+output.
+
+`match` exits 0 and `drift` exits 3. A valid result with no unconfirmed host
+returns `{"format":1,"status":"no_unconfirmed"}` locally and exits 0. A
+rejected input, unavailable host, or incomplete audit exits 1 with empty
+standard output.
+
 #### Prepare a fresh review for the remaining hosts
 
 Use `review-remaining` after an interrupted or failed rollout to review the

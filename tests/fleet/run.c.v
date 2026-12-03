@@ -64,6 +64,20 @@ fn audit_reply(digest string, drift bool, mode string) pkgprotocol.DeploymentAud
 		expected_version:  '1.2.3'
 		installed_version: if drift { '' } else { '1.2.3' }
 	}]
+	match mode {
+		'changed-audit' {
+			rows[0] = pkgprotocol.DeploymentAuditRow{
+				id: 'editor', status: 'changed', expected_version: '1.2.3',
+				installed_version: '1.2.2', differences: ['version']
+			}
+		}
+		'unexpected-audit' {
+			rows[0] = pkgprotocol.DeploymentAuditRow{
+				id: 'extra', status: 'unexpected', installed_version: '1.2.3'
+			}
+		}
+		else {}
+	}
 	if mode != 'missing-dependency' {
 		version := if mode == 'wrong-dependency' { '3.4.5' } else { '2.3.4' }
 		rows << pkgprotocol.DeploymentAuditRow{id: 'runtime', status: 'match',
@@ -1304,7 +1318,8 @@ fn qualify_apply_result_refusals(fleet string, work string, receipt string, appr
 	check(calls(log)! == before, 'offline rollout reports reached SSH')!
 }
 
-fn qualify_audit_result(fleet string, work string, log string, env map[string]string) ! {
+fn qualify_audit_result(fleet string, work string, log string, env map[string]string,
+	operation string) ! {
 	config := work + '/inventory.tsv'
 	receipt := work + '/rollout'
 	approved := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
@@ -1312,13 +1327,13 @@ fn qualify_audit_result(fleet string, work string, log string, env map[string]st
 	digest := sha256.hexhash(fixture_lock)
 	before := calls(log)!
 	help := capture(fleet, ['--help'], env)!
-	check(help.stdout.contains('audit-result INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK'),
+	check(help.stdout.contains('vinix-fleet ${operation} INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK'),
 		'checkpoint audit was missing from help')!
 	mut offline := env.clone()
-	offline['PATH'] = work + '/audit-result-no-ssh'
+	offline['PATH'] = work + '/${operation}-no-ssh'
 	os.mkdir(offline['PATH'], mode: 0o700)!
 	for mode in ['preflight-fit', 'preflight-fingerprint', 'preflight-incomplete'] {
-		result := capture(fleet, ['audit-result', config, work + '/saved-rollout-${mode}.jsonl',
+		result := capture(fleet, [operation, config, work + '/saved-rollout-${mode}.jsonl',
 			receipt, approved, lock_file], offline)!
 		check(result.status == 0 && result.stdout == '{"format":1,"status":"no_unconfirmed"}\n'
 			&& result.stderr == '', 'no-op checkpoint audit required SSH or returned a host: ${result.stderr}')!
@@ -1327,11 +1342,17 @@ fn qualify_audit_result(fleet string, work string, log string, env map[string]st
 	for mode, host in {'failed-first': 'first', 'failed-second': 'second', 'interrupt-result': 'second'} {
 		path := work + '/saved-rollout-${mode}.jsonl'
 		original := os.read_file(path)!
-		result := capture(fleet, ['audit-result', config, path, receipt, approved, lock_file], env)!
+		result := capture(fleet, [operation, config, path, receipt, approved, lock_file], env)!
 		drift := host == 'second'
 		report := audit_reply(digest, drift, '')
 		state := if drift { 'drift' } else { 'match' }
-		expected := '{"format":1,"status":"${state}","host":"${host}","audit":${json2.encode(report)}}\n'
+		expected := if operation == 'export-result-audit' {
+			matching := if drift { 1 } else { 2 }
+			missing := if drift { 1 } else { 0 }
+			'{"format":1,"status":"${state}","matching_rows":${matching},"missing_rows":${missing},"changed_rows":0}\n'
+		} else {
+			'{"format":1,"status":"${state}","host":"${host}","audit":${json2.encode(report)}}\n'
+		}
 		check(result.status == (if drift { 3 } else { 0 }) && result.stderr == ''
 			&& result.stdout == expected && os.read_file(path)! == original,
 			'checkpoint audit produced the wrong evidence or changed the checkpoint: ${result.stdout}${result.stderr}')!
@@ -1339,19 +1360,19 @@ fn qualify_audit_result(fleet string, work string, log string, env map[string]st
 		check('HostKeyAlias=vinix-fleet-${host}' in call && call[call.len - 4..] ==
 			['--json', 'deployment-add-audit', lock_location, digest],
 			'checkpoint audit selected the wrong host or invoked a different package operation')!
-		os.write_file(work + '/audit-result-${mode}.json', result.stdout)!
+		os.write_file(work + '/${operation}-${mode}.json', result.stdout)!
 	}
 	check(calls(log)! == before + 3, 'checkpoint recovery audited more than the unconfirmed aliases')!
 	path := work + '/saved-rollout-failed-second.jsonl'
-	changed := work + '/audit-result-changed-inventory.tsv'
+	changed := work + '/${operation}-changed-inventory.tsv'
 	os.write_file(changed, os.read_file(config)!.replace(public_key(`b`), public_key(`c`)))!
-	invalid := work + '/audit-result-invalid.jsonl'
+	invalid := work + '/${operation}-invalid.jsonl'
 	os.write_file(invalid, os.read_file(path)! + '{}\n')!
 	os.chmod(invalid, 0o600)!
-	public := work + '/audit-result-public.jsonl'
+	public := work + '/${operation}-public.jsonl'
 	os.write_file(public, os.read_file(path)!)!
 	os.chmod(public, 0o640)!
-	invalid_lock := work + '/audit-result-changed-lock.json'
+	invalid_lock := work + '/${operation}-changed-lock.json'
 	os.write_file(invalid_lock, fixture_lock + ' ')!
 	for args in [
 		[changed, path, receipt, approved, lock_file],
@@ -1360,20 +1381,30 @@ fn qualify_audit_result(fleet string, work string, log string, env map[string]st
 		[config, invalid, receipt, approved, lock_file],
 		[config, public, receipt, approved, lock_file],
 	] {
-		result := capture(fleet, ['audit-result', ...args], env)!
+		result := capture(fleet, [operation, ...args], env)!
 		check(result.status == 1 && result.stdout == '' && result.stderr != '',
 			'invalid checkpoint audit returned evidence or succeeded')!
 	}
 	check(calls(log)! == before + 3, 'invalid checkpoint audit reached SSH')!
-	for mode in ['failed-save', 'wrong-audit', 'missing-dependency', 'wrong-dependency'] {
+	for mode in ['failed-save', 'wrong-audit', 'missing-dependency', 'wrong-dependency', 'unexpected-audit'] {
 		mut bad := env.clone()
 		bad['VINIX_FLEET_FIXTURE_MODE'] = mode
-		result := capture(fleet, ['audit-result', config, path, receipt, approved, lock_file], bad)!
+		result := capture(fleet, [operation, config, path, receipt, approved, lock_file], bad)!
 		check(result.status == 1 && result.stdout == '' && result.stderr != '',
 			'unavailable or incomplete audit returned recovery evidence for ${mode}')!
 	}
-	check(calls(log)! == before + 7, 'an incomplete checkpoint audit retried or changed the SSH target')!
-	println('FLEET RESULT AUDIT PASS pinned unconfirmed host only, complete lock coverage, no-op and refusal controls')
+	check(calls(log)! == before + 8, 'an incomplete checkpoint audit retried or changed the SSH target')!
+	if operation == 'export-result-audit' {
+		mut with_changes := env.clone()
+		with_changes['VINIX_FLEET_FIXTURE_MODE'] = 'changed-audit'
+		result := capture(fleet, [operation, config, path, receipt, approved, lock_file], with_changes)!
+		check(result.status == 3 && result.stderr == '' && result.stdout ==
+			'{"format":1,"status":"drift","matching_rows":1,"missing_rows":0,"changed_rows":1}\n',
+			'changed package export carried unexpected data or wrong counts: ${result.stdout}${result.stderr}')!
+		check(calls(log)! == before + 9, 'changed row export audited more than the unconfirmed host')!
+		os.write_file(work + '/${operation}-changed.json', result.stdout)!
+	}
+	println('FLEET RESULT AUDIT PASS ${operation} pinned unconfirmed host only, complete lock coverage, no-op and refusal controls')
 }
 
 fn qualify_review_remaining(fleet string, work string, log string, env map[string]string) ! {
@@ -1563,7 +1594,9 @@ fn qualify(fleet string, work string) ! {
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_checked_rollout(fleet, work, inventory, log, mut env)!
 	qualify_saved_apply(fleet, work, log, mut env)!
-	qualify_audit_result(fleet, work, log, env)!
+	for operation in ['audit-result', 'export-result-audit'] {
+		qualify_audit_result(fleet, work, log, env, operation)!
+	}
 	qualify_review_remaining(fleet, work, log, env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!

@@ -70,8 +70,16 @@ struct ApplyResultAudit {
 	audit  ?pkgprotocol.DeploymentAudit
 }
 
+struct ApplyResultAuditCounts {
+	format        int = 1
+	status        string
+	matching_rows int
+	missing_rows  int
+	changed_rows  int
+}
+
 fn audit_apply_result(inventory string, result_file string, directory string, approved string,
-	lock_path string) !int {
+	lock_path string, counts_only bool) !int {
 	receipt := load_approved_receipt(directory, approved)!
 	checkpoint := load_apply_checkpoint(result_file, approved, receipt)!
 	versions := checked_review_versions(lock_path, receipt)!
@@ -84,11 +92,28 @@ fn audit_apply_result(inventory string, result_file string, directory string, ap
 		pins := fleetcore.ssh_pins(work, hosts)!
 		mut report := request_complete_audit(ssh, pins, receipt, hosts[0], versions)!
 		defer { report.close() }
-		println(json2.encode(ApplyResultAudit{
-			status: if report.matches { 'match' } else { 'drift' }
-			host:   entry.host
-			audit:  report
-		}))
+		status := if report.matches { 'match' } else { 'drift' }
+		if counts_only {
+			mut matching := 0
+			mut missing := 0
+			mut changed := 0
+			for row in report.rows {
+				match row.status {
+					'match' { matching++ }
+					'missing' { missing++ }
+					'changed' { changed++ }
+					else { return error('unexpected state in the complete locked package audit') }
+				}
+			}
+			println(json2.encode(ApplyResultAuditCounts{
+				status:        status
+				matching_rows: matching
+				missing_rows:  missing
+				changed_rows:  changed
+			}))
+		} else {
+			println(json2.encode(ApplyResultAudit{status: status, host: entry.host, audit: report}))
+		}
 		return if report.matches { 0 } else { 3 }
 	}
 	fleetcore.read_inventory(inventory)!

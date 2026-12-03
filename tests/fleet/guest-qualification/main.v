@@ -178,8 +178,14 @@ fn (fixture &Fixture) audit_result(result_file string, scope []string, lock_dige
 	host string, status string) ! {
 	result := fixture.command('audit saved result ${os.base(result_file)} ${status}', ['audit-result',
 		scope[0], result_file, ...scope[1..]])!
+	export := fixture.command('export saved result audit ${os.base(result_file)} ${status}',
+		['export-result-audit', scope[0], result_file, ...scope[1..]])!
+	if export.status != result.status || export.stderr != result.stderr {
+		return error('checkpoint audit export returned a different result: ${export.status} ${export.stderr}')
+	}
 	if status == 'unavailable' {
-		if result.status != 1 || result.stdout != '' || !result.stderr.contains('${host} returned status')
+		if result.status != 1 || result.stdout != '' || export.stdout != ''
+			|| !result.stderr.contains('${host} returned status')
 			|| !result.stderr.contains('SHA-256 differs') {
 			return error('checkpoint audit accepted the substituted remote lock: ${result.stdout}${result.stderr}')
 		}
@@ -191,7 +197,8 @@ fn (fixture &Fixture) audit_result(result_file string, scope []string, lock_dige
 		return error('unexpected checkpoint audit report: ${result.stdout}${result.stderr}')
 	}
 	if status == 'no_unconfirmed' {
-		if report.host != none || report.audit != none {
+		if report.host != none || report.audit != none || export.stdout !=
+			'{"format":1,"status":"no_unconfirmed"}\n' {
 			return error('checkpoint with no unconfirmed host returned a package audit')
 		}
 		return
@@ -199,6 +206,12 @@ fn (fixture &Fixture) audit_result(result_file string, scope []string, lock_dige
 	if report.host != ?string(host) { return error('checkpoint audit selected the wrong host') }
 	details := report.audit or { return error('checkpoint audit omitted package coverage') }
 	check_guest_audit_details(details, lock_digest, status == 'match')!
+	matching := if status == 'match' { 2 } else { 0 }
+	missing := if status == 'match' { 0 } else { 2 }
+	expected := '{"format":1,"status":"${status}","matching_rows":${matching},"missing_rows":${missing},"changed_rows":0}\n'
+	if export.stdout != expected {
+		return error('checkpoint audit export returned unexpected counts or included private data: ${export.stdout}')
+	}
 }
 
 fn (fixture &Fixture) saved_audit(arguments []string, label string, lock_digest string, matches []bool) ! {
