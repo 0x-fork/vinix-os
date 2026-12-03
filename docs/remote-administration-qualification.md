@@ -658,6 +658,13 @@ same workload. Native tests covered missing counters, resets, exit and PID reuse
 An isolated AArch64 desktop installed and verified the published app.
 [Process page-fault rate qualification](../tests/activity-monitor/README.md#process-page-fault-rate-qualification)
 
+Activity Monitor History shows user and system CPU time separately for
+verified process samples. Both guest architectures checked the split
+against procfs and process resource usage after a sibling thread ran
+user code and issued system calls under an ordinary account. An isolated
+AArch64 desktop installed and verified the published app.
+[Process CPU time split qualification](../tests/activity-monitor/README.md#process-cpu-time-split-qualification)
+
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
 from an unavailable value. Both guest architectures checked the kernel value
@@ -1482,6 +1489,12 @@ matched the local verifier against retained signed x86-64 measurements,
 with zero desktop readiness or health requests.
 [Disk-only installed-slot SSH qualification](../tests/installed-health-ssh/README.md#disk-only-installed-slot-ssh-qualification)
 
+Installed-slot verification can require the GPT disk and root partition
+UUIDs alongside the EFI partition UUID. The pinned OpenSSH replay checked
+the identifiers against signed x86-64 installation evidence and refused a
+mismatch before health sampling, firmware staging or changing the selector.
+[Installed GPT UUID qualification](../tests/installed-health-ssh/README.md#installed-gpt-uuid-qualification)
+
 Both QEMU architectures also exercised packaged PAM OpenSSH with two
 ordinary UIDs. The production admin and session helpers returned fresh
 challenge-bound receipts across startup, stall, recovery and shutdown,
@@ -1747,6 +1760,14 @@ enrollments marked absent in both approved snapshots under the same pinned
 host, SSH authority, and LDAP scope. Retained OpenSSH and TLS LDAP receipts
 from both guest architectures passed the offline replay.
 [Repeated fleet absence qualification](fleet-directory-comparison.md#repeated-fleet-absence-qualification)
+
+`vinix-ssh-directory --select-fleet-repeated-review` prepares one withdrawal
+review from an unchanged enrollment that was absent in two approved fleet
+receipts. It verifies the current host pin, and applying the withdrawal still
+requires separate authorization on that host. Offline replays passed
+using retained receipts from both architectures. The live loopback TLS
+LDAP regression also passed.
+[Repeated fleet withdrawal qualification](fleet-directory-comparison.md#repeated-fleet-withdrawal-qualification)
 
 `vinix-ssh-directory --list-fleet-drift` lists the reviewed host and account
 with its enrolled principal and the principal returned by LDAP. It verifies
