@@ -1477,10 +1477,9 @@ standard and AddressSanitizer and UndefinedBehaviorSanitizer builds.
 [Graphical clipboard pause fixture](../tests/remote-screen-sharing/ssh/README.md#outgoing-clipboard-during-video-pause)
 
 The complete frame captures, logs, fixture binaries, source patch and
-input pins are archived on RAM-backed storage at
-`/Volumes/V18Fifth/sharing/archives/pause-clipboard.tar.gz`.
+input pins are archived at
+`~/.local/state/vinix/section18-graphical-pause-clipboard.0JM4KS/pause-clipboard.tar.gz`.
 Its SHA-256 is
 `17a5cf976b2e94915b2ee80f3ebc8db9315b946550b9a98b6678ce96f4211b12`.
 A fresh restoration verified all 94 typed entries and all three fixture
-binary checksums. Host storage returned `ENOSPC` when publishing the
-archive to durable local storage.
+binary checksums.
