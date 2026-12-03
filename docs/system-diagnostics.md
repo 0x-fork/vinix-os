@@ -725,6 +725,29 @@ invalid or mounted over by another file. A failed process or group identity
 check leaves standard output empty. The command runs with the caller's
 process-inspection rights and leaves the report outside the journal.
 
+#### Process group placement qualification
+
+Revision `9ea384979` passed all 25 native diagnostics, controller and
+administrative CLI test files with manual memory management. Three focused
+test files also passed AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The packaged `process-group-report` scenario passed on AArch64 HVF and
+x86-64 TCG with the pinned `14021c7db` kernels. Both guests verified parent
+CPU settings inherited by a child group, an explicit child memory-node
+selection, and available controllers changing when the parent enabled or
+disabled memory for its children. Same-device bind mounts over individual
+controls caused only those fields to be omitted. Replacing the group count
+file withheld the entire report. An ordinary account could inspect its own
+process group through `vinix-admin` and was denied access to a foreign
+process. The existing pressure and interval scenarios also passed on both
+architectures.
+
+The complete proof and its fresh restoration matched 111 typed inventory
+entries. The archive is at
+`~/.local/state/vinix/section18-group-placement.Go5sVU/process-group-placement.tar.gz`.
+Its SHA-256 is
+`3670ffc91104f0dcfb351497f4a72209422118a8891887555dd3b63a2e3d6381`.
+
 ### Measure process group activity over an interval
 
 ```sh
