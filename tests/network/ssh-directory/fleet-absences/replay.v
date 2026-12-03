@@ -9,6 +9,7 @@ import tools.sourcecommand
 const absence_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
 const drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
 const repeated_selection = '--select-fleet-repeated-review'
+const repeated_drift_selection = '--select-fleet-repeated-drift'
 
 fn capture(output string, label string, argv []string) !sourcecommand.Output {
 	result := sourcecommand.capture(argv, {'PATH': output + '/empty-path'}, 15, 32 * 1024, unsafe { nil })!
@@ -20,6 +21,24 @@ fn capture(output string, label string, argv []string) !sourcecommand.Output {
 
 fn receipt_digest(directory string) !string {
 	return sha256.hexhash(os.read_file(directory + '/review.tsv')!)
+}
+
+fn change_directory_principal(source string, destination string) ! {
+	os.mkdir(destination, mode: 0o700)!
+	mut lines := os.read_file(source + '/review.tsv')!.split('\n')
+	field := 'result\tdrift\ndirectory-principal\tAlice.Cert@example.test\n'
+	mut changes := 0
+	for index in 4 .. lines.len - 1 {
+		mut row := lines[index].split_nth('\t', 7)
+		if row.len != 7 { return error('invalid retained host row') }
+		report := base64.decode_str(row[6])
+		changes += report.count(field)
+		row[6] = base64.encode_str(report.replace(field, 'result\tdrift\ndirectory-principal\talice.Cert@example.test\n'))
+		lines[index] = row.join('\t')
+	}
+	if changes != 1 { return error('expected exactly one retained drift principal') }
+	os.write_file(destination + '/review.tsv', lines.join('\n'))!
+	os.chmod(destination + '/review.tsv', 0o600)!
 }
 
 fn expected_list(drift bool, empty_host bool) string {
@@ -108,21 +127,7 @@ fn replay_repeated_lists(binary string, retained string, output string, drift bo
 		}
 		if drift {
 			changed_principal := '${output}/${arch}-changed-principal'
-			os.mkdir(changed_principal, mode: 0o700)!
-			mut lines := os.read_file(full + '/review.tsv')!.split('\n')
-			field := 'result\tdrift\ndirectory-principal\tAlice.Cert@example.test\n'
-			mut changes := 0
-			for index in 4 .. lines.len - 1 {
-				mut row := lines[index].split_nth('\t', 7)
-				if row.len != 7 { return error('invalid retained host row') }
-				report := base64.decode_str(row[6])
-				changes += report.count(field)
-				row[6] = base64.encode_str(report.replace(field, 'result\tdrift\ndirectory-principal\talice.Cert@example.test\n'))
-				lines[index] = row.join('\t')
-			}
-			if changes != 1 { return error('expected exactly one retained drift principal') }
-			os.write_file(changed_principal + '/review.tsv', lines.join('\n'))!
-			os.chmod(changed_principal + '/review.tsv', 0o600)!
+			change_directory_principal(full, changed_principal)!
 			accepted['changed-principal'] = [full, full_pin, changed_principal, receipt_digest(changed_principal)!]
 		}
 		for label, args in accepted {
@@ -220,16 +225,98 @@ fn replay_repeated_selections(binary string, retained string, output string) ! {
 	}
 }
 
+fn expected_drift_selection(retained string, receipt string, batch_path string) !string {
+	for line in os.read_lines(receipt + '/review.tsv')! {
+		if !line.starts_with('second\t') { continue }
+		row := line.split_nth('\t', 7)
+		if row.len != 7 { return error('incomplete second host in retained review') }
+		os.write_file(batch_path, base64.decode_str(row[6]))!
+		mut file := os.open(batch_path)!
+		defer { file.close() }
+		baseline := retained + '/vinix-ssh-directory'
+		result := sourcecommand.capture_input([baseline, '--select-review', 'alice'],
+			{'PATH': os.dir(batch_path) + '/empty-path'}, file.fd, 15, 32 * 1024)!
+		if result.status != 0 || result.stderr != '' || !result.stdout.contains('\nresult\tdrift\ndirectory-principal\tAlice.Cert@example.test\n') {
+			return error('retained batch did not yield the expected individual drift review')
+		}
+		return result.stdout
+	}
+	return error('missing second host in retained review')
+}
+
+fn replay_repeated_drift_selections(binary string, retained string, output string) ! {
+	os.mkdir(output, mode: 0o700)!
+	os.mkdir(output + '/empty-path', mode: 0o700)!
+	help := capture(output, 'help', [binary, '--help'])!
+	if help.status != 0 || !help.stdout.contains('vinix-ssh-directory ${repeated_drift_selection} INVENTORY') {
+		return error('${repeated_drift_selection} is missing from help')
+	}
+	for arch in ['arm', 'x86'] {
+		source := retained + '/' + arch + '-input'
+		full := source + '/directory-review'
+		empty := source + '/emptied-last-host'
+		changed := source + '/changed-last-host'
+		truncated := source + '/truncated-receipt'
+		inventory := source + '/inventory.tsv'
+		changed_inventory := '${output}/${arch}-changed-inventory.tsv'
+		os.write_file(changed_inventory, os.read_file(inventory)!.replace('/approved.json', '/changed.json'))!
+		changed_principal := '${output}/${arch}-changed-principal'
+		change_directory_principal(full, changed_principal)!
+		full_pin := receipt_digest(full)!
+		empty_pin := receipt_digest(empty)!
+		principal_pin := receipt_digest(changed_principal)!
+		expected := expected_drift_selection(retained, full, '${output}/${arch}-second-input.tsv')!
+		os.write_file('${output}/${arch}-ordinary.stdout', expected)!
+		destination := os.read_lines(inventory)!.filter(it.starts_with('second\t'))[0].split('\t')
+		approval := 'Previous approved receipt SHA-256 ${full_pin}\nCurrent approved receipt SHA-256 ${full_pin}\n'
+		target := 'Selected alice for second (${destination[3]}@${destination[1]}:${destination[2]}), pinned ssh-ed25519 ${destination[4]}\n'
+		result := capture(output, '${arch}-second', [binary, repeated_drift_selection, inventory, full,
+			full_pin, full, full_pin, 'second', 'alice'])!
+		if result.status != 0 || result.stdout != expected || result.stderr != approval + target {
+			return error('${arch} did not emit the exact individual drift review and both approved pins')
+		}
+		for label, args in {
+			'previous-empty':     [inventory, empty, empty_pin, full, full_pin, 'second', 'alice']
+			'current-empty':      [inventory, full, full_pin, empty, empty_pin, 'second', 'alice']
+			'wrong-previous-pin': [inventory, full, '0'.repeat(64), full, full_pin, 'second', 'alice']
+			'wrong-current-pin':  [inventory, full, full_pin, full, '0'.repeat(64), 'second', 'alice']
+			'changed-pin':        [inventory, full, full_pin, changed, receipt_digest(changed)!, 'second', 'alice']
+			'changed-inventory':  [changed_inventory, full, full_pin, full, full_pin, 'second', 'alice']
+			'changed-principal':  [inventory, full, full_pin, changed_principal, principal_pin, 'second', 'alice']
+			'previous-principal': [inventory, changed_principal, principal_pin, full, full_pin, 'second', 'alice']
+			'truncated-receipt':  [inventory, full, full_pin, truncated, receipt_digest(truncated)!, 'second', 'alice']
+			'non-drift-account':  [inventory, full, full_pin, full, full_pin, 'second', 'retired']
+			'other-host':         [inventory, full, full_pin, full, full_pin, 'first', 'alice']
+			'missing-account':    [inventory, full, full_pin, full, full_pin, 'second']
+		} {
+			refusal := capture(output, '${arch}-${label}', [binary, repeated_drift_selection, ...args])!
+			if refusal.status != 1 || refusal.stdout != '' || refusal.stderr == ''
+				|| refusal.stderr.starts_with('Previous approved receipt') {
+				return error('${arch} ${label} failed to refuse without publishing a drift selection')
+			}
+		}
+		println('${arch}: one byte-identical host-bound drift selection and twelve refusals with empty standard output')
+	}
+}
+
 fn main() {
 	drift := os.args.len == 5 && os.args[4] == '--drift'
 	repeated := os.args.len == 5 && os.args[4] == '--repeated'
 	repeated_drift := os.args.len == 5 && os.args[4] == '--repeated-drift'
 	selection := os.args.len == 5 && os.args[4] == '--repeated-selection'
-	if os.args.len != 4 && !drift && !repeated && !repeated_drift && !selection {
-		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-drift|--repeated-selection]')
+	drift_selection := os.args.len == 5 && os.args[4] == '--repeated-drift-selection'
+	if os.args.len != 4 && !drift && !repeated && !repeated_drift && !selection && !drift_selection {
+		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-drift|--repeated-selection|--repeated-drift-selection]')
 		exit(2)
 	}
 	binary, inputs, output := os.abs_path(os.args[1]), os.abs_path(os.args[2]), os.abs_path(os.args[3])
+	if drift_selection {
+		replay_repeated_drift_selections(binary, inputs, output) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
+	}
 	if selection {
 		replay_repeated_selections(binary, inputs, output) or {
 			eprintln(err.msg())

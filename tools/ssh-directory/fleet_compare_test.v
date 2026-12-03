@@ -215,6 +215,8 @@ fn test_fleet_repeated_drift_requires_identical_principals_and_enrollment_on_eac
 	current_digest := sha256.hexhash(current_text)
 	fleetcore.write_receipt(previous_directory, previous_text)!
 	fleetcore.write_receipt(current_directory, current_text)!
+	inventory := os.join_path(work, 'inventory')
+	os.write_file(inventory, [zulu, alpha, omega].map(it.row()).join('\n') + '\n')!
 	for arguments in [
 		[previous_directory, previous_digest, current_directory, current_digest],
 		[current_directory, current_digest, previous_directory, previous_digest],
@@ -228,6 +230,32 @@ fn test_fleet_repeated_drift_requires_identical_principals_and_enrollment_on_eac
 			'zulu\talice\talice@example.test\tAlice@Directory.Test',
 			'',
 		].join('\n')
+		run(['--select-fleet-repeated-drift', inventory, ...arguments, 'alpha', 'alice'])!
+		run(['--select-fleet-repeated-drift', inventory, ...arguments, 'zulu', 'alice'])!
+	}
+	selection := ['--select-fleet-repeated-drift', inventory, previous_directory, previous_digest,
+		current_directory, current_digest]
+	reversed := ['--select-fleet-repeated-drift', inventory, current_directory, current_digest,
+		previous_directory, previous_digest]
+	changed_review := 'selection requires the same enrollment and directory principal in both drift reviews'
+	not_drift := 'expected one reviewed SSH directory drift report'
+	for invocation, reason in {
+		[...selection, 'alpha', 'bob'].join('\t'):   changed_review
+		[...selection, 'alpha', 'carol'].join('\t'): changed_review
+		[...selection, 'alpha', 'dan'].join('\t'):   changed_review
+		[...selection, 'alpha', 'eve'].join('\t'):   changed_review
+		[...selection, 'alpha', 'frank'].join('\t'): not_drift
+		[...selection, 'alpha', 'grace'].join('\t'): not_drift
+		[...selection, 'zulu', 'harry'].join('\t'):  changed_review
+		[...reversed, 'alpha', 'frank'].join('\t'):  changed_review
+		[...reversed, 'alpha', 'grace'].join('\t'):  changed_review
+		[...reversed, 'alpha', 'harry'].join('\t'):  changed_review
+	} {
+		run(invocation.split('\t')) or {
+			assert err.msg() == reason
+			continue
+		}
+		assert false, 'selected drift without matching reviews for the same enrollment'
 	}
 }
 

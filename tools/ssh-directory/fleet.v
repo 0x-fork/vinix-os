@@ -123,14 +123,18 @@ fn inspect_fleet(directory string) ! {
 	}
 }
 
-fn select_fleet_absence(inventory string, entries []FleetEntry, alias string, account string) !FleetSelection {
+fn select_fleet_review_result(inventory string, entries []FleetEntry, alias string, account string,
+	list FleetReviewList) !FleetSelection {
 	host := fleetcore.select_hosts(entries.map(it.host), [alias])![0]
 	current := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, [alias])![0]
 	if current != host { return error('${alias} differs from the reviewed inventory entry') }
 	entry := entries.filter(it.host.name == alias)[0]
 	if entry.report == '' { return error('${alias} has no enrollments for this authority') }
 	review := find_review(entry.report, account)!
-	if review.result != 'absent' { return error('expected one reviewed SSH directory absence report') }
+	if review.result != list.str() {
+		result := if list == .absent { 'absence' } else { 'drift' }
+		return error('expected one reviewed SSH directory ${result} report')
+	}
 	return FleetSelection{host, review}
 }
 
@@ -147,6 +151,6 @@ fn select_fleet_review(args []string) ! {
 		return error('supply one Vinix account name')
 	}
 	receipt := load_approved_fleet_receipt(directory, approved)!
-	selection := select_fleet_absence(inventory, receipt.entries, alias, account)!
+	selection := select_fleet_review_result(inventory, receipt.entries, alias, account, .absent)!
 	selection.print_report()
 }

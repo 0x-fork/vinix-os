@@ -199,17 +199,21 @@ fn compare_fleet(args []string, report FleetComparison) !string {
 	}
 }
 
-fn select_fleet_repeated_review(args []string) ! {
+fn select_fleet_repeated_review(args []string, list FleetReviewList) ! {
 	inventory, alias, account := args[0], args[5], args[6]
 	if !accountcore.valid_name(account) {
 		return error('supply one Vinix account name')
 	}
 	before, after := load_comparable_fleet_entries(args[1..5])!
-	selection := select_fleet_absence(inventory, after, alias, account)!
+	selection := select_fleet_review_result(inventory, after, alias, account, list)!
 	previous_entry := before.filter(it.host.name == alias)[0]
 	previous := fleet_reviews_by_account(previous_entry.report)!
-	if !unchanged_review(previous[account], selection.review, 'absent') {
-		return error('selection requires the same absent enrollment in both reviews')
+	if !unchanged_review(previous[account], selection.review, list.str()) {
+		return error(if list == .absent {
+			'selection requires the same absent enrollment in both reviews'
+		} else {
+			'selection requires the same enrollment and directory principal in both drift reviews'
+		})
 	}
 	eprintln('Previous approved receipt SHA-256 ${args[2]}\nCurrent approved receipt SHA-256 ${args[4]}')
 	selection.print_report()

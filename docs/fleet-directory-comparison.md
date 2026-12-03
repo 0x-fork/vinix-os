@@ -199,6 +199,34 @@ The comparison reads both private receipts offline. Receipts have no
 capture timestamps, so the report records agreement between the supplied
 reviews. Keep the report with the private review records.
 
+## Select one principal change from two approved fleet reviews
+
+Use an explicit host and account from the repeated drift list to save the
+individual review for a separately authorized principal change.
+
+```sh
+umask 077
+vinix-ssh-directory --select-fleet-repeated-drift inventory.tsv \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256" alpha alice > alice.alpha.review.tsv
+```
+
+Both approved receipts must cover the same LDAP source, SSH authority and
+pinned hosts. The current inventory row for `alpha` must match its approved
+row. The two reviews must record drift for `alice` on that host and agree
+on the UID, enrolled principal, user CA, enrollment revision and replacement
+LDAP principal. The principal comparisons preserve case.
+
+Standard output contains one ordinary SSH directory review with the verified
+local enrollment and replacement principal. Standard error reports both
+approved receipt digests and the exact destination and host key pin. A
+refusal exits with status 1 and writes no review.
+
+On the pinned host, `vinix-account ssh-update-principal-reviewed alice` reads
+the saved review from standard input. It requires separate authorization and
+checks that the enrolled account still matches the review.
+[SSH account administration](remote-organization.md)
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and
