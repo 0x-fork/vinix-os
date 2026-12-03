@@ -1171,3 +1171,24 @@ The source patch, native logs, guest workspaces, and kernel pins are in
 `~/.local/state/vinix/section18-app-picker-privacy.gTT8Av/app-picker-privacy.tar.gz`.
 The archive and a fresh restoration matched all 49 inventory entries.
 Its SHA-256 is `920b4574f2acb242866e11a59d099eb1403238dce12daa3c8eb5b5caea7d4192`.
+
+### Five-minute viewing limit qualification
+
+Revision `222f19e88` passed 38 host transport cases and 15 headless compositor
+cases on macOS. The compositor exercised the local tray action against a
+real RFB peer and checked the `5:00` countdown, preserved pause, and one
+count-only journal entry for shortening the grant. The labels fit at both
+tested scales in all six desktop languages.
+
+The native guest suite passed on AArch64 HVF in 6.5 seconds and x86-64 TCG
+in 27.9 seconds. Both guests shortened the active 15-minute grant, verified
+that a repeat action could not move the deadline later, and received a
+frame on the same connection one millisecond before expiry. At expiry the
+viewer closed and the pending clipboard, audio and upload transfers were
+revoked. The fixture advances the monotonic timestamps to exercise the
+deadline.
+
+The source patch, logs, kernel pins and guest workspaces are in
+`~/.local/state/vinix/section18-five-minute-screen-sharing-222f19e88.tar.gz`.
+A fresh restoration matched all 40 file checksums. The archive SHA-256 is
+`57074ce1e6052f972db57350b03771a2738a6ddb4d4292524dd786987208c06e`.
