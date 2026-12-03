@@ -30,6 +30,33 @@ struct BoundGroupDirectory {
 	processes GroupProcessCounts
 }
 
+struct GroupPressureEvents {
+	memory_high   ?u64
+	memory_max    ?u64
+	swap_max      ?u64
+	cpu_throttles ?u64
+	io_throttles  ?u64
+}
+
+fn (events GroupPressureEvents) when_available() ?GroupPressureEvents {
+	if events.memory_high == none && events.memory_max == none && events.swap_max == none
+		&& events.cpu_throttles == none && events.io_throttles == none {
+		return none
+	}
+	return events
+}
+
+fn group_pressure_events(pressure activitygroupio.PressureSnapshot) ?GroupPressureEvents {
+	summary := pressure.summary
+	return GroupPressureEvents{
+		memory_high:   pressure.memory.high_events
+		memory_max:    pressure.memory.max_events
+		swap_max:      pressure.swap_limit_events
+		cpu_throttles: if value := summary { ?u64(value.cpu_throttles) } else { none }
+		io_throttles:  if value := summary { ?u64(value.io_throttles) } else { none }
+	}.when_available()
+}
+
 struct ProcessGroupReport {
 	version           int = 1
 	pid               int
@@ -41,6 +68,7 @@ struct ProcessGroupReport {
 	memory_bytes      ?u64
 	memory_peak_bytes ?u64
 	disk              ?activitygroupio.DiskIo
+	pressure_events   ?GroupPressureEvents
 }
 
 struct ProcessGroupSample {
@@ -183,6 +211,7 @@ fn sample_process_group(pid int, binding ProcessGroupBinding) !ProcessGroupRepor
 		memory_bytes:      pressure.memory_bytes
 		memory_peak_bytes: pressure.memory_peak_bytes
 		disk:              activitygroupio.disk_io(directory, binding.device, is_root, &data[0], data.len)
+		pressure_events:   group_pressure_events(pressure)
 	}
 }
 

@@ -18,6 +18,14 @@ struct ObservedGroupProcesses {
 	subtree u64 @[required]
 }
 
+struct ObservedGroupPressureEvents {
+	memory_high   ?u64
+	memory_max    ?u64
+	swap_max      ?u64
+	cpu_throttles ?u64
+	io_throttles  ?u64
+}
+
 struct ObservedProcessGroup {
 	version           int @[required]
 	pid               int @[required]
@@ -29,6 +37,7 @@ struct ObservedProcessGroup {
 	memory_bytes      ?u64
 	memory_peak_bytes ?u64
 	disk              ?activitygroupio.DiskIo
+	pressure_events   ?ObservedGroupPressureEvents
 }
 
 fn group_control(path string, value string) ! {
@@ -79,27 +88,36 @@ fn start_group_worker(path string) !int {
 	return pid
 }
 
-fn verify_group_report(result os.Result, pid int, verified_cpu_limit bool) ! {
+fn verify_group_report(result os.Result, pid int, substituted_control string) ! {
 	if result.exit_code != 0 { return error('resource group report failed: ${result.output}') }
 	raw := json2.decode[ObservedProcessGroup](result.output, strict: true)!
 	if raw.version != 1 || raw.pid != pid || raw.cgroup != '/batch'
 		|| raw.processes != ObservedGroupProcesses{direct: 1, subtree: 2}
 		|| raw.tasks.current != ?u64(2) || raw.tasks.limit != ?i64(32)
-		|| raw.cpu.usage_ns == none || raw.memory_bytes == none || raw.disk == none {
+		|| raw.cpu.usage_ns == none || raw.disk == none {
 		return error('resource group report did not match the staged hierarchy: ${result.output}')
 	}
-	if verified_cpu_limit {
+	if substituted_control != 'cpu.max' {
 		if raw.cpu_limit != ?activitygroupio.CpuLimit(activitygroupio.CpuLimit{quota_us: 50000, period_us: 100000}) {
 			return error('unexpected resource group quota: ${result.output}')
 		}
 	} else if raw.cpu_limit != none {
 		return error('report trusted a bind mount over the CPU quota')
 	}
+	if substituted_control == 'resource.pressure' {
+		if raw.pressure_events != none || raw.memory_bytes != none || raw.memory_peak_bytes != none {
+			return error('report trusted a bind mount over the pressure control')
+		}
+	} else if raw.pressure_events != ?ObservedGroupPressureEvents(ObservedGroupPressureEvents{
+		memory_high: 0, memory_max: 0, swap_max: 0, cpu_throttles: 0, io_throttles: 0
+	}) || raw.memory_bytes == none {
+		return error('idle group did not return verified zero pressure event counts: ${result.output}')
+	}
 }
 
 fn check_group_ordinary(target int) ! {
 	if !ordinary_group_credentials() { return error('cannot switch to ordinary group observer') }
-	verify_group_report(run('/usr/bin/vinix-admin', ['diagnostics', 'process-group-json', target.str()]), target, true)!
+	verify_group_report(run('/usr/bin/vinix-admin', ['diagnostics', 'process-group-json', target.str()]), target, '')!
 	foreign := run(program, ['process-group-json', '1'])
 	if foreign.exit_code == 0 || foreign.output.contains('"cgroup"') {
 		return error('ordinary group report exposed an uninspectable process')
@@ -120,7 +138,7 @@ fn check_group_control_substitution(target int, control string, content string, 
 			return error('resource group report accepted a substitute count file')
 		}
 	} else {
-		verify_group_report(result, target, false)!
+		verify_group_report(result, target, control)!
 	}
 }
 
@@ -142,7 +160,7 @@ fn test_process_group_guest() ! {
 	defer { stop_group_worker(target) }
 	nested := start_group_worker(report_batch + '/nested')!
 	defer { stop_group_worker(nested) }
-	verify_group_report(run(program, ['process-group-json', target.str()]), target, true)!
+	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	if !run('/usr/bin/vinix-admin', ['help', 'diagnostics']).output.contains('diagnostics process-group-json PID') {
 		return error('resource group report missing from help')
 	}
@@ -167,7 +185,9 @@ fn test_process_group_guest() ! {
 		return error('ordinary resource group checks failed')
 	}
 	check_group_control_substitution(target, 'cpu.max', '51000 100000\n', false)!
+	check_group_control_substitution(target, 'resource.pressure',
+		'level normal\nmemory_high_events 99\ncpu_throttled_events 98\nio_throttled_events 97\n', false)!
 	check_group_control_substitution(target, 'cgroup.vinix.processes', 'direct 1\nsubtree 2\n', true)!
-	verify_group_report(run(program, ['process-group-json', target.str()]), target, true)!
-	report('HWTEST PROCESS GROUP PASS verified subtree counters, caller credentials and mount substitution')
+	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
+	report('HWTEST PROCESS GROUP PASS verified subtree counters, zero pressure events, caller credentials and mount substitution')
 }

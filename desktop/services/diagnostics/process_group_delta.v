@@ -7,18 +7,21 @@ import time
 const process_group_delta_syntax = 'process-group-delta-json PID SECONDS'
 
 struct ProcessGroupDelta {
-	version      int = 1
-	pid          int
-	cgroup       string
-	elapsed_ms   u64
-	cpu          activitygroupio.CpuTimes
-	task_denials ?u64
-	disk         ?activitygroupio.DiskIo
+	version         int = 1
+	pid             int
+	cgroup          string
+	elapsed_ms      u64
+	cpu             activitygroupio.CpuTimes
+	task_denials    ?u64
+	disk            ?activitygroupio.DiskIo
+	pressure_events ?GroupPressureEvents
 }
 
-fn (report ProcessGroupReport) interval_counters() [6]?u64 {
+fn (report ProcessGroupReport) interval_counters() [11]?u64 {
+	pressure := report.pressure_events or { GroupPressureEvents{} }
 	return [report.cpu.usage_ns, report.cpu.user_ns, report.cpu.system_ns, report.cpu.throttled_ns,
-		report.cpu.periods_elapsed, report.tasks.denials]!
+		report.cpu.periods_elapsed, report.tasks.denials, pressure.memory_high, pressure.memory_max,
+		pressure.swap_max, pressure.cpu_throttles, pressure.io_throttles]!
 }
 
 fn group_disk_delta(before activitygroupio.DiskIo, after activitygroupio.DiskIo) !activitygroupio.DiskIo {
@@ -47,7 +50,7 @@ fn process_group_delta(before ProcessGroupSample, after ProcessGroupSample) !Pro
 	}
 	previous := before.report.interval_counters()
 	current := after.report.interval_counters()
-	mut changes := [6]?u64{}
+	mut changes := [11]?u64{}
 	for index in 0 .. changes.len {
 		old := previous[index] or { continue }
 		new := current[index] or { continue }
@@ -64,18 +67,25 @@ fn process_group_delta(before ProcessGroupSample, after ProcessGroupSample) !Pro
 		none
 	}
 	return ProcessGroupDelta{
-		pid:          after.report.pid
-		cgroup:       after.report.cgroup
-		elapsed_ms:   (after.at_ns - before.at_ns) / u64(time.millisecond)
-		cpu:          activitygroupio.CpuTimes{
+		pid:             after.report.pid
+		cgroup:          after.report.cgroup
+		elapsed_ms:      (after.at_ns - before.at_ns) / u64(time.millisecond)
+		cpu:             activitygroupio.CpuTimes{
 			usage_ns:        changes[0]
 			user_ns:         changes[1]
 			system_ns:       changes[2]
 			throttled_ns:    changes[3]
 			periods_elapsed: changes[4]
 		}
-		task_denials: changes[5]
-		disk:         disk
+		task_denials:    changes[5]
+		disk:            disk
+		pressure_events: GroupPressureEvents{
+			memory_high:   changes[6]
+			memory_max:    changes[7]
+			swap_max:      changes[8]
+			cpu_throttles: changes[9]
+			io_throttles:  changes[10]
+		}.when_available()
 	}
 }
 

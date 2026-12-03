@@ -27,7 +27,7 @@ fn disk_fixture_scenario(arch string, scenario string, about string, success str
 }
 
 fn process_group_interval_scenario(arch string) hwhost.Scenario {
-	return disk_fixture_scenario(arch, 'process-group-interval', 'attributed CPU and block I/O in a verified process group',
+	return disk_fixture_scenario(arch, 'process-group-interval', 'attributed CPU, block I/O, and pressure events in a verified process group',
 		'HWTEST PROCESS GROUP INTERVAL PASS')
 }
 

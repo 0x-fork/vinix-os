@@ -530,6 +530,13 @@ and limits, current and peak memory charges, and completed disk I/O.
 An unlimited `cpu_limit` has a `period_us` and omits `quota_us`. A task
 limit of `-1` means unlimited. Absent controller values are unavailable.
 
+When the verified `resource.pressure` control is available, `pressure_events`
+reports cumulative `memory_high`, `memory_max`, `swap_max`, `cpu_throttles`,
+and `io_throttles` counters. These count pressure events reported for the
+selected group. A zero is a verified count. Individual unreadable fields are
+omitted, and a group without a readable pressure control has no
+`pressure_events` object.
+
 The command uses the caller's process-inspection permissions. It verifies the
 group's count-file device and inode against the process's kernel identity,
 then reads authorized controls from the same open cgroup directory. It checks
@@ -545,10 +552,10 @@ vinix-diagnostics process-group-delta-json PID SECONDS
 ```
 
 The version 1 report measures changes in the verified cgroup's hierarchical
-CPU counters, task quota denials, and completed disk bytes and operations
-over 1 to 10 seconds. `elapsed_ms` gives the measured monotonic interval.
-Each reported counter has a verified reading at both endpoints. An
-unchanged counter reports zero.
+CPU counters, task quota denials, completed disk bytes and operations,
+and the five `pressure_events` counters over 1 to 10 seconds. `elapsed_ms`
+gives the measured monotonic interval. Each reported counter has a verified
+reading at both endpoints. An unchanged counter reports zero.
 
 Each endpoint uses the caller's process-inspection permissions and verifies
 the selected process and its group. The report requires the same process

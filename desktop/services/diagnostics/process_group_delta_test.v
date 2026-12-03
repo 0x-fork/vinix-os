@@ -46,6 +46,38 @@ fn test_group_interval_refuses_changed_identity_backwards_counters_and_invalid_c
 	}
 }
 
+fn test_group_pressure_counters_use_verified_fields_at_both_endpoints() ! {
+	assert group_pressure_events(activitygroupio.PressureSnapshot{}) == none
+	start := group_pressure_events(activitygroupio.PressureSnapshot{
+		memory: activitygroupio.MemoryControls{high_events: 4, max_events: 0}
+		swap_limit_events: 2
+		summary: activitygroupio.PressureSummary{cpu_throttles: 10, io_throttles: 0}
+	})?
+	finish := group_pressure_events(activitygroupio.PressureSnapshot{
+		memory: activitygroupio.MemoryControls{high_events: 9, max_events: 0}
+		swap_limit_events: 3
+	})?
+	initial := ProcessGroupReport{pid: 14, cgroup: '/batch', pressure_events: start}
+	before := ProcessGroupSample{14, 27, 39, 7_000_000, initial}
+	after := ProcessGroupSample{
+		...before
+		at_ns: 1_007_000_000
+		report: ProcessGroupReport{...initial, pressure_events: finish}
+	}
+	changes := process_group_delta(before, after)!.pressure_events
+	assert changes == ?GroupPressureEvents(GroupPressureEvents{memory_high: 5, memory_max: 0, swap_max: 1})
+	assert json2.encode(changes?) == '{"memory_high":5,"memory_max":0,"swap_max":1}'
+	missing := ProcessGroupSample{...after, report: ProcessGroupReport{...initial, pressure_events: none}}
+	assert process_group_delta(before, missing)!.pressure_events == none
+	rolled_back := ProcessGroupSample{
+		...after
+		report: ProcessGroupReport{...initial, pressure_events: GroupPressureEvents{cpu_throttles: 9}}
+	}
+	if _ := process_group_delta(before, rolled_back) {
+		assert false, 'accepted a pressure event counter rollback'
+	}
+}
+
 fn test_group_interval_limits_operands() ! {
 	first_pid, first_seconds := parse_process_group_interval(['3', '1'])!
 	last_pid, last_seconds := parse_process_group_interval(['3', '10'])!
