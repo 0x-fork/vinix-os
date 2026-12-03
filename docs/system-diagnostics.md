@@ -1479,6 +1479,26 @@ from the runner's `--failures-only` mode, which omits regenerated boot media.
 It is `~/.local/state/vinix/section18-journal-timeline.sec6x6/journal-timeline.tar.gz`
 with SHA-256 `8a2bd170e3d17d888d29b6cc49684508ea94ba41484a89c73b9d691c03ec7ec4`.
 
+### Timeline comparison qualification
+
+Revision `a4300fb6e` passed 17 native test files. The focused journal and
+CLI parser files also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+All 28 manually allocated journal cases passed with heap tracking. The journal
+released 100 comparison reports with 128 buckets each without retaining bytes
+beyond the parser baseline. Both counts used the original snapshot after a
+concurrent append and rotation.
+
+The `journal-timeline` and broader `diagnostics` scenarios passed on AArch64
+HVF and x86-64 TCG with the retained `14021c7db` kernels. Both guests checked
+explicit and automatic boot pairs, positive and negative changes, empty
+buckets, the administrator wrappers, and ordinary-account scope enforcement.
+The focused guest replay used a shorter state path to fit the QEMU Unix socket.
+
+The complete source patch, kernel inputs, native logs and guest workspaces
+matched `~/.local/state/vinix/section18-compare-timelines.mhYZDr/compare-timelines.tar.gz`
+by content and metadata. Its SHA-256 is
+`7132ae45417078b1f9446636501c5f6b47094dd289d09d0f590a00d1e2e50155`.
+
 ### Live CPU utilization qualification
 
 Revision `b7c99a218` passed all nine native diagnostics, administrative CLI,
