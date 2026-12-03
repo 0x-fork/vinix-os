@@ -55,6 +55,25 @@ fn test_screenshot_rejects_a_frame_that_would_overrun_the_mapping() {
 	}
 }
 
+fn test_screenshot_scales_ten_bit_framebuffer_channels() ! {
+	var := fbdevabi.Variable{
+		xres:           2
+		yres:           1
+		bits_per_pixel: 32
+		red:            fbdevabi.Bitfield{ offset: 20, length: 10 }
+		green:          fbdevabi.Bitfield{ offset: 10, length: 10 }
+		blue:           fbdevabi.Bitfield{ length: 10 }
+	}
+	fix := fbdevabi.Fixed{ visual: 2, line_length: 8, smem_len: 8 }
+	mode := framebuffer_mode(var, fix)!
+	mut frame := []u8{len: 8}
+	binary.little_endian_put_u32(mut frame[..4], u32(1023) << 20 | u32(512) << 10 | 1)
+	binary.little_endian_put_u32(mut frame[4..], u32(256) << 20 | u32(1023) << 10 | 768)
+	png := framebuffer_png(frame, mode)!
+	end := 41 + int(binary.big_endian_u32(png[33..37]))
+	assert zlib.decompress(png[41..end])! == [u8(0), 255, 128, 0, 64, 255, 191]
+}
+
 fn test_surface_mode_selects_the_published_buffer() ! {
 	mut header := []u8{len: surface_header_size}
 	values := [u32(0x31534656), 1, surface_header_size, 2, 3, 12, 1, 1, 0, 7, 36, 0]
@@ -62,7 +81,7 @@ fn test_surface_mode_selects_the_published_buffer() ! {
 		binary.little_endian_put_u32(mut header[i * 4..i * 4 + 4], value)
 	}
 	mode := surface_mode(header, 120)!
-	assert mode == Mode{2, 3, 12, 84, 36, 2, 1, 0}
+	assert mode == Mode{2, 3, 12, 84, 36, Channel{16, 255}, Channel{8, 255}, Channel{0, 255}}
 	if _ := surface_mode(header, 119) {
 		assert false, 'accepted a truncated surface'
 	}

@@ -18,7 +18,7 @@ fn check() ! {
 	os.cp(os.args[2], tool)!
 	os.chmod(tool, 0o755)!
 	guest := hwhost.build_program_with_flags(host, os.join_path(os.dir(@FILE), 'guest'),
-		state + '/guest', 'init', ['build-support'], ['-d', 'glibc'])!
+		state + '/guest', 'init', ['.', 'build-support'], ['-d', 'glibc'])!
 	result := hwhost.run_scenario(host, hwhost.Scenario{
 		name:      'screenshot-cli'
 		required:  ['SCREENSHOT CLI PASS']

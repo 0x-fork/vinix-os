@@ -10,9 +10,12 @@ import os
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 fn C.ioctl(i32, u64, ...voidptr) i32
+fn C.mmap(voidptr, uint, int, int, int, i64) voidptr
+fn C.munmap(voidptr, uint) int
 
 const usage = 'Usage: vinix-screenshot [--surface PATH] OUTPUT.png'
 const max_frame_bytes = 128 * 1024 * 1024
@@ -23,23 +26,41 @@ struct Mode {
 	pitch  int
 	start  i64
 	size   int
-	red    int
-	green  int
-	blue   int
+	red    Channel
+	green  Channel
+	blue   Channel
+}
+
+struct Channel {
+	shift u32
+	max   u32
+}
+
+fn framebuffer_channel(field fbdevabi.Bitfield) !Channel {
+	if field.length == 0 || u64(field.offset) + field.length > 32 || field.msb_right != 0 {
+		return error('unsupported framebuffer color layout')
+	}
+	return Channel{field.offset, u32((u64(1) << field.length) - 1)}
+}
+
+@[inline]
+fn (channel Channel) to_byte(pixel u32) u8 {
+	value := (pixel >> channel.shift) & channel.max
+	if channel.max == 255 { return u8(value) }
+	return u8((u64(value) * 255 + u64(channel.max) / 2) / channel.max)
 }
 
 fn framebuffer_mode(var fbdevabi.Variable, fix fbdevabi.Fixed) !Mode {
 	if fix.typ != 0 || fix.visual != 2 || var.bits_per_pixel != 32 {
 		return error('expected a packed 32-bit true-color framebuffer')
 	}
-	for channel in [var.red, var.green, var.blue]! {
-		if channel.length != 8 || channel.offset > 24 || channel.offset % 8 != 0
-			|| channel.msb_right != 0 {
-			return error('unsupported framebuffer color layout')
-		}
-	}
-	if var.red.offset == var.green.offset || var.red.offset == var.blue.offset
-		|| var.green.offset == var.blue.offset {
+	red := framebuffer_channel(var.red)!
+	green := framebuffer_channel(var.green)!
+	blue := framebuffer_channel(var.blue)!
+	red_mask := red.max << red.shift
+	green_mask := green.max << green.shift
+	blue_mask := blue.max << blue.shift
+	if red_mask & green_mask != 0 || red_mask & blue_mask != 0 || green_mask & blue_mask != 0 {
 		return error('overlapping framebuffer color channels')
 	}
 
@@ -58,7 +79,7 @@ fn framebuffer_mode(var fbdevabi.Variable, fix fbdevabi.Fixed) !Mode {
 	if start + size > max_frame_bytes {
 		return error('framebuffer exceeds the capture size limit')
 	}
-	return Mode{int(width), int(height), int(pitch), i64(start), int(size), int(var.red.offset / 8), int(var.green.offset / 8), int(var.blue.offset / 8)}
+	return Mode{int(width), int(height), int(pitch), i64(start), int(size), red, green, blue}
 }
 
 fn append_png_chunk(mut png []u8, kind string, payload []u8) {
@@ -80,11 +101,11 @@ fn framebuffer_png(frame []u8, mode Mode) ![]u8 {
 	defer { unsafe { rows.free() } }
 	for y in 0 .. mode.height {
 		for x in 0 .. mode.width {
-			pixel := y * mode.pitch + x * 4
+			pixel := binary.little_endian_u32_at(frame, y * mode.pitch + x * 4)
 			target := y * row_size + 1 + x * 3
-			rows[target] = frame[pixel + mode.red]
-			rows[target + 1] = frame[pixel + mode.green]
-			rows[target + 2] = frame[pixel + mode.blue]
+			rows[target] = mode.red.to_byte(pixel)
+			rows[target + 1] = mode.green.to_byte(pixel)
+			rows[target + 2] = mode.blue.to_byte(pixel)
 		}
 	}
 	data := zlib.compress(rows)!
@@ -115,21 +136,18 @@ fn capture_screen() ![]u8 {
 			return error('cannot query /dev/fb0: ${os.posix_get_error_msg(unsafe { C.errno })}')
 		}
 		mode := framebuffer_mode(var, fix)!
-		// Vinix does not support positioned I/O on character devices. Read from
-		// the start of the device and skip pixels outside the visible viewport.
-		mut frame := []u8{len: int(mode.start) + mode.size}
-		defer { unsafe { frame.free() } }
-		mut offset := 0
-		for offset < frame.len {
-			n := C.read(fd, unsafe { &frame[offset] }, u32(frame.len - offset))
-			if n < 0 && unsafe { C.errno == C.EINTR } { continue }
-			if n < 0 {
-				return error('cannot read /dev/fb0: ${os.posix_get_error_msg(unsafe { C.errno })}')
-			}
-			if n == 0 { return error('short read from /dev/fb0') }
-			offset += int(n)
+		// Vinix reads byte streams on character devices from offset zero. Map the
+		// display so large captures can copy every scanline exactly once.
+		mapped_size := uint(mode.start + mode.size)
+		mapping := C.mmap(unsafe { nil }, mapped_size, C.PROT_READ, C.MAP_SHARED, fd, 0)
+		if mapping == voidptr(-1) {
+			return error('cannot map /dev/fb0: ${os.posix_get_error_msg(unsafe { C.errno })}')
 		}
-		return framebuffer_png(frame[int(mode.start)..], mode)
+		defer { C.munmap(mapping, mapped_size) }
+		mut frame := []u8{len: mode.size}
+		defer { unsafe { frame.free() } }
+		unsafe { C.memcpy(frame.data, &u8(mapping) + mode.start, mode.size) }
+		return framebuffer_png(frame, mode)
 	} $else {
 		return error('framebuffer capture requires Vinix or Linux fbdev')
 	}

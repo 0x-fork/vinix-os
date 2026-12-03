@@ -25,7 +25,7 @@ fn surface_mode(header []u8, size u64) !Mode {
 		|| buffer_size != pitch * height || surface_header_size + buffer_size * 2 > size {
 		return error('invalid Vinix window surface')
 	}
-	return Mode{int(width), int(height), int(pitch), i64(surface_header_size + active * buffer_size), int(buffer_size), 2, 1, 0}
+	return Mode{int(width), int(height), int(pitch), i64(surface_header_size + active * buffer_size), int(buffer_size), Channel{16, 255}, Channel{8, 255}, Channel{0, 255}}
 }
 
 fn read_surface_at(fd int, buffer &u8, count int, start i64) ! {
