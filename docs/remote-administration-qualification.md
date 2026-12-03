@@ -96,6 +96,13 @@ architectures verified continued video after expiry. The headless compositor
 checked held-input cleanup and the private journal record.
 [Remote control expiry qualification](remote-screen-sharing.md#remote-control-expiry-qualification)
 
+The local user can approve a 15-minute view-only share. The fixed deadline
+closes the viewer and transfer sockets, and the private journal records a
+timed viewing expiry. Both packaged transport guests passed the deadline
+and socket closure checks. The headless compositor also refused a save
+dialog submitted at the deadline before the next frame.
+[Timed viewing qualification](remote-screen-sharing.md#timed-viewing-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -354,6 +361,12 @@ and resource use from exits visible to the caller. Both QEMU architectures
 matched the export to the caller's retained records and verified an
 inclusive uptime window that selected one loopback worker.
 [Aggregate process exit qualification](system-diagnostics.md#aggregate-process-exit-qualification)
+
+`vinix-admin diagnostics process-group-json PID` reports verified cgroup
+counts and resource controls for a caller-inspectable process. Both QEMU
+architectures checked direct and subtree process counts, a real CPU quota,
+ordinary-user scope and refusal of substituted cgroup files.
+[Process resource group qualification](system-diagnostics.md#process-resource-group-qualification)
 
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
@@ -1677,6 +1690,14 @@ provenance receipt, and preserved them when input verification or macOS
 publication failed. An offline rebuild used the authenticated cache.
 The unbooted ISO inventory traced the Go compiler to its source APK.
 [Go APK authentication qualification](alpine-userland-provenance.md#go-apk-authentication-qualification)
+
+The AArch64 Ruby builder authenticates both Alpine indexes and all 17 APKs
+in its curated package list before extraction. The official signed snapshot
+kept the same package names and order as the historical build, with seven
+package version changes. Both stages passed the AArch64 Ruby smoke test.
+The unbooted ISO inventory attributed the Ruby interpreter to its
+authenticated APK.
+[Ruby APK authentication qualification](alpine-userland-provenance.md#ruby-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
