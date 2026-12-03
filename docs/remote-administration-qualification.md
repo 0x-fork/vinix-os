@@ -470,6 +470,12 @@ service. Native checks verified zero retained bytes across
 100 requests.
 [Private service log qualification](../tests/session-services/README.md#private-service-log-qualification)
 
+`vinix-admin services wait-json NAME STATE SECONDS` waits for a named service
+state in the caller's broker and reports the observed status or a bounded
+timeout. Both QEMU guests exercised a real transition to running as UID 1000
+and returned the last observed state after an unmatched deadline.
+[Service state wait qualification](../tests/session-services/README.md#service-state-wait-qualification)
+
 `vinix-admin services status-json` reports the caller's desktop service states,
 PIDs, configured enable flags and current run requests. AArch64 and x86-64
 QEMU guests checked live and stopped services and matched the direct command
@@ -859,6 +865,13 @@ after worker exit. They also checked ordinary namespace-root reads and
 mounted substitute refusal. The standard hook published the AArch64 app
 and its live checksum matched the archived build.
 [Activity Monitor disk operation counts](../tests/activity-monitor/README.md#group-disk-operation-count-qualification)
+
+Activity Monitor reports disk reads and writes per second from consecutive
+verified `io.stat` completion counts for the same cgroup. The AArch64 and
+x86-64 guests checked completed operations in a measured interval and zero
+on the following idle interval. An isolated AArch64 desktop installed the
+exact build from the stock package sync server and verified its checksum.
+[Activity Monitor disk operation rate qualification](../tests/activity-monitor/README.md#group-disk-operation-rate-qualification)
 
 The Groups view counts devices with finite local I/O limits from verified
 `io.max`. Both guest architectures checked multiple limits on a device,
@@ -1879,6 +1892,13 @@ APK used in the offline test image. The dedicated ISO fixture verified
 five installed runtime binaries and the nested BusyBox executable against
 their APKs, and separately hashed the launcher and generated test image.
 [Docker runtime verification](alpine-userland-provenance.md#docker-runtime-verification)
+
+The AArch64 Docker builder authenticates both Alpine indexes and all 15 APKs
+before extracting the runtime or smoke-image dependencies. Cold and
+offline rebuilds reproduced the historical selections, receipt and output.
+The unbooted ISO verified the runtime and the BusyBox binary in the offline
+image, and a forced publication failure restored the prior stage and selections.
+[Docker APK authentication qualification](alpine-userland-provenance.md#docker-apk-authentication-qualification)
 
 The AArch64 Minecraft support layer records its 55 Alpine package inputs
 and declared licenses. The ISO fixture matched stock gcompat and software
