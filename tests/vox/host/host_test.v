@@ -103,6 +103,62 @@ fn test_ui2_window_decoration_setting_is_sent_in_the_initial_handshake() {
 	}
 }
 
+__global poll_fixture_builds = 0
+
+fn test_native_poll_only_sends_a_frame_after_a_visible_change() {
+	ui2.native_release_resources()
+	poll_fixture_builds = 0
+	mut request := os.pipe() or { panic(err) }
+	mut response := os.pipe() or { panic(err) }
+	old_request := os.getenv('VINIX_REQUEST_FD')
+	old_response := os.getenv('VINIX_RESPONSE_FD')
+	defer {
+		request.close()
+		response.close()
+		os.setenv('VINIX_REQUEST_FD', old_request, true)
+		os.setenv('VINIX_RESPONSE_FD', old_response, true)
+		ui2.set_window_decorated(true)
+	}
+	os.setenv('VINIX_REQUEST_FD', request.read_fd.str(), true)
+	os.setenv('VINIX_RESPONSE_FD', response.write_fd.str(), true)
+	for command in [u8(1), 4, 4, 6] {
+		mut header := []u8{len: 152}
+		for offset, value in [u8(0x50), 0x50, 0x41, 0x56, 11, command, 0, 0, 64, 0, 0, 0, 64] {
+			header[offset] = value
+		}
+		assert request.write(header) or { panic(err) } == header.len
+	}
+	mut context := gg.new_context(
+		width: 64
+		height: 64
+		window_title: 'Poll'
+		frame_fn: fn (_ voidptr) {
+			poll_fixture_builds++
+			message := if poll_fixture_builds < 3 { 'Waiting' } else { 'Timer update' }
+			ui2.native_add_text(0, 0, message, 12, 0, false, false, false, gg.Rect{ width: 64, height: 64 })
+		}
+	)
+	context.run()
+	request.read_fd = -1
+	response.write_fd = -1
+	mut messages := []u8{len: 4096}
+	used := response.read(mut messages) or { panic(err) }
+	mut offset := 0
+	for reply in 0 .. 5 {
+		assert used >= offset + 144
+		header := messages[offset..offset + 144]
+		assert header[..5] == [u8(0x50), 0x50, 0x41, 0x56, 11]
+		length := int(u32(header[140]) | u32(header[141]) << 8 | u32(header[142]) << 16 | u32(header[143]) << 24)
+		offset += 144
+		assert used >= offset + length
+		body := messages[offset..offset + length]
+		if reply == 2 { assert body == [u8(2)] }
+		if reply == 3 { assert body[0] == 2 && body.bytestr().contains('Timer update') }
+		offset += length
+	}
+	assert poll_fixture_builds == 3
+}
+
 fn test_worker_spawn_closes_extra_descriptors_and_preserves_reserved_channels() {
 	mut original := C.rlimit{}
 	assert C.getrlimit(C.RLIMIT_NOFILE, &original) == 0
@@ -495,22 +551,24 @@ fn test_native_publisher_preserves_a_buffer_claimed_by_the_compositor() {
 	}
 	context.begin()
 	context.draw_rect_filled(0, 0, 8, 8, gg.red)
-	context.publish()
+	assert context.publish()
 	assert context.surface != unsafe { nil }
 	active := unsafe { voidptr(&u8(context.surface) + 28) }
 	reader := unsafe { voidptr(&u8(context.surface) + 32) }
 	first := C.atomic_load_u32(active)
+	assert !context.publish()
+	assert C.atomic_load_u32(active) == first
 	C.atomic_store_u32(reader, first)
 	context.draw_rect_filled(0, 0, 8, 8, gg.blue)
-	context.publish()
+	assert context.publish()
 	second := C.atomic_load_u32(active)
 	assert first != second
 	context.draw_rect_filled(0, 0, 8, 8, gg.rgb(0, 255, 0))
-	context.publish()
+	assert !context.publish()
 	assert C.atomic_load_u32(active) == second
 	unsafe { assert (&u8(context.surface))[48 + int(first) * 8 * 8 * 4 + 2] == 255 }
 	C.atomic_store_u32(reader, u32(0xffffffff))
-	context.publish()
+	assert context.publish()
 	assert C.atomic_load_u32(active) == first
 	unsafe { assert (&u8(context.surface))[48 + int(first) * 8 * 8 * 4 + 1] == 255 }
 }

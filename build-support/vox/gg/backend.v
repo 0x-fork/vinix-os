@@ -233,6 +233,7 @@ fn (mut ctx Context) native_cache_leave(previous voidptr) {
 }
 
 __global vinix_gg_context = &Context(unsafe { nil })
+__global vinix_pixels_changed = false
 
 pub fn new_context(cfg Config) &Context {
 	mut context := &Context{
@@ -275,7 +276,7 @@ fn native_build() ui2.Element {
 	ctx.height = int(size.height)
 	ctx.ensure_pixels()
 	if ctx.config.frame_fn != unsafe { nil } { ctx.config.frame_fn(ctx.user_data) }
-	ctx.publish()
+	vinix_pixels_changed = ctx.publish()
 	// Browser callbacks retain their own state. Recycle only the native UI
 	// tree assembled after those callbacks have finished.
 	native_runtime_begin()
@@ -284,6 +285,8 @@ fn native_build() ui2.Element {
 	elements << ui2.native_embedded_elements()
 	return ui2.view('vox-native', size, ui2.BoxStyle{ bg: 0xffffff }, elements)
 }
+
+pub fn native_pixels_changed() bool { return vinix_pixels_changed }
 
 fn native_action(id string) { ui2.native_embedded_action(id) }
 
@@ -585,9 +588,10 @@ pub fn (ctx &Context) draw_image_with_config(cfg DrawImageConfig) {
 	}
 }
 
-pub fn (ctx &Context) publish() {
-	if ctx.pixels.len != ctx.width * ctx.height * 4 { return }
+pub fn (ctx &Context) publish() bool {
+	if ctx.pixels.len != ctx.width * ctx.height * 4 { return false }
 	mut owner := unsafe { &Context(ctx) }
+	mut new_surface := false
 	if owner.surface == unsafe { nil } || owner.surface_width != ctx.width || owner.surface_height != ctx.height {
 		owner.release_surface()
 		mut header := []u8{len: 48}
@@ -596,44 +600,50 @@ pub fn (ctx &Context) publish() {
 			for shift in 0 .. 4 { header[i * 4 + shift] = u8(value >> (shift * 8)) }
 		}
 		size := uint(48 + ctx.pixels.len * 2)
-		if size > 128 * 1024 * 1024 { return }
+		if size > 128 * 1024 * 1024 { return false }
 		mut file := os.open_file(ctx.path + '.next', 'w+', 0o600) or {
 			eprintln('Vox surface: ${err}')
-			return
+			return false
 		}
 		file.write(header) or {
 			file.close()
-			return
+			return false
 		}
 		file.seek(i64(size - 1), .start) or {
 			file.close()
-			return
+			return false
 		}
 		file.write([u8(0)]) or {
 			file.close()
-			return
+			return false
 		}
 		mapping := C.mmap(unsafe { nil }, size, C.PROT_READ | C.PROT_WRITE, C.MAP_SHARED, i32(file.fd), 0)
 		file.close()
 		if mapping == unsafe { voidptr(-1) } {
 			eprintln('Vox surface mmap: ${os.last_error()}')
-			return
+			return false
 		}
 		os.mv(ctx.path + '.next', ctx.path) or {
 			C.munmap(mapping, size)
-			return
+			return false
 		}
 		owner.surface = mapping
 		owner.surface_size = size
 		owner.surface_width = ctx.width
 		owner.surface_height = ctx.height
+		new_surface = true
 	}
 	active := unsafe { voidptr(&u8(owner.surface) + 28) }
 	reader := unsafe { voidptr(&u8(owner.surface) + 32) }
-	next := u32(1) - C.atomic_load_u32(active)
-	if C.atomic_load_u32(reader) == next { return }
+	current := C.atomic_load_u32(active)
+	if !new_surface && unsafe { C.memcmp(&u8(owner.surface) + 48 + int(current) * ctx.pixels.len, ctx.pixels.data, uint(ctx.pixels.len)) } == 0 {
+		return false
+	}
+	next := u32(1) - current
+	if C.atomic_load_u32(reader) == next { return false }
 	unsafe { C.memcpy(&u8(owner.surface) + 48 + int(next) * ctx.pixels.len, ctx.pixels.data, uint(ctx.pixels.len)) }
 	C.atomic_store_u32(active, next)
+	return true
 }
 
 fn (mut ctx Context) release_surface() {

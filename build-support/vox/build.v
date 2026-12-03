@@ -572,7 +572,19 @@ fn stage_native_host(repo string, vox string, work string, v string) ! {
 	os.cp(repo + '/build-support/vox/ui2/embed.v', modules + '/ui2/ui/vox_native_embed.v')!
 	stage_font_metrics(repo, modules + '/ui2/ui/vox_native_font_metrics.v')!
 	backend := modules + '/ui2/ui/vinix_headless_backend.v'
-	text := os.read_file(backend)!
+	source := os.read_file(backend)!
+	build_start := '\t\t\t\tvinix_refresh_requested = false\n\t\t\t\troot :='
+	build_end := '\n\t\t\t}\n\t\t\t.handle {'
+	poll_start := '\t\t\t.poll {\n'
+	poll_end := '\n\t\t\t}\n\t\t\t.pointer {'
+	for marker in [build_start, build_end, poll_start, poll_end] {
+		if source.count(marker) != 1 { return error('unsupported native frame request handler') }
+	}
+	build_body := build_start + source.all_after(build_start).all_before(build_end)
+	poll_body := source.all_after(poll_start).all_before(poll_end)
+	text := source
+		.replace(build_body, '\t\t\t\tnative_send_frame(response_fd, state, false)')
+		.replace(poll_start + poll_body, poll_start + '\t\t\t\tnative_send_frame(response_fd, state, true)')
 		.replace('import math.bits', 'import gg\nimport math.bits')
 		.replace('\t\t\t\tvinix_targets = map[string]VinixTarget{}', '')
 		.replace('\t\t\t\tvinix_hit_targets = []VinixTarget{}', '')
@@ -585,9 +597,6 @@ fn stage_native_host(repo string, vox string, work string, v string) ! {
 		.replace('for vinix_running {', 'for vinix_running {\n\t\tmessage_scope := native_message_begin()')
 		.replace('\t\tmatch command {', '\t\tnative_message_leave(message_scope)\n\t\tmatch command {')
 		.replace('\n\t}\n\tos.fd_close(request_fd)', '\n\t\tnative_message_finish(message_scope)\n\t}\n\tos.fd_close(request_fd)')
-		.replace('\t\t\t\tmut encoded := []u8{cap: 16 * 1024}\n\t\t\t\tvinix_encode_element(root, mut encoded)\n\t\t\t\tvinix_send_response(response_fd, true, state, encoded)\n\t\t\t\tunsafe { encoded.free() }', '\t\t\t\tnative_send_tree(response_fd, state, root)')
-		.replace('\t\t\t\tnative_send_tree(response_fd, state, root)', '\t\t\t\tnative_send_tree(response_fd, state, root)\n\t\t\t\tgg.native_runtime_end()')
-		.replace('\t\t\t.poll {', '\t\t\t.poll {\n\t\t\t\tvinix_refresh_requested = true')
 		.replace('fn vinix_handle_key(input string) {', 'fn vinix_handle_key(input string) {\n\tif native_key_input(input) { return }')
 		.replace('\t\t\t\t\tvinix_handle_pointer(vinix_take_i32(payload, 0),', '\t\t\t\t\tnative_pointer(vinix_take_i32(payload,0),vinix_take_i32(payload,4),vinix_take_i32(payload,8),vinix_pointer_x,vinix_pointer_y)\n\t\t\t\t\tvinix_handle_pointer(vinix_take_i32(payload, 0),')
 	os.write_file(backend, text)!

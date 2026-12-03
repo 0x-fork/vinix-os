@@ -28,6 +28,10 @@ const response_size = 144
 const state_size = 132
 const pointer_size = 28
 const pointer_move_phase = u32(0)
+// Private to Vox and its relay. The desktop receives the VAPP poll result.
+const poll_frame_tag = u8(2)
+const quiet_polls_before_delay = u8(3)
+const quiet_poll_ms = u8(200)
 const max_payload = 16 * 1024 * 1024
 const max_queued_requests = 2048
 const browser_timeout = 60 * time.second
@@ -73,6 +77,8 @@ mut:
 	frame_height           u32
 	frame_input_generation u64
 	frame_ready            bool
+	poll_frames            bool
+	quiet_polls            u8
 	dirty                  bool
 	input_generation       u64
 }
@@ -159,8 +165,8 @@ fn int_min(first int, second int) int {
 	return if first < second { first } else { second }
 }
 
-fn read_payload(fd int, length u32, deadline u64) ![]u8 {
-	if length > max_payload { return error('oversize protocol payload') }
+fn read_payload(fd int, length u32, limit u32, deadline u64) ![]u8 {
+	if length > limit { return error('oversize protocol payload') }
 	mut payload := []u8{len: int(length)}
 	read_into(fd, mut payload, deadline) or {
 		unsafe { payload.free() }
@@ -180,7 +186,7 @@ fn read_request(fd int, generation u64) !Request {
 	command := Command.from(header[5]) or { return error('unsupported request') }
 	return Request{
 		header:           header
-		payload:          read_payload(fd, take_u32(bytes, request_size - 4), deadline)!
+		payload:          read_payload(fd, take_u32(bytes, request_size - 4), max_payload, deadline)!
 		command:          command
 		width:            take_u32(bytes, 8)
 		height:           take_u32(bytes, 12)
@@ -188,14 +194,14 @@ fn read_request(fd int, generation u64) !Request {
 	}
 }
 
-fn read_reply(fd int, deadline u64) !Reply {
+fn read_reply(fd int, limit u32, deadline u64) !Reply {
 	mut header := [response_size]u8{}
 	mut bytes := unsafe { (&header[0]).vbytes(response_size) }
 	read_into(fd, mut bytes, deadline)!
 	if take_u32(bytes, 0) != magic || header[4] != version {
 		return error('invalid response header')
 	}
-	return Reply{ header: header, payload: read_payload(fd, take_u32(bytes, response_size - 4), deadline)! }
+	return Reply{ header: header, payload: read_payload(fd, take_u32(bytes, response_size - 4), limit, deadline)! }
 }
 
 fn (bridge &Bridge) send_client_reply(reply &Reply) ! {
@@ -256,7 +262,12 @@ fn (mut bridge Bridge) start_next() ! {
 fn (mut bridge Bridge) finish_request() ! {
 	request := bridge.waiting or { return error('unexpected browser reply') }
 	bridge.waiting = none
-	reply := read_reply(bridge.browser_out, time.sys_mono_now() + u64(transfer_timeout))!
+	limit := if request.command == .poll { u32(max_payload + 1) } else { u32(max_payload) }
+	reply := read_reply(bridge.browser_out, limit, time.sys_mono_now() + u64(transfer_timeout))!
+	if reply.payload.len > max_payload && reply.payload[0] != poll_frame_tag {
+		unsafe { reply.payload.free() }
+		return error('oversize browser reply')
+	}
 	if request.command == .build && reply.header[5] == 0 && reply.payload.len > 0 {
 		first := bridge.frame.len == 0
 		unsafe { bridge.frame.free() }
@@ -273,8 +284,23 @@ fn (mut bridge Bridge) finish_request() ! {
 	if reply.header[5] != 0 || request.command == .build {
 		return error('browser rejected a request')
 	}
-	if request.command == .poll && reply.payload.len > 0 && reply.payload[0] != 0 {
-		bridge.dirty = true
+	if request.command == .poll && reply.payload.len > 0 {
+		if reply.payload[0] == poll_frame_tag {
+			bridge.poll_frames = true
+			if request.input_generation == bridge.input_generation {
+				if reply.payload.len > 1 {
+					unsafe { bridge.frame.free() }
+					bridge.frame = reply.payload[1..].clone()
+					bridge.frame_input_generation = request.input_generation
+					bridge.frame_ready = true
+					bridge.quiet_polls = 0
+				} else if bridge.quiet_polls < quiet_polls_before_delay {
+					bridge.quiet_polls++
+				}
+			}
+		} else if reply.payload[0] != 0 {
+			bridge.dirty = true
+		}
 	}
 }
 
@@ -284,7 +310,7 @@ fn (mut bridge Bridge) handle(request Request) !bool {
 	match request.command {
 		.build {
 			if bridge.frame.len > 0 { bridge.acknowledge(&request, bridge.frame)! }
-			if bridge.frame_ready && bridge.frame_width == request.width && bridge.frame_height == request.height
+			if (bridge.frame_ready || bridge.poll_frames) && bridge.frame_width == request.width && bridge.frame_height == request.height
 				&& bridge.frame_input_generation == request.input_generation {
 				bridge.frame_ready = false
 			} else if !bridge.build_pending {
@@ -292,12 +318,21 @@ fn (mut bridge Bridge) handle(request Request) !bool {
 				queued = true
 				bridge.build_pending = true
 				bridge.frame_ready = false
+				bridge.quiet_polls = 0
 				bridge.dirty = false
 			}
 		}
 		.poll {
-			flag := [u8(bridge.frame_ready || bridge.dirty)]!
-			bridge.acknowledge(&request, unsafe { (&flag[0]).vbytes(1) })!
+			changed := bridge.frame_ready || bridge.dirty
+			// Keep processing timers on a quiet page. The compositor can leave
+			// more time between probes until a frame or input arrives.
+			if !changed && bridge.quiet_polls == quiet_polls_before_delay {
+				poll := [u8(0), quiet_poll_ms, 0, 0, 0]!
+				bridge.acknowledge(&request, unsafe { (&poll[0]).vbytes(5) })!
+			} else {
+				poll := [u8(changed)]!
+				bridge.acknowledge(&request, unsafe { (&poll[0]).vbytes(1) })!
+			}
 			if bridge.waiting == none && bridge.queue.len == 0 {
 				bridge.enqueue(request)!
 				queued = true
@@ -312,6 +347,7 @@ fn (mut bridge Bridge) handle(request Request) !bool {
 			queued = true
 			bridge.input_generation++
 			bridge.frame_ready = false
+			bridge.quiet_polls = 0
 			bridge.acknowledge(&request, [])!
 		}
 	}
@@ -320,7 +356,7 @@ fn (mut bridge Bridge) handle(request Request) !bool {
 
 fn (mut bridge Bridge) run() ! {
 	// The actual browser advertises its window settings in the initial reply.
-	hello := read_reply(bridge.browser_out, time.sys_mono_now() + u64(browser_timeout))!
+	hello := read_reply(bridge.browser_out, max_payload, time.sys_mono_now() + u64(browser_timeout))!
 	bridge.send_client_reply(&hello)!
 	unsafe { hello.payload.free() }
 	for {

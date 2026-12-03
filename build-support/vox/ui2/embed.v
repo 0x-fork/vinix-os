@@ -18,6 +18,10 @@ __global vox_native_wheel = fn (_ f64, _ f64, _ f64, _ f64) bool { return false 
 __global vox_native_vector_cache = map[string]string{}
 __global vox_native_vector_paths = map[string]string{}
 __global vox_native_icon_paths = map[string]string{}
+__global vox_frame_bytes = &u8(unsafe { nil })
+__global vox_frame_size = 0
+__global vox_frame_capacity = 0
+__global vox_frame_ready = false
 
 pub fn native_embedded_elements() []Element {
 	mut elements := vox_native_text.clone()
@@ -150,6 +154,11 @@ pub fn native_quit() { vinix_running = false }
 fn close_menu_bar() {}
 
 pub fn native_release_resources() {
+	unsafe { C.free(vox_frame_bytes) }
+	vox_frame_bytes = unsafe { nil }
+	vox_frame_size = 0
+	vox_frame_capacity = 0
+	vox_frame_ready = false
 	vox_native_elements = []Element{}
 	vox_native_action = EventFn(unsafe { nil })
 	vox_native_text = []Element{}
@@ -371,11 +380,47 @@ fn native_message_finish(scope voidptr) {
 	}
 }
 
-fn native_send_tree(fd int, state []u8, root Element) {
+// Keep the last serialized tree outside the request and UI arenas.
+fn native_tree_changed(tree []u8) bool {
+	if tree.len == vox_frame_size && (tree.len == 0 || unsafe { C.memcmp(tree.data, vox_frame_bytes, uint(tree.len)) } == 0) {
+		return false
+	}
+	if tree.len > vox_frame_capacity {
+		capacity := tree.len * 2
+		storage := unsafe { &u8(C.realloc(vox_frame_bytes, uint(capacity))) }
+		if storage == unsafe { nil } { return true }
+		vox_frame_bytes = storage
+		vox_frame_capacity = capacity
+	}
+	unsafe { C.memcpy(vox_frame_bytes, tree.data, uint(tree.len)) }
+	vox_frame_size = tree.len
+	return true
+}
+
+fn native_send_frame(fd int, state []u8, polling bool) {
+	// A poll advances browser timers and page work. The bridge receives an
+	// updated tree only when the published pixels or visible UI changed.
+	mut tag := u8(2)
+	if polling && !vox_frame_ready {
+		vinix_send_response(fd, true, state, unsafe { (&tag).vbytes(1) })
+		return
+	}
+	vinix_refresh_requested = false
+	root := vinix_runtime_element(vinix_build_handler(), 0, 0)
 	scope := native_message_begin()
-	mut encoded := []u8{cap: 16 * 1024}
+	mut encoded := []u8{cap: 16 * 1024 + 1}
+	if polling { encoded << tag }
 	vinix_encode_element(root, mut encoded)
-	vinix_send_response(fd, true, state, encoded)
+	tree := if polling { unsafe { encoded[1..] } } else { encoded }
+	changed := native_tree_changed(tree)
+	if polling && !changed && !gg.native_pixels_changed() {
+		vinix_send_response(fd, true, state, unsafe { (&tag).vbytes(1) })
+	} else {
+		vinix_send_response(fd, true, state, encoded)
+	}
+	vox_frame_ready = true
+	unsafe { encoded.free() }
 	native_message_leave(scope)
 	native_message_finish(scope)
+	gg.native_runtime_end()
 }
