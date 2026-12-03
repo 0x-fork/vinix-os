@@ -200,3 +200,23 @@ The source patch, test logs, binaries, input receipts and replay outputs are
 in `~/.local/state/vinix/section18-fleet-absences.Wzivb3/fleet-absences.tar.gz`.
 The archive passed full byte and metadata comparison and has SHA-256
 `659bf4843683f69e25ca31e1150da363361630d23339150a9530ed5c85bda058`.
+
+### Fleet drift list qualification
+
+Revision `218329561` passed all three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The tests checked host
+and account ordering, case-preserving principals, header-only output,
+private receipt permissions and the full approved inventory scope.
+The live loopback LDAP regression passed all 36 cases.
+
+The built workstation command read retained AArch64 and x86-64 OpenSSH and
+TLS LDAP receipts with an empty executable path. Each produced one exact
+drift row in either host order. The report had only its headers when the
+second host had no enrollments. A wrong digest, partial or duplicate scope,
+changed pinned host row, and truncated receipt returned status 1 with empty
+standard output for both captures. The existing absence report and
+individual withdrawal selector also passed their retained replay.
+
+The source patch, binaries, receipts, logs and test workspaces matched
+`~/.local/state/vinix/section18-fleet-drift.bEHg5Q/fleet-drift.tar.gz` by byte content and metadata.
+Its SHA-256 is `8d97d98625e73366fdf77a92d792500db274ea6cc499b66ba84326b45d2754bb`.
