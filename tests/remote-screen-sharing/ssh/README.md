@@ -122,6 +122,28 @@ fresh desktop frame after the failure and closes on local lock. The guest
 checks the owner-only journal for exactly one playback failure with fixed
 fields and zero numeric detail, and zero playback completions.
 
+### One-shot incoming clipboard
+
+Use `--clipboard` with a desktop that supports Extended Clipboard. The
+built-in view-only RFB client runs outside the guest through the ordinary
+account's pinned OpenSSH forward.
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform|tools' run tests/remote-screen-sharing/ssh/graphical.v \
+  aarch64 /path/to/vinix-kernel /path/to/staged-root /path/to/account-services \
+  /path/to/vinix-desktop /path/to/new-state-dir --clipboard
+```
+
+The sharing panel stays unchanged when the client sends unsolicited text.
+A local **Receive viewer text** click requests one transfer. The runner
+clicks **Copy viewer text** after delivery, starts another request, and
+cancels it before the viewer replies. The late text leaves the sharing
+panel unchanged. Pasting into Start search renders the same text as a
+separate local keyboard entry of the approved value. The same connection
+delivers a full framebuffer, and local lock closes it while SSH stays
+connected. The owner-only journal contains two approvals, one copy and one
+cancellation using fixed fields without clipboard data.
+
 ### One-shot incoming file
 
 Use `--file` with host curl and a desktop build that supports incoming files.

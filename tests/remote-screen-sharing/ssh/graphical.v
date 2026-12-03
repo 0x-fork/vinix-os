@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import compress.zlib
+import encoding.binary
 import hwhost
 import io
 import net
@@ -25,6 +27,7 @@ enum ViewerCheck {
 	none_
 	audio
 	audio_failure
+	clipboard
 	file
 	pause
 	limit_view
@@ -578,6 +581,119 @@ fn count_pixel_changes(before hwhost.Picture, after hwhost.Picture) !int {
 	return changed
 }
 
+fn clipboard_packet(kind u8, flags u32, body []u8) []u8 {
+	mut wire := []u8{len: 12, cap: 12 + body.len}
+	wire[0] = kind
+	binary.big_endian_put_u32_at(mut wire, u32(-(body.len + 4)), 4)
+	binary.big_endian_put_u32_at(mut wire, flags, 8)
+	wire << body
+	return wire
+}
+
+fn provide_clipboard_text(mut viewer net.TcpConn, text string) ! {
+	mut plain := []u8{len: 4, cap: text.len + 5}
+	binary.big_endian_put_u32(mut plain, u32(text.len + 1))
+	plain << text.bytes()
+	plain << u8(0)
+	viewer.write(clipboard_packet(6, 0x10000001, zlib.compress(plain)!))!
+}
+
+fn clipboard_region_changes(before hwhost.Picture, after hwhost.Picture, x int, y int, width int, height int) !int {
+	if before.width != screen_width || before.height != screen_height
+		|| after.width != screen_width || after.height != screen_height {
+		return error('unexpected local resolution during clipboard verification')
+	}
+	mut changed := 0
+	for row in y .. y + height {
+		for column in x .. x + width {
+			at := (row * screen_width + column) * 3
+			if before.pixels[at..at + 3] != after.pixels[at..at + 3] { changed++ }
+		}
+	}
+	return changed
+}
+
+fn wait_clipboard_search(mut monitor qmpclient.Monitor, state string, name string, reference hwhost.Picture, same bool) !hwhost.Picture {
+	deadline := time.sys_mono_now() + 5 * time.second
+	for !hwhost.interrupted() && time.sys_mono_now() < deadline {
+		after := shot(mut monitor, state, name)!
+		matches := clipboard_region_changes(reference, after, 22, 692, 265, 36)! == 0
+		if matches == same { return after }
+		time.sleep(100 * time.millisecond)
+	}
+	return error('local Start search did not show the expected pixels at ${name}')
+}
+
+fn drive_clipboard(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
+	text := 'vinixclipmark'
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/clipboard-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, '04-live-sharing')!
+	count_matching_pixels(before, local_before)!
+	viewer.write([u8(2), 0, 0, 1, 0xc0, 0xa1, 0xe5, 0xce])!
+	expect_rfb(mut viewer, clipboard_packet(3, 0x1b000001, [u8(0), 0, 0, 0]))!
+	viewer.write(clipboard_packet(6, 0x1b000001, [u8(0), 0, 0, 0]))!
+	viewer.write(clipboard_packet(6, 0x08000001, []))!
+	click(mut monitor, 792, 752)!
+	idle := shot(mut monitor, state, 'clipboard-panel-before-consent')!
+	provide_clipboard_text(mut viewer, 'unapprovedclipmark')!
+	expect_quiet(mut viewer, 400 * time.millisecond, 'RFB replied to unsolicited clipboard text')!
+	denied := shot(mut monitor, state, 'clipboard-panel-after-unsolicited')!
+	if clipboard_region_changes(idle, denied, 650, 350, 285, 360)! != 0 {
+		return error('unsolicited clipboard text changed the local sharing panel')
+	}
+	// The pending-transfer row makes the panel 36 pixels taller. The
+	// received text's Copy button then occupies the original Receive row.
+	click(mut monitor, 792, 458)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local clipboard consent recorded')!
+	request := clipboard_packet(3, 0x02000001, [])
+	viewer.set_read_deadline(time.now().add(5 * time.second))
+	expect_rfb(mut viewer, request)!
+	provide_clipboard_text(mut viewer, text)!
+	request_desktop_picture(mut viewer)!
+	read_desktop_picture(mut viewer, state + '/clipboard-rfb-ready.ppm')!
+	shot(mut monitor, state, 'clipboard-panel-ready')!
+	click(mut monitor, 792, 458)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local clipboard copy recorded')!
+	click(mut monitor, 792, 458)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH second clipboard consent recorded')!
+	viewer.set_read_deadline(time.now().add(5 * time.second))
+	expect_rfb(mut viewer, request)!
+	click(mut monitor, 792, 422)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local clipboard cancellation recorded')!
+	cancelled := shot(mut monitor, state, 'clipboard-panel-after-cancel')!
+	provide_clipboard_text(mut viewer, 'revokedclipmark')!
+	expect_quiet(mut viewer, 400 * time.millisecond, 'RFB replied to clipboard text after cancellation')!
+	late := shot(mut monitor, state, 'clipboard-panel-after-late-text')!
+	if clipboard_region_changes(cancelled, late, 650, 350, 285, 360)! != 0 {
+		return error('late clipboard text reopened the revoked local receive')
+	}
+	click(mut monitor, 792, 752)!
+	closed := shot(mut monitor, state, 'clipboard-local-closed-search')!
+	key(mut monitor, ['ctrl', 'p'])!
+	blank := wait_clipboard_search(mut monitor, state, 'clipboard-local-empty-search', closed, false)!
+	key(mut monitor, ['ctrl', 'v'])!
+	pasted := wait_clipboard_search(mut monitor, state, 'clipboard-local-pasted-search', blank, false)!
+	// A letter absent from the reference text marks the final keystroke.
+	// A partially painted prefix cannot match the search field with this suffix.
+	key(mut monitor, ['z'])!
+	pasted_with_suffix := wait_clipboard_search(mut monitor, state, 'clipboard-local-pasted-suffix', pasted, false)!
+	key(mut monitor, ['esc'])!
+	key(mut monitor, ['ctrl', 'p'])!
+	for letter in (text + 'z').bytes() {
+		key(mut monitor, [[letter].bytestr()])!
+	}
+	wait_clipboard_search(mut monitor, state, 'clipboard-local-typed-suffix', pasted_with_suffix, true)!
+	key(mut monitor, ['backspace'])!
+	typed := wait_clipboard_search(mut monitor, state, 'clipboard-local-typed-reference', pasted, true)!
+	request_desktop_picture(mut viewer)!
+	after := read_desktop_picture(mut viewer, state + '/clipboard-rfb-after.ppm')!
+	matches := count_matching_pixels(after, typed)!
+	key(mut monitor, ['esc'])!
+	key(mut monitor, ['meta_l', 'l'])!
+	return 'Unsolicited and late viewer text left the local panel unchanged\nLocal paste matched the independently typed approved text\nAfter cancellation ${matches} pixels matched on the same RFB connection\n'
+}
+
 fn drive_paused_video(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
 	request_desktop_picture(mut viewer)!
 	before := read_desktop_picture(mut viewer, state + '/pause-rfb-before.ppm')!
@@ -647,7 +763,7 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
 	expect_quiet(mut viewer, 300 * time.millisecond, 'RFB started before the local approval click')!
 	shot(mut monitor, state, '03-local-consent')!
-	click(mut monitor, 792, if check in [.limit_view, .audio_failure]! { 594 } else { 630 })!
+	click(mut monitor, 792, if check in [.limit_view, .audio_failure, .clipboard]! { 594 } else { 630 })!
 	viewer.set_read_deadline(time.now().add(5 * time.second))
 	version := 'RFB 003.008\n'
 	expect_rfb(mut viewer, version.bytes())!
@@ -666,6 +782,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		evidence = drive_limited_view(mut monitor, mut child, mut viewer, state)!
 	} else if check == .audio_failure {
 		evidence = drive_audio_failure(mut monitor, mut child, mut viewer, state, ssh_port, remote_socket)!
+	} else if check == .clipboard {
+		evidence = drive_clipboard(mut monitor, mut child, mut viewer, state)!
 	} else {
 		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
 		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
@@ -742,7 +860,7 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --file | --pause | --limit-view]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --file | --pause | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
@@ -750,6 +868,7 @@ fn run() ! {
 	check := match if args.len == 6 { args[5] } else { '' } {
 		'--audio' { ViewerCheck.audio }
 		'--audio-failure' { ViewerCheck.audio_failure }
+		'--clipboard' { ViewerCheck.clipboard }
 		'--file' { ViewerCheck.file }
 		'--pause' { ViewerCheck.pause }
 		'--limit-view' { ViewerCheck.limit_view }
@@ -809,6 +928,7 @@ fn run() ! {
 	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
 	if check == .limit_view { guest_flags << ['-d', 'graphical_ssh_limit_view'] }
 	if check == .audio_failure { guest_flags << ['-d', 'graphical_ssh_audio_failure'] }
+	if check == .clipboard { guest_flags << ['-d', 'graphical_ssh_clipboard'] }
 	mut sound := []string{}
 	if check in [.audio, .audio_failure]! {
 		backend := if check == .audio {
