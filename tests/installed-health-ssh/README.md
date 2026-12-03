@@ -198,3 +198,26 @@ selection regressions passed in the same run. The signed cache, retained
 first-frame and firmware inputs, compiled tools, source patch and SSH replays
 matched `~/.local/state/vinix/section18-ready-only-ssh.HZR6a8.tar.gz`.
 Its SHA-256 is `fe5397f166b9250bbeb4339a8dd3a845ac8cb65d9f05e7835c99e6fe1f710aa5`.
+
+### Disk-only installed-slot SSH qualification
+
+Revision `dd2fcf377` passed eight native V test files and all five
+system-update files with AddressSanitizer and UndefinedBehaviorSanitizer.
+The selector fixture passed on RAM-backed APFS after its in-place change
+check failed on HFS+ scratch.
+
+The real loopback OpenSSH server returned controlled receipts based on the
+retained signed x86-64 QEMU installation. `check-installed-ssh` matched the
+local verifier byte for byte with one pinned installed-receipt request. A
+stale challenge, a different EFI partition, changed init measurement,
+multiline output, and a nonzero remote exit each yielded empty standard
+output. Invalid approval and host key checks stopped before any remote
+invocation. Replacing the private cache directory while SSH was running
+also withheld output. The existing readiness-only, health, and managed
+trial cases passed in the same run.
+
+The source patch, binaries, logs, and input pins are in
+`~/.local/state/vinix/section18-installed-slot-ssh.VH31Hr/installed-slot-ssh.tar.gz`.
+The archive and its fresh restoration matched the complete byte and
+metadata inventory. Archive SHA-256 is
+`be6d054f9e6c1109a0c19bb8716c23c3a237a817c4af2fed5f04cf1062923416`.
