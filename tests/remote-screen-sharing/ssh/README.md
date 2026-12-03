@@ -84,6 +84,22 @@ viewer reports EOF after the local lock while the SSH connection is still
 alive. The runner also checks that the guest removed the seat and invitation
 and painted the greeter again.
 
+### Local keyboard takeback
+
+Append `--control-takeback` to the graphical runner command to use its
+built-in outside viewer. The local controller opens Calculator, captures
+references from local keyboard input, and grants the viewer five minutes
+of input control through **Share with control (5 min)**. The viewer types a
+digit in Calculator. A local key appends a second digit and immediately
+revokes viewer control. A later remote key leaves the value unchanged. The
+same viewer receives the updated framebuffer until local lock closes it
+while OpenSSH stays connected.
+
+The guest verifies the session journal is private and records one grant,
+one revocation, and one stop attributed to the session switch. The test
+also verifies that the local Backspace key removes the second digit after
+the ignored remote input.
+
 ### One-shot viewer audio
 
 Use `--audio` to run the audio check with the runner's built-in RFB client.

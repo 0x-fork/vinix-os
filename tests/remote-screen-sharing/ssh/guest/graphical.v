@@ -263,6 +263,21 @@ fn graphical_clipboard_send(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one completed clipboard send and one cancellation')
 }
 
+fn graphical_control_takeback(active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_control_granted', 1)!
+	report('GRAPHICAL SSH local input grant recorded')
+	wait_sharing_record(journal, 'screen_share_control_revoked', 1)!
+	if os.read_file(active)!.trim_space() != uid.str() {
+		return error('input takeback retired the desktop seat')
+	}
+	report('GRAPHICAL SSH local input revoked keyboard and pointer control')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_control_granted',
+		'screen_share_handshake_completed', 'screen_share_control_revoked', 'screen_share_stopped',
+		'screen_share_stopped_session_switch'])!
+	report('GRAPHICAL SSH owner-only journal contains one control grant, one revocation and one lock stop')
+}
+
 fn graphical_pause(active string, uid u32) ! {
 	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
 	wait_sharing_record(journal, 'screen_share_video_paused', 1)!
@@ -314,6 +329,8 @@ fn graphical_share(uid u32) ! {
 			graphical_clipboard(active, uid)!
 		} $else $if graphical_ssh_clipboard_send ? {
 			graphical_clipboard_send(active, uid)!
+		} $else $if graphical_ssh_control_takeback ? {
+			graphical_control_takeback(active, uid)!
 		} $else $if graphical_ssh_file ? {
 			graphical_file(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {

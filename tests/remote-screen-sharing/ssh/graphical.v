@@ -29,6 +29,7 @@ enum ViewerCheck {
 	audio_failure
 	clipboard
 	clipboard_send
+	control_takeback
 	file
 	pause
 	limit_view
@@ -138,6 +139,7 @@ fn drive(mut monitor qmpclient.Monitor, mut child os.Process, state string, view
 	}
 	wait_marker(mut child, state, 'GRAPHICAL SSH ordinary desktop ready')!
 	time.sleep(700 * time.millisecond)
+	if check == .control_takeback { prepare_control_calculator(mut monitor, state)! }
 	// Default 1024×768 desktop: the hidden icons arrow, Capture, Screen
 	// sharing, then Invite. Only the local tablet touches these buttons.
 	click(mut monitor, 842, 752)!
@@ -606,10 +608,10 @@ fn negotiate_clipboard(mut viewer net.TcpConn) ! {
 	viewer.write(clipboard_packet(6, 0x1b000001, [u8(0), 0, 0, 0]))!
 }
 
-fn clipboard_region_changes(before hwhost.Picture, after hwhost.Picture, x int, y int, width int, height int) !int {
+fn picture_region_changes(before hwhost.Picture, after hwhost.Picture, x int, y int, width int, height int) !int {
 	if before.width != screen_width || before.height != screen_height
 		|| after.width != screen_width || after.height != screen_height {
-		return error('unexpected local resolution during clipboard verification')
+		return error('unexpected local resolution during graphical verification')
 	}
 	mut changed := 0
 	for row in y .. y + height {
@@ -625,7 +627,7 @@ fn wait_clipboard_search(mut monitor qmpclient.Monitor, state string, name strin
 	deadline := time.sys_mono_now() + 5 * time.second
 	for !hwhost.interrupted() && time.sys_mono_now() < deadline {
 		after := shot(mut monitor, state, name)!
-		matches := clipboard_region_changes(reference, after, 22, 692, 265, 36)! == 0
+		matches := picture_region_changes(reference, after, 22, 692, 265, 36)! == 0
 		if matches == same { return after }
 		time.sleep(100 * time.millisecond)
 	}
@@ -645,7 +647,7 @@ fn drive_clipboard(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	provide_clipboard_text(mut viewer, 'unapprovedclipmark')!
 	expect_quiet(mut viewer, 400 * time.millisecond, 'RFB replied to unsolicited clipboard text')!
 	denied := shot(mut monitor, state, 'clipboard-panel-after-unsolicited')!
-	if clipboard_region_changes(idle, denied, 650, 350, 285, 360)! != 0 {
+	if picture_region_changes(idle, denied, 650, 350, 285, 360)! != 0 {
 		return error('unsolicited clipboard text changed the local sharing panel')
 	}
 	// The pending-transfer row makes the panel 36 pixels taller. The
@@ -671,7 +673,7 @@ fn drive_clipboard(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	provide_clipboard_text(mut viewer, 'revokedclipmark')!
 	expect_quiet(mut viewer, 400 * time.millisecond, 'RFB replied to clipboard text after cancellation')!
 	late := shot(mut monitor, state, 'clipboard-panel-after-late-text')!
-	if clipboard_region_changes(cancelled, late, 650, 350, 285, 360)! != 0 {
+	if picture_region_changes(cancelled, late, 650, 350, 285, 360)! != 0 {
 		return error('late clipboard text reopened the revoked local receive')
 	}
 	click(mut monitor, 792, 752)!
@@ -700,16 +702,16 @@ fn drive_clipboard(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	return 'Unsolicited and late viewer text left the local panel unchanged\nLocal paste matched the independently typed approved text\nAfter cancellation ${matches} pixels matched on the same RFB connection\n'
 }
 
-fn copy_calculator_value(mut monitor qmpclient.Monitor, state string, before hwhost.Picture, text string) ! {
+fn open_graphical_calculator(mut monitor qmpclient.Monitor, state string, name string, before hwhost.Picture) !hwhost.Picture {
 	key(mut monitor, ['ctrl', 'p'])!
-	wait_clipboard_search(mut monitor, state, 'clipboard-send-start-search', before, false)!
+	wait_clipboard_search(mut monitor, state, '${name}-start-search', before, false)!
 	for letter in 'calculator'.bytes() {
 		key(mut monitor, [[letter].bytestr()])!
 	}
 	key(mut monitor, ['ret'])!
 	deadline := time.sys_mono_now() + 15 * time.second
 	for !hwhost.interrupted() && time.sys_mono_now() < deadline {
-		painted := shot(mut monitor, state, 'clipboard-send-calculator')!
+		painted := shot(mut monitor, state, '${name}-calculator')!
 		if painted.width != before.width || painted.height != before.height {
 			return error('desktop resolution changed while opening Calculator')
 		}
@@ -722,17 +724,85 @@ fn copy_calculator_value(mut monitor qmpclient.Monitor, state string, before hwh
 				keypad_pixels++
 			}
 		}
-		if keypad_pixels >= 256 {
-			for digit in text.bytes() {
-				key(mut monitor, [[digit].bytestr()])!
-			}
-			key(mut monitor, ['ctrl', 'c'])!
-			shot(mut monitor, state, 'clipboard-send-local-copy')!
-			return
-		}
+		if keypad_pixels >= 256 { return painted }
 		time.sleep(100 * time.millisecond)
 	}
-	return error('native Calculator did not paint before the local copy')
+	return error('native Calculator did not paint before the keyboard check')
+}
+
+fn copy_calculator_value(mut monitor qmpclient.Monitor, state string, before hwhost.Picture, text string) ! {
+	open_graphical_calculator(mut monitor, state, 'clipboard-send', before)!
+	for digit in text.bytes() {
+		key(mut monitor, [[digit].bytestr()])!
+	}
+	key(mut monitor, ['ctrl', 'c'])!
+	shot(mut monitor, state, 'clipboard-send-local-copy')!
+}
+
+fn calculator_display_changed(before hwhost.Picture, after hwhost.Picture) !bool {
+	return picture_region_changes(before, after, 320, 212, 155, 56)! != 0
+}
+
+fn wait_calculator_display(mut monitor qmpclient.Monitor, state string, name string, reference hwhost.Picture, changed bool) !hwhost.Picture {
+	deadline := time.sys_mono_now() + 5 * time.second
+	for !hwhost.interrupted() && time.sys_mono_now() < deadline {
+		picture := shot(mut monitor, state, name)!
+		if calculator_display_changed(reference, picture)! == changed { return picture }
+		time.sleep(100 * time.millisecond)
+	}
+	return error('Calculator display did not match the expected state at ${name}')
+}
+
+fn prepare_control_calculator(mut monitor qmpclient.Monitor, state string) ! {
+	desktop := shot(mut monitor, state, 'control-desktop-before-calculator')!
+	zero := open_graphical_calculator(mut monitor, state, 'control', desktop)!
+	key(mut monitor, ['7'])!
+	seven := wait_calculator_display(mut monitor, state, 'control-reference-seven', zero, true)!
+	key(mut monitor, ['5'])!
+	wait_calculator_display(mut monitor, state, 'control-reference-seventy-five', seven, true)!
+	key(mut monitor, ['c'])!
+	wait_calculator_display(mut monitor, state, 'control-reference-zero', zero, false)!
+}
+
+fn send_viewer_key(mut viewer net.TcpConn, keysym u32) ! {
+	mut packet := [u8(4), 1, 0, 0, 0, 0, 0, 0]
+	binary.big_endian_put_u32_at(mut packet, keysym, 4)
+	viewer.write(packet)!
+	packet[1] = 0
+	viewer.write(packet)!
+}
+
+fn drive_control_takeback(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
+	zero := hwhost.read_picture(os.read_bytes('${state}/control-reference-zero.ppm')!)!
+	seven := hwhost.read_picture(os.read_bytes('${state}/control-reference-seven.ppm')!)!
+	seventy_five := hwhost.read_picture(os.read_bytes('${state}/control-reference-seventy-five.ppm')!)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local input grant recorded')!
+	wait_calculator_display(mut monitor, state, '04-live-sharing', zero, false)!
+	send_viewer_key(mut viewer, `7`)!
+	local_controlled := wait_calculator_display(mut monitor, state, 'control-remote-seven', seven, false)!
+	request_desktop_picture(mut viewer)!
+	controlled := read_desktop_picture(mut viewer, state + '/control-rfb-seven.ppm')!
+	count_matching_pixels(controlled, local_controlled)!
+
+	key(mut monitor, ['5'])!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local input revoked keyboard and pointer control')!
+	wait_calculator_display(mut monitor, state, 'control-local-seventy-five', seventy_five, false)!
+	send_viewer_key(mut viewer, `9`)!
+	request_desktop_picture(mut viewer)!
+	view_only := read_desktop_picture(mut viewer, state + '/control-rfb-view-only.ppm')!
+	local_view_only := shot(mut monitor, state, 'control-late-key-ignored')!
+	if calculator_display_changed(seventy_five, local_view_only)! {
+		return error('the viewer changed the Calculator after local takeback')
+	}
+	matches := count_matching_pixels(view_only, local_view_only)!
+	changed := count_updated_pixels(controlled, local_controlled, view_only, local_view_only)
+	if changed == 0 { return error('the same viewer did not receive the changed desktop after local takeback') }
+	// Backspace must remove the local 5. If a delayed viewer 9 had reached the
+	// app first, Backspace would instead leave 75 on the display.
+	key(mut monitor, ['backspace'])!
+	wait_calculator_display(mut monitor, state, 'control-local-backspace', seven, false)!
+	key(mut monitor, ['meta_l', 'l'])!
+	return 'Local approval let the outside viewer type 7 in Calculator\nThe local 5 revoked control and produced 75, and the later remote 9 was ignored\nLocal Backspace restored 7\nAfter takeback ${matches} framebuffer pixels matched and ${changed} changed pixels reached the same viewer\n'
 }
 
 fn expect_clipboard_text(mut viewer net.TcpConn, expected string) ! {
@@ -868,7 +938,12 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
 	expect_quiet(mut viewer, 300 * time.millisecond, 'RFB started before the local approval click')!
 	shot(mut monitor, state, '03-local-consent')!
-	click(mut monitor, 792, if check in [.limit_view, .audio_failure, .clipboard, .clipboard_send]! { 594 } else { 630 })!
+	approve_y := match check {
+		.control_takeback { 666 }
+		.limit_view, .audio_failure, .clipboard, .clipboard_send { 594 }
+		else { 630 }
+	}
+	click(mut monitor, 792, approve_y)!
 	viewer.set_read_deadline(time.now().add(5 * time.second))
 	version := 'RFB 003.008\n'
 	expect_rfb(mut viewer, version.bytes())!
@@ -891,6 +966,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		evidence = drive_clipboard(mut monitor, mut child, mut viewer, state)!
 	} else if check == .clipboard_send {
 		evidence = drive_clipboard_send(mut monitor, mut child, mut viewer, state)!
+	} else if check == .control_takeback {
+		evidence = drive_control_takeback(mut monitor, mut child, mut viewer, state)!
 	} else {
 		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
 		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
@@ -967,7 +1044,7 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --file | --pause | --limit-view]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --control-takeback | --file | --pause | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
@@ -977,6 +1054,7 @@ fn run() ! {
 		'--audio-failure' { ViewerCheck.audio_failure }
 		'--clipboard' { ViewerCheck.clipboard }
 		'--clipboard-send' { ViewerCheck.clipboard_send }
+		'--control-takeback' { ViewerCheck.control_takeback }
 		'--file' { ViewerCheck.file }
 		'--pause' { ViewerCheck.pause }
 		'--limit-view' { ViewerCheck.limit_view }
@@ -1014,7 +1092,7 @@ fn run() ! {
 	}
 	os.cp(desktop, stage + '/usr/bin/vinix-desktop')!
 	os.chmod(stage + '/usr/bin/vinix-desktop', 0o755)!
-	if check == .clipboard_send {
+	if check in [.clipboard_send, .control_takeback]! {
 		calculator := stage + '/usr/bin/vinix-calculator'
 		if os.is_link(calculator) || os.exists(calculator) { os.rm(calculator)! }
 		os.symlink('vinix-desktop', calculator)!
@@ -1043,6 +1121,7 @@ fn run() ! {
 	if check == .audio_failure { guest_flags << ['-d', 'graphical_ssh_audio_failure'] }
 	if check == .clipboard { guest_flags << ['-d', 'graphical_ssh_clipboard'] }
 	if check == .clipboard_send { guest_flags << ['-d', 'graphical_ssh_clipboard_send'] }
+	if check == .control_takeback { guest_flags << ['-d', 'graphical_ssh_control_takeback'] }
 	mut sound := []string{}
 	if check in [.audio, .audio_failure]! {
 		backend := if check == .audio {
