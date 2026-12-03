@@ -821,6 +821,27 @@ checks the caller's inspection access and the cgroup identity before and
 after reading. A failed identity or access check exits with empty standard
 output.
 
+#### Process group topology qualification
+
+Revision `7d79d2287` passed all 27 native diagnostics, controller, and
+administrative CLI test files. Three focused files passed with
+AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The guest command and its administrator alias passed the group report
+scenario on AArch64 HVF and x86-64 TCG. The parent reported both children,
+including an empty group. The child reported a zero descendant limit, an
+unlimited depth setting, and effective freeze inherited from the parent.
+The guests also checked thaw, ordinary-user access, empty output on refusal,
+and independent field omission when same-device binds replaced controls.
+
+The complete archive and fresh restoration matched 79 typed entries.
+The host storage limit kept the full archive at
+`/Volumes/V18Fifth/diagnostics/audit/process-group-topology.tar.gz`, with
+SHA-256 `3b8c58201a5a272aa0638d8b822b6224577f1594b090438fd26c5404e60e528f`.
+A separately restored source and log summary is stored at
+`~/.local/state/vinix/section18-group-topology.IC8viF/process-group-topology-summary.tar.gz`,
+with SHA-256 `ef788081172bd36222ebd3c039a4a00f4b40f009417965ee988f956427bf80f8`.
+
 ### Measure process group activity over an interval
 
 ```sh
