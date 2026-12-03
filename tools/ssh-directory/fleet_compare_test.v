@@ -164,13 +164,21 @@ fn test_fleet_status_counts_only_the_exact_reviewed_host_scope() ! {
 	expected := '{"format":1,"hosts":2,"empty_hosts":1,"match":1,"drift":1,"absent":2}'
 	assert fleet_status(inventory, directory, digest, ['alpha', 'beta'])! == expected
 	assert fleet_status(inventory, directory, digest, ['beta', 'alpha'])! == expected
+	assert fleet_absences(inventory, directory, digest, ['alpha', 'beta'])! ==
+		fleet_absences_header + 'alpha\tcarol\nalpha\tdan\n'
 	for outside in [[]string{}, ['alpha'], ['alpha', 'beta', 'gamma'], ['alpha', 'gamma'], ['alpha', 'alpha']] {
 		if _ := fleet_status(inventory, directory, digest, outside) {
 			assert false, 'accepted incomplete or different receipt scope ${outside}'
 		}
+		if _ := fleet_absences(inventory, directory, digest, outside) {
+			assert false, 'listed absences for incomplete or different receipt scope ${outside}'
+		}
 	}
 	if _ := fleet_status(inventory, directory, 'a'.repeat(64), ['alpha', 'beta']) {
 		assert false, 'accepted a receipt without its approved SHA-256'
+	}
+	if _ := fleet_absences(inventory, directory, 'a'.repeat(64), ['alpha', 'beta']) {
+		assert false, 'listed absences without the approved receipt SHA-256'
 	}
 }
 
@@ -191,6 +199,7 @@ fn test_fleet_status_verifies_all_inventory_pins_even_for_empty_reports() ! {
 	os.write_file(inventory, [alpha, beta].map(it.row()).join('\n') + '\n')!
 	assert fleet_status(inventory, directory, digest, ['beta', 'alpha'])! ==
 		'{"format":1,"hosts":2,"empty_hosts":2,"match":0,"drift":0,"absent":0}'
+	assert fleet_absences(inventory, directory, digest, ['beta', 'alpha'])! == fleet_absences_header
 
 	for changed in [
 		fleetcore.Host{...beta, key: comparison_host('beta', 2202, 2).key},
@@ -200,10 +209,37 @@ fn test_fleet_status_verifies_all_inventory_pins_even_for_empty_reports() ! {
 		fleetcore.Host{...beta, lock_path: '/different-lock'},
 	] {
 		os.write_file(inventory, [alpha, changed].map(it.row()).join('\n') + '\n')!
+		if _ := fleet_absences(inventory, directory, digest, ['alpha', 'beta']) {
+			assert false, 'listed absences despite an inventory row that differs from the receipt'
+		}
 		fleet_status(inventory, directory, digest, ['alpha', 'beta']) or {
 			assert err.msg() == 'the inventory rows differ from the pinned fleet directory receipt'
 			continue
 		}
 		assert false, 'accepted an inventory row that differs from the reviewed row'
 	}
+}
+
+fn test_fleet_absences_sort_across_hosts_and_omit_other_review_results() ! {
+	work := sourcecommand.temporary('vinix-fleet-absences-test')!
+	defer { os.rmdir_all(work) or {} }
+	alpha := comparison_host('alpha', 2201, 0)
+	zulu := comparison_host('zulu', 2202, 1)
+	alice := comparison_review('alice', 1000, 'absent', '-', 'b')
+	bob := comparison_review('bob', 1001, 'match', 'bob@example.test', 'b')
+	carol := comparison_review('carol', 1002, 'drift', 'changed@example.test', 'b')
+	dan := comparison_review('dan', 1003, 'absent', '-', 'b')
+	receipt := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{zulu, comparison_report([alice])},
+		FleetEntry{alpha, comparison_report([dan, bob, carol, alice])},
+	]}
+	rendered := receipt.encode()
+	directory := os.join_path(work, 'review')
+	fleetcore.write_receipt(directory, rendered)!
+	inventory := os.join_path(work, 'inventory')
+	os.write_file(inventory, [zulu, alpha].map(it.row()).join('\n') + '\n')!
+	expected := 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\nalpha\talice\nalpha\tdan\nzulu\talice\n'
+	digest := sha256.hexhash(rendered)
+	assert fleet_absences(inventory, directory, digest, ['zulu', 'alpha'])! == expected
+	assert fleet_absences(inventory, directory, digest, ['alpha', 'zulu'])! == expected
 }

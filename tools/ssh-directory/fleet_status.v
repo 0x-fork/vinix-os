@@ -4,6 +4,8 @@ module main
 import tools.fleet.fleetcore
 import x.json2
 
+const fleet_absences_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
+
 struct FleetStatusCounts {
 	format int = 1
 	hosts  int
@@ -14,7 +16,7 @@ mut:
 	absent      int
 }
 
-fn fleet_status(inventory string, directory string, approved string, host_names []string) !string {
+fn load_scoped_fleet_receipt(inventory string, directory string, approved string, host_names []string) !FleetReceipt {
 	receipt := load_approved_fleet_receipt(directory, approved)!
 	hosts := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, host_names)!
 	if hosts.len != receipt.entries.len {
@@ -24,7 +26,12 @@ fn fleet_status(inventory string, directory string, approved string, host_names 
 	if hosts != reviewed {
 		return error('the inventory rows differ from the pinned fleet directory receipt')
 	}
-	mut counts := FleetStatusCounts{ hosts: hosts.len }
+	return receipt
+}
+
+fn fleet_status(inventory string, directory string, approved string, host_names []string) !string {
+	receipt := load_scoped_fleet_receipt(inventory, directory, approved, host_names)!
+	mut counts := FleetStatusCounts{ hosts: receipt.entries.len }
 	for entry in receipt.entries {
 		if entry.report == '' {
 			counts.empty_hosts++
@@ -40,4 +47,19 @@ fn fleet_status(inventory string, directory string, approved string, host_names 
 		}
 	}
 	return json2.encode(counts)
+}
+
+fn fleet_absences(inventory string, directory string, approved string, host_names []string) !string {
+	receipt := load_scoped_fleet_receipt(inventory, directory, approved, host_names)!
+	mut rows := []string{}
+	for entry in receipt.entries {
+		if entry.report == '' { continue }
+		for review in parse_review_batch(entry.report)! {
+			if review.result == 'absent' {
+				rows << '${entry.host.name}\t${review.snapshot.account}\n'
+			}
+		}
+	}
+	rows.sort()
+	return fleet_absences_header + rows.join('')
 }

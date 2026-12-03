@@ -78,6 +78,29 @@ local enrollment had no directory match. The export reads the saved
 receipt and inventory offline. An invalid digest or scope exits with
 status 1 and empty standard output.
 
+## List absences in an approved fleet review
+
+Use the same inventory and full alias scope as the status export to list
+the recorded directory absences by host and account.
+
+```sh
+vinix-ssh-directory --list-fleet-absences fleet.tsv ssh-review \
+    "$receipt_sha256" alpha beta
+```
+
+The tab-separated report starts with `vinix-ssh-reconciliation-fleet-absences`
+and format version `1`, followed by the `host` and `account` header. It lists
+only those two fields for each absence, sorted by host alias and account name.
+A review with no absences returns the two header lines. The command verifies
+the approved digest and all selected inventory pins, including empty hosts,
+offline before writing output. Invalid input returns status 1 with empty
+standard output.
+
+Use an individual pair with `--select-fleet-review` to prepare its detailed
+review. The withdrawal requires separate authorization on the pinned host,
+which rechecks the enrolled account and its revision.
+[Review SSH enrollment across pinned hosts](remote-organization.md#review-ssh-enrollment-across-pinned-hosts)
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and

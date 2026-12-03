@@ -198,6 +198,10 @@ Record the approved digest at each review. Compare two approved receipts
 offline to see enrollment and directory changes across the same pinned hosts.
 [Compare fleet directory receipts](fleet-directory-comparison.md)
 
+Use `--list-fleet-absences` with the original inventory and the full approved
+host scope to find the recorded host and account pairs for individual review.
+[List absences in an approved fleet review](fleet-directory-comparison.md#list-absences-in-an-approved-fleet-review)
+
 Select an `absent` result for exactly one host and account using the
 approved SHA-256 printed by `--inspect-fleet`. The current inventory must
 match the reviewed row. The selector prints the destination and its pin
