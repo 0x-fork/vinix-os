@@ -41,6 +41,7 @@ fn C.munlock(voidptr, usize) i32
 fn C.munmap(voidptr, usize) i32
 fn C.setgid(u32) i32
 fn C.setuid(u32) i32
+fn C.getppid() i32
 fn C.waitpid(i32, &i32, i32) i32
 fn C.prctl(i32, ...) i32
 fn C.syscall(isize, ...) isize
@@ -66,6 +67,17 @@ fn accounting_id(root string) !u64 {
 		return error('missing accounting identity for ${root}')
 	}
 	return id
+}
+
+fn check_process_affinity(pid int, expected u64) ! {
+	root := '/proc/${pid}'
+	id := accounting_id(root)!
+	mask := activityproc.process_cpu_affinity(pid) or {
+		return error('missing CPU affinity for ${root}')
+	}
+	if mask != expected || accounting_id(root)! != id {
+		return error('CPU affinity or accounting identity differed for ${root}: got ${mask}, expected ${expected}')
+	}
 }
 
 fn check_security_proc(root string, expected activityproc.ProcessSecurity) !u64 {
@@ -183,8 +195,21 @@ fn check_getrlimit(soft u64, hard u64) ! {
 	}
 }
 
-fn run_child(parent_id u64, ready i32, release i32) ! {
+fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 { return error('ordinary identity') }
+	parent_pid := C.getppid()
+	mut foreign_mask := u64(0)
+	if unsafe { C.syscall(isize(C.SYS_sched_getaffinity), parent_pid, usize(sizeof(u64)), &foreign_mask) } != sizeof(u64)
+		|| foreign_mask == 0 || activityproc.process_cpu_affinity(parent_pid) != none {
+		return error('ordinary child did not preserve foreign process inspection permissions')
+	}
+	if unsafe { C.syscall(isize(C.SYS_sched_setaffinity), i32(0), usize(sizeof(u64)), &affinity) } != 0 {
+		return error('could not pin the ordinary process leader to a present CPU')
+	}
+	check_process_affinity(os.getpid(), affinity)!
+	if activityproc.cpu_affinity_text(affinity) != (if affinity == 2 { '1' } else { '0' }) {
+		return error('ordinary leader CPU affinity did not format its single present CPU')
+	}
 	check_getrlimit(96, 192)!
 	root := '/proc/${os.getpid()}'
 	if check_proc(root, 96, 192)! == parent_id {
@@ -220,7 +245,7 @@ fn run_child(parent_id u64, ready i32, release i32) ! {
 	}
 }
 
-fn check_child(child i32, ready i32, release i32, parent_id u64) ! {
+fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) ! {
 	mut byte := u8(0)
 	if C.read(ready, &byte, 1) != 1 { return error('zero-limit child did not become ready') }
 	report('HWTEST CASE root and UID 1000 matched finite RLIMIT_NOFILE values to proc and accounting identity')
@@ -231,12 +256,21 @@ fn check_child(child i32, ready i32, release i32, parent_id u64) ! {
 	if check_security_proc('/proc/${child}', filtered_security)! == parent_id {
 		return error('parent identity in live child security status')
 	}
+	check_process_affinity(child, affinity)!
+	report('HWTEST CASE root and UID 1000 verified leader CPU affinity and foreign inspection denial')
 	if C.write(release, &byte, 1) != 1 { return error('zero-limit child release') }
 	report('HWTEST CASE parent observed a stable zero soft and hard limit on its live child')
 }
 
 fn run() ! {
 	check_getrlimit(1024, 1048576)!
+	mut machine_mask := u64(0)
+	if unsafe { C.syscall(isize(C.SYS_sched_getaffinity), i32(0), usize(sizeof(u64)), &machine_mask) } != sizeof(u64)
+		|| machine_mask & 1 == 0 {
+		return error('fixture did not observe the boot CPU in the leader mask')
+	}
+	check_process_affinity(os.getpid(), machine_mask)!
+	child_affinity := if machine_mask & 2 != 0 { u64(2) } else { u64(1) }
 	root := '/proc/${os.getpid()}'
 	parent_id := check_proc(root, 1024, 1048576)!
 	if check_security_proc(root, disabled_security)! != parent_id { return error('root security accounting identity changed') }
@@ -263,7 +297,7 @@ fn run() ! {
 	if child == 0 {
 		C.close(ready[0])
 		C.close(release[1])
-		run_child(parent_id, ready[1], release[0]) or {
+		run_child(parent_id, child_affinity, ready[1], release[0]) or {
 			report('HWTEST FAIL open-file-limits: ${err}')
 			exit(1)
 		}
@@ -271,7 +305,7 @@ fn run() ! {
 	}
 	C.close(ready[1])
 	C.close(release[0])
-	result := check_child(child, ready[0], release[1], parent_id)
+	result := check_child(child, ready[0], release[1], parent_id, child_affinity)
 	C.close(ready[0])
 	C.close(release[1])
 	mut status := i32(0)

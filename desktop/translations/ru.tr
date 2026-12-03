@@ -2597,6 +2597,9 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 Группа ресурсов: {0}
 -----
+activity.inspector.cpu_affinity
+Привязка к ЦП (главный поток): {0}
+-----
 activity.inspector.security.no_new_privs
 Запрет новых привилегий: {0}
 -----

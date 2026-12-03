@@ -59,6 +59,7 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	C.vinix_heap_begin()
 	for iteration in 0 .. 100 {
 		inspector.oom_adjustment = if iteration % 2 == 0 { iteration } else { none }
+		inspector.cpu_affinity = if iteration % 2 == 0 { u64(0b11101) } else { none }
 		inspector.limits = if iteration % 2 == 0 {
 			activityproc.process_limits('Max open files 0 unlimited files\n' +
 				'Max locked memory 0 unlimited bytes\nMax address space 65536 131072 bytes\n')

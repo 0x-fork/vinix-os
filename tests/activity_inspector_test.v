@@ -242,6 +242,29 @@ fn test_activity_inspector_overview_security_rows_disappear_after_pid_reuse() {
 	assert app.inspector.overview_lines[0] == 'Executable:'
 }
 
+fn test_activity_inspector_formats_live_leader_affinity_and_clears_it_on_reuse() {
+	assert activityproc.cpu_affinity_text(u64(1)) == '0'
+	assert activityproc.cpu_affinity_text(~u64(0)) == '0-63'
+	mask := u64(0b11101) | (u64(3) << 62)
+	assert activityproc.cpu_affinity_text(mask) == '0,2-4,62-63'
+	assert activityproc.process_cpu_affinity(0) == none
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.rebuild_lines()
+	assert 'Leader CPU affinity: Unavailable' in app.inspector.overview_lines
+	app.inspector.cpu_affinity = mask
+	app.inspector.rebuild_lines()
+	assert 'Leader CPU affinity: 0,2-4,62-63' in app.inspector.overview_lines
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.cpu_affinity == none
+	assert !app.inspector.overview_lines.any(it.starts_with('Leader CPU affinity:'))
+}
+
 fn test_activity_inspector_requires_a_readable_matching_second_identity() {
 	assert activity_inspector_identity_verified(25, 25, 25, true)
 	assert !activity_inspector_identity_verified(25, 25, 25, false)
@@ -266,6 +289,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		limits:     activityproc.process_limits('Max open files 12345 23456 files\n' +
 			'Max locked memory 34567 45678 bytes\nMax address space 56789 67890 bytes\n')
 		locked_bytes: 98304
+		cpu_affinity: 3
 		security: activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 654321}
 	}
 	defer { inspector.close() }
@@ -289,6 +313,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert !report.contains('34567') && !report.contains('45678')
 	assert !report.contains('56789') && !report.contains('67890') && !report.contains('98304')
 	assert !report.contains('No new privileges:') && !report.contains('Seccomp mode:')
+	assert !report.contains('Leader CPU affinity:')
 	assert !report.contains('654321')
 	assert inspector.export_status != ''
 }

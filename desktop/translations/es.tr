@@ -2597,6 +2597,9 @@ Historial
 activity.inspector.resource_group
 Grupo de recursos: {0}
 -----
+activity.inspector.cpu_affinity
+Afinidad de CPU del líder: {0}
+-----
 activity.inspector.security.no_new_privs
 Sin privilegios nuevos: {0}
 -----

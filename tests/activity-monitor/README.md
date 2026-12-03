@@ -267,6 +267,18 @@ installation workspace are in
 The archive matched the complete retained inventory and has SHA-256
 `f47b628249153a9eb65621dd1368cc51b7f7590910d85c7930ed0ddc0819fd6a`.
 
+## Inspector leader CPU affinity
+
+The **Overview** tab shows the live process leader's CPU affinity as a
+compact CPU list, such as `0,2-4`. The kernel's `sched_getaffinity` result
+intersects the leader's configured affinity with present CPUs. Group-level
+CPU placement has its own **Effective CPUs** row in **Groups**.
+
+Activity Monitor requires the same positive accounting ID on both sides of
+the read and a successful protected process inspection. A missing or denied
+read appears as **Unavailable**. The live row disappears after process exit
+or PID reuse.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge

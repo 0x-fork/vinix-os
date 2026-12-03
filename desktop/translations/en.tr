@@ -2597,6 +2597,9 @@ History
 activity.inspector.resource_group
 Resource group: {0}
 -----
+activity.inspector.cpu_affinity
+Leader CPU affinity: {0}
+-----
 activity.inspector.security.no_new_privs
 No new privileges: {0}
 -----

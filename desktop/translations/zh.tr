@@ -2596,6 +2596,9 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 资源组：{0}
 -----
+activity.inspector.cpu_affinity
+主线程 CPU 集合：{0}
+-----
 activity.inspector.security.no_new_privs
 禁止获取新权限：{0}
 -----
