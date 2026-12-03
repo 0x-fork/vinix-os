@@ -63,9 +63,14 @@ fn traffic_in_link_order(links []Interface, traffic TrafficInventory) ?[]Traffic
 }
 
 fn read_traffic_file(path string) !TrafficInventory {
+	return parse_traffic(read_network_proc_file(path, traffic_limit,
+		'network traffic snapshot exceeds the size limit')!)
+}
+
+fn read_network_proc_file(path string, limit int, size_error string) !string {
 	mut file := os.open(path)!
 	defer { file.close() }
-	mut buffer := []u8{len: traffic_limit + 1}
+	mut buffer := []u8{len: limit + 1}
 	mut received := 0
 	for received < buffer.len {
 		mut rest := unsafe { buffer[received..] }
@@ -76,10 +81,10 @@ fn read_traffic_file(path string) !TrafficInventory {
 		if count == 0 { break }
 		received += count
 	}
-	if received > traffic_limit {
-		return error('network traffic snapshot exceeds the size limit')
+	if received > limit {
+		return error(size_error)
 	}
-	return parse_traffic(buffer[..received].bytestr())
+	return buffer[..received].bytestr()
 }
 
 fn valid_traffic_name(name string) bool {

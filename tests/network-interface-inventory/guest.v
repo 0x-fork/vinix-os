@@ -316,6 +316,66 @@ fn require_summary_refusal(executable string, args []string, usage string) ! {
 	}
 }
 
+fn read_tcp_listener_report() !networkinterfaces.TcpListenerCounts {
+	admin := run('/usr/bin/vinix-admin', ['network', 'export-tcp-listeners'])
+	direct := run('/usr/sbin/vinix-system', ['network-export-tcp-listeners'])
+	if admin.exit_code != 0 || direct.exit_code != 0 || admin.output != direct.output {
+		return error('TCP listener entry points failed or differed. ${admin.output} ${direct.output}')
+	}
+	counts := json2.decode[networkinterfaces.TcpListenerCounts](admin.output)!
+	if counts.version != 1 || admin.output != json2.encode(counts) + '\n' {
+		return error('TCP listener output includes unexpected fields. ${admin.output}')
+	}
+	return counts
+}
+
+fn sample_test_tcp_listeners(configured bool) !networkinterfaces.TcpListenerCounts {
+	mut loopback4 := net.listen_tcp(.ip, '127.0.0.1:0', net.ListenOptions{})!
+	defer { loopback4.close() or {} }
+	mut wildcard4 := net.listen_tcp(.ip, '0.0.0.0:0', net.ListenOptions{})!
+	defer { wildcard4.close() or {} }
+	mut loopback6 := net.listen_tcp(.ip6, '[::1]:0', net.ListenOptions{})!
+	defer { loopback6.close() or {} }
+	mut wildcard6 := net.listen_tcp(.ip6, '[::]:0', net.ListenOptions{})!
+	defer { wildcard6.close() or {} }
+
+	// Keep both ends of an established connection alive during the scan.
+	loopback4.set_accept_timeout(2 * time.second)
+	mut client := net.dial_tcp(loopback4.addr()!.str())!
+	defer { client.close() or {} }
+	mut accepted := loopback4.accept()!
+	defer { accepted.close() or {} }
+	if configured {
+		mut specific := net.listen_tcp(.ip, '10.0.2.6:0', net.ListenOptions{})!
+		defer { specific.close() or {} }
+		return read_tcp_listener_report()
+	}
+	return read_tcp_listener_report()
+}
+
+fn verify_tcp_listeners(configured bool) !string {
+	baseline := read_tcp_listener_report()!
+	observed := sample_test_tcp_listeners(configured)!
+	mut ipv4 := baseline.ipv4
+	ipv4.loopback++
+	ipv4.wildcard++
+	if configured { ipv4.specific++ }
+	mut ipv6 := baseline.ipv6
+	ipv6.loopback++
+	ipv6.wildcard++
+	if observed.ipv4 != ipv4 || observed.ipv6 != ipv6 {
+		return error('TCP listener counts did not match the live bindings. ${json2.encode(observed)}')
+	}
+	if read_tcp_listener_report()! != baseline {
+		return error('closing the test listeners did not restore the initial TCP report')
+	}
+	require_summary_refusal('/usr/bin/vinix-admin', ['network', 'export-tcp-listeners', 'extra'],
+		'usage: vinix-admin network export-tcp-listeners')!
+	require_summary_refusal('/usr/sbin/vinix-system', ['network-export-tcp-listeners', 'extra'],
+		'usage: vinix-system network-export-tcp-listeners')!
+	return json2.encode(observed)
+}
+
 fn ordinary(name string) !(string, string, string, string, string, string, string, string) {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not switch to the ordinary caller')
@@ -409,6 +469,10 @@ fn main() {
 			eprintln(err)
 			exit(1)
 		}
+		listeners := verify_tcp_listeners(os.args[2] == 'configured') or {
+			eprintln(err)
+			exit(1)
+		}
 		println(links)
 		println(routes)
 		println(traffic)
@@ -417,6 +481,7 @@ fn main() {
 		println(delta)
 		println(selected)
 		println(summary)
+		println(listeners)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -425,7 +490,7 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 8 {
+	if result.exit_code != 0 || lines.len != 9 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
@@ -436,6 +501,7 @@ fn main() {
 		report(serial, 'HWTEST TRAFFIC DELTA uid=1000 ${lines[5]}')
 		report(serial, 'HWTEST INTERFACE TRAFFIC DELTA uid=1000 ${lines[6]}')
 		report(serial, 'HWTEST NETWORK SUMMARY uid=1000 ${lines[7]}')
+		report(serial, 'HWTEST TCP LISTENERS uid=1000 ${lines[8]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

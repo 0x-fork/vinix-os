@@ -129,6 +129,25 @@ The command uses the caller's network namespace and the same validation as
 hardware addresses and traffic counters. An inconsistent snapshot or extra
 argument produces an error with empty standard output.
 
+## Export TCP listener counts
+
+```sh
+vinix-admin network export-tcp-listeners
+```
+
+The version 1 JSON has `ipv4` and `ipv6` objects. In each family, `wildcard`
+counts listeners bound to the unspecified address, `loopback` counts
+listeners bound to loopback, and `specific` counts the remaining local
+bindings. An IPv4-mapped loopback address counts as loopback in the IPv6
+table. A dual-stack listener contributes one row to its published table.
+Each counter includes an explicit zero when no listener matches.
+
+The command uses the caller's access to `/proc/net/tcp` and `/proc/net/tcp6`
+and reads the two tables separately. It counts only TCP listener rows and
+omits addresses, ports, socket inodes, and connection details. Unreadable,
+incomplete, malformed, or oversized tables cause an error before any JSON
+is written. The direct command is `vinix-system network-export-tcp-listeners`.
+
 ## Verification
 
 The production CLI fixture exercises both loopback addresses, an attached
