@@ -149,3 +149,23 @@ The archive matched the retained source patch, static account tools, kernel
 pins, test logs and both guest workspaces. It is
 `~/.local/state/vinix/section18-managed-dns-json.7gcVtB.tar.gz` with SHA-256
 `9342713fef29fd4297026cbd0d80c1e8614af9e0485857936257b21632915c52`.
+
+### DNS apply journal qualification
+
+Revision `e7fc59344` passed eight native test files. The action and event
+codec tests passed under AddressSanitizer and UndefinedBehaviorSanitizer.
+All 21 manual-free journal cases passed with heap tracking.
+
+The `managed-dns` scenario passed on AArch64 HVF and x86-64 TCG using the
+retained `c69c7fb04` kernels and the stock staged account tools. The replay
+rebuilt the test init to send an ordinary account's run request directly to
+the authorization socket. The outcome inventory stayed empty through DHCP
+publication, reads and reviews, a direct root command, and that denied
+request. Each authorized static and DHCP attempt added one fixed outcome.
+Both guests verified the authentication text records, journal access by
+root alone, exact count-only export, and the loopback libc resolver query.
+
+The verified archive contains the source patch, build and replay logs,
+kernel pins, staged tools and final guest workspaces. It is
+`~/.local/state/vinix/section18-dns-outcomes.HSTXzI.tar.gz` with SHA-256
+`bc6f10896115f5860d1a7723e6bd8d301a59dd65a948ac79f783c9069aaf91e5`.
