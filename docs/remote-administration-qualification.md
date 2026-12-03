@@ -443,7 +443,9 @@ narrowed mask.
 The Activity Monitor Overview inspector shows the verified process leader's
 scheduling policy, nice value and real-time priority. Both QEMU architectures
 observed live scheduling changes and checked denial for a foreign process.
-[Inspector leader scheduling](../tests/activity-monitor/README.md#inspector-leader-scheduling)
+An isolated AArch64 desktop installed the published build and verified its
+checksum, version, ownership, and mode.
+[Leader scheduling qualification](../tests/activity-monitor/README.md#leader-scheduling-qualification)
 
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
