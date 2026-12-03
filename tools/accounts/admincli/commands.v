@@ -142,6 +142,7 @@ pub const commands = [
 	Command{'diagnostics', 'desktop-health-receipt', ['CHALLENGE'], '/usr/bin/vinix-session', [
 		'--desktop-health-receipt'], false},
 	Command{'diagnostics', 'inspect', ['PID'], '/usr/bin/vinix-diagnostics', ['inspect'], false},
+	Command{'diagnostics', 'process-io-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-io-json'], false},
 	Command{'diagnostics', 'observe', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', ['observe'], false},
 	Command{'diagnostics', 'observe-summary', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [
 		'observe-summary'], false},

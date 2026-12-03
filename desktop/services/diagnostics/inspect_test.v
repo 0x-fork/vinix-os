@@ -10,7 +10,7 @@ fn test_task_state_uses_only_named_numeric_fields() ! {
 		'T (stopped)':  'stopped'
 	} {
 		status := parse_task_status('Name:\tprivate-task\nState:\t${indicator}\nTgid:\t14\nPid:\t15\nThreads:\t3\n')!
-		assert status == TaskStatus{14, 15, 3, expected}
+		assert status == TaskStatus{pid: 14, tid: 15, threads: 3, state: expected}
 	}
 	for damaged in ['Tgid:\t14\nPid:\t15\nThreads:\t3\n',
 		'State:\tS (sleeping)\nTgid:\t14\nPid:\t15\nThreads:\t3'] {

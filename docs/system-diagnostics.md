@@ -405,6 +405,29 @@ prints only the listed fields and erases the temporary raw read buffers. Its
 output stays separate from the diagnostic journals and aggregate exports.
 [Process inspection on Vinix](../tests/process-inspection/README.md#blocked-syscall-snapshots)
 
+### Read per-process I/O counters
+
+`vinix-diagnostics process-io-json PID` and `vinix-admin diagnostics
+process-io-json PID` print the same version 1 JSON report. The report shows
+the caller-visible `pid`, `logical_read_bytes`, `logical_write_bytes`,
+`disk_read_bytes` and `disk_write_bytes`. Kernels publishing network and
+scheduler accounting also supply `network_received_bytes`,
+`network_sent_bytes`, `event_wakeups` and `idle_dispatches`. A measured zero
+appears as `0`. Optional counters are omitted if the kernel lacks them.
+
+Each count is cumulative for the selected process. Logical byte counts cover
+bytes transferred by successful regular-file reads and writes. Disk counters
+count bytes attributed to storage requests, and network counters count payload bytes.
+Event wakeups and idle dispatches count attributed events. The process can
+run while the kernel reads the counters, so the fields may be sampled a
+short time apart.
+
+The command reads the protected process I/O file using the caller's current
+credentials. It requires the same live accounting identity on both sides of
+the read. On a denied or invalid sample it exits with an error and leaves
+standard output empty. Successful output contains only counters and the
+caller-visible PID, and is separate from the journal.
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

@@ -246,6 +246,7 @@ fn inspect_own_process() ! {
 		C.close(gate[1])
 		C.close(ready[0])
 		reader := Reader{gate[0], ready[1]}
+		prepare_worker_io() or { C._exit(2) }
 		if C.prctl(C.PR_SET_NAME, c'private-task', 0, 0, 0) != 0 || observed_wait(reader) != `d`
 			|| C.prctl(C.PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 || observed_wait(reader) != `x` {
 			C._exit(2)
@@ -271,6 +272,13 @@ fn inspect_own_process() ! {
 	stack_args := ['stack', pid.str()]
 	if awaiting_tid(ready[0])! != pid { return error('wrong worker PID') }
 	require_wait_report('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', ...args])!
+	io_args := ['process-io-json', pid.str()]
+	admin_io := require_process_io('/usr/bin/vinix-admin', pid, ['diagnostics', ...io_args])!
+	direct_io := require_process_io(program, pid, io_args)!
+	if admin_io != direct_io || direct_io.logical_read_bytes < u64(process_io_payload.len)
+		|| direct_io.logical_write_bytes < u64(process_io_payload.len) || direct_io.network_sent_bytes != ?u64(0) {
+		return error('live worker I/O did not match between command paths')
+	}
 	require_stack_report('/usr/bin/vinix-admin', pid, pid, ['diagnostics', ...stack_args])!
 	require_observation('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', 'observe', pid.str(), '1'])!
 	require_observation(program, pid, pid, 1, ['observe', pid.str(), '1', '--stack'])!
@@ -287,6 +295,7 @@ fn inspect_own_process() ! {
 	if C.kill(pid, C.SIGCONT) != 0 { return error('could not resume worker') }
 	revoke_during_observation(pid, gate[1], ready[0])!
 	check_denied(program, args)!
+	check_denied(program, io_args)!
 	check_denied(program, stack_args)!
 	check_denied(program, ['observe', pid.str(), '1'])!
 	check_denied(program, ['observe-summary', pid.str(), '1'])!
@@ -296,6 +305,10 @@ fn inspect_own_process() ! {
 	gone := run(program, args)
 	if gone.exit_code != 1 || gone.output.contains('"pid"') {
 		return error('exited task produced a snapshot')
+	}
+	gone_io := run(program, io_args)
+	if gone_io.exit_code != 1 || gone_io.output.contains('"pid"') {
+		return error('exited process produced I/O counters')
 	}
 	gone_stack := run(program, stack_args)
 	if gone_stack.exit_code != 1 || gone_stack.output.contains('"frames"') {
@@ -337,6 +350,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	admin := '/usr/bin/vinix-admin'
 	help := run(admin, ['help', 'diagnostics'])
 	if help.exit_code != 0 || !help.output.contains('diagnostics inspect PID')
+		|| !help.output.contains('diagnostics process-io-json PID')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
 		|| !help.output.contains('diagnostics observe-summary PID SECONDS')
 		|| !help.output.contains('diagnostics follow SECONDS') || !help.output.contains('diagnostics export-crashes')
@@ -352,6 +366,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	before := run(program, ['export'])
 	if before.exit_code != 0 { return error('could not read initial diagnostics summary') }
 	check_denied(admin, ['diagnostics', 'inspect', '1'])!
+	check_denied(admin, ['diagnostics', 'process-io-json', '1'])!
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'observe-summary', '1', '1'])!
@@ -365,6 +380,12 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	if invalid.exit_code != 1 || !invalid.output.contains('positive 32-bit integers') {
 		return error('invalid PID was not rejected')
 	}
+	for bad_args in [['process-io-json', '1/../2'], ['process-io-json', '1', '--thread', '1']] {
+		bad := run(program, bad_args)
+		if bad.exit_code != 1 || bad.output.contains('"pid"') {
+			return error('process I/O accepted invalid arguments')
+		}
+	}
 	after := run(program, ['export'])
 	if before != after { return error('task stack collection changed the aggregate journal') }
 	return frames
@@ -372,6 +393,8 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 
 fn test_process_guest() ! {
 	os.chown(private_home, 1000, 1000)!
+	self := int(C.getpid())
+	require_process_io('/usr/bin/vinix-admin', self, ['diagnostics', 'process-io-json', self.str()])!
 	foreign := reaped_exit(29, true)!
 	foreign_crash := reaped_crash(true, true)!
 	private_crash := reaped_crash(false, true)!
@@ -410,6 +433,7 @@ fn test_process_guest() ! {
 		return error('ordinary inspection worker did not return its crash count')
 	}
 	report('HWTEST OBSERVATION SUMMARY PASS task state counts and no output after access revocation')
+	report('HWTEST PROCESS IO PASS kernel counters with caller scope and live identity')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')
 	report('HWTEST OBSERVE STACK PASS process-and-thread frames matched procfs and no partial report after revocation')
 	report('HWTEST CRASH STACK PASS frames=${frames} signal=${crash_signal()}')

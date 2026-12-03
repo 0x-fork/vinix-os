@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activityhistory
 import os
 import time
 
@@ -22,10 +23,11 @@ $if macos {
 
 struct TaskStatus {
 mut:
-	pid     int
-	tid     int
-	threads int
-	state   string
+	pid           int
+	tid           int
+	threads       int
+	state         string
+	accounting_id u64
 }
 
 struct TaskSnapshot {
@@ -103,6 +105,7 @@ fn positive_id(value string) !int {
 fn parse_task_status(bytes string) !TaskStatus {
 	mut status := TaskStatus{}
 	mut start := 0
+	mut seen_accounting_id := false
 	for end, byte in bytes {
 		if byte != `\n` { continue }
 		line := unsafe { tos(&bytes[start], end - start) }
@@ -113,6 +116,10 @@ fn parse_task_status(bytes string) !TaskStatus {
 			status.tid = positive_id(unsafe { tos(line.str + 5, line.len - 5) })!
 		} else if line.starts_with('Threads:\t') && status.threads == 0 {
 			status.threads = positive_id(unsafe { tos(line.str + 9, line.len - 9) })!
+		} else if line.starts_with('VinixAccountingId:') {
+			id, next := activityhistory.number(line, 'VinixAccountingId:'.len) or { u64(0), 0 }
+			status.accounting_id = if !seen_accounting_id && next == line.len { id } else { u64(0) }
+			seen_accounting_id = true
 		} else if line.starts_with('State:\t') && status.state == '' {
 			status.state = match line {
 				'State:\tR (running)' { 'running' }

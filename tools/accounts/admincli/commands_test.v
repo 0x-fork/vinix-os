@@ -26,6 +26,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'review-grow-json', '/dev/mapper/vinix0'],
 		['storage', 'review-remove-json', '/dev/mapper/vinix0', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
+		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
 		['diagnostics', 'export-auth-audit', '/var/log/vinix/auth.log'],
@@ -171,10 +172,11 @@ fn test_audit_status_json_uses_the_fixed_administrator_action() ! {
 }
 
 fn test_process_inspection_runs_with_the_callers_credentials() ! {
-	for verb in ['inspect', 'stack'] {
+	for verb in ['inspect', 'stack', 'process-io-json'] {
 		command := find(['diagnostics', verb, '42'])!
 		assert command.program == '/usr/bin/vinix-diagnostics'
 		assert command.argv(['42'], false) == [verb, '42']
+		assert command.argv(['42'], true) == [verb, '42']
 	}
 	for verb in ['observe', 'observe-summary'] {
 		observation := find(['diagnostics', verb, '42', '3'])!
