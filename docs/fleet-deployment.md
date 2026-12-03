@@ -902,3 +902,25 @@ their replay outputs are in
 `~/.local/state/vinix/section18-fleet-inspect-result.NjEoUv/qualification.tar.gz`.
 The archive passed complete byte and metadata comparison and has SHA-256
 `5a1c962b8a8de3fd67dbcb1ff1cd31900568b1f4934ca844c9fd0e23c7e86d14`.
+
+### Count-only rollout result qualification
+
+Revision `043bc450d` passed the native fleet PTY fixture. The fixture checked
+exact count-only output for successful and failed runs, blocked preflights,
+and an interrupted run with one confirmed and one unconfirmed host. It also
+checked the initial all-skipped checkpoint, a torn final line and a
+single-host confirmation. Both readers rejected altered completed records,
+invalid approvals, unsafe files and impossible transitions with empty
+standard output and no SSH calls.
+
+An offline replay verified all 14 retained results, including six native
+outcomes and four outcomes from each packaged AArch64 and x86-64 OpenSSH
+guest pair. It checked the exact count-only JSON and preserved each detailed
+inspection byte for byte. The two original guest inventories verified, and
+the x86-64 Linux workstation command linked statically.
+
+The native fixture, replay inputs and outputs, tested binaries, and complete
+source patch are in
+`~/.local/state/vinix/section18-fleet-export-result.MJsiIW/qualification.tar.gz`.
+The archive passed complete byte and metadata comparison and has SHA-256
+`a7c20cd81a7e4a599d9d0ebce42519e3aa6374ed8839b0a5fd9f106a2a9789ad`.
