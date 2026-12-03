@@ -730,6 +730,14 @@ The host suite passed 81 integration and 16 lifetime cases, and the
 AArch64 app built and published through the standard hook.
 [Activity Monitor group CPU qualification](../tests/activity-monitor/README.md#group-cpu-time-qualification)
 
+Activity Monitor reports interval CPU utilization from consecutive verified
+hierarchical CPU time samples for the same group. A group using multiple
+cores can exceed 100%. Both QEMU architectures measured positive usage
+after a worker exited and zero during a subsequent idle leaf interval.
+An AArch64 production-desktop guest installed the exact build from the
+host package server and verified the installed binary and version.
+[Activity Monitor group CPU utilization qualification](../tests/activity-monitor/README.md#group-cpu-utilization-qualification)
+
 The Groups view also reports user and system CPU time from the same
 verified `cpu.stat` snapshot. Both guest architectures verified that the
 leaf and its ancestor retain both counters after the worker exits and that
@@ -1126,6 +1134,13 @@ same AArch64 system binary used in QEMU.
 over a measured interval. It checks link identities around both readings and
 requires every reported counter to be comparable.
 [Network traffic interval qualification](network-interface-inventory.md#network-traffic-interval-qualification)
+
+`vinix-admin network interface-traffic-delta-json NAME SECONDS` samples one
+named link and reports its receive and transmit counter changes. Native
+tests checked that unrelated link changes can occur during sampling and
+that a missing or replaced target causes an error. Both QEMU architectures
+qualified loopback, unconfigured Ethernet and configured Ethernet.
+[Named interface interval qualification](network-interface-inventory.md#named-interface-interval-qualification)
 
 `vinix-admin network snapshot-json` joins the caller's link, address, route
 and traffic views in one report. Both guest architectures checked three
@@ -1777,6 +1792,13 @@ declared licenses. The ISO fixture matched the executable, license notice,
 Writer library and GTK plugin to their source packages and excluded a replaced
 interpreter.
 [LibreOffice runtime verification](alpine-userland-provenance.md#libreoffice-runtime-verification)
+
+The AArch64 LibreOffice builder verifies both Alpine indexes and all 281
+selected APKs before extraction. The verified production build reproduced
+the historical package selection, receipt and staged file tree. An unbooted
+ISO fixture verified the resulting provenance. The offline check reproduced
+the stage and preserved the previous outputs on a forced publication failure.
+[LibreOffice APK authentication qualification](alpine-userland-provenance.md#libreoffice-apk-authentication-qualification)
 
 The AArch64 nested QEMU stage recorded 56 source APKs. The ISO fixture
 matched both QEMU executables, omitted a deliberately replaced X11 library
