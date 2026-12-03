@@ -373,6 +373,12 @@ guest architectures matched the limits to `getrlimit` and observed a live
 ordinary process's locked memory rise and return to zero.
 [Process memory limits qualification](../tests/activity-monitor/README.md#process-memory-limits-qualification)
 
+The Activity Monitor Overview inspector shows the verified process's
+no-new-privileges state, seccomp mode and installed filter count. Both guest
+architectures checked disabled and strict seccomp modes and an ordinary
+process with two installed filters.
+[Process security qualification](../tests/activity-monitor/README.md#process-security-qualification)
+
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
 The cases cover full cgroup paths, unavailable accounting, and changing
@@ -842,6 +848,13 @@ exchange. An ordinary account also read the physical M1 counters with the
 same AArch64 system binary used in QEMU.
 [Traffic counter qualification](network-interface-inventory.md#traffic-counter-qualification)
 
+`vinix-admin network snapshot-json` joins the caller's link, address, route
+and traffic views in one report. Both guest architectures checked three
+link scenarios. The physical M1 returned the same topology as the
+surrounding separate reads, with counters within the corresponding before
+and after values over pinned SSH as UID 1000.
+[Combined network snapshot qualification](network-interface-inventory.md#combined-network-snapshot-qualification)
+
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected
 stale snapshots and unauthorized requests. Restoring a gateway required a
@@ -916,6 +929,12 @@ refusal of altered boot identity and stale mapping state even after slot reuse,
 and unchanged backing disk bytes. The full storage host runner passed its
 three test files with AddressSanitizer and UndefinedBehaviorSanitizer.
 [Reviewed volume verification](../tests/storage-volumes/managed-map/README.md#reviewed-growth-and-removal)
+
+Authorized volume mapping creation, growth and removal record fixed success
+or failure outcomes in the private system journal. Both guest architectures
+verified the count-only export and ordinary-account access denial, and
+confirmed that the backing disk remained byte identical.
+[Storage mapping journal qualification](../tests/storage-volumes/managed-map/README.md#storage-mapping-journal-qualification)
 
 `vinix-admin storage status-json DEVICE` exposes the block status snapshot as
 versioned JSON under the caller's device permissions. AArch64 and x86-64 guests
