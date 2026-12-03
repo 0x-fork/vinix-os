@@ -243,6 +243,27 @@ Use `x86_64` and `build-amd64-x11/staging` to check amd64 staging. The
 fixture embeds both receipts, `xauth` and the staged `libGL.so.1.2.0` in an
 ISO and deliberately replaces `xclock` to exercise the content check.
 
+### X.Org source archives and notices
+
+Both production X11 entrypoints require the announced SHA-256 values for
+X.Org Server 21.1.16 and the fbdev driver 0.5.1. They verify private copies of
+both download archives before extracting either source tree. Each build
+starts the patched Xorg, GLX-capable Xvfb, lean Xvfb and fbdev from the verified
+source archives. The two Xvfb variants use separate configure results.
+[X.Org Server release announcement](https://lists.x.org/archives/xorg-announce/2025-February/003585.html)
+· [fbdev release announcement](https://lists.x.org/archives/xorg-announce/2024-November/003553.html)
+
+Keep both `.tar.xz` files in the X11 build's `downloads` directory for
+offline use. A checksum failure preserves the existing stage. Remove the
+rejected archive from the download cache before retrying a fresh fetch.
+
+`/usr/share/vinix/provenance/x11-sources.json` records the source URLs,
+versions, archive SHA-256 values, and the two original `COPYING` paths and
+digests. Desktop images that include the rebuilt X11 layer carry the receipt
+and notices. The image manifest inventories those three files by exact digest
+and lists both notices. Add `--require-source-provenance` to the ISO fixture
+above to require and check all three files from a rebuilt X11 stage.
+
 ## Ruby runtime
 
 The AArch64 Ruby builder stages `/usr/share/vinix/provenance/alpine-ruby.json`

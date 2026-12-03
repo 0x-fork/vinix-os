@@ -107,6 +107,11 @@ packages. Automatic checks in layer builders, per-APK signatures, coverage of
 remaining prebuilt layers, and external toolchain and layer pins remain open.
 [Offline Alpine index preflight](alpine-userland-provenance.md#check-a-signed-repository-index-offline)
 
+Rebuilt X11 layers also ship the source archive pins and original license
+notices for X.Org Server and its fbdev driver. The desktop boot archive
+inventory binds the receipt and the two notices by their file digests.
+[X.Org source archives and notices](alpine-userland-provenance.md#xorg-source-archives-and-notices)
+
 ### Native desktop source and licenses
 
 Desktop builders can embed a receipt from two matching fixed-input builds.

@@ -26,7 +26,6 @@ USERLAND_STAGING="${VINIX_USERLAND_STAGING:-$SCRIPT_DIR/build-$ARCH_DIR-userland
 SYSROOT="$BUILD_DIR/sysroot"
 STAGING="$BUILD_DIR/staging"  # final output
 DOWNLOADS="$BUILD_DIR/downloads"
-SOURCES="$BUILD_DIR/sources"
 
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.21"
 ALPINE_ARCH="$VINIX_ARCH"
@@ -34,12 +33,6 @@ ALPINE_ARCH="$VINIX_ARCH"
 # embedded Xvfb needs a real server-side software context, so keep the last
 # Alpine Mesa release before that change alongside the current client stack.
 LEGACY_GLX_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
-
-# xorg-server and fbdev versions (matching x86 Vinix recipes)
-XORG_SERVER_VERSION="21.1.16"
-XORG_SERVER_URL="https://xorg.freedesktop.org/releases/individual/xserver/xorg-server-${XORG_SERVER_VERSION}.tar.xz"
-FBDEV_VERSION="0.5.1"
-FBDEV_URL="https://xorg.freedesktop.org/releases/individual/driver/xf86-video-fbdev-${FBDEV_VERSION}.tar.xz"
 
 # Cross-compilation tools
 LLVM_CLANG="/opt/homebrew/opt/llvm/bin/clang"
@@ -71,10 +64,14 @@ for llvm_tool in "$AR" "$RANLIB" "$STRIP" "$NM"; do
 done
 PKG_CONFIG="pkg-config"
 
-mkdir -p "$BUILD_DIR" "$SYSROOT" "$STAGING" "$DOWNLOADS" "$SOURCES"
+mkdir -p "$BUILD_DIR" "$SYSROOT" "$STAGING" "$DOWNLOADS"
 PROVENANCE_SELECTION="$(mktemp -d "$BUILD_DIR/.alpine-x11.XXXXXX")"
 trap 'rm -rf "$PROVENANCE_SELECTION"' EXIT
 : > "$PROVENANCE_SELECTION/x11"
+X11_SOURCE_WORK="$PROVENANCE_SELECTION/source"
+mkdir "$X11_SOURCE_WORK"
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-x11-sources.v" \
+    "$DOWNLOADS" "$X11_SOURCE_WORK"
 LEGACY_GLX_WORK="$PROVENANCE_SELECTION/legacy-glx"
 mkdir "$LEGACY_GLX_WORK"
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-legacy-glx-alpine.v" \
@@ -86,7 +83,8 @@ mkdir "$X11_COMMUNITY_WORK"
     "$ALPINE_ARCH" "$ALPINE_MIRROR/community/$ALPINE_ARCH" "$DOWNLOADS" "$X11_COMMUNITY_WORK"
 X11_ARCHIVES="$X11_COMMUNITY_WORK/archives"
 rm -f "$STAGING/usr/share/vinix/provenance/alpine-x11.json" \
-    "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
+    "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json" \
+    "$STAGING/usr/share/vinix/provenance/x11-sources.json"
 
 # ── Helper: download and extract Alpine package ──
 download_apk() {
@@ -261,27 +259,18 @@ fi
 
 echo "  Sysroot size: $(du -sh "$SYSROOT" | cut -f1)"
 
-# ── Step 3: Download and build xorg-server ──
+# ── Step 3: Build xorg-server ──
 echo ""
-echo "=== Step 3: Building xorg-server ${XORG_SERVER_VERSION} ==="
+echo "=== Step 3: Building xorg-server ==="
 
-XORG_SRC="$SOURCES/xorg-server-${XORG_SERVER_VERSION}"
-XORG_ARCHIVE="$DOWNLOADS/xorg-server-${XORG_SERVER_VERSION}.tar.xz"
-if [ ! -f "$XORG_ARCHIVE" ]; then
-    echo "  Downloading xorg-server source archive..."
-    curl -sL -o "$XORG_ARCHIVE" "$XORG_SERVER_URL"
-fi
-if [ ! -d "$XORG_SRC" ]; then
-    tar xJf "$XORG_ARCHIVE" -C "$SOURCES"
-fi
+XORG_SRC="$X11_SOURCE_WORK/xorg-server"
 
 # Apply Vinix patches
 PATCH_FILE="$SCRIPT_DIR/patches/xorg-server/jinx-working-patch.patch"
 if [ -f "$PATCH_FILE" ]; then
     echo "  Applying Vinix patches..."
     cd "$XORG_SRC"
-    # Try to apply, skip if already applied
-    patch -p1 -N < "$PATCH_FILE" 2>/dev/null || echo "  (patches may already be applied)"
+    patch -p1 -N < "$PATCH_FILE"
 fi
 
 echo "  Configuring xorg-server..."
@@ -358,19 +347,11 @@ install -m755 "$XORG_SRC/hw/vfb/Xvfb" "$STAGING/usr/bin/Xvfb-glx"
 # 138 MiB LLVM runtime into even a headless server before -extension GLX can
 # take effect.
 echo "  Building lean headless Xvfb..."
-XORG_XVFB_SRC="$SOURCES/xorg-server-${XORG_SERVER_VERSION}-xvfb"
-XORG_XVFB_TMP="$SOURCES/.xorg-server-${XORG_SERVER_VERSION}-xvfb"
-# This tree has a different configure result from Xorg's in-tree build. Start
-# from the cached release archive each time so neither config.status nor an
-# already-applied Vinix patch can leak between the two variants.
-rm -rf "$XORG_XVFB_SRC" "$XORG_XVFB_TMP"
-mkdir -p "$XORG_XVFB_TMP"
-tar xJf "$XORG_ARCHIVE" -C "$XORG_XVFB_TMP"
-mv "$XORG_XVFB_TMP/xorg-server-${XORG_SERVER_VERSION}" "$XORG_XVFB_SRC"
-rmdir "$XORG_XVFB_TMP"
+# Configure this independently from the tree used for Xorg and Xvfb-glx.
+XORG_XVFB_SRC="$X11_SOURCE_WORK/xvfb"
 if [ -f "$PATCH_FILE" ]; then
     cd "$XORG_XVFB_SRC"
-    patch -p1 -N < "$PATCH_FILE" 2>/dev/null || true
+    patch -p1 -N < "$PATCH_FILE"
 fi
 cd "$XORG_XVFB_SRC"
 make distclean >/dev/null 2>&1 || true
@@ -411,19 +392,15 @@ install -m755 "$XORG_XVFB_SRC/hw/vfb/Xvfb" "$STAGING/usr/bin/Xvfb"
 
 # ── Step 4: Build xf86-video-fbdev ──
 echo ""
-echo "=== Step 4: Building xf86-video-fbdev ${FBDEV_VERSION} ==="
+echo "=== Step 4: Building xf86-video-fbdev ==="
 
-FBDEV_SRC="$SOURCES/xf86-video-fbdev-${FBDEV_VERSION}"
-if [ ! -d "$FBDEV_SRC" ]; then
-    echo "  Downloading fbdev driver source..."
-    curl -sL "$FBDEV_URL" | tar xJ -C "$SOURCES"
-fi
+FBDEV_SRC="$X11_SOURCE_WORK/xf86-video-fbdev"
 
 FBDEV_PATCH="$SCRIPT_DIR/patches/xf86-video-fbdev/jinx-working-patch.patch"
 if [ -f "$FBDEV_PATCH" ]; then
     echo "  Applying Vinix patches..."
     cd "$FBDEV_SRC"
-    patch -p1 -N < "$FBDEV_PATCH" 2>/dev/null || echo "  (patches may already be applied)"
+    patch -p1 -N < "$FBDEV_PATCH"
 fi
 
 echo "  Configuring fbdev driver..."
@@ -590,6 +567,12 @@ chmod +x "$STAGING/root/.xinitrc"
     stage x11 "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$PROVENANCE_SELECTION/x11" "$X11_ARCHIVES"
 install -m644 "$LEGACY_GLX_WORK/alpine-x11-legacy-glx.json" \
     "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
+for component in xorg-server xf86-video-fbdev; do
+    mkdir -p "$STAGING/usr/share/licenses/$component"
+    install -m644 "$X11_SOURCE_WORK/notices/$component" "$STAGING/usr/share/licenses/$component/COPYING"
+done
+install -m644 "$X11_SOURCE_WORK/x11-sources.json" \
+    "$STAGING/usr/share/vinix/provenance/x11-sources.json"
 
 echo ""
 echo "=== Build complete ==="

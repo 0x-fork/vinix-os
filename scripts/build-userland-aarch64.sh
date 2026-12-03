@@ -346,6 +346,16 @@ if [ -d "$X11_STAGING/usr/bin" ] && [ -f "$X11_STAGING/usr/bin/Xorg" ]; then
             install -m644 "$source_receipt" "$STAGING/usr/share/vinix/provenance/$receipt"
         fi
     done
+    source_receipt="$X11_STAGING/usr/share/vinix/provenance/x11-sources.json"
+    if [ -f "$source_receipt" ]; then
+        for component in xorg-server xf86-video-fbdev; do
+            notice="usr/share/licenses/$component/COPYING"
+            mkdir -p "$STAGING/usr/share/licenses/$component"
+            install -m644 "$X11_STAGING/$notice" "$STAGING/$notice"
+        done
+        mkdir -p "$STAGING/usr/share/vinix/provenance"
+        install -m644 "$source_receipt" "$STAGING/usr/share/vinix/provenance/x11-sources.json"
+    fi
 
     # Xorg config
     mkdir -p "$STAGING/etc/X11"
