@@ -126,6 +126,9 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 		begin_frame_elements()
 		tree := inspector.build(900, 540)
 		free_tree(tree)
+		history_report := inspector.diagnostics.report_rates()
+		assert history_report.contains('Latest activity samples')
+		unsafe { history_report.free() }
 	}
 	inspector.close()
 	live := C.vinix_heap_end()

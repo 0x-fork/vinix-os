@@ -122,6 +122,12 @@ spread across several threads can exceed 100%. An unchanged counter shows
 **0%**, and a decreasing counter leaves its rate unknown. An unavailable
 sample breaks the interval. Earlier rates remain visible after exit.
 
+The process inspector's **Export** action appends the latest History sample
+times and verified rates to its private text report. Rows use the same units
+and values as the History tab, including verified zeroes and any unavailable
+channels in a displayed rate pair. A sample with no verified interval keeps
+its timestamp. Completed intervals remain exportable after the process exits.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

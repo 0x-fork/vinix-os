@@ -140,7 +140,7 @@ fn activity_diagnostic_cpu_percent_text(rate ?f64) string {
 	return text
 }
 
-fn (mut inspector ActivityInspector) append_history_cpu_rates(current ?activityproc.ProcessCpuTimes,
+fn activity_inspector_append_cpu_rates(mut lines []string, current ?activityproc.ProcessCpuTimes,
 	previous ?activityproc.ProcessCpuTimes, elapsed_ns u64, columns int) {
 	times := current or { return }
 	earlier := previous or { return }
@@ -149,7 +149,7 @@ fn (mut inspector ActivityInspector) append_history_cpu_rates(current ?activityp
 	user_text := activity_diagnostic_cpu_percent_text(user)
 	system_text := activity_diagnostic_cpu_percent_text(system)
 	line := tr_fill2('activity.inspector.history_cpu_rates', user_text, system_text)
-	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	activity_inspector_append_lines(mut lines, line, columns)
 	unsafe { user_text.free() system_text.free() line.free() }
 }
 
@@ -164,47 +164,82 @@ fn activity_diagnostic_byte_rate_text(rate ?f64) string {
 	return activity_byte_rate_text(bytes)
 }
 
-fn (mut inspector ActivityInspector) append_history_byte_rates(label string, incoming ?f64,
+fn activity_inspector_append_byte_rates(mut lines []string, label string, incoming ?f64,
 	outgoing ?f64, columns int) {
 	if incoming == none && outgoing == none { return }
 	incoming_text := activity_diagnostic_byte_rate_text(incoming)
 	outgoing_text := activity_diagnostic_byte_rate_text(outgoing)
 	line := tr_fill2(label, incoming_text, outgoing_text)
-	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	activity_inspector_append_lines(mut lines, line, columns)
 	unsafe { incoming_text.free() outgoing_text.free() line.free() }
 }
 
-fn (mut inspector ActivityInspector) append_history_count_rates(label string, first ?f64,
+fn activity_inspector_append_count_rates(mut lines []string, label string, first ?f64,
 	second ?f64, columns int) {
 	if first == none && second == none { return }
 	first_text := activity_diagnostic_rate_text(first)
 	second_text := activity_diagnostic_rate_text(second)
 	line := tr_fill2(label, first_text, second_text)
-	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	activity_inspector_append_lines(mut lines, line, columns)
 	unsafe { first_text.free() second_text.free() line.free() }
 }
 
-fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
-	previous ActivityDiagnosticSample, columns int) {
+fn (history &ActivityDiagnostics) append_interval_rates(mut lines []string,
+	point ActivityDiagnosticSample, index int, columns int) {
+	if !point.rate_from_previous || index + 1 >= history.count { return }
+	previous := history.sample_at(index + 1)
 	elapsed := point.at_ns - previous.at_ns
-	inspector.append_history_byte_rates('activity.inspector.history_disk_rates',
+	activity_inspector_append_byte_rates(mut lines, 'activity.inspector.history_disk_rates',
 		activity_diagnostic_rate(point.disk_read_bytes, previous.disk_read_bytes, elapsed),
 		activity_diagnostic_rate(point.disk_write_bytes, previous.disk_write_bytes, elapsed), columns)
-	inspector.append_history_byte_rates('activity.inspector.history_network_rates',
+	activity_inspector_append_byte_rates(mut lines, 'activity.inspector.history_network_rates',
 		activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
 		activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
 	if current_accounting := point.accounting {
 		if previous_accounting := previous.accounting {
-			inspector.append_history_cpu_rates(current_accounting.cpu_times, previous_accounting.cpu_times,
+			activity_inspector_append_cpu_rates(mut lines, current_accounting.cpu_times, previous_accounting.cpu_times,
 				elapsed, columns)
-			inspector.append_history_count_rates('activity.inspector.history_page_fault_rates',
+			activity_inspector_append_count_rates(mut lines, 'activity.inspector.history_page_fault_rates',
 				activity_diagnostic_rate(current_accounting.page_faults.minor, previous_accounting.page_faults.minor, elapsed),
 				activity_diagnostic_rate(current_accounting.page_faults.major, previous_accounting.page_faults.major, elapsed), columns)
 		}
 	}
-	inspector.append_history_count_rates('activity.inspector.history_rates',
+	activity_inspector_append_count_rates(mut lines, 'activity.inspector.history_rates',
 		activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed),
 		activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed), columns)
+}
+
+fn activity_inspector_append_gpu_rate(mut lines []string, rate ?f64, columns int) {
+	percent := rate or { return }
+	number := percent_text(percent)
+	line := tr_fill('activity.inspector.history_gpu_percent', number)
+	activity_inspector_append_lines(mut lines, line, columns)
+	unsafe { number.free() line.free() }
+}
+
+fn activity_inspector_append_history_time(mut lines []string, elapsed_ns u64, columns int) {
+	at := activity_cpu_time_text(elapsed_ns)
+	timestamp := tr_fill('activity.inspector.history_time', at)
+	activity_inspector_append_lines(mut lines, timestamp, columns)
+	unsafe { at.free() timestamp.free() }
+}
+
+fn (history &ActivityDiagnostics) report_rates() string {
+	if history.count == 0 { return '' }
+	// Preserve the History rows without applying the window's line wrapping.
+	mut lines := []string{}
+	activity_inspector_append_lines(mut lines, tr('activity.inspector.history'), max_i32)
+	for index in 0 .. history.count {
+		point := history.sample_at(index)
+		activity_inspector_append_history_time(mut lines, point.at_ns - history.first_ns, max_i32)
+		activity_inspector_append_gpu_rate(mut lines, point.gpu_percent, max_i32)
+		history.append_interval_rates(mut lines, point, index, max_i32)
+	}
+	text := lines.join('\n')
+	report := '\n${text}\n'
+	activity_inspector_free_lines(mut lines)
+	unsafe { lines.free() text.free() }
+	return report
 }
 
 fn (mut inspector ActivityInspector) rebuild_diagnostics() {
@@ -237,7 +272,6 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 	}
 	for index in 0 .. inspector.diagnostics.count {
 		point := inspector.diagnostics.sample_at(index)
-		at := activity_cpu_time_text(point.at_ns - inspector.diagnostics.first_ns)
 		cpu := activity_cpu_time_text(point.cpu_ns)
 		gpu := if point.gpu_ns != activity_gpu_unavailable {
 			activity_cpu_time_text(point.gpu_ns)
@@ -248,17 +282,12 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 		received := activity_diagnostic_counter(point.received_bytes)
 		sent := activity_diagnostic_counter(point.sent_bytes)
 		wakeups := activity_diagnostic_counter(point.wakeups)
-		timestamp := tr_fill('activity.inspector.history_time', at)
 		usage := tr_fill3('activity.inspector.history_usage', cpu, gpu, rss)
 		counters := tr_fill3('activity.inspector.history_counters', received, sent, wakeups)
-		activity_inspector_append_lines(mut inspector.diagnostic_lines, timestamp, columns)
+		activity_inspector_append_history_time(mut inspector.diagnostic_lines,
+			point.at_ns - inspector.diagnostics.first_ns, columns)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, usage, columns)
-		if percent := point.gpu_percent {
-			number := percent_text(percent)
-			line := tr_fill('activity.inspector.history_gpu_percent', number)
-			activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
-			unsafe { number.free() line.free() }
-		}
+		activity_inspector_append_gpu_rate(mut inspector.diagnostic_lines, point.gpu_percent, columns)
 		if accounting := point.accounting {
 			if times := accounting.cpu_times {
 				user := activity_cpu_time_text(times.user_ns)
@@ -278,18 +307,14 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 				line.free()
 			}
 		}
-		if point.rate_from_previous && index + 1 < inspector.diagnostics.count {
-			inspector.append_history_rates(point, inspector.diagnostics.sample_at(index + 1), columns)
-		}
+		inspector.diagnostics.append_interval_rates(mut inspector.diagnostic_lines, point, index, columns)
 		unsafe {
-			at.free()
 			cpu.free()
 			gpu.free()
 			rss.free()
 			received.free()
 			sent.free()
 			wakeups.free()
-			timestamp.free()
 			usage.free()
 			counters.free()
 		}

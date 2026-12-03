@@ -2,6 +2,7 @@
 module main
 
 import desktop.activityproc
+import os
 
 fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	mut history := ActivityDiagnostics{}
@@ -418,6 +419,49 @@ fn test_activity_history_rates_keep_completed_intervals_across_observation_gaps(
 	}
 	assert app.inspector.diagnostic_lines.contains('Event wakeups 3.0/s · Dispatches from idle 0/s')
 	assert app.inspector.diagnostic_lines.contains('GPU engine usage 25.0% (100% = one engine)')
+}
+
+fn test_activity_inspector_report_keeps_verified_rates_and_gaps_after_exit() ! {
+	mut inspector := ActivityInspector{pid: 42, pid_text: '42'.clone(), width: 170}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`, gpu_time_ns: 0}
+	initial := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 64\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 16\n', true)
+	missed := activity_inspector_io_snapshot('read_bytes: 256\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 80\n', true)
+	recovered := activity_inspector_io_snapshot('read_bytes: 1\nnet_recv_bytes: 2\n', true)
+	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, u64(0), u64(0),
+		activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{}})
+	row.gpu_time_ns = 250_000_000
+	inspector.diagnostics.apply(&row, 2_000_000_000, busy, true, u64(3), u64(0),
+		activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 2},
+			cpu_times: activityproc.ProcessCpuTimes{user_ns: 500_000_000}})
+	inspector.diagnostics.break_rate_interval()
+	inspector.diagnostics.apply(&row, 3_000_000_000, missed, true, u64(9), u64(0), none)
+	inspector.diagnostics.apply(&row, 4_000_000_000, recovered, true, none, none, none)
+	inspector.mark_exited()
+	home := os.join_path(os.getenv_opt('TMPDIR') or { os.temp_dir() },
+		'vinix-activity-history-report-${os.getpid()}')
+	os.mkdir(home, mode: 0o700)!
+	path := os.join_path(home, 'Activity-Monitor-42.txt')
+	defer {
+		os.rm(path) or {}
+		os.rmdir(home) or {}
+		unsafe { home.free() path.free() }
+	}
+	assert inspector.export_report(home)
+	assert os.lstat(path)!.mode & 0o777 == 0o600
+	report := os.read_file(path)!
+	defer { unsafe { report.free() } }
+	assert report.contains('PROCESS I/O (bytes)')
+	assert report.ends_with('\nLatest activity samples\n'
+		+ '3.00 since monitoring began\nGPU engine usage 0% (100% = one engine)\n'
+		+ 'Network received 2 B/s · Network sent Unknown\n'
+		+ '2.00 since monitoring began\n1.00 since monitoring began\n'
+		+ 'GPU engine usage 25.0% (100% = one engine)\n'
+		+ 'Disk read 64 B/s · Disk write 0 B/s\nNetwork received 0 B/s · Network sent 16 B/s\n'
+		+ 'User CPU usage 50.0% · System CPU usage 0%\n'
+		+ 'Minor page faults 2.0/s · Major page faults 0/s\n'
+		+ 'Event wakeups 3.0/s · Dispatches from idle 0/s\n0.00 since monitoring began\n')
 }
 
 fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {
