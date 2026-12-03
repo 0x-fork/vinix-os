@@ -1517,6 +1517,93 @@ fn qualify_review_remaining(fleet string, work string, log string, env map[strin
 	println('FLEET REMAINING REVIEW PASS checkpoint selection, pin and lock refusals, and atomic publication')
 }
 
+fn expect_recovery_verification(fleet string, args []string, expected []SavedApplyHost,
+	env map[string]string) !string {
+	reply := capture(fleet, ['verify-recovery-review', ...args], env)!
+	text := '{"format":1,"original_review_sha256":"${args[2]}","recovery_review_sha256":"${args[4]}",' +
+		'"hosts":${json2.encode(expected)}}\n'
+	check(reply.status == 0 && reply.stderr == '' && reply.stdout == text,
+		'wrong recovery review verification: ${reply.stdout}${reply.stderr}')!
+	return reply.stdout
+}
+
+fn expect_recovery_refusal(fleet string, args []string, reason string, env map[string]string) ! {
+	reply := capture(fleet, ['verify-recovery-review', ...args], env)!
+	check(reply.status == 1 && reply.stdout == '' && reply.stderr.contains(reason),
+		'recovery verification did not refuse ${reason}: ${reply.stdout}${reply.stderr}')!
+}
+
+fn qualify_recovery_verification(fleet string, work string, log string, env map[string]string) ! {
+	root := work + '/remaining-review'
+	mut offline := env.clone()
+	offline['PATH'] = root + '/no-ssh'
+	before := calls(log)!
+	check(capture(fleet, ['--help'], offline)!.stdout.contains('verify-recovery-review RESULT_FILE REVIEW_DIR REVIEW_SHA256 RECOVERY_DIR RECOVERY_SHA256 LOCK'),
+		'recovery review verification is absent from help')!
+	original, lock_file := work + '/rollout', work + '/lock.json'
+	original_text := os.read_file(original + '/review.tsv')!
+	approved := sha256.hexhash(original_text)
+	recovery := root + '/receipt-1'
+	recovery_text := os.read_file(recovery + '/review.tsv')!
+	recovery_pin := sha256.hexhash(recovery_text)
+	checkpoint := work + '/saved-rollout-failed-second.jsonl'
+	history := os.read_file(checkpoint)!
+	second := [SavedApplyHost{'second', 'unconfirmed'}]
+	args := [checkpoint, original, approved, recovery, recovery_pin, lock_file]
+	report := expect_recovery_verification(fleet, args, second, offline)!
+	os.write_file(root + '/verified-recovery.json', report)!
+	check(expect_recovery_verification(fleet, [root + '/interrupted.jsonl', ...args[1..]], second,
+		offline)! == report, 'incomplete trailing record changed the verified recovery scope')!
+
+	changed := root + '/modified-recovery'
+	os.mkdir(changed, mode: 0o700)!
+	changed_file := changed + '/review.tsv'
+	lines := original_text.split_into_lines()
+	mut host_rows := lines[2..].clone()
+	host_rows.sort()
+	new := comparison_proposal('second', true)
+	new_row := receipt_review_row(host_rows[1], new)
+	prefix := lines[..2].join('\n') + '\n'
+	reordered := prefix + new_row + '\n' + host_rows[0] + '\n'
+	os.write_file(changed_file, reordered)!
+	all_remaining := work + '/saved-rollout-failed-first.jsonl'
+	expect_recovery_verification(fleet, [all_remaining, original, approved, changed,
+		sha256.hexhash(reordered), lock_file], [SavedApplyHost{'first', 'unconfirmed'}, SavedApplyHost{'second', 'skipped'}], offline)!
+	new_text := prefix + new_row + '\n'
+	os.write_file(changed_file, new_text)!
+	expect_recovery_verification(fleet, [checkpoint, original, approved, changed,
+		sha256.hexhash(new_text), lock_file], second, offline)!
+
+	expect_recovery_refusal(fleet, [...args[..4], '0'.repeat(64), lock_file], 'approved SHA-256', offline)!
+	expect_recovery_refusal(fleet, [...args[..2], '0'.repeat(64), ...args[3..]], 'approved SHA-256', offline)!
+	expect_recovery_refusal(fleet, [...args[..5], root + '/changed-lock.json'], 'lock differs', offline)!
+	expect_recovery_refusal(fleet, [...args[..3], original, approved, lock_file], 'exactly the unfinished hosts', offline)!
+	expect_recovery_refusal(fleet, [all_remaining, ...args[1..]], 'exactly the unfinished hosts', offline)!
+	expect_recovery_refusal(fleet, [root + '/invalid.jsonl', ...args[1..]], 'invalid fleet result checkpoint', offline)!
+	expect_recovery_refusal(fleet, [work + '/saved-rollout-preflight-fit.jsonl', ...args[1..]], 'no hosts remain', offline)!
+	missing := receipt_review_row(host_rows[1], pkgprotocol.Review{...new, rows: new.rows.filter(it.id != 'runtime')})
+	for candidate, reason in {
+		(prefix + host_rows[0] + '\n'):                       'exactly the unfinished hosts'
+		(new_text.replace(public_key(`b`), public_key(`c`))): 'pinned original host'
+		(new_text.replace(lock_location, '/tmp/other-lock')): 'pinned original host'
+		(new_text.replace(sha256.hexhash(fixture_lock), 'e'.repeat(64))): 'architecture, deployment lock or requested roots'
+		(prefix + missing + '\n'):                        'complete locked package set'
+	} {
+		os.write_file(changed_file, candidate)!
+		expect_recovery_refusal(fleet, [checkpoint, original, approved, changed,
+			sha256.hexhash(candidate), lock_file], reason, offline)!
+	}
+	public := root + '/public-result.jsonl'
+	os.write_file(public, history)!
+	os.chmod(public, 0o644)!
+	expect_recovery_refusal(fleet, [public, ...args[1..]], 'private, bounded fleet result', offline)!
+	check(calls(log)! == before && os.read_file(checkpoint)! == history
+		&& os.read_file(original + '/review.tsv')! == original_text
+		&& os.read_file(recovery + '/review.tsv')! == recovery_text
+		&& os.read_file(lock_file)! == fixture_lock, 'offline recovery verification reached SSH or changed its inputs')!
+	println('FLEET RECOVERY REVIEW PASS exact unfinished scope, unchanged inputs, and offline refusal controls')
+}
+
 fn qualify(fleet string, work string) ! {
 	os.mkdir(work, mode: 0o700)!
 	bin := work + '/bin'
@@ -1617,6 +1704,7 @@ fn qualify(fleet string, work string) ! {
 		qualify_audit_result(fleet, work, log, env, operation)!
 	}
 	qualify_review_remaining(fleet, work, log, env)!
+	qualify_recovery_verification(fleet, work, log, env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!
 	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review, checked rollout and saved rollout results')
@@ -1740,6 +1828,29 @@ fn qualify_retained_rollout_results(fleet string, work string, captures string) 
 	}
 }
 
+fn qualify_retained_recovery_reviews(fleet string, work string, captures string) ! {
+	os.mkdir(work, mode: 0o700)!
+	mut offline := os.environ()
+	offline['PATH'] = work + '/no-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	for arch, subdirectory in {'aarch64': 'arm', 'x86_64': 'x86'} {
+		dir := captures + '/' + subdirectory
+		original, recovery, lock_file := dir + '/receipt', dir + '/retry-receipt', dir + '/lock.json'
+		approved := sha256.hexhash(os.read_file(original + '/review.tsv')!)
+		recovery_pin := sha256.hexhash(os.read_file(recovery + '/review.tsv')!)
+		args := [dir + '/rollout-partial.jsonl', original, approved, recovery, recovery_pin, lock_file]
+		saved := expect_recovery_verification(fleet, args, [SavedApplyHost{'second', 'unconfirmed'}], offline)!
+		os.write_file(work + '/${arch}-verified.json', saved)!
+		expect_recovery_refusal(fleet, [...args[..3], original, approved, lock_file],
+			'exactly the unfinished hosts', offline)!
+		expect_recovery_refusal(fleet, [dir + '/rollout-denied.jsonl', ...args[1..]],
+			'exactly the unfinished hosts', offline)!
+		expect_recovery_refusal(fleet, [dir + '/rollout-success.jsonl', recovery, recovery_pin,
+			recovery, recovery_pin, lock_file], 'no hosts remain', offline)!
+		println('FLEET RECOVERY REVIEW PASS ${arch} retained packaged OpenSSH reviews and checkpoints without SSH')
+	}
+}
+
 fn main() {
 	if os.file_name(os.args[0]) == 'ssh' {
 		exit(fake_ssh(os.args[1..]) or {
@@ -1771,8 +1882,16 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len == 5 && os.args[3] == '--retained-recovery-reviews' {
+		qualify_retained_recovery_reviews(os.real_path(os.args[1]), os.abs_path(os.args[2]),
+			os.real_path(os.args[4])) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
 	if os.args.len != 3 {
-		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR | --retained-review-captures CAPTURE_DIR | --retained-rollout-results CAPTURE_DIR]')
+		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR | --retained-review-captures CAPTURE_DIR | --retained-rollout-results CAPTURE_DIR | --retained-recovery-reviews CAPTURE_DIR]')
 		exit(2)
 	}
 	qualify(os.real_path(os.args[1]), os.abs_path(os.args[2])) or {

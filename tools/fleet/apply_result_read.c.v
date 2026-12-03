@@ -137,6 +137,10 @@ fn report_apply_result(path string, directory string, approved string, counts_on
 	}
 }
 
+fn (checkpoint FleetApplyResult) remaining_hosts() []FleetApplyHost {
+	return checkpoint.hosts.filter(it.status != 'confirmed')
+}
+
 fn review_remaining(inventory string, result_path string, directory string, approved string,
 	lock_path string, destination string) ! {
 	receipt := load_approved_receipt(directory, approved)!
@@ -144,7 +148,7 @@ fn review_remaining(inventory string, result_path string, directory string, appr
 	versions := checked_review_versions(lock_path, receipt)!
 	// A saved result is already in ascending alias order. Re-review every
 	// alias not confirmed in that snapshot, including one with an uncertain apply.
-	remaining := checkpoint.hosts.filter(it.status != 'confirmed').map(it.host)
+	remaining := checkpoint.remaining_hosts().map(it.host)
 	if remaining.len == 0 {
 		fleetcore.read_inventory(inventory)!
 		println('No hosts remain in the saved rollout.')
@@ -152,4 +156,44 @@ fn review_remaining(inventory string, result_path string, directory string, appr
 	}
 	hosts := reviewed_hosts(inventory, receipt, remaining)!
 	write_fleet_review(destination, hosts, receipt, versions)!
+}
+
+struct RecoveryReviewVerification {
+	format                 int = 1
+	original_review_sha256 string
+	recovery_review_sha256 string
+	hosts                  []FleetApplyHost
+}
+
+fn verify_recovery_review(result_path string, directory string, approved string,
+	recovery_directory string, recovery_pin string, lock_path string) ! {
+	receipt := load_approved_receipt(directory, approved)!
+	checkpoint := load_apply_checkpoint(result_path, approved, receipt)!
+	remaining := checkpoint.remaining_hosts()
+	if remaining.len == 0 { return error('no hosts remain in the saved rollout') }
+	recovery := load_approved_receipt(recovery_directory, recovery_pin)!
+	if receipt.architecture != recovery.architecture || receipt.lock_sha256 != recovery.lock_sha256
+		|| receipt.names != recovery.names {
+		return error('the recovery review differs from the original architecture, deployment lock or requested roots')
+	}
+	aliases := remaining.map(it.host)
+	mut recovered := recovery.entries.clone()
+	recovered.sort(a.host.name < b.host.name)
+	if recovered.map(it.host.name) != aliases {
+		return error('the recovery review does not cover exactly the unfinished hosts')
+	}
+	hosts := fleetcore.select_hosts(receipt.entries.map(it.host), aliases)!
+	versions := checked_review_versions(lock_path, receipt)!
+	for index, entry in recovered {
+		if entry.host != hosts[index] {
+			return error('${entry.host.name} differs from the pinned original host')
+		}
+		mut proposal := checked_locked_review(entry, versions)!
+		proposal.close()
+	}
+	println(json2.encode(RecoveryReviewVerification{
+		original_review_sha256: approved
+		recovery_review_sha256: recovery_pin
+		hosts: remaining
+	}))
 }

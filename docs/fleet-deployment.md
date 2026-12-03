@@ -354,6 +354,31 @@ approve the new receipt and digest before applying it through the usual
 administrator prompt. Keep the original receipt and checkpoint as the record
 of the prior rollout.
 
+#### Verify the recovery review offline
+
+After inspecting the recovery review, use both recorded receipt digests to
+verify its scope against the latest complete checkpoint before applying it.
+
+```sh
+/tmp/vinix-fleet verify-recovery-review nightly-rollout.jsonl nightly-review \
+    "$approved_receipt_sha256" recovery-review "$recovery_receipt_sha256" editor-lock.json
+```
+
+The recovery review must cover exactly the `unconfirmed` and `skipped`
+hosts, with the original pinned SSH endpoints, keys, accounts and remote
+lock paths. Fleet verifies both receipt digests, the saved checkpoint history
+and the local deployment lock. Both reviews must use the same architecture,
+lock digest and requested roots, and every proposal must include the locked
+package versions. A host's new proposal can reflect changes since the
+original review.
+
+On success the command exits 0 and prints one format-1 JSON object with
+`original_review_sha256`, `recovery_review_sha256` and `hosts`. Each host
+has its alias and its prior checkpoint `status`, in ascending alias order.
+A completed rollout or rejected input exits 1 with empty standard output.
+Verification runs entirely offline. Use `check-review` or
+`apply-all --preflight LOCK` to compare the recovery proposal with live state.
+
 ### Check coverage
 
 ```sh
