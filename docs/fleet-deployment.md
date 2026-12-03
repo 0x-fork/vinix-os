@@ -445,6 +445,27 @@ The source patch, binaries, input receipts and output are retained in
 `.inventory.json` has SHA-256
 `3abfdf8a2ea58ba23eec78e9bd75097d25dc58221eead18ae8f54be27df9a9e6`.
 
+### Offline count-only proposal comparison qualification
+
+Revision `d8fb9f07c` passed the native fleet pseudo-terminal and SSH stand-in
+fixture. The count export returned two hosts, one added row, one omitted row
+and two changed rows. Both proposal commands refused bad receipt digests,
+modified lock bytes, changed host pins, a different host set, and incomplete
+locked package coverage before emitting JSON. The fleet command passed the
+fixture under AddressSanitizer and UndefinedBehaviorSanitizer. Symbolization
+was disabled for the empty executable path. Both Linux architectures linked
+statically.
+
+An offline replay of the retained packaged OpenSSH proposals from each guest
+architecture counted two hosts and two changed rows. Comparing identical
+proposals produced zero changes. Each detailed comparison matched the
+recorded output byte for byte.
+
+The tested source patch, binaries, captured inputs and results matched the
+complete private archive
+`~/.local/state/vinix/section18-fleet-review-counts.O6PD22.tar.gz`.
+Its SHA-256 is `5a37aaaefac57b976c06978b1378aee17f7720e5a9f90324c844f8ce0b948f89`.
+
 ### Full reviewed coverage qualification
 
 Revision `132195067` passed the local fixture and two-target packaged OpenSSH
