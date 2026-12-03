@@ -802,6 +802,48 @@ fn qualify_apply_all(fleet string, work string, inventory string, log string, mu
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
 }
 
+fn qualify_review_all(fleet string, work string, inventory string, log string, mut env map[string]string) ! {
+	config := work + '/inventory-review-all.tsv'
+	deployment := work + '/lock.json'
+	receipt := work + '/receipt-review-all'
+	lines := inventory.split_into_lines()
+	os.write_file(config, lines.reverse().join('\n') + '\n')!
+	command := ['review-all', config, deployment, receipt]
+	before := calls(log)!
+	env['VINIX_FLEET_FIXTURE_MODE'] = 'refuse-review'
+	refusal := capture(fleet, command, env)!
+	check(refusal.status != 0 && refusal.stderr.contains('second returned status 255')
+		&& calls(log)! == before + 2 && !os.exists(receipt),
+		'a later host refusal published a full review or skipped the earlier alias')!
+	refused_calls := os.read_lines(log)![before..]
+	check(refused_calls[0].contains('HostKeyAlias=vinix-fleet-first')
+		&& refused_calls[1].contains('HostKeyAlias=vinix-fleet-second'),
+		'full inventory review ignored alias order')!
+	env['VINIX_FLEET_FIXTURE_MODE'] = ''
+	result := capture(fleet, command, env)!
+	check(result.status == 0 && calls(log)! == before + 4
+		&& os.read_file(receipt + '/review.tsv')! == os.read_file(work + '/receipt/review.tsv')!
+		&& os.stat(receipt)!.mode & 0o777 == 0o700,
+		'full inventory and explicit ordered review receipts differ: ${result.stderr}')!
+	check(capture(fleet, command, env)!.status != 0
+		&& capture(fleet, [...command, 'first'], env)!.status != 0 && calls(log)! == before + 4,
+		'full inventory review accepted an existing directory or an explicit alias')!
+	mut oversized := inventory
+	for i in 3 .. 10 {
+		oversized += 'host-${i}\t127.0.0.${i}\t2201\talex\t${public_key(u8(i))}\t${lock_location}\n'
+	}
+	os.write_file(config, oversized)!
+	new_receipt := work + '/receipt-review-all-limit'
+	over_limit := capture(fleet, ['review-all', config, deployment, new_receipt], env)!
+	check(over_limit.status != 0 && over_limit.stderr.contains('at most 8 hosts')
+		&& calls(log)! == before + 4 && !os.exists(new_receipt),
+		'oversized full review reached SSH or published a partial receipt')!
+	selective := capture(fleet, ['review', config, deployment, new_receipt, 'second'], env)!
+	check(selective.status == 0 && selective.stdout.starts_with('Captured 1 host reviews.')
+		&& calls(log)! == before + 5 && os.read_lines(log)!.last().contains('HostKeyAlias=vinix-fleet-second'),
+		'selective review from a larger inventory lost its explicit target: ${selective.stderr}')!
+}
+
 fn qualify(fleet string, work string) ! {
 	os.mkdir(work, mode: 0o700)!
 	bin := work + '/bin'
@@ -896,7 +938,8 @@ fn qualify(fleet string, work string) ! {
 	qualify_audit_all(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout and proposal comparison')
+	qualify_review_all(fleet, work, inventory, log, mut env)!
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison and full inventory review')
 }
 
 fn retained_audit(directory string) ![]string {

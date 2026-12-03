@@ -2,11 +2,13 @@
 module main
 
 import crypto.sha256
+import encoding.base64
 import hwhost
 import os
 import time
 import tools.packages.pkgprotocol
 import tools.sourcecommand
+import x.json2
 
 const lock_path = '/home/fleet-admin/approved.json'
 const wrong_password = 'deliberately incorrect fixture input'
@@ -152,6 +154,24 @@ fn (fixture &Fixture) audit_all(arguments []string, architecture string, lock_di
 	}
 }
 
+fn review_terms(directory string) ![]string {
+	lines := os.read_lines(directory + '/review.tsv')!
+	if lines.len != 4 { return error('expected two host rows in the review receipt') }
+	mut terms := lines[..2].clone()
+	for line in lines[2..] {
+		fields := line.split_nth('\t', 7)
+		if fields.len != 7 { return error('expected a pinned host and its package proposal') }
+		mut review := pkgprotocol.decode_review(base64.decode_str(fields[6]))!
+		defer { review.close() }
+		// Free space can change between connections on a live guest.
+		terms << fields[..6].join('\t') + '\t' + json2.encode(pkgprotocol.Review{
+			...review
+			disk_available: 0
+		})
+	}
+	return terms
+}
+
 fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	work := fixture.work
 	env := fixture.environment
@@ -182,6 +202,15 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	}
 	os.write_file(inventory, second.inventory(second.key) + first.inventory(first.key))!
 	require_status(fixture.command('review two guests', review)!, 0, ['Captured 2 host reviews.'])!
+	ordered := work + '/ordered-receipt'
+	require_status(fixture.command('review both aliases in order', ['review', inventory,
+		deployment_path, ordered, first.name, second.name])!, 0, ['Captured 2 host reviews.'])!
+	complete := work + '/complete-receipt'
+	require_status(fixture.command('review complete inventory', ['review-all', inventory,
+		deployment_path, complete])!, 0, ['Captured 2 host reviews.'])!
+	if review_terms(complete)! != review_terms(ordered)! {
+		return error('all-host review differs from the explicit ordered receipt')
+	}
 	digest := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
 	inspected := fixture.command('inspect receipt', ['inspect', receipt])!
 	require_status(inspected, 0, ['Receipt SHA-256 ${digest}',
@@ -210,6 +239,10 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	changed := work + '/changed-lock.json'
 	os.write_file(changed, bytes + ' ')!
 	second.stage_lock(work, env, changed)!
+	incomplete := work + '/incomplete-receipt'
+	require_status(fixture.command('refuse partial review', ['review-all', inventory,
+		deployment_path, incomplete])!, 1, ['second returned status', 'SHA-256 differs'])!
+	if os.exists(incomplete) { return error('second host failure published a partial review') }
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
 	require_status(fixture.command('refuse partial coverage', ['audit-save-all', ...saved_audit, partial])!,
@@ -283,7 +316,7 @@ fn run() ! {
 	}
 	first.wait_serial('HWTEST PASS fleet-packaged-ssh', 20)!
 	second.wait_serial('HWTEST PASS fleet-packaged-ssh', 20)!
-	println('FLEET QEMU PASS two pinned OpenSSH hosts, SFTP, reviewed PTY rollout, stop on failure, audit and package integrity')
+	println('FLEET QEMU PASS two pinned OpenSSH hosts, SFTP, full and selective review, reviewed PTY rollout, stop on failure, audit and package integrity')
 }
 
 fn main() {

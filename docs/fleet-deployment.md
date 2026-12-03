@@ -45,18 +45,23 @@ a different copy fail the package service's digest check.
 
 ## Review and apply
 
-Review up to eight explicit aliases at a time.
+Use `review` with up to eight explicit aliases in the requested order. Use
+`review-all` to review every host in the inventory in ascending alias order.
+The complete inventory must contain one to eight valid hosts for `review-all`.
+Use explicit aliases to review batches from a larger inventory.
 
 ```sh
 /tmp/vinix-fleet review inventory.tsv editor-lock.json nightly-review lab-one lab-two
+/tmp/vinix-fleet review-all inventory.tsv editor-lock.json complete-review
 /tmp/vinix-fleet inspect nightly-review
 ```
 
-`review` saves a new owner-only receipt directory after every selected host
-has returned a valid proposal. `inspect` works offline and prints the receipt
-digest, lock digest, host pins and complete package review for each host. Read
-the package actions, versions, permissions and disk requirements in each
-proposal before applying it.
+Both review commands save a new owner-only receipt directory after every
+selected host has returned a valid proposal for the pinned lock. A failed
+or refused host leaves the requested receipt directory absent. `inspect`
+works offline and prints the receipt digest, lock digest, host pins and
+complete package review for each host. Read the package actions, versions,
+permissions and disk requirements in each proposal before applying it.
 
 Pass the approved receipt digest from `inspect` and choose one reviewed host.
 The current inventory entry must match the review. An address, port, login,
