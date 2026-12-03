@@ -959,6 +959,30 @@ The source patch, build pins, native logs, guest workspaces and published
 executable matched `~/.local/state/vinix/section18-activity-population.MmBton.tar.gz`.
 Its SHA-256 is `f647efc82da62559143abe91b126d90e3e5035ff1ecc4dc6f3f4ada273dd399a`.
 
+### Group controller lists qualification
+
+Revision `33a4405c7` passed the full `process-counts` fixture on AArch64
+HVF and x86-64 TCG using the retained `14021c7db` kernels. Both guests
+observed available controllers change when a parent enabled and removed
+them. Each list rejected a same-device bind over its own control file
+while the other remained readable. UID 1000 read both lists at its cgroup
+namespace root. Two consecutive batches of 1,000 reads including both
+files kept all kernel slab classes flat.
+
+All 21 native controller, 83 integration, and 16 lifetime and heap checks
+passed. The app checks covered empty and unavailable values, both rows
+at narrow width, all six desktop languages, and independent polling as
+each row scrolled into view.
+
+The normal post-commit hook published AArch64 version
+`2084082637 18468208` with executable SHA-256
+`ee463cd71d13baa6707310e3ba41b143a020fa0136073b0079a6f7b94b763800`.
+The retained executable and version matched the standard host store.
+
+The source patch, build pins, native and guest logs, and published files
+matched `~/.local/state/vinix/section18-activity-controllers.RXtIuF.tar.gz`.
+Its SHA-256 is `29b273fdc3a30988e68e6eb25be7cc006769439cc7da33fd46e30cbcc671930e`.
+
 ### Group disk limit types qualification
 
 Revision `7664db5c6` passed the complete `process-counts` fixture on AArch64
