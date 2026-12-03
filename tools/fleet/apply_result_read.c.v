@@ -160,6 +160,21 @@ struct ApplyResultComparison {
 	changes       []ApplyHostChange
 }
 
+struct ApplyResultChangeCounts {
+	format           int = 1
+	previous_outcome string
+	current_outcome  string
+	hosts            int
+mut:
+	unchanged                int
+	skipped_to_unconfirmed   int
+	skipped_to_confirmed     int
+	unconfirmed_to_skipped   int
+	unconfirmed_to_confirmed int
+	confirmed_to_skipped     int
+	confirmed_to_unconfirmed int
+}
+
 fn apply_attempt_state(result FleetApplyResult) ApplyAttemptState {
 	return ApplyAttemptState{
 		outcome:     apply_result_outcome(result)
@@ -168,7 +183,33 @@ fn apply_attempt_state(result FleetApplyResult) ApplyAttemptState {
 	}
 }
 
-fn compare_apply_results(previous_path string, current_path string, directory string, approved string) ! {
+fn summarize_apply_result_changes(previous FleetApplyResult, current FleetApplyResult) !ApplyResultChangeCounts {
+	mut counts := ApplyResultChangeCounts{
+		previous_outcome: apply_result_outcome(previous)
+		current_outcome:  apply_result_outcome(current)
+		hosts:            previous.hosts.len
+	}
+	for index, before in previous.hosts {
+		after := current.hosts[index]
+		if before.status == after.status {
+			counts.unchanged++
+			continue
+		}
+		match before.status + ':' + after.status {
+			'skipped:unconfirmed' { counts.skipped_to_unconfirmed++ }
+			'skipped:confirmed' { counts.skipped_to_confirmed++ }
+			'unconfirmed:skipped' { counts.unconfirmed_to_skipped++ }
+			'unconfirmed:confirmed' { counts.unconfirmed_to_confirmed++ }
+			'confirmed:skipped' { counts.confirmed_to_skipped++ }
+			'confirmed:unconfirmed' { counts.confirmed_to_unconfirmed++ }
+			else { return error('invalid fleet rollout status change') }
+		}
+	}
+	return counts
+}
+
+fn compare_apply_results(previous_path string, current_path string, directory string, approved string,
+	counts_only bool) ! {
 	receipt := load_approved_receipt(directory, approved)!
 	previous := load_apply_checkpoint(previous_path, approved, receipt) or {
 		return error('previous result: ${err.msg()}')
@@ -177,6 +218,10 @@ fn compare_apply_results(previous_path string, current_path string, directory st
 		return error('current result: ${err.msg()}')
 	}
 	// Both checkpoints have the exact same sorted alias list from the receipt.
+	if counts_only {
+		println(json2.encode(summarize_apply_result_changes(previous, current)!))
+		return
+	}
 	mut changes := []ApplyHostChange{}
 	for index, before in previous.hosts {
 		after := current.hosts[index]

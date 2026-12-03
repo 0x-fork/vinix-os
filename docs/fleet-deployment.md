@@ -309,6 +309,29 @@ The comparison runs offline. It exits 0 for any valid pair and exits 1
 with empty standard output for an unapproved review, a mismatched host list
 or an invalid journal.
 
+#### Export rollout transition counts offline
+
+```sh
+/tmp/vinix-fleet export-result-changes previous-rollout.jsonl current-rollout.jsonl \
+    nightly-review "$approved_receipt_sha256"
+```
+
+Like `compare-results`, the export validates every complete checkpoint in
+both journals against the approved review. The format-1 JSON reports `hosts`,
+`previous_outcome`, and `current_outcome`. Each outcome is `complete`,
+`failed`, or `unfinished`. The `unchanged` count and six directional counts
+add up to `hosts`. The directional fields are `skipped_to_unconfirmed`,
+`skipped_to_confirmed`, `unconfirmed_to_skipped`, `unconfirmed_to_confirmed`,
+`confirmed_to_skipped`, and `confirmed_to_unconfirmed`. Counts of zero are
+included. Reversing the input files reverses the directions and swaps the
+outcomes. Two attempts can have different outcomes while every host's
+status remains the same.
+
+Standard output contains only the schema version, outcomes and counts. The
+command exits 0 for any valid pair. Rejected inputs exit 1 with empty
+standard output, and diagnostics go to standard error. The command runs
+entirely offline.
+
 #### Audit the unconfirmed host from a saved rollout
 
 ```sh
