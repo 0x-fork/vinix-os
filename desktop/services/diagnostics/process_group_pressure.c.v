@@ -18,6 +18,7 @@ fn C.poll(&C.pollfd, uint, int) int
 const group_pressure_syntax = 'wait-process-group-pressure PID SECONDS'
 const group_pressure_observe_syntax = 'observe-process-group-pressure PID SECONDS MAX_UPDATES'
 const group_pressure_filter_syntax = 'observe-process-group-pressure-for PID SECONDS MAX_UPDATES memory|swap|cpu|io|tasks'
+const group_pressure_export_syntax = 'export-process-group-pressure PID SECONDS MAX_UPDATES'
 const max_group_pressure_updates = 32
 
 enum GroupPressureResource {
@@ -55,6 +56,18 @@ struct GroupPressureObservation {
 	updates    []GroupPressureUpdate
 }
 
+struct GroupPressureCounts {
+	version        int = 1
+	status         string
+	update_count   int
+mut:
+	memory_updates int
+	swap_updates   int
+	cpu_updates    int
+	io_updates     int
+	task_updates   int
+}
+
 fn (observation &GroupPressureObservation) release() {
 	release_task_bytes(observation.cgroup.str, u32(observation.cgroup.len))
 	unsafe { observation.updates.free() }
@@ -68,8 +81,8 @@ fn parse_group_pressure_args(args []string) !(int, int) {
 	return pid, seconds
 }
 
-fn parse_group_pressure_observation_args(args []string) !(int, int, int) {
-	if args.len != 3 { return error('usage: vinix-diagnostics ${group_pressure_observe_syntax}') }
+fn parse_group_pressure_observation_args(args []string, syntax string) !(int, int, int) {
+	if args.len != 3 { return error('usage: vinix-diagnostics ${syntax}') }
 	pid, seconds := parse_group_pressure_args(args[..2])!
 	updates := decimal(args[2]) or {
 		return error('group pressure update limit must be 1 to ${max_group_pressure_updates}')
@@ -222,6 +235,33 @@ fn observe_process_group_pressure(args []string, filtered bool) !GroupPressureOb
 	} else {
 		GroupPressureResource.all
 	}
-	pid, seconds, limit := parse_group_pressure_observation_args(operands)!
+	pid, seconds, limit := parse_group_pressure_observation_args(operands, group_pressure_observe_syntax)!
 	return collect_group_pressure(pid, seconds, limit, resource)
+}
+
+// Use the same transitions as the resource filters. One update can match
+// multiple resources, even when several kernel changes coalesce into it.
+fn (observation &GroupPressureObservation) counts() GroupPressureCounts {
+	mut counts := GroupPressureCounts{
+		status:       observation.status
+		update_count: observation.updates.len
+	}
+	mut previous := observation.initial
+	for update in observation.updates {
+		current := update.snapshot
+		if GroupPressureResource.memory.changed(previous, current) { counts.memory_updates++ }
+		if GroupPressureResource.swap.changed(previous, current) { counts.swap_updates++ }
+		if GroupPressureResource.cpu.changed(previous, current) { counts.cpu_updates++ }
+		if GroupPressureResource.io.changed(previous, current) { counts.io_updates++ }
+		if GroupPressureResource.tasks.changed(previous, current) { counts.task_updates++ }
+		previous = current
+	}
+	return counts
+}
+
+fn export_process_group_pressure(args []string) !GroupPressureCounts {
+	pid, seconds, limit := parse_group_pressure_observation_args(args, group_pressure_export_syntax)!
+	observation := collect_group_pressure(pid, seconds, limit, .all)!
+	defer { observation.release() }
+	return observation.counts()
 }

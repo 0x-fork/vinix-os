@@ -680,6 +680,27 @@ observer acknowledges unrelated notifications but they do not use the update
 limit or extend the deadline. The caller's access and cgroup binding are
 checked even when a notification is omitted.
 
+### Export process group pressure counts
+
+```sh
+vinix-diagnostics export-process-group-pressure PID SECONDS MAX_UPDATES
+vinix-admin diagnostics export-process-group-pressure PID SECONDS MAX_UPDATES
+```
+
+The export observes one authorized process group for 1 to 30 seconds and
+counts up to 32 updates. Version 1 JSON reports `update_count`,
+`memory_updates`, `swap_updates`, `cpu_updates`, `io_updates` and
+`task_updates`. `status` is `limit` when the observation reaches the requested
+number of updates and `timeout` when the interval ends. A timeout can include
+zero or more updates.
+
+Each resource count uses the same change criteria as the resource filter.
+One observed update can count toward several resources. The kernel can
+coalesce changes, so the report counts observed transitions. The shareable
+output omits the PID, cgroup path and identity, generations, timing, pressure
+levels, controller values and snapshots. Both entry points use the caller's
+credentials and print no counts if verification fails.
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

@@ -31,11 +31,11 @@ fn test_group_pressure_poll_verifies_readiness_and_respects_deadline() ! {
 }
 
 fn test_group_pressure_observation_limits_updates_and_duration() ! {
-	pid, seconds, limit := parse_group_pressure_observation_args(['5', '30', '32'])!
+	pid, seconds, limit := parse_group_pressure_observation_args(['5', '30', '32'], group_pressure_observe_syntax)!
 	assert pid == 5 && seconds == 30 && limit == max_group_pressure_updates
 	for invalid in [['5', '1'], ['5', '0', '1'], ['5', '31', '1'], ['5', '1', '-1'],
 		['5', '1', '0'], ['5', '1', '33'], ['5', '1', '--system'], ['5', '1', '1', '/tmp']] {
-		if _, _, _ := parse_group_pressure_observation_args(invalid) {
+		if _, _, _ := parse_group_pressure_observation_args(invalid, group_pressure_observe_syntax) {
 			assert false, 'accepted ${invalid}'
 		}
 	}
@@ -120,4 +120,45 @@ fn test_group_pressure_resource_matches_only_its_own_controller_fields() ! {
 fn test_group_pressure_unfiltered_json_keeps_existing_shape() {
 	assert !json2.encode(GroupPressureObservation{}).contains('"resource"')
 	assert json2.encode(GroupPressureObservation{resource: .cpu}).contains('"resource":"cpu"')
+}
+
+fn test_group_pressure_export_counts_transitions_without_private_fields() {
+	baseline := activitygroupio.PressureSnapshot{
+		memory_bytes:      u64(123456)
+		swap_limit_events: u64(0)
+		summary:           activitygroupio.PressureSummary{}
+	}
+	first := activitygroupio.PressureNotice{
+		generation:   8
+		pressure:     activitygroupio.PressureSnapshot{
+			...baseline
+			swap_limit_events: u64(127)
+			summary:           activitygroupio.PressureSummary{memory: .warning, io_throttles: 109}
+		}
+		task_denials: u64(115)
+	}
+	second := activitygroupio.PressureNotice{
+		...first
+		generation: 9
+		pressure:   activitygroupio.PressureSnapshot{
+			...first.pressure
+			summary: activitygroupio.PressureSummary{memory: .critical, cpu_throttles: 163, io_throttles: 109}
+		}
+	}
+	usage_only := activitygroupio.PressureNotice{
+		...second
+		generation: 12
+		pressure:   activitygroupio.PressureSnapshot{...second.pressure, memory_bytes: u64(54321)}
+	}
+	observation := GroupPressureObservation{
+		pid:        9876
+		cgroup:     '/private'
+		status:     'timeout'
+		elapsed_ms: 1741
+		initial:    activitygroupio.PressureNotice{generation: 4, pressure: baseline, task_denials: u64(0)}
+		updates:    [GroupPressureUpdate{elapsed_ms: 51, snapshot: first},
+			GroupPressureUpdate{elapsed_ms: 91, snapshot: second},
+			GroupPressureUpdate{elapsed_ms: 151, snapshot: usage_only}]
+	}
+	assert json2.encode(observation.counts()) == '{"version":1,"status":"timeout","update_count":3,"memory_updates":2,"swap_updates":1,"cpu_updates":1,"io_updates":1,"task_updates":1}'
 }

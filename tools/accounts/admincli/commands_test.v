@@ -38,6 +38,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'observe-process-group-pressure', '1', '1', '2', '/tmp'],
 		['diagnostics', 'observe-process-group-pressure-for', '1', '1', '2'],
 		['diagnostics', 'observe-process-group-pressure-for', '1', '1', '2', 'cpu', '/tmp'],
+		['diagnostics', 'export-process-group-pressure', '1', '1'],
+		['diagnostics', 'export-process-group-pressure', '1', '1', '2', '--system'],
 		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'export-process-exits', '--system'],
 		['diagnostics', 'export-process-exits', '--uptime-from-ms', '1'],
@@ -136,7 +138,7 @@ fn test_process_group_uses_the_callers_permissions() ! {
 	assert interval.program == command.program
 	assert !interval.approves
 	assert interval.argv(['42', '2'], false) == ['process-group-delta-json', '42', '2']
-	for verb in ['wait-process-group-pressure', 'observe-process-group-pressure'] {
+	for verb in ['wait-process-group-pressure', 'observe-process-group-pressure', 'export-process-group-pressure'] {
 		args := if verb == 'wait-process-group-pressure' { ['42', '2'] } else { ['42', '2', '3'] }
 		pressure := find(['diagnostics', verb, ...args])!
 		assert pressure.program == command.program && !pressure.approves
