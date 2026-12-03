@@ -71,6 +71,8 @@ vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_control_expired
 vinix-diagnostics export --session --current-boot --kind screen_share_view_expired
+vinix-diagnostics export --session --current-boot --kind screen_share_video_paused
+vinix-diagnostics export --session --current-boot --kind screen_share_video_resumed
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
@@ -91,6 +93,9 @@ view-only access or the end of an approved share that still had control.
 `screen_share_control_expired` follows the revocation when the five-minute
 deadline returns a live share to view-only. It has the same zero PID and
 detail fields as the other sharing events.
+`screen_share_video_paused` and `screen_share_video_resumed` record successful
+changes from the local sharing panel. Pausing during a partial frame records
+the local stop. Filter the export by either video event for a count.
 `screen_share_stopped` marks the end of an approved share observed by the
 compositor. It is followed by one of these events when the compositor can
 attribute the stop.

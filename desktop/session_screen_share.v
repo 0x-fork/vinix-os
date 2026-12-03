@@ -280,8 +280,12 @@ fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 		action_screen_share_stop { d.stop_screen_share_for(.local_request) }
 		action_screen_share_pause_video, action_screen_share_resume_video {
 			if state != .sharing { return }
-			if !d.screen_share.set_video_paused(action == action_screen_share_pause_video, now)
-				&& d.screen_share.phase() == .off {
+			paused := action == action_screen_share_pause_video
+			if d.screen_share.set_video_paused(paused, now) {
+				kind := if paused { diagnosticlog.Kind.screen_share_video_paused }
+				else { diagnosticlog.Kind.screen_share_video_resumed }
+				d.report_screen_share_transfer(kind)
+			} else if d.screen_share.phase() == .off {
 				d.close_screen_share_ui()
 			}
 		}

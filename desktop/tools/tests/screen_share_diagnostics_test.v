@@ -4,6 +4,7 @@ module main
 import desktop.diagnosticlog
 import desktop.sessionipc
 import desktop.windowfb
+import json2
 import os
 import ui2
 
@@ -117,6 +118,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	invited := i64(1000)
 	desktop.tray.flyout = .share
 	desktop.handle_screen_share_action_at(action_screen_share_invite, invited)
+	desktop.handle_screen_share_action_at(action_screen_share_pause_video, invited)
 	desktop.update_screen_share_countdown(invited)
 	assert desktop.screen_share.phase() == .waiting && desktop.screen_share_seconds == 120
 	begin_frame_elements()
@@ -156,6 +158,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	mut pending_approval := windowfb.connect(sessionipc.session_runtime_directory() + '/screen-share')!
 	defer { pending_approval.close() }
 	desktop.tick_screen_share_at(false, connected)
+	desktop.handle_screen_share_action_at(action_screen_share_resume_video, connected)
 	desktop.update_screen_share_countdown(connected)
 	assert desktop.tray.flyout == .share && desktop.screen_share.phase() == .consent
 	assert desktop.screen_share_seconds == 30
@@ -238,6 +241,10 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	controller_now := monotonic_millis()
 	desktop.handle_screen_share_action_at(action_screen_share_control, controller_now)
 	assert desktop.screen_share.controlling()
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action_at(action_screen_share_pause_video, controller_now)
+	assert desktop.screen_share.controlling() && !desktop.screen_share.video_paused()
+	desktop.close_tray_flyout()
 	assert journal.summary(component: 'screen-share')!.events == [
 		diagnosticlog.Count{.screen_share_started, 1},
 		diagnosticlog.Count{.screen_share_control_granted, 1},
@@ -331,8 +338,11 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert journal.summary(kind: .screen_share_control_revoked)!.events == [
 		diagnosticlog.Count{.screen_share_control_revoked, 1},
 	]
+	desktop.handle_tray_action(action_screen_share_pause_video)
+	assert desktop.screen_share.video_paused()
 	desktop.switch_login_user()
 	assert desktop.screen_share.phase() == .off
+	desktop.handle_tray_action(action_screen_share_resume_video)
 	desktop.stop_screen_share()
 	assert journal.summary(kind: .screen_share_stopped)!.events == [
 		diagnosticlog.Count{.screen_share_stopped, 1},
@@ -477,6 +487,22 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	desktop.stop_screen_share()
 
+	mut partial_frame := invite_screen_share_test_peer(mut desktop)!
+	defer { partial_frame.close() }
+	partial_now := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_approve, partial_now)
+	finish_screen_share_test_handshake(mut desktop, partial_frame.fd, partial_now)!
+	assert C.setsockopt(desktop.screen_share.input_fd(), C.SOL_SOCKET, C.SO_SNDBUF,
+		&buffer_size, u32(sizeof(int))) == 0
+	assert desktop_write_all(partial_frame.fd, &large_update[0], u64(large_update.len))
+	desktop.tick_screen_share_at(true, partial_now + 1)
+	sessionipc.session_read_exact(partial_frame.fd, &response[0], 16, 100)!
+	assert response[..4] == [u8(0), 0, 0, 1]
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action_at(action_screen_share_pause_video, partial_now + 1)
+	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	desktop.handle_screen_share_action_at(action_screen_share_resume_video, partial_now + 2)
+
 	mut guarded_viewer := invite_screen_share_test_peer(mut desktop)!
 	defer { guarded_viewer.close() }
 	desktop.handle_screen_share_action(action_screen_share_control)
@@ -555,6 +581,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.dirty && desktop.screen_share_seconds == 899
 	desktop.handle_tray_action(action_screen_share_pause_video)
 	assert desktop.screen_share.video_paused()
+	desktop.handle_tray_action(action_screen_share_pause_video)
 	begin_frame_elements()
 	paused_controls := desktop.tray_element_fragment_for_share_test()
 	assert paused_controls.children.any(it.id == action_screen_share_resume_video)
@@ -569,6 +596,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.handle_tray_action(action_screen_share)
 	desktop.handle_tray_action(action_screen_share_resume_video)
 	assert !desktop.screen_share.video_paused() && desktop.tray.flyout == .share
+	desktop.handle_tray_action(action_screen_share_resume_video)
 	desktop.handle_tray_action(action_screen_share_pause_video)
 	assert desktop.screen_share.video_paused()
 	desktop.update_screen_share_countdown(timed_now + 899_999)
@@ -578,6 +606,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	// A late local transfer action can be dispatched before the next server tick.
 	desktop.handle_screen_share_action_at(action_screen_share_allow_audio, timed_now + 900_000)
 	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	desktop.handle_screen_share_action_at(action_screen_share_resume_video, timed_now + 900_000)
 	desktop.update_screen_share_countdown(timed_now + 900_000)
 	assert desktop.screen_share_seconds == 0
 	assert desktop.screen_share.audio_phase() == .idle
@@ -617,7 +646,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	})!
 	assert seen.kinds == [diagnosticlog.Kind.screen_share_started, .screen_share_control_granted,
 		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_audio_receive_approved,
-		.screen_share_stopped,
+		.screen_share_video_paused, .screen_share_stopped,
 		.screen_share_stopped_session_switch, .screen_share_started, .screen_share_stopped,
 		.screen_share_viewer_disconnected, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_locally, .screen_share_started, .screen_share_control_granted,
@@ -629,14 +658,20 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_started, .screen_share_stopped, .screen_share_handshake_timed_out,
 		.screen_share_started, .screen_share_stopped, .screen_share_protocol_rejected,
 		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
-		.screen_share_write_stalled, .screen_share_started, .screen_share_control_granted,
+		.screen_share_write_stalled, .screen_share_started, .screen_share_handshake_completed,
+		.screen_share_stopped, .screen_share_stopped_locally, .screen_share_started, .screen_share_control_granted,
 		.screen_share_control_revoked, .screen_share_stopped, .screen_share_stopped_session_end,
 		.screen_share_started, .screen_share_stopped, .screen_share_stopped_display_handoff,
 		.screen_share_started, .screen_share_stopped, .screen_share_stopped_session_end,
-		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
+		.screen_share_started, .screen_share_handshake_completed, .screen_share_video_paused,
+		.screen_share_video_resumed, .screen_share_video_paused, .screen_share_stopped,
 		.screen_share_view_expired, .screen_share_started, .screen_share_handshake_completed,
 		.screen_share_file_receive_approved, .screen_share_stopped,
 		.screen_share_view_expired]
+	pauses := journal.summary(kind: .screen_share_video_paused, component: 'screen-share')!
+	resumes := journal.summary(kind: .screen_share_video_resumed, component: 'screen-share')!
+	assert json2.encode(pauses) == '{"version":1,"events":[{"kind":"screen_share_video_paused","count":3}]}'
+	assert json2.encode(resumes) == '{"version":1,"events":[{"kind":"screen_share_video_resumed","count":1}]}'
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	contents := os.read_file(path)!
