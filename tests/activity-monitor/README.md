@@ -324,6 +324,36 @@ the selected process's accounting ID before and after the read. A live
 process with unreadable or missing leader data shows **Unavailable**.
 The rows disappear when the inspected process exits or its PID is reused.
 
+### Leader scheduling qualification
+
+Revision `0fd26995c` passed all 94 native integration checks and all 16 heap
+and lifetime checks. The fixture covered invalid and unavailable fields,
+PID reuse, text export, and the label glyphs in all six desktop languages.
+One hundred inspector rebuilds and frames retained zero bytes. The native
+runner used an explicit RAM-backed scratch path after the host temporary
+directory ran out of space.
+
+The [process limits fixture](#open-file-limits-qualification) passed with
+the same `14021c7db` kernels on AArch64 HVF in 6.8 seconds and x86-64 TCG in
+57.7 seconds. Root switched to round-robin scheduling with priority 12
+and restored the default. The UID 1000 child switched to batch scheduling
+and set its nice value to 7. Root read the child's live values. Both guests
+withheld the protected scheduling details from a foreign ordinary reader.
+
+The standard hook published AArch64 Activity Monitor version
+`2690814160 18507552`. The isolated desktop guest installed the executable
+with SHA-256
+`228e85c39e2b9e3a9e31733ecd9b37cda2cbadfb2ae0382c065f88eb3b24f690`.
+The fixture verified its version, mode and owner and checked the packaged
+desktop's checksum. QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The retained guest workspaces, publication proof, source patch, native logs
+and input pins are in
+`~/.local/state/vinix/section18-activity-scheduling.Q4geAn/activity-scheduling.tar.gz`.
+The durable archive matched every file and metadata entry. Its SHA-256 is
+`f2bb13720fe9dd1b881158d9fafb77385895f0f44dd1837b1193f95d21bc0241`.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge
