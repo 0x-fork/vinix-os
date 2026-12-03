@@ -354,6 +354,12 @@ its own setting. An isolated AArch64 desktop installed the exact build
 published by the normal app hook.
 [Process OOM adjustment qualification](../tests/activity-monitor/README.md#process-oom-adjustment-qualification)
 
+The Activity Monitor Files inspector shows the selected live process's soft
+and hard open-file limits. Both guest architectures matched finite values
+to `getrlimit` for root and an ordinary user, then read a live ordinary
+process's zero limits under the same verified accounting identity.
+[Open-file limits qualification](../tests/activity-monitor/README.md#open-file-limits-qualification)
+
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
 The cases cover full cgroup paths, unavailable accounting, and changing
@@ -764,6 +770,12 @@ architectures verified permissions and applied set and removal reviews
 with JSON fingerprints.
 [Managed hosts JSON qualification](managed-hosts.md#json-inventory-and-review-qualification)
 
+Authorized managed hostname changes record success or failure in the private
+system journal. Both guest architectures checked the four set and removal
+outcomes, the count-only export, and ordinary-user access denial. Reviews,
+denied requests, and direct invocations left no apply event.
+[Managed hosts apply journal qualification](managed-hosts.md#managed-hosts-apply-journal-qualification)
+
 Managed DNS passed on AArch64 and x86-64 with DHCP and a fixture DNS server.
 Each guest preserved a preseeded static profile during DHCP publication,
 rejected stale and unauthorized edits, checked libc resolution, and restored
@@ -1170,6 +1182,12 @@ refused partial host selections and altered receipts.
 [Count-only fleet status qualification](fleet-directory-comparison.md#count-only-fleet-status-qualification)
 
 ## Release verification
+
+`vinix-system-update compare-images` authenticates two approved cached releases
+and reports changes to their signed boot archive inventories. The retained
+x86-64 fixture identified the two changed release markers, reversed their
+before and after values, and refused modified assets and a mismatched approval.
+[Boot archive comparison qualification](system-update-review.md#boot-archive-comparison-qualification)
 
 `vinix-admin updates status-json` reports the installed and cached release
 tags, their channels and their comparison under the caller's read
