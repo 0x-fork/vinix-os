@@ -193,8 +193,8 @@ zero bytes over 100 repeated rebuilds with the frame pool warmed.
 The `tests/activity-monitor/process-disk-io/run.v` fixture passed on
 AArch64 HVF and x86-64 TCG with kernels from `14021c7db`. On both guests
 the UID 1000 worker read and wrote 4096 bytes on the disposable disk under
-the same accounting ID. Its counters stayed unchanged while idle and
-were inaccessible to the foreign process. The host also checked the
+the same accounting ID. Its counters stayed unchanged while idle, and
+the worker could not read PID 1's disk counters. The host also checked the
 written bytes. The x86-64 staging disk used RAM-backed APFS.
 
 The normal app hook published AArch64 version `2780291018 18551040`. The
