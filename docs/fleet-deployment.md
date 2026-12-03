@@ -665,10 +665,11 @@ The durable compact qualification archive is
 with SHA-256
 `f9d6e06ee26a97ff24417293961892cada31355782ac3236eadbd0c9c3dbd1bc`.
 It retains the source patch, executable identities, logs and receipt data.
-Both complete guest archives passed byte and metadata comparison and are
-retained on the private RAM volume under
-`/Volumes/V18FleetCheck/preflight.pcjiK3/qualified`. Their adjacent checksum
-and inventory files are also included in the durable archive.
+The complete guest archives are in
+`~/.local/state/vinix/section18-fleet-preflight.7XK539/full-guests`. Both
+durable copies passed byte and metadata comparison against the retained
+workspaces. The compact archive includes their original checksum and
+inventory files.
 
 | Complete archive | SHA-256 |
 | --- | --- |
