@@ -131,6 +131,7 @@ fn check_previous_boot(record diagnosticlog.Event) ! {
 fn check_boot_comparison(record diagnosticlog.Event, current string, scope string) ! {
 	filters := [scope, '--kind', 'process_failed', '--component', record.component]
 	command := ['compare-boots', record.boot_id, current]
+	automatic := ['compare-boots', '--current-vs-previous']
 	forward := '{"version":1,"events":[{"kind":"process_failed","before":1,"after":0,"delta":-1}]}'
 	check_recent_export(program, [...command, ...filters], forward)!
 	check_recent_export(program, ['compare-boots', current, record.boot_id, ...filters],
@@ -142,7 +143,15 @@ fn check_boot_comparison(record diagnosticlog.Event, current string, scope strin
 		'--uptime-to-ms', uptime], forward)!
 	check_recent_export(program, [...command, ...filters, '--uptime-from-ms',
 		(record.uptime_ms + 1).str()], empty)!
+	check_recent_export(program, [...automatic, ...filters, '--uptime-from-ms', uptime,
+		'--uptime-to-ms', uptime], forward)!
+	check_recent_export(program, [...automatic, ...filters, '--uptime-from-ms',
+		(record.uptime_ms + 1).str()], empty)!
 	direct := run(program, [...command, scope])
+	selected := run(program, [...automatic, scope])
+	if selected.exit_code != 0 || selected.output != direct.output {
+		return error('automatic boot comparison did not match explicit selection: ${selected.output}')
+	}
 	admin := run(admin_program, ['diagnostics', ...command])
 	override := run(admin_program, ['diagnostics', ...command, '--system'])
 	if direct.exit_code != 0 || admin.exit_code != 0 || direct.output != admin.output
@@ -156,9 +165,11 @@ fn check_boot_comparison(record diagnosticlog.Event, current string, scope strin
 		return error('boot comparison accepted an absent boot or exposed the identifier: ${missing.output}')
 	}
 	if scope == '--session' {
-		denied := run(program, [...command, '--system', '--uptime-from-ms', '0'])
-		if denied.exit_code != 1 || !denied.output.contains('system diagnostics require root') || denied.output.contains('"events":') {
-			return error('ordinary-user boot comparison did not refuse the system journal: ${denied.output}')
+		for comparison in [command, automatic] {
+			denied := run(program, [...comparison, '--system', '--uptime-from-ms', '0'])
+			if denied.exit_code != 1 || !denied.output.contains('system diagnostics require root') || denied.output.contains('"events":') {
+				return error('ordinary-user boot comparison did not refuse the system journal: ${denied.output}')
+			}
 		}
 	}
 }
@@ -317,10 +328,12 @@ fn ordinary(boot_id string, previous_boot string) bool {
 }
 
 fn check_session_previous_boot(previous_boot string, current string) ! {
-	missing := run(program, ['export', '--previous-boot'])
-	if missing.exit_code != 1 || !missing.output.contains('no previous boot is retained')
-		|| missing.output.contains('"version":') {
-		return error('private journal without an earlier boot emitted a result: ${missing.output}')
+	for args in [['export', '--previous-boot'], ['compare-boots', '--current-vs-previous']] {
+		missing := run(program, args)
+		if missing.exit_code != 1 || !missing.output.contains('no previous boot is retained')
+			|| missing.output.contains('"version":') {
+			return error('private journal without an earlier boot emitted a result: ${missing.output}')
+		}
 	}
 	prior := diagnosticlog.Event{
 		...diagnosticlog.event(.process_failed, 'private-session-previous', 1932, 7)
@@ -604,6 +617,7 @@ fn test_guest() ! {
 	previous_help := run(program, ['--help'])
 	compare_help := run(admin_program, ['help', 'diagnostics'])
 	if previous_help.exit_code != 0 || !previous_help.output.contains('--previous-boot selects')
+		|| !previous_help.output.contains('compare-boots --current-vs-previous')
 		|| !previous_help.output.contains('compare-boots applies the same bounds to each boot')
 		|| compare_help.exit_code != 0 || !compare_help.output.contains('diagnostics compare-boots BEFORE_UUID AFTER_UUID') {
 		return error('retained boot comparison or selection is missing from diagnostics help')
@@ -639,6 +653,7 @@ fn test_guest() ! {
 	report('HWTEST DIAGNOSTICS FILTERED BOOTS PASS exact counts, combined filters, help, root and UID 1000 admin alias')
 	report('HWTEST DIAGNOSTICS COMPARE BOOTS PASS count-only deltas, retained selection and caller scope')
 	report('HWTEST DIAGNOSTICS COMPARE UPTIME PASS inclusive windows and default admin scope')
+	report('HWTEST DIAGNOSTICS COMPARE CURRENT PREVIOUS PASS redacted deltas and caller journal')
 	report('HWTEST DIAGNOSTICS TAIL PASS retained and active records, filters and caller permissions')
 	report('HWTEST DIAGNOSTICS ADMIN TAIL PASS default root and session scope, help and count validation')
 	if os.exists(app_fixture) {

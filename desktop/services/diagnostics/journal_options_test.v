@@ -33,6 +33,25 @@ fn test_boot_comparison_requires_two_distinct_uuids_and_one_scope() {
 	}
 }
 
+fn test_current_previous_comparison_rejects_explicit_uuids_and_other_selectors() {
+	assert help.contains('vinix-diagnostics ${compare_previous_usage}')
+	prefix := ['compare-boots', compare_previous_selector]
+	for args in [[...prefix, sample_boot, second_boot], [...prefix, compare_previous_selector],
+		[...prefix, '--system', '--session'], [...prefix, '--previous-boot'],
+		[...prefix, '--current-boot'], [...prefix, '--boot-id', sample_boot]] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${compare_previous_usage}'
+			continue
+		}
+		assert false, 'accepted incompatible automatic comparison arguments ${args}'
+	}
+	view_journal(['compare-boots', sample_boot, second_boot, compare_previous_selector]) or {
+		assert err.msg() == 'usage: vinix-diagnostics ${compare_boots_usage}'
+		return
+	}
+	assert false, 'accepted an automatic selector after explicit boot UUIDs'
+}
+
 fn test_boot_comparison_validates_uptime_bounds_independently_of_other_boot_selectors() {
 	prefix := ['compare-boots', sample_boot, second_boot]
 	for args in [[...prefix, '--uptime-from-ms', '-1'], [...prefix, '--uptime-to-ms', '9223372036854775808']] {

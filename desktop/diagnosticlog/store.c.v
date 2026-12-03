@@ -418,8 +418,7 @@ fn (options ScanOptions) validate_filters() ! {
 // Select the most recently recorded tagged boot other than the reference
 // boot. Resolve it before applying filters and use the same open snapshot
 // for selection and output, even if the journal is appended to or rotated.
-fn (options ScanOptions) resolve_retained_boot(files [2]File) !ScanOptions {
-	if options.previous_to_boot_id == '' { return options }
+fn previous_boot_in_snapshot(files [2]File, reference_id string) !string {
 	for index := files.len - 1; index >= 0; index-- {
 		if files[index].size == 0 { continue }
 		buffer := read_file_buffer(files[index], 0)!
@@ -432,15 +431,21 @@ fn (options ScanOptions) resolve_retained_boot(files [2]File) !ScanOptions {
 		}
 		for {
 			entry := records.previous(ScanOptions{}) or { break }
-			if entry.boot_id != '' && entry.boot_id != options.previous_to_boot_id {
+			if entry.boot_id != '' && entry.boot_id != reference_id {
 				// Transfer the decoded boot ID to the resolved selection.
 				unsafe { entry.component.free() }
-				return ScanOptions{...options, boot_id: entry.boot_id, previous_to_boot_id: ''}
+				return entry.boot_id
 			}
 			entry.release_decoded()
 		}
 	}
 	return error('no previous boot is retained in this diagnostics journal')
+}
+
+fn (options ScanOptions) resolve_retained_boot(files [2]File) !ScanOptions {
+	if options.previous_to_boot_id == '' { return options }
+	previous_id := previous_boot_in_snapshot(files, options.previous_to_boot_id)!
+	return ScanOptions{...options, boot_id: previous_id, previous_to_boot_id: ''}
 }
 
 fn (j Journal) files() ![2]File {

@@ -206,12 +206,14 @@ fn test_boot_comparison_keeps_both_counts_in_the_open_snapshot() ! {
 	journal := session(home)!
 	before := 'fedcba98-7654-4321-a234-56789abcdef0'
 	after := '00112233-4455-4677-8899-aabbccddeeff'
+	newer := '11111111-2222-4333-8444-555555555555'
 	base := event(.service_started, 'private-service', 1122, 0)
 	journal.append(base)!
 	previous := '${home}/.vinix-diagnostics/${previous_file}'
 	active := '${home}/.vinix-diagnostics/${active_file}'
 	old_line := json_line(Event{...base, boot_id: before})
 	new_line := json_line(Event{...base, boot_id: after})
+	newer_line := json_line(Event{...base, boot_id: newer, kind: .desktop_ready})
 	os.write_file(previous, '${old_line}\n')!
 	os.chmod(previous, 0o600)!
 	os.write_file(active, '${new_line}\n')!
@@ -221,17 +223,25 @@ fn test_boot_comparison_keeps_both_counts_in_the_open_snapshot() ! {
 		files[1].close()
 	}
 	mut writer := os.open_append(active)!
-	writer.write_string('${new_line}\n${old_line}\n')!
+	writer.write_string('${new_line}\n${old_line}\n${newer_line}\n')!
 	writer.close()
 	os.mv(active, previous)!
 	os.write_file(active, '${new_line}\n')!
 	os.chmod(active, 0o600)!
 	frozen := compare_boot_snapshot(files, before, after, ScanOptions{})!
 	defer { unsafe { frozen.events.free() } }
+	frozen_auto := compare_boot_snapshot(files, '', after, ScanOptions{})!
+	defer { unsafe { frozen_auto.events.free() } }
 	live := journal.compare_boots(before, after)!
 	defer { unsafe { live.events.free() } }
+	live_auto := journal.compare_current_previous_boots(after)!
+	defer { unsafe { live_auto.events.free() } }
+	live_explicit := journal.compare_boots(newer, after)!
+	defer { unsafe { live_explicit.events.free() } }
 	assert frozen.events == [BootEventComparison{.service_started, 1, 1, 0}]
+	assert frozen_auto.events == frozen.events
 	assert live.events == [BootEventComparison{.service_started, 1, 3, 2}]
+	assert live_auto.events != live.events && live_auto.events == live_explicit.events
 }
 
 fn test_previous_boot_selects_by_retention_before_filters() ! {
@@ -257,6 +267,22 @@ fn test_previous_boot_selects_by_retention_before_filters() ! {
 	assert journal.summary(previous_to_boot_id: current)!.events == [Count{.service_started, 2}]
 	assert journal.summary(previous_to_boot_id: current, component: 'older-only')!.events.len == 0
 	assert journal.summary(previous_to_boot_id: current, uptime_from_ms: 20, uptime_to_ms: 20)!.events == [Count{.service_started, 1}]
+	comparison := journal.compare_current_previous_boots(current, kind: .service_started,
+		uptime_from_ms: 20, uptime_to_ms: 20)!
+	defer { unsafe { comparison.events.free() } }
+	assert comparison.events == [BootEventComparison{.service_started, 1, 1, 0}]
+	filtered := journal.compare_current_previous_boots(current, component: 'older-only')!
+	defer { unsafe { filtered.events.free() } }
+	assert filtered.events.len == 0
+	for options in [ScanOptions{boot_id: prior}, ScanOptions{previous_to_boot_id: prior},
+		ScanOptions{uptime_from_ms: 20, uptime_to_ms: 19}] {
+		if _ := journal.compare_current_previous_boots(current, options) {
+			assert false, 'accepted invalid automatic comparison options'
+		}
+	}
+	if _ := journal.compare_current_previous_boots('invalid') {
+		assert false, 'accepted invalid current boot identifier'
+	}
 	last := journal.tail_records(1, previous_to_boot_id: current)!
 	defer { release_tail(last) }
 	assert last.len == 1 && json_line(last[0]) == second
@@ -288,7 +314,17 @@ fn test_previous_boot_resolution_keeps_its_open_snapshot() ! {
 	if _ := journal.summary(previous_to_boot_id: current) {
 		assert false, 'current and untagged records do not identify a previous boot'
 	}
+	if _ := journal.compare_current_previous_boots(current) {
+		assert false, 'current and untagged records do not identify a previous comparison boot'
+	} else {
+		assert err.msg() == 'no previous boot is retained in this diagnostics journal'
+	}
 	os.write_file(active, '${json_line(Event{...base, boot_id: prior})}\n')!
+	if _ := journal.compare_current_previous_boots(current, component: 'no-match') {
+		assert false, 'a previous boot alone cannot stand in for the missing current boot'
+	} else {
+		assert err.msg() == 'after boot is not retained in this diagnostics journal'
+	}
 	files := journal.files()!
 	defer { files[0].close() }
 	defer { files[1].close() }
@@ -691,6 +727,23 @@ fn test_repeated_boot_comparisons_release_counts_and_identifiers() {
 		}
 		retained := C.vinix_heap_end()
 		assert retained <= parser_bytes, 'boot comparison retained ${retained} bytes, scan retained ${parser_bytes}'
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore_event)!
+			// The backwards selector decodes the current row and the previous row.
+			journal.tail(2, ignore_event)!
+		}
+		auto_parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			comparison := journal.compare_current_previous_boots(after, uptime_from_ms: 0,
+				uptime_to_ms: max_i64)!
+			assert comparison.events.len == 1
+			assert comparison.events[0] == BootEventComparison{.service_started, 2, 1, -1}
+			unsafe { comparison.events.free() }
+		}
+		auto_retained := C.vinix_heap_end()
+		assert auto_retained <= auto_parser_bytes, 'automatic comparison retained ${auto_retained} bytes, parser baseline ${auto_parser_bytes}'
 	}
 }
 

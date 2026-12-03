@@ -93,16 +93,37 @@ pub fn (j Journal) compare_boots(before_id string, after_id string, options Scan
 	if options.boot_id != '' || options.previous_to_boot_id != '' {
 		return error('diagnostics compare-boots takes its two boot UUIDs as positional arguments')
 	}
+	return j.compare_retained_boots(before_id, after_id, options)
+}
+
+// Resolve the previous boot from the same retained snapshot used for both counts.
+pub fn (j Journal) compare_current_previous_boots(current_id string, options ScanOptions) !BootComparison {
+	if !valid_boot_id(current_id) {
+		return error('diagnostics compare-boots requires a canonical lowercase current boot UUID')
+	}
+	if options.boot_id != '' || options.previous_to_boot_id != '' {
+		return error('diagnostics compare-boots --current-vs-previous does not accept other boot selectors')
+	}
+	return j.compare_retained_boots('', current_id, options)
+}
+
+fn (j Journal) compare_retained_boots(requested_before_id string, after_id string, options ScanOptions) !BootComparison {
 	options.validate_filters()!
 	files := j.files()!
 	defer {
 		files[0].close()
 		files[1].close()
 	}
-	return compare_boot_snapshot(files, before_id, after_id, options)
+	return compare_boot_snapshot(files, requested_before_id, after_id, options)
 }
 
-fn compare_boot_snapshot(files [2]File, before_id string, after_id string, options ScanOptions) !BootComparison {
+fn compare_boot_snapshot(files [2]File, requested_before_id string, after_id string, options ScanOptions) !BootComparison {
+	before_id := if requested_before_id == '' {
+		previous_boot_in_snapshot(files, after_id)!
+	} else {
+		requested_before_id
+	}
+	defer { if requested_before_id == '' { unsafe { before_id.free() } } }
 	mut found := [2]bool{}
 	mut counts := [2][kind_count]int{}
 	for file in files {

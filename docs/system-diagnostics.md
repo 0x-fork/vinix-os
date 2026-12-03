@@ -260,6 +260,17 @@ vinix-diagnostics compare-boots "$before_boot_id" "$after_boot_id" \
     --kind service_restart_exhausted --component sshd --uptime-to-ms 120000
 ```
 
+Use `--current-vs-previous` in place of the two UUIDs to put the most recent
+retained boot other than the running boot in `before` and the running boot in
+`after`. The previous boot follows journal order and skips untagged records.
+The command selects both boots and counts their events from the same snapshot
+of the rotated and active journals. It selects the boots before applying kind,
+component and uptime filters.
+
+```sh
+vinix-diagnostics compare-boots --current-vs-previous --uptime-to-ms 120000
+```
+
 Use either or both of `--uptime-from-ms` and `--uptime-to-ms` to select the
 same elapsed interval in each boot. Bounds are inclusive milliseconds since
 boot. To compare all retained events in the caller's default journal, use
