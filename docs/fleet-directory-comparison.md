@@ -244,3 +244,26 @@ individual withdrawal selector also passed their retained replay.
 The source patch, binaries, receipts, logs and test workspaces matched
 `~/.local/state/vinix/section18-fleet-drift.bEHg5Q/fleet-drift.tar.gz` by byte content and metadata.
 Its SHA-256 is `8d97d98625e73366fdf77a92d792500db274ea6cc499b66ba84326b45d2754bb`.
+
+### Repeated fleet absence qualification
+
+Revision `ae547532c` passed all three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The native cases covered
+sort order, header-only output, independent host and account matching, and
+omission after a UID, enrollment revision or directory status change. The
+live loopback LDAP regression passed all 36 checks.
+
+The command replayed retained AArch64 and x86-64 OpenSSH and TLS LDAP
+receipts with an empty executable path. Each architecture returned the two
+unchanged absences when both inputs used the full receipt. Both input orders
+returned one pair when one receipt showed an empty second host. Wrong
+digests on either side, a changed pinned host row, and a truncated receipt
+returned status 1 with empty standard output. Both existing comparison
+reports, the absence and drift lists, and the withdrawal selector passed
+their retained replays.
+
+The patch, binaries, input receipts and test logs are in
+`~/.local/state/vinix/section18-fleet-repeated-absences.Y0vu1H/repeated-absences.tar.gz`.
+The archive and a fresh restore matched all bytes and metadata. The restored
+command and inputs replayed successfully. The archive SHA-256 is
+`129419d5c736074baeb529a6dab0bf3c9ea174d96053717b5f36c485f89bba4f`.
