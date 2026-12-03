@@ -109,6 +109,12 @@ would end if the local user opened the panel. Both guest transports
 checked the countdown against the actual deadlines.
 [Sharing deadline display qualification](remote-screen-sharing.md#sharing-deadline-display-qualification)
 
+The sharing panel counts down the open invitation and the time to approve
+a connected viewer. The timer switches to the consent deadline when the
+viewer connects. Both guest transports checked the last millisecond of
+each stage and the socket closure at consent expiry.
+[Invitation countdown qualification](remote-screen-sharing.md#invitation-countdown-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -385,6 +391,13 @@ verified cgroup pressure descriptor and returns a changed snapshot or a
 timeout. Both QEMU architectures checked a real task quota notification,
 an idle wait, and refusal after a group move or pressure-file substitution.
 [Process group pressure wait qualification](system-diagnostics.md#process-group-pressure-wait-qualification)
+
+`vinix-diagnostics observe-process-group-pressure` collects up to 32 observed
+cgroup pressure updates from a single verified open file. It reports the
+initial snapshot and elapsed times, and returns a batch at the update limit
+or deadline. Both pressure commands are available through `vinix-admin`
+under the caller's process-inspection permissions.
+[Pressure observation qualification](system-diagnostics.md#process-group-pressure-observation-qualification)
 
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
@@ -1450,6 +1463,11 @@ package lock to audit its unconfirmed host over pinned SSH. A checkpoint with
 no unconfirmed host returns locally. The packaged OpenSSH guests checked
 drift and match after partial rollout and refusal when the remote lock changed.
 [Checkpoint recovery audit qualification](fleet-deployment.md#checkpoint-recovery-audit-qualification)
+
+`vinix-fleet export-result-audit` runs the same checkpoint recovery audit
+and reports the audit status and counts of matching, missing and changed
+package rows.
+[Checkpoint recovery audit export qualification](fleet-deployment.md#checkpoint-recovery-audit-export-qualification)
 
 `vinix-fleet review-remaining` uses the last complete rollout checkpoint to
 request fresh proposals for skipped and unconfirmed hosts. It checks the
