@@ -1061,24 +1061,50 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 	assert server.audio.transfer.body.cap == 0
 	assert server.audio_poll_fd() == -1
 	pending.close()
+	assert server.take_transfer_expirations() == TransferExpirations{}
+
 	assert server.arm_audio(230)
+	server.tick(frame, false, 229 + audio_receive_ms)
+	assert server.audio_phase() == .waiting && os.exists(endpoint)
+	assert server.take_transfer_expirations() == TransferExpirations{}
 	server.tick(frame, false, 230 + audio_receive_ms)
 	assert server.audio_phase() == .failed
 	assert !os.exists(endpoint)
+	assert server.take_transfer_expirations() == TransferExpirations{audio_receive: true}
+	assert server.take_transfer_expirations() == TransferExpirations{}
+
 	assert server.arm_audio(31_000)
+	mut incomplete := windowfb.connect(endpoint)!
+	defer { incomplete.close() }
+	send_bytes(incomplete.fd, 'POST /audio HTTP/1.0\r\nContent-Length: 8\r\n\r\n1234'.bytes())
+	server.tick(frame, false, 31_001)
+	assert server.audio.transfer.received == 4
+	server.tick(frame, false, 31_000 + audio_receive_ms)
+	assert server.audio_phase() == .failed && server.audio.transfer.body.cap == 0
+	assert server.audio_poll_fd() == -1
+	mut byte := u8(0)
+	assert C.recv(incomplete.fd, &byte, 1, 0) == 0
+	assert server.take_transfer_expirations() == TransferExpirations{audio_receive: true}
+	server.tick(frame, false, 31_001 + audio_receive_ms)
+	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert server.phase() == .sharing
+
+	assert server.arm_audio(62_000)
 	mut abandoned := windowfb.connect(endpoint)!
 	send_bytes(abandoned.fd, 'POST /audio HTTP/1.0\r\nContent-Length: 4\r\n\r\n'.bytes())
-	server.tick(frame, false, 31_001)
+	server.tick(frame, false, 62_001)
 	abandoned.close()
-	server.tick(frame, false, 31_002)
+	server.tick(frame, false, 62_000 + audio_receive_ms)
 	assert server.audio_phase() == .failed
 	assert server.audio.transfer.body.cap == 0
-	assert server.arm_audio(31_003)
+	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert server.arm_audio(93_000)
 	rfb.close()
-	server.tick(frame, false, 31_004)
+	server.tick(frame, false, 93_000 + audio_receive_ms)
 	assert server.phase() == .off
 	assert server.audio_phase() == .idle
 	assert !os.exists(endpoint)
+	assert server.take_transfer_expirations() == TransferExpirations{}
 }
 
 fn test_audio_playback_completion_does_not_wait_for_the_upload_reply() ! {
@@ -1121,8 +1147,11 @@ fn test_audio_playback_completion_does_not_wait_for_the_upload_reply() ! {
 			assert server.audio.phase == .failed
 		}
 		assert !server.take_audio_playback_completed()
+		server.tick(frame, false, 1000)
+		assert server.audio.phase == .failed
+		assert server.take_transfer_expirations() == TransferExpirations{}
 		sessionipc.desktop_close(pair[1])
-		server.tick(frame, false, 211)
+		server.tick(frame, false, 1001)
 		assert server.audio.phase == .failed && !server.take_audio_playback_completed()
 	}
 }

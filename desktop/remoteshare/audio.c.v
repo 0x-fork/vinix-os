@@ -134,15 +134,18 @@ fn audio_sender_waiting(fd int) bool {
 	return n < 0 && C.errno in [C.EINTR, C.EAGAIN, C.EWOULDBLOCK]!
 }
 
-fn (mut a AudioPlayback) tick(viewer int, now i64) {
-	if a.phase !in [.waiting, .playing]! { return }
+// Report only a live upload grant's deadline, before playback begins.
+fn (mut a AudioPlayback) tick(viewer int, now i64) bool {
+	if a.phase !in [.waiting, .playing]! { return false }
 	if !sessionipc.desktop_peer_connected(viewer) {
 		a.finish(.idle)
-		return
+		return false
 	}
 	if now >= a.transfer.deadline {
+		expired := a.phase == .waiting && (a.transfer.peer < 0
+			|| sessionipc.desktop_peer_connected(a.transfer.peer))
 		a.finish(.failed)
-		return
+		return expired
 	}
 	if a.phase == .waiting {
 		if !a.transfer.receive(audio_clip_request) {
@@ -150,17 +153,17 @@ fn (mut a AudioPlayback) tick(viewer int, now i64) {
 		} else if a.transfer.phase == .acknowledging && (!audio_sender_waiting(a.transfer.peer) || !a.start(now)) {
 			a.finish(.failed)
 		}
-		return
+		return false
 	}
 	if !audio_sender_waiting(a.transfer.peer) {
 		a.finish(.failed)
-		return
+		return false
 	}
 	if a.worker > 0 {
-		played := a.worker_result() or { return }
+		played := a.worker_result() or { return false }
 		if !played {
 			a.finish(.failed)
-			return
+			return false
 		}
 		a.playback_completed = true
 	}
@@ -169,4 +172,5 @@ fn (mut a AudioPlayback) tick(viewer int, now i64) {
 	} else if a.transfer.phase == .ready {
 		a.finish(.complete)
 	}
+	return false
 }

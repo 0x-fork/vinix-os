@@ -84,6 +84,7 @@ fn (mut d Desktop) report_screen_share_expirations() {
 	if expired.clipboard_receive { d.report_screen_share_transfer(.screen_share_clipboard_receive_expired) }
 	if expired.file_send { d.report_screen_share_transfer(.screen_share_file_send_expired) }
 	if expired.file_receive { d.report_screen_share_transfer(.screen_share_file_receive_expired) }
+	if expired.audio_receive { d.report_screen_share_transfer(.screen_share_audio_receive_expired) }
 }
 
 fn (d &Desktop) report_screen_share_transfer(kind diagnosticlog.Kind) {

@@ -98,6 +98,7 @@ after the text reaches the session clipboard as sensitive data.
 | `screen_share_clipboard_receive_expired` | The clipboard deadline clears an active receive or unclaimed text |
 | `screen_share_file_send_expired` | The approved file offer or download reaches its deadline |
 | `screen_share_file_receive_expired` | The inbound deadline ends an approved upload or clears an unsaved file |
+| `screen_share_audio_receive_expired` | The approved audio upload reaches its deadline before playback begins |
 | `screen_share_file_send_completed` | Finish writing the response to the file-transfer socket |
 | `screen_share_file_receive_saved` | Publish an incoming file at the locally chosen destination |
 | `screen_share_audio_playback_completed` | Observe that the active worker drained an approved audio clip |
@@ -107,10 +108,10 @@ after the text reaches the session clipboard as sensitive data.
 Each record uses the fixed component, event type, timestamps, boot identity
 and schema version, with both the PID and numeric detail fields set to zero.
 Expiry records require a connected viewer at the deadline check and a live
-transfer socket when a file exchange is in progress.
-Export contains counts by event type. The clipboard records contain no text
-or length. Recording is best effort, so the compositor can still revoke
-access when the session journal is unavailable.
+transfer socket when a file or audio exchange is in progress.
+Export contains counts by event type. Transfer records omit clipboard text,
+paths, filenames, audio bytes, and payload lengths. Recording is best effort,
+so the compositor can still revoke access when the session journal is unavailable.
 [Session journals](system-diagnostics.md)
 
 ## Clipboard text

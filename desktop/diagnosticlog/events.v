@@ -62,9 +62,10 @@ pub enum Kind {
 	screen_share_clipboard_receive_expired
 	screen_share_file_send_expired
 	screen_share_file_receive_expired
+	screen_share_audio_receive_expired
 }
 
-const kind_count = int(Kind.screen_share_file_receive_expired) + 1
+const kind_count = int(Kind.screen_share_audio_receive_expired) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

@@ -35,8 +35,11 @@ fn test_screen_share_stop_reasons_preserve_existing_kind_ordinals() {
 fn test_screen_share_transfer_expiry_preserves_existing_kind_ordinals() {
 	legacy := stored_kind('48') or { panic('missing legacy display privacy kind') }
 	assert legacy == .screen_share_stopped_display_privacy
+	file_receive := stored_kind('52') or { panic('missing legacy file receive expiry kind') }
+	assert file_receive == .screen_share_file_receive_expired
 	for name in ['screen_share_clipboard_send_expired', 'screen_share_clipboard_receive_expired',
-		'screen_share_file_send_expired', 'screen_share_file_receive_expired'] {
+		'screen_share_file_send_expired', 'screen_share_file_receive_expired',
+		'screen_share_audio_receive_expired'] {
 		kind := kind_named(name) or { panic('missing screen sharing expiry kind') }
 		line := json_line(event(kind, 'screen-share', 0, 0))
 		record := decode_record(line, ScanOptions{}) or { panic('missing expiry record') }

@@ -761,6 +761,25 @@ fn test_audio_clip_needs_local_panel_action_and_revokes_on_close() ! {
 	desktop.close_tray_flyout()
 	assert desktop.screen_share.audio_phase() == .idle
 	assert !os.exists(endpoint)
+	require_screen_share_records(desktop.home, .screen_share_audio_receive_expired, 0, [])!
+
+	desktop.tray.flyout = .share
+	desktop.handle_tray_action(action_screen_share_allow_audio)
+	now := monotonic_millis()
+	mut incomplete := windowfb.connect(endpoint)!
+	defer { incomplete.close() }
+	request := 'POST /audio HTTP/1.0\r\nContent-Length: 32\r\n\r\nprivate audio bytes!'
+	assert desktop_write_all(incomplete.fd, request.str, u64(request.len))
+	desktop.tick_screen_share_at(false, now)
+	assert desktop.screen_share.audio_phase() == .waiting && !os.exists(endpoint)
+	desktop.tick_screen_share_at(false, now + 30_000)
+	desktop.tick_screen_share_at(false, now + 30_001)
+	assert desktop.screen_share.audio_phase() == .failed && desktop.screen_share.phase() == .sharing
+	mut byte := u8(0)
+	assert desktop_read(incomplete.fd, &byte, 1) == 0
+	require_screen_share_records(desktop.home, .screen_share_audio_receive_expired, 1,
+		[endpoint, 'screen-share-audio', 'private audio bytes!'])!
+
 	desktop.tray.flyout = .share
 	desktop.handle_tray_action(action_screen_share_allow_audio)
 	desktop.idle.display_off = true
@@ -768,7 +787,8 @@ fn test_audio_clip_needs_local_panel_action_and_revokes_on_close() ! {
 	assert desktop.screen_share.phase() == .off
 	assert desktop.screen_share.audio_phase() == .idle
 	assert !os.exists(endpoint)
-	require_screen_share_records(desktop.home, .screen_share_audio_receive_approved, 3, ['screen-share-audio'])!
+	require_screen_share_records(desktop.home, .screen_share_audio_receive_approved, 4, ['screen-share-audio'])!
 	require_screen_share_records(desktop.home, .screen_share_audio_receive_cancelled, 1, ['screen-share-audio'])!
+	require_screen_share_records(desktop.home, .screen_share_audio_receive_expired, 1, ['screen-share-audio'])!
 	require_screen_share_records(desktop.home, .screen_share_audio_playback_completed, 0, [])!
 }

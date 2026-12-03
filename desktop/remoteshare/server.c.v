@@ -70,6 +70,7 @@ pub mut:
 	clipboard_receive bool
 	file_send         bool
 	file_receive      bool
+	audio_receive     bool
 }
 
 pub struct Server {
@@ -516,7 +517,7 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 		if s.file_available() {
 			s.tick_file(now)
 			if !s.expire_upload(now) { s.upload.tick(now) }
-			s.audio.tick(s.peer_fd, now)
+			if s.audio.tick(s.peer_fd, now) { s.expirations.audio_receive = true }
 		}
 	}
 	s.expire_received_clipboard(now)

@@ -236,9 +236,21 @@ fn transfer_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) 
 	source := runtime_base + '/expiry-test-file'
 	defer { unsafe { source.free() } }
 	os.write_file(source, 'selected expiry test')!
-	if !server.offer_file(source, 700) || !server.arm_upload(700)
-		|| !server.arm_clipboard(30_700) || !server.send_clipboard('expiry test text', 30_700) {
-		return error('could not approve all expiry test transfers')
+	if !server.offer_file(source, 700) || !server.arm_upload(700) {
+		return error('could not approve the file expiry tests')
+	}
+	if !server.arm_audio(30_700) { return error('could not approve the audio expiry test') }
+	mut incomplete := windowfb.connect(audio_path)!
+	defer { incomplete.close() }
+	send_bytes(incomplete.fd, 'POST /audio HTTP/1.0\r\nContent-Length: 8\r\n\r\n1234'.bytes())!
+	// Accept the upload before queuing clipboard text which must expire unsent.
+	server.tick(frame, false, 30_700)
+	if server.audio_phase() != .waiting || os.exists(audio_path)
+		|| server.take_transfer_expirations() != remoteshare.TransferExpirations{} {
+		return error('the incomplete audio upload did not wait for its deadline')
+	}
+	if !server.arm_clipboard(30_700) || !server.send_clipboard('expiry test text', 30_700) {
+		return error('could not approve the clipboard expiry tests')
 	}
 	if server.take_transfer_expirations() != remoteshare.TransferExpirations{} {
 		return error('approval was reported as expiry')
@@ -246,11 +258,13 @@ fn transfer_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) 
 	server.tick(frame, false, 60_700)
 	expired := server.take_transfer_expirations()
 	if !expired.clipboard_send || !expired.clipboard_receive || !expired.file_send || !expired.file_receive
+		|| !expired.audio_receive || server.audio_phase() != .failed || server.audio_poll_fd() != -1
 		|| server.phase() != .sharing || server.clipboard_phase() != .idle || server.clipboard_send_pending()
 		|| server.file_phase() != .failed || server.upload_phase() != .failed
 		|| server.take_transfer_expirations() != remoteshare.TransferExpirations{} {
 		return error('could not distinguish approved transfer expiry from revocation')
 	}
+	expect_eof(incomplete.fd) or { return error('expired audio sender did not observe EOF') }
 }
 
 fn submit_clip(mut server remoteshare.Server, frame remoteshare.Frame, fd int, frames int, level int) ! {
@@ -463,6 +477,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')
 	report('HWTEST STEP screen-sharing approved clipboard and file transfers expired')
+	report('HWTEST STEP screen-sharing approved incomplete audio expired')
 	report('HWTEST STEP screen-sharing audio played and revoked')
 }
 
