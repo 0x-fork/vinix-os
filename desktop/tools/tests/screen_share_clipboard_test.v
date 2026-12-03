@@ -41,6 +41,12 @@ fn require_screen_share_records(home string, kind diagnosticlog.Kind, count int,
 }
 
 fn share_clipboard_test_peer(mut desktop Desktop, now i64) !&windowfb.Connection {
+	peer := share_test_peer_with_access(mut desktop, now, .view_only)!
+	assert desktop.screen_share.clipboard_available()
+	return peer
+}
+
+fn share_test_peer_with_access(mut desktop Desktop, now i64, access remoteshare.Access) !&windowfb.Connection {
 	base := os.join_path(screen_share_test_root(), 'vinix-clip-${os.getpid()}')
 	previous := os.getenv_opt('VINIX_SESSION_RUNTIME')
 	os.mkdir(base)!
@@ -57,7 +63,7 @@ fn share_clipboard_test_peer(mut desktop Desktop, now i64) !&windowfb.Connection
 	peer := windowfb.connect(sessionipc.session_runtime_directory() + '/screen-share')!
 	frame := desktop.screen_share_frame()
 	desktop.screen_share.tick(frame, false, now)
-	assert desktop.screen_share.approve(frame, now)
+	assert desktop.screen_share.approve_with_access(frame, now, access)
 	desktop.screen_share.tick(frame, false, now)
 	mut data := [64]u8{}
 	sessionipc.session_read_exact(peer.fd, &data[0], 12, 100)!
@@ -71,7 +77,6 @@ fn share_clipboard_test_peer(mut desktop Desktop, now i64) !&windowfb.Connection
 			assert desktop_write_all(peer.fd, &one, 1)
 		}
 	}
-	assert desktop.screen_share.clipboard_available()
 	return peer
 }
 
@@ -577,6 +582,96 @@ fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
 			desktop.tray.flyout = .share
 			desktop.handle_screen_share_action_at(action_screen_share_resume_video, tick + 900)
 			desktop.tick_screen_share_at(false, tick + 900)
+		}
+		mut response := [20]u8{}
+		sessionipc.session_read_exact(peer.fd, &response[0], response.len, 100)!
+		assert response[..4] == [u8(0), 0, 0, 1]
+		assert response[16..] == [u8(0x56), 0x34, 0x12, 0]
+	}
+}
+
+fn test_application_file_pickers_withhold_video_across_replacement_and_partial_redraw() ! {
+	was_managed := desktop_managed_session
+	desktop_managed_session = true
+	defer { desktop_managed_session = was_managed }
+	base := os.join_path(screen_share_test_root(), 'vix-app-picker-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	private_name := 'unrelated-private-file.txt'
+	os.write_file(os.join_path(base, private_name), '')!
+	mut desktop := Desktop{
+		running: true
+		next_id: 1
+		home: base
+		canvas: new_canvas(80, 60)
+		pointer_x: 30
+		pointer_y: 20
+	}
+	desktop.settings.wallpaper_image = -1
+	now := monotonic_millis()
+	mut peer := share_test_peer_with_access(mut desktop, now, .control)!
+	previous := os.getenv_opt('VINIX_SESSION_RUNTIME')
+	os.setenv('VINIX_SESSION_RUNTIME', base, true)
+	defer {
+		desktop.stop_screen_share()
+		peer.close()
+		desktop.free_wallpaper()
+		unsafe {
+			free(desktop.canvas.pixels)
+			desktop.cursor_backing.pixels.free()
+		}
+		if value := previous { os.setenv('VINIX_SESSION_RUNTIME', value, true) }
+		else { os.unsetenv('VINIX_SESSION_RUNTIME') }
+		os.rmdir_all(base) or { panic(err) }
+	}
+	assert desktop.screen_share.controlling()
+	private_scene := ui2.screen(0xabcdef, []ui2.Element{})
+	public_scene := ui2.screen(0x123456, []ui2.Element{})
+	defer { free_tree(private_scene) free_tree(public_scene) }
+	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]!
+	mut portal := SessionMessage{pid: C.getpid(), count: 7}
+	portal.fields[1].set('app-file')!
+	portal.fields[4].set(base)!
+	for i, manually_paused in [false, true] {
+		tick := now + i64(i) * 4_000
+		if manually_paused {
+			desktop.tray.flyout = .share
+			desktop.handle_screen_share_action_at(action_screen_share_pause_video, tick)
+			desktop.close_tray_flyout()
+			assert desktop.screen_share.video_paused()
+		}
+		portal.fields[2].set('0')!
+		desktop.open_shell_dialog(portal)
+		assert desktop.hub.dialog.transfer == .none_ && desktop.hub.dialog.pid == portal.pid
+		assert desktop.hub.dialog.entries[..desktop.hub.dialog.count].any(it.str() == private_name)
+		assert desktop.screen_share_frame().withheld
+		first_window := desktop.hub.dialog.window
+		desktop.render_desktop_frame(private_scene, desktop.canvas_damage())
+		assert desktop_write_all(peer.fd, &request[0], u64(request.len))
+		desktop.tick_screen_share_at(true, tick + 300)
+		assert desktop.screen_share.phase() == .sharing && !desktop.screen_share.controlling()
+		assert_screen_share_video_waiting(peer.fd)
+		portal.fields[2].set('2')!
+		portal.fields[5].set('draft.txt')!
+		desktop.open_shell_dialog(portal)
+		assert desktop.hub.dialog.kind == 2 && desktop.hub.dialog.window != first_window
+		desktop.render_desktop_frame(private_scene, desktop.canvas_damage())
+		desktop.tick_screen_share_at(true, tick + 400)
+		assert_screen_share_video_waiting(peer.fd)
+		assert desktop.handle_shell_dialog_at('dialog.cancel', tick + 500)
+		assert desktop.hub.dialog.pid == 0 && desktop.screen_share_frame().withheld
+		desktop.render_desktop_frame(public_scene, DamageRect{x: 20, y: 0, w: 10, h: 10, valid: true})
+		assert unsafe { desktop.canvas.pixels[0] } == 0xabcdef
+		desktop.tick_screen_share_at(true, tick + 600)
+		assert_screen_share_video_waiting(peer.fd)
+		desktop.render_desktop_frame(public_scene, desktop.canvas_damage())
+		assert !desktop.screen_share_frame().withheld
+		desktop.tick_screen_share_at(true, tick + 700)
+		if manually_paused {
+			assert desktop.screen_share.video_paused()
+			assert_screen_share_video_waiting(peer.fd)
+			desktop.tray.flyout = .share
+			desktop.handle_screen_share_action_at(action_screen_share_resume_video, tick + 800)
+			desktop.tick_screen_share_at(false, tick + 800)
 		}
 		mut response := [20]u8{}
 		sessionipc.session_read_exact(peer.fd, &response[0], response.len, 100)!

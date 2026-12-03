@@ -305,7 +305,7 @@ fn (mut d Desktop) render(root ui2.Element) {
 fn (mut d Desktop) render_desktop_frame(root ui2.Element, damage DamageRect) {
 	// A cursor move or a partial redraw can leave pixels from a closed picker.
 	// Rebuild glass backdrops from the first complete picker-free scene.
-	clears_private_frame := d.screen_share_private_frame && d.hub.dialog.transfer == .none_
+	clears_private_frame := d.screen_share_private_frame && d.hub.dialog.pid <= 0
 		&& damage == d.canvas_damage()
 	if clears_private_frame && d.glass.allocated { d.glass_release() }
 	d.render_clipped(root, d.damage_clip(damage), true)

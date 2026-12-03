@@ -75,7 +75,7 @@ fn (mut d Desktop) open_shell_dialog(m SessionMessage) {
 
 fn (mut d Desktop) show_shell_dialog(initial ShellDialog) {
 	mut dialog := initial
-	if dialog.transfer != .none_ { d.screen_share_private_frame = true }
+	d.screen_share_private_frame = true
 	for i in 0 .. dialog.actions.len { dialog.actions[i] = 'dialog.row.${i}' }
 	title := match dialog.transfer {
 		.offer { tr('tray.share.file.offer') }
