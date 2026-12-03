@@ -274,7 +274,8 @@ fn inspect_own_process() ! {
 	require_stack_report('/usr/bin/vinix-admin', pid, pid, ['diagnostics', ...stack_args])!
 	require_observation('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', 'observe', pid.str(), '1'])!
 	require_observation(program, pid, pid, 1, ['observe', pid.str(), '1', '--stack'])!
-	require_observation_summary(program, ['observe-summary', pid.str(), '1'], true)!
+	require_observation_summary('/usr/bin/vinix-admin', ['diagnostics', 'observe-summary', pid.str(),
+		'1'], true)!
 	if C.kill(pid, C.SIGSTOP) != 0 || C.waitpid(pid, &status, C.WUNTRACED) != pid {
 		return error('could not stop worker')
 	}
@@ -337,6 +338,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	help := run(admin, ['help', 'diagnostics'])
 	if help.exit_code != 0 || !help.output.contains('diagnostics inspect PID')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
+		|| !help.output.contains('diagnostics observe-summary PID SECONDS')
 		|| !help.output.contains('diagnostics follow SECONDS') || !help.output.contains('diagnostics export-crashes')
 		|| !help.output.contains('diagnostics failures') || !help.output.contains('diagnostics export-failures') {
 		return error('administrative help does not list task inspection')
@@ -352,6 +354,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	check_denied(admin, ['diagnostics', 'inspect', '1'])!
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
+	check_denied(admin, ['diagnostics', 'observe-summary', '1', '1'])!
 	check_denied(program, ['observe', '1', '1', '--stack'])!
 	check_denied(program, ['observe-summary', '1', '1'])!
 	inspect_own_process()!

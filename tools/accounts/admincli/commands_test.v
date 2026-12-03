@@ -47,6 +47,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['network', 'ipv4-profile-trial-status', 'one'], ['network', 'ipv4-profile-trial-status-json', 'one'],
 		['diagnostics', 'desktop-health-receipt'], ['diagnostics', 'desktop-health-receipt', 'challenge', '1000'],
 		['diagnostics', 'observe', '1'], ['diagnostics', 'observe', '1', '2', '3'],
+		['diagnostics', 'observe-summary', '1'], ['diagnostics', 'observe-summary', '1', '2', '--stack'],
 		['diagnostics', 'stack'], ['diagnostics', 'stack', '1', '--thread', '2'],
 		['diagnostics', 'failures', '--system'], ['diagnostics', 'export-failures', '--system'],
 		['diagnostics', 'crashes', '42'], ['diagnostics', 'export-crashes', '--system'],
@@ -153,9 +154,11 @@ fn test_process_inspection_runs_with_the_callers_credentials() ! {
 		assert command.program == '/usr/bin/vinix-diagnostics'
 		assert command.argv(['42'], false) == [verb, '42']
 	}
-	observation := find(['diagnostics', 'observe', '42', '3'])!
-	assert observation.program == '/usr/bin/vinix-diagnostics'
-	assert observation.argv(['42', '3'], false) == ['observe', '42', '3']
+	for verb in ['observe', 'observe-summary'] {
+		observation := find(['diagnostics', verb, '42', '3'])!
+		assert observation.program == '/usr/bin/vinix-diagnostics'
+		assert observation.argv(['42', '3'], false) == [verb, '42', '3']
+	}
 	for verb in ['failures', 'export-failures', 'crashes', 'export-crashes'] {
 		command := find(['diagnostics', verb])!
 		assert command.program == '/usr/bin/vinix-diagnostics'

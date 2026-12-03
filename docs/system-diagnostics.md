@@ -392,6 +392,8 @@ operation.
 This command uses the same observation interval, pinned task reader and
 permission checks as `observe`. The report contains only the aggregate counts
 and run length. It is printed after every sample succeeds.
+Use `vinix-admin diagnostics observe-summary PID SECONDS` for a process summary
+through the administration CLI.
 
 ### Sample a user stack
 

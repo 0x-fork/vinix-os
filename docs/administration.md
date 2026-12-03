@@ -248,6 +248,8 @@ event counts in your default journal. Get the two UUIDs from
 
 `vinix-admin diagnostics inspect PID` prints one JSON snapshot of the process.
 Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
+`vinix-admin diagnostics observe-summary PID SECONDS` collects scheduling-state
+counts and the longest run of sleeping samples at one syscall.
 `vinix-admin diagnostics stack PID` prints a private user-stack sample.
 Use `vinix-diagnostics stack PID --thread TID` to sample a specific thread.
 `vinix-admin diagnostics failures` lists recent signal deaths and nonzero exits.
