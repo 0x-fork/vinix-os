@@ -374,6 +374,12 @@ The guest fixture ran a CPU and block workload in a descendant group and
 verified that moving the target during measurement withheld the report.
 [Process resource group interval qualification](system-diagnostics.md#process-resource-group-interval-qualification)
 
+`vinix-diagnostics wait-process-group-pressure PID SECONDS` waits on one
+verified cgroup pressure descriptor and returns a changed snapshot or a
+timeout. Both QEMU architectures checked a real task quota notification,
+an idle wait, and refusal after a group move or pressure-file substitution.
+[Process group pressure wait qualification](system-diagnostics.md#process-group-pressure-wait-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -870,6 +876,13 @@ checked the read-only command through the authenticated action and tracked
 the running state across an in-place restart and shutdown. Native tests
 verified recovery of the previous log slot and handling of an old boot cursor.
 [Collector JSON status qualification](../tools/security-events/README.md#collector-json-status-qualification)
+
+`vinix-admin services audit-retention-json` reports the collector's configured
+retention and verified active and archived log sizes through the audited
+administrator action. The report contains aggregate metadata and leaves
+audit records intact. Both packaged account guests checked authorization,
+exact archive totals and unchanged log bytes.
+[Audit retention report qualification](administration.md#audit-retention-report-qualification)
 
 The process-inspection scenario for revision `c717b1d02` also passed on
 both architectures. It checked help discovery, sampling the caller's own
@@ -1717,6 +1730,15 @@ stage and receipt, and the unbooted ISO inventory attributed `java` to its
 authenticated package. The disposable AArch64 guest passed the OpenJDK
 smoke suite with its documented root W^X compatibility request.
 [OpenJDK APK authentication qualification](alpine-userland-provenance.md#openjdk-apk-authentication-qualification)
+
+The AArch64 nested QEMU system layer verifies both Alpine indexes and all
+56 selected APKs before extraction. The authenticated inputs reproduce the
+retained stage and receipt. The unbooted ISO attributed the QEMU binaries
+to Alpine and recorded the host-supplied UEFI firmware separately. A
+disposable AArch64 guest checked both binaries and a QCOW2 image. The
+full nested launcher hit the same outer init panic with both stages,
+before either run reached the packaged QEMU executable.
+[Nested QEMU system APK authentication qualification](alpine-userland-provenance.md#nested-qemu-system-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
