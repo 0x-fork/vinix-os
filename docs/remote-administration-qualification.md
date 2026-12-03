@@ -77,6 +77,12 @@ verified the timeout reasons, and the headless compositor checked the
 fixed event fields and silence before consent.
 [Approved connection timeout qualification](remote-screen-sharing.md#approved-connection-timeout-qualification)
 
+The private screen-sharing journal records protocol rejection for an
+approved RFB connection. Both guest transports reported the rejection,
+and the headless compositor verified one fixed-field event with no viewer
+bytes. The same preapproval input left the journal unchanged.
+[Approved protocol rejection qualification](remote-screen-sharing.md#approved-protocol-rejection-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -433,6 +439,11 @@ identity checks. Both guests matched the affinity data to the kernel's mask
 and checked denial for a foreign process. The x86-64 guest also checked a
 narrowed mask.
 [Leader CPU affinity qualification](../tests/activity-monitor/README.md#leader-cpu-affinity-qualification)
+
+The Activity Monitor Overview inspector shows the verified process leader's
+scheduling policy, nice value and real-time priority. Both QEMU architectures
+observed live scheduling changes and checked denial for a foreign process.
+[Inspector leader scheduling](../tests/activity-monitor/README.md#inspector-leader-scheduling)
 
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
@@ -1029,6 +1040,12 @@ and x86-64 QEMU guests checked an ordinary user's copied namespace, escaped
 paths and a read-only bind. On the physical M1 the direct command matched all
 eight kernel mount records as UID 1000 over pinned SSH.
 [Mount inventory qualification](administration.md#mount-inventory-qualification)
+
+`vinix-admin storage capacity-json PATH` reports filesystem capacity and
+the read-only flag for a path under the caller's credentials. Both QEMU
+architectures distinguished a writable mount from its read-only bind and
+refused an ordinary account's lookup through a restricted directory.
+[Filesystem capacity qualification](administration.md#filesystem-capacity-qualification)
 
 The x86-64 UEFI alternate-slot fixture installed an original ext2 system,
 refused an occupied alternate and interrupted a separate install after a
