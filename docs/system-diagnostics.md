@@ -1045,3 +1045,25 @@ the screen-sharing stop event identifiers.
 The source patch, guest workspaces, hashes, and native logs matched the
 private archive `~/.local/state/vinix/section18-boot-compare-uptime.UOeBLz.tar.gz`.
 Its SHA-256 is `c04cfa1d315307949ca148cfa950cd1c1a2c8824ff884450e13eabc30735115c`.
+
+### Automatic boot comparison qualification
+
+Revision `4cdb13fe5` passed six native diagnostics and journal test files and
+all 21 journal cases under both manual-free heap tracking and AddressSanitizer
+and UndefinedBehaviorSanitizer. The native fixture appended and rotated the
+journal after opening its snapshot. Automatic selection still used the original
+boot and count records. One hundred automatic comparisons retained no more
+memory than the equivalent parser work. The heap fixture checks fields directly
+to avoid counting an array allocation from the test assertion itself.
+
+The full diagnostics scenario passed on AArch64 HVF and x86-64 TCG with the
+retained `14021c7db` kernels. Root used the system journal and UID 1000 used
+its private session journal. The automatic and explicit UUID reports matched
+byte for byte. Both guests checked inclusive uptime bounds, empty filtered
+results, refusal when no previous boot was retained and denial of system scope
+for the ordinary account. The report contains only the schema version, event
+kinds and counts.
+
+The private archive `~/.local/state/vinix/section18-boot-compare-current.JJIO5Z.tar.gz`
+matched the source patch, input pins, native logs and guest workspaces. Its
+SHA-256 is `9c757590e2605b0a998b7297ff1b574ab352d5d7a3ce2385b9226e6e1434e21c`.
