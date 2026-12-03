@@ -37,7 +37,7 @@ fn test_activity_inspector_wraps_utf8_details_and_bounds_keyboard_scroll() {
 }
 
 fn test_activity_inspector_reports_missing_proc_data_truthfully() {
-	mut inspector := ActivityInspector{}
+	mut inspector := ActivityInspector{ oom_adjustment: 100 }
 	defer { inspector.close() }
 	inspector.sample(2147483647)
 	assert inspector.pid == 2147483647
@@ -45,11 +45,34 @@ fn test_activity_inspector_reports_missing_proc_data_truthfully() {
 	assert !inspector.command_available
 	assert !inspector.memory_available
 	assert !inspector.files_available
+	assert inspector.oom_adjustment == none
 	assert inspector.error == tr('activity.inspector.unavailable')
 	assert inspector.command == '' && inspector.executable == ''
 	assert inspector.overview_lines.len > 0
 	assert inspector.memory_lines.len > 0
 	assert inspector.file_lines.len > 0
+}
+
+fn test_activity_inspector_oom_adjustment_accepts_only_in_range_proc_values() ! {
+	assert activity_oom_adjustment('-1000\n')? == -1000
+	assert activity_oom_adjustment('-81\n')? == -81
+	assert activity_oom_adjustment('0\n')? == 0
+	assert activity_oom_adjustment('207\n')? == 207
+	assert activity_oom_adjustment('1000\n')? == 1000
+	for malformed in ['', '0', '-\n', '\n', ' 1\n', '2\r\n', '+7\n', '7 \n', '7a\n', '1\n2\n',
+		'-1001\n', '1001\n', '99999\n', '9999999\n', '-0\n', '01\n', '0\x00\n'] {
+		assert activity_oom_adjustment(malformed) == none, malformed
+	}
+}
+
+fn test_activity_inspector_requires_a_readable_matching_second_identity() {
+	assert activity_inspector_identity_verified(25, 25, 25, true)
+	assert !activity_inspector_identity_verified(25, 25, 25, false)
+	assert !activity_inspector_identity_verified(25, 25, 0, false)
+	assert !activity_inspector_identity_verified(25, 25, 0, true)
+	assert !activity_inspector_identity_verified(25, 25, 26, true)
+	assert !activity_inspector_identity_verified(25, 0, 25, true)
+	assert !activity_inspector_identity_verified(0, 0, 0, true)
 }
 
 fn test_activity_inspector_export_contains_selected_process_data() {

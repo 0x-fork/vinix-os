@@ -2572,6 +2572,9 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 资源组：{0}
 -----
+activity.inspector.oom_adjustment
+OOM 调整：{0}
+-----
 activity.inspector.exited
 进程已退出。活动监视器显示保留的数据。
 -----

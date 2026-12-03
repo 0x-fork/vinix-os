@@ -2573,6 +2573,9 @@ Historial
 activity.inspector.resource_group
 Grupo de recursos: {0}
 -----
+activity.inspector.oom_adjustment
+Ajuste OOM: {0}
+-----
 activity.inspector.exited
 El proceso terminó. Se muestran los datos guardados por el Monitor de actividad.
 -----

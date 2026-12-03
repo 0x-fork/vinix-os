@@ -86,6 +86,15 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 	unsafe { group.free() }
 	if inspector.exited {
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, tr('activity.inspector.exited'), columns)
+	} else {
+		adjustment := if number := inspector.oom_adjustment {
+			number.str()
+		} else {
+			tr('activity.inspector.not_available').clone()
+		}
+		line := tr_fill('activity.inspector.oom_adjustment', adjustment)
+		activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+		unsafe { adjustment.free() line.free() }
 	}
 	if final := inspector.final_usage {
 		inspector.append_final_usage(final, columns)

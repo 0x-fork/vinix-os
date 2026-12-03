@@ -2572,6 +2572,9 @@ Historique
 activity.inspector.resource_group
 Groupe de ressources : {0}
 -----
+activity.inspector.oom_adjustment
+Ajustement OOM : {0}
+-----
 activity.inspector.exited
 Le processus s’est arrêté. Le Moniteur d’activité affiche les mesures conservées.
 -----

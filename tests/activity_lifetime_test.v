@@ -56,7 +56,8 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	warm := inspector.build(900, 540)
 	free_tree(warm)
 	C.vinix_heap_begin()
-	for _ in 0 .. 100 {
+	for iteration in 0 .. 100 {
+		inspector.oom_adjustment = if iteration % 2 == 0 { iteration } else { none }
 		inspector.rebuild_lines()
 		begin_frame_elements()
 		tree := inspector.build(900, 540)

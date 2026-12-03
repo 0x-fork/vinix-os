@@ -36,6 +36,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.inspector.accounting_id = 100
 	app.inspector.width = 1000
 	app.inspector.cgroup = '/workload/team'.clone()
+	app.inspector.oom_adjustment = 21
 	app.inspector.diagnostics.apply(&ActivityRow{ pid: 42, accounting_id: 100, cpu_time_ns: 20 }, 1000,
 		activity_inspector_io_snapshot('net_send_bytes: 16\n', true), u64(3), u64(0))
 	app.monitor.process_total = 1
@@ -44,6 +45,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.monitor.rows << ActivityRow{ pid: 42, accounting_id: 101, cpu_time_ns: 500 }
 	app.refresh_inspector()
 	assert app.inspector.exited
+	assert app.inspector.oom_adjustment == none
 	assert app.inspector.diagnostics.count == 1
 	assert app.inspector.diagnostics.sample_at(0).cpu_ns == 20
 	assert app.inspector.handle(activity_inspect_diagnostics)
@@ -54,6 +56,28 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)
+}
+
+fn test_activity_history_distinguishes_live_zero_from_unavailable_oom_adjustment() {
+	mut inspector := ActivityInspector{ width: 1000, oom_adjustment: 0 }
+	defer { inspector.close() }
+	zero := tr_fill('activity.inspector.oom_adjustment', '0')
+	negative := tr_fill('activity.inspector.oom_adjustment', '-275')
+	missing := tr_fill('activity.inspector.oom_adjustment', tr('activity.inspector.not_available'))
+	defer { unsafe { zero.free() negative.free() missing.free() } }
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.contains(zero)
+	assert !inspector.diagnostic_lines.contains(missing)
+	inspector.oom_adjustment = -275
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.contains(negative)
+	assert !inspector.diagnostic_lines.contains(zero)
+	inspector.clear_details()
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.contains(missing)
+	assert !inspector.diagnostic_lines.contains(negative)
+	inspector.mark_exited()
+	assert !inspector.diagnostic_lines.contains(missing)
 }
 
 fn test_activity_resource_group_rejects_incomplete_or_multiline_data() {

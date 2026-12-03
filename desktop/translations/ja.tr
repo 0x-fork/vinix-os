@@ -2572,6 +2572,9 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 リソースグループ：{0}
 -----
+activity.inspector.oom_adjustment
+OOM 調整：{0}
+-----
 activity.inspector.exited
 プロセスは終了しました。保存したデータを表示しています。
 -----

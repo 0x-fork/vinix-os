@@ -2573,6 +2573,9 @@ History
 activity.inspector.resource_group
 Resource group: {0}
 -----
+activity.inspector.oom_adjustment
+OOM adjustment: {0}
+-----
 activity.inspector.exited
 Process exited. Showing the readings retained by Activity Monitor.
 -----

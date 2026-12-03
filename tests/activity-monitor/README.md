@@ -49,6 +49,14 @@ including timer and signal returns. They exclude immediate reads, scheduler
 preemption, and the number of physical CPU wakeups. The GPU counter is
 available on backends that publish per-process engine time.
 
+The **OOM adjustment** row shows the selected live process's
+`/proc/PID/oom_score_adj` value. The kernel uses it when choosing a process
+to terminate under memory pressure. Activity Monitor verifies the process
+accounting ID before and after reading the file. A valid zero appears as
+`0`, and missing or invalid data appears as **Not available**. The adjustment
+disappears when the process exits. History samples and text reports retain
+their existing fields.
+
 History also displays **Dispatches from idle** when the kernel publishes
 `idle_dispatches` in the authorized process I/O snapshot. When a CPU's
 scheduler finds no eligible thread, it marks that CPU and credits its next
@@ -67,6 +75,18 @@ using the accounting ID, so PID reuse cannot attach another process's usage.
 An older kernel, a denied record or an evicted record leaves the inspector's
 last samples visible. GPU work retired after the process exits falls outside
 the final snapshot.
+
+### Process OOM adjustment qualification
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/activity-monitor/oom-adjustment/run.v \
+  --arch aarch64 --kernel /path/to/vinix --state-dir /path/to/state
+```
+
+Use `x86_64` and a matching kernel for the other target. The fixture checks a
+real zero, both signed bounds, and a stable process accounting ID. A child
+drops to UID 1000 and verifies the inherited adjustment under its own
+accounting ID.
 
 ### Idle dispatch qualification
 

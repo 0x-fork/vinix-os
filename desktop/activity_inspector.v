@@ -80,6 +80,27 @@ fn activity_inspector_io_rate_text(rate f64, valid bool) string {
 	return activity_byte_rate_text(rate)
 }
 
+fn activity_oom_adjustment(text string) ?int {
+	if text.len < 2 || text.len > 6 || text[text.len - 1] != `\n` { return none }
+	negative := text[0] == `-`
+	start := if negative { 1 } else { 0 }
+	end := text.len - 1
+	if start == end || (text[start] == `0` && (negative || end - start > 1)) { return none }
+	mut value := 0
+	for index in start .. end {
+		ch := text[index]
+		if ch < `0` || ch > `9` { return none }
+		value = value * 10 + int(ch - `0`)
+	}
+	if value > 1000 { return none }
+	return if negative { -value } else { value }
+}
+
+fn activity_inspector_identity_verified(selected_id u64, first_id u64, last_id u64,
+	last_readable bool) bool {
+	return last_readable && selected_id != 0 && first_id == selected_id && last_id == selected_id
+}
+
 enum ActivityInspectTab {
 	overview
 	memory
@@ -105,6 +126,7 @@ mut:
 	diagnostics       ActivityDiagnostics
 	diagnostic_lines  []string
 	cgroup            string
+	oom_adjustment    ?int
 	exited            bool
 	final_usage       ?ActivityExitRecord
 	exit_reads        int
@@ -295,6 +317,7 @@ fn (mut inspector ActivityInspector) sample(pid int) {
 
 fn (mut inspector ActivityInspector) sample_details(pid int) {
 	if pid <= 0 { return }
+	inspector.oom_adjustment = none
 	if inspector.pid != pid {
 		inspector.pid = pid
 		inspector.pid_text = replace_activity_text(inspector.pid_text, pid.str())
@@ -346,11 +369,17 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	group, _ := inspector.read_proc('cgroup')
 	path := activity_cgroup_path(group)
 	unsafe { group.free() }
+	first_accounting_id := activity_resource_field(inspector.status, 'VinixAccountingId') or { u64(0) }
+	mut oom_adjustment := ?int(none)
+	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
+		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
+		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
+		unsafe { adjustment.free() }
+	}
 	// A second read detects a PID handoff during the inspector's file reads.
 	// Older kernels keep the group view and ordinary I/O tab available.
 	identity, identity_ok := inspector.read_proc('status')
 	accounting_id := activity_resource_field(identity, 'VinixAccountingId') or { u64(0) }
-	first_accounting_id := activity_resource_field(inspector.status, 'VinixAccountingId') or { u64(0) }
 	unsafe { identity.free() }
 	reused := (accounting_id != 0 && accounting_id != row.accounting_id)
 		|| (first_accounting_id != 0 && first_accounting_id != row.accounting_id)
@@ -362,7 +391,10 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		return
 	}
 	inspector.cgroup = replace_activity_text(inspector.cgroup, path)
-	counter_source := if identity_ok && accounting_id != 0 && inspector.io_available {
+	verified := activity_inspector_identity_verified(row.accounting_id, first_accounting_id,
+		accounting_id, identity_ok)
+	inspector.oom_adjustment = if verified { oom_adjustment } else { none }
+	counter_source := if verified && inspector.io_available {
 		inspector.io_raw
 	} else {
 		''
@@ -378,6 +410,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 
 fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.exited = true
+	inspector.oom_adjustment = none
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
 	inspector.exit_reads = 1
 	inspector.rebuild_diagnostics()
@@ -407,6 +440,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.memory_available = false
 	inspector.files_available = false
 	inspector.io_available = false
+	inspector.oom_adjustment = none
 }
 
 fn (mut inspector ActivityInspector) rebuild_lines() {
