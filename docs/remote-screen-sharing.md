@@ -1488,3 +1488,29 @@ The same fixture revision passed the existing `--clipboard-send` workflow
 on AArch64 QEMU HVF. Its restored 40-entry archive is at
 `~/.local/state/vinix/section18-graphical-pause-clipboard.0JM4KS/clipboard-send-regression.tar.gz`,
 with SHA-256 `ee4b9c42ced542ce7228c56654fca9eb285fe0502b1d49b2b58a1e81f7857c9c`.
+
+### Graphical OpenSSH viewing expiry qualification
+
+Fixture revision `009069ff0` passed on AArch64 QEMU HVF and x86-64 QEMU TCG.
+Both guests ran packaged OpenSSH and the pinned `2618a06c5` compositor. The
+desktop owner selected **End in 5 min** during an active view-only share.
+Frames requested at 292.194 and 292.226 seconds matched all 307,200 local
+pixels, respectively. The same viewers reached EOF at 300.064 and 300.032
+seconds, before local lock. The original tunnels stayed connected and
+refused a new viewer while the desktop seat remained active.
+
+The owner-only journals independently measured 300.058 and 300.026 seconds
+between the limit decision and `screen_share_view_expired`. They recorded
+one stop followed by the expiry reason. The first x86-64 run reached viewer
+EOF and timed out waiting for the guest witness. The successful replays
+limited the guest's journal polling to the end of the countdown.
+
+The AArch64 `--limit-view` regression and all 38 native RFB cases passed,
+including AddressSanitizer and UndefinedBehaviorSanitizer runs.
+[Graphical viewing limit fixture](../tests/remote-screen-sharing/ssh/README.md#viewing-limits-and-expiry)
+
+The restored proof matched 140 entries and all six fixture executable
+checksums. The archive contains frame captures, guest and host logs, the
+first x86-64 attempt, the source patch, and pinned replay inputs. It is at
+`~/.local/state/vinix/section18-graphical-view-expiry.MZ8ZrY/view-expiry.tar.gz`
+with SHA-256 `1111dabf651dd0d4fb1c6b5b141771632e7376eb24ebadafb6a0ce5b74a40263`.

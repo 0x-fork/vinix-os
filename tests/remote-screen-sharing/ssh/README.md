@@ -286,6 +286,8 @@ checks the complete sharing event sequence. It contains two pauses, one
 resume, and one lock stop. The share records use fixed fields, zero PID
 and zero detail.
 
+### Viewing limits and expiry
+
 Use `--limit-view` to exercise the **End in 15 min** control. The fixture
 captures the desktop before and after the local click over the same RFB
 connection. It checks that the private journal contains one deadline
