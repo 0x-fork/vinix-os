@@ -11,6 +11,13 @@ import time
 // when linked directly by GCC against musl.
 #include <sys/file.h>
 
+$if macos {
+	#include <fcntl.h>
+	#include <sys/clonefile.h>
+}
+
+fn C.fclonefileat(i32, i32, &char, u32) i32
+
 pub struct Pin {
 pub:
 	path   string
@@ -71,6 +78,23 @@ pub fn tree_hash(path string) !string {
 	return digest.sum([]u8{}).hex()
 }
 
+// copy_private_file shares data blocks on APFS while giving the copy its own inode.
+fn copy_private_file(source string, destination string) ! {
+	$if macos {
+		// Take a descriptor so cloning cannot follow a replaced leaf symlink.
+		fd := unsafe { C.open(source.str, C.O_RDONLY | C.O_NOFOLLOW | C.O_CLOEXEC | C.O_NONBLOCK, 0) }
+		if fd < 0 { return os.error_posix() }
+		defer { C.close(fd) }
+		if C.fclonefileat(fd, C.AT_FDCWD, destination.str, C.CLONE_NOOWNERCOPY) == 0 {
+			return
+		}
+		if C.errno !in [C.EXDEV, C.ENOTSUP, C.EOPNOTSUPP] {
+			return os.error_posix()
+		}
+	}
+	os.cp(source, destination, fail_if_exists: true)!
+}
+
 // os.cp_all dereferences symlinks and does not preserve directory modes.
 // Preserve the exact tree the receipt describes, including internal links.
 pub fn copy_tree(source string, destination string) ! {
@@ -82,7 +106,7 @@ pub fn copy_tree(source string, destination string) ! {
 			os.chmod(destination, int(st.mode & 0o777))!
 		}
 		.regular {
-			os.cp(source, destination)!
+			copy_private_file(source, destination)!
 			os.chmod(destination, int(st.mode & 0o777))!
 		}
 		.symbolic_link { os.symlink(os.readlink(source)!, destination)! }
