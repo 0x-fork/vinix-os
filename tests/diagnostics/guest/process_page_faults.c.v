@@ -28,7 +28,7 @@ fn touch_process_fault_pages() ! {
 	if C.munmap(memory, length) != 0 { return error('could not unmap page-fault workload') }
 }
 
-fn kernel_fault_stat(pid int) !string {
+fn kernel_process_stat(pid int) !string {
 	mut file := os.open('/proc/${pid}/stat')!
 	defer { file.close() }
 	mut bytes := [1024]u8{}
@@ -40,7 +40,7 @@ fn kernel_fault_stat(pid int) !string {
 }
 
 fn kernel_fault_counts(pid int) ![2]u64 {
-	text := kernel_fault_stat(pid)!
+	text := kernel_process_stat(pid)!
 	command_end := text.last_index(') ') or { return error('missing procfs command delimiter') }
 	fields := text[command_end + 2..].split(' ')
 	if fields.len <= 9 { return error('missing procfs fault fields') }
@@ -87,29 +87,21 @@ fn inspect_worker_page_faults(pid int, gate int, ready int) ! {
 	}
 }
 
-fn check_no_page_fault_report(args []string) ! {
-	mut child := start_observer(args)
-	defer { close_observer(mut child) }
-	child.wait()
-	if child.code != 1 || child.stdout_slurp() != '' || child.stderr_slurp() == '' {
-		return error('invalid or unavailable page-fault request produced a report')
-	}
-}
-
 fn check_page_fault_bind_mount(pid int) ! {
 	args := ['process-page-faults-json', pid.str()]
 	decode_page_faults(run(program, args), pid)!
 	for invalid in [['process-page-faults-json', '0'], ['process-page-faults-json', '1/../2'],
 		['process-page-faults-delta-json', pid.str(), '0'], ['process-page-faults-delta-json', pid.str(), '11']] {
-		check_no_page_fault_report(invalid)!
+		check_no_process_counter_report(invalid)!
 	}
 	source := os.join_path('/tmp', 'proc-page-fault-fixture')
 	stat := '/proc/${pid}/stat'
-	os.write_file(source, kernel_fault_stat(pid)!)!
+	os.write_file(source, kernel_process_stat(pid)!)!
 	defer { os.rm(source) or {} }
 	if C.mount(source.str, stat.str, unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
 		return error('could not bind page-fault procfs fixture: errno ${C.errno}')
 	}
 	defer { C.umount2(stat.str, 0) }
-	check_no_page_fault_report(args)!
+	check_no_process_counter_report(args)!
+	check_no_process_counter_report(['process-cpu-json', pid.str()])!
 }

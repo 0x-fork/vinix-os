@@ -27,6 +27,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'review-grow-json', '/dev/mapper/vinix0'],
 		['storage', 'review-remove-json', '/dev/mapper/vinix0', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
+		['diagnostics', 'process-cpu-json'], ['diagnostics', 'process-cpu-json', '1', '2'],
+		['diagnostics', 'process-cpu-delta-json', '1'], ['diagnostics', 'process-cpu-delta-json', '1', '2', '--system'],
 		['diagnostics', 'process-page-faults-json'], ['diagnostics', 'process-page-faults-json', '1', '2'],
 		['diagnostics', 'process-page-faults-delta-json', '1'], ['diagnostics', 'process-page-faults-delta-json', '1', '2', '--system'],
 		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
@@ -269,13 +271,13 @@ fn test_audit_json_commands_use_fixed_administrator_actions() ! {
 }
 
 fn test_process_inspection_runs_with_the_callers_credentials() ! {
-	for verb in ['inspect', 'stack', 'process-io-json', 'process-page-faults-json'] {
+	for verb in ['inspect', 'stack', 'process-io-json', 'process-page-faults-json', 'process-cpu-json'] {
 		command := find(['diagnostics', verb, '42'])!
 		assert command.program == '/usr/bin/vinix-diagnostics'
 		assert command.argv(['42'], false) == [verb, '42']
 		assert command.argv(['42'], true) == [verb, '42']
 	}
-	for verb in ['observe', 'observe-summary', 'process-io-delta-json', 'process-page-faults-delta-json'] {
+	for verb in ['observe', 'observe-summary', 'process-io-delta-json', 'process-page-faults-delta-json', 'process-cpu-delta-json'] {
 		observation := find(['diagnostics', verb, '42', '3'])!
 		assert observation.program == '/usr/bin/vinix-diagnostics'
 		assert observation.argv(['42', '3'], false) == [verb, '42', '3']

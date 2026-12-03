@@ -498,6 +498,26 @@ up to 128 threads. Detected membership changes, a failed permission or
 identity check, or a process exceeding the limit return an error with empty
 standard output. Thread states describe successive samples from one process.
 
+### Read per-process user and system CPU time
+
+```sh
+vinix-diagnostics process-cpu-json PID
+vinix-diagnostics process-cpu-delta-json PID SECONDS
+```
+
+Both commands are also available through `vinix-admin diagnostics` under the
+caller's process-inspection permissions. The version 1 JSON report includes
+`pid`, `user_ns` and `system_ns`. The counters cover all threads of the process,
+including exited threads, with 10 ms resolution. Child processes are accounted
+for separately.
+
+The interval command measures the increase in each counter over a requested 1
+to 10 seconds and includes the actual monotonic `elapsed_ms`. An idle sample
+reports zeroes. Both commands return an error with empty standard output if
+the process exits or the caller loses access. An interval also requires the
+same process identity and nondecreasing counters. The commands leave these
+samples outside the journal.
+
 ### Read per-process page faults
 
 ```sh
