@@ -96,3 +96,19 @@ the replacement kernel after installation from macOS.
 `M1-SHA256SUMS` has SHA-256
 `640c74cb71a48c325ab2be861f2f4eaf3a315f0f395fb8d82388989b178e9be4`.
 [Hardware logs](/Users/alex/.local/state/vinix/witty-idle.Ib2NL6)
+
+## Shell history expansion
+
+Sign in as an administrator whose account shell is `/bin/sh` and open Witty
+from the Terminal shortcut. Run `id -u`, then type `sudo !!` and authenticate.
+The first command should print the account's UID. Zsh should expand the
+next line to `sudo id -u`, which should print `0`.
+
+The ARM64 QEMU check printed `1000` and then `0`. It used Witty
+`a5f12f2422fd1717dace27e33771b42545b42055` with this change and the current
+Vinix sudo client and authentication daemon in the retained live image. The
+baseline Witty passed `!!` literally to a shell function standing in for sudo.
+An explicit `command = /bin/sh` in the Witty configuration still opened
+`/bin/sh`. Both Witty builds passed their static ELF checks, and the desktop
+cache tests verified that editing the patch invalidates the image cache.
+[Screenshots, serial logs and checksums](/Users/alex/.local/state/vinix/witty-history.26IlpJ)

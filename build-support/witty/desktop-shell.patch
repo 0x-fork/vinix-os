@@ -1,0 +1,21 @@
+diff --git a/configpkg/configpkg.v b/configpkg/configpkg.v
+--- a/configpkg/configpkg.v
++++ b/configpkg/configpkg.v
+@@ -9677,7 +9677,15 @@ pub fn (mut c Config) finalize() ! {
+ 			} $else {
+ 				passwd := internal_os.get()!
+ 				if c.command == none {
+-					if shell := passwd.shell {
++					mut login_shell := passwd.shell
++					$if vinix ? {
++						// Match the built-in Terminal for accounts with the default sh.
++						if os.getenv('VINIX_REQUEST_FD') != ''
++							&& (login_shell or { '' }) in ['', '/bin/sh'] {
++							login_shell = '/bin/zsh'
++						}
++					}
++					if shell := login_shell {
+-						log.info('default shell src=passwd value=${shell}')
++						log.info('default shell value=${shell}')
+ 						c.command = Command(ShellCmd{ shell: shell })
+ 					}

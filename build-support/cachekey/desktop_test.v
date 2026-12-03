@@ -75,6 +75,7 @@ fn test_cache_native_producer_dependencies_invalidate() {
 		'build-support/content-key', 'build-support/content-key.v',
 		'build-support/staging-cache', 'build-support/staging-cache.v',
 		'build-support/desktop-build-key', 'build-support/desktop-build-key.v',
+		'build-support/witty/main.v', 'build-support/witty/desktop-shell.patch',
 		'desktop/tools/officenative/core.v', 'desktop/tools/build_voffice.v'] {
 		path := root + '/' + name
 		fixture_write(path, 'original native producer\n')!
