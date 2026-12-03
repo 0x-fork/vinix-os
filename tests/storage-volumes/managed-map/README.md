@@ -58,3 +58,27 @@ files with AddressSanitizer and UndefinedBehaviorSanitizer. The log and
 staged sources are under `~/.local/state/vinix/section18-volume-host.pZvAdP`.
 The `host.log` SHA-256 is
 `41e583f436aacd8916f5530de8b3f60d3e466b15e26a26c3f6d0082cd4d10b00`.
+
+### Block status JSON qualification
+
+Revision `895721813` passed the two native administration test files and both
+formatter cases under AddressSanitizer and UndefinedBehaviorSanitizer. The
+production volume stager built the command for both architectures.
+
+The full AArch64 and x86-64 QEMU fixtures checked the packaged admin alias
+against the direct command, compared mapper geometry with the text status, and
+verified that growing a mapping keeps its generation. UID 1000 could read a
+device with appropriate permissions and got no JSON through a restricted path.
+Both passed the original audit and unchanged-disk checks. The stock x86-64
+guest passed the new assertions before reaching its 100-second deadline. Its
+replay reused the byte-identical stage, with the standard directory permissions
+and a longer deadline for the full scenario.
+
+The physical M1 ran the checksum-verified AArch64 binary over pinned SSH as
+UID 1000. Both ANS devices refused access with empty standard output. The
+temporary test directory was removed.
+
+The source patch, compiled tools, input pins, guest logs and physical SSH
+readback matched the complete private archive
+`~/.local/state/vinix/section18-block-status-json.pWwcNr.tar.gz`.
+Its SHA-256 is `0fafc165cb2c805dd4cf829d715fe093cec0cec91afbd877311250f31577ab12`.
