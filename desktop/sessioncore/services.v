@@ -2,6 +2,7 @@
 module sessioncore
 
 pub const max_services = 32
+pub const service_status_header = 'NAME\tSTATE\tENABLED\tREQUESTED\tPID\n'
 
 pub enum Restart {
 	never

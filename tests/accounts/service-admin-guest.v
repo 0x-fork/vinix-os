@@ -3,6 +3,7 @@ module main
 
 import desktop.sessioncore as desktopcore
 import desktop.sessionipc
+import json2
 import os
 import time
 
@@ -14,6 +15,19 @@ const admin_program = '/usr/bin/vinix-admin'
 const service_cli_broker = '/usr/bin/vinix-session'
 const service_cli_name = 'fixture.service'
 const service_cli_worker_record = '/home/sam/service-admin-worker-owner'
+
+struct ServiceStatusRow {
+	name string
+	state string
+	enabled bool
+	requested bool
+	pid int
+}
+
+struct ServiceStatusReport {
+	version int
+	services []ServiceStatusRow
+}
 
 fn run(argv []string, input string) os.Result {
 	mut child := os.new_process(argv[0])
@@ -47,6 +61,32 @@ fn service_admin_cli(verb string, password string) ! {
 	}
 }
 
+fn service_admin_status_json(state string, configured bool, requested bool) ! {
+	result := run([service_cli_broker, '--service-status-json'], '')
+	if result.exit_code != 0 {
+		return error('service status JSON request failed: ${result.output}')
+	}
+	report := json2.decode[ServiceStatusReport](result.output)!
+	if report.version != 1 || report.services.len != 1 {
+		return error('unexpected service status JSON schema: ${result.output}')
+	}
+	row := report.services[0]
+	if row.name != service_cli_name || row.state != state || row.enabled != configured
+		|| row.requested != requested || (state == 'running' && row.pid <= 0)
+		|| (state == 'stopped' && row.pid != 0) {
+		return error('unexpected service status JSON values: ${result.output}')
+	}
+	help := run([admin_program, 'help', 'services'], '')
+	if help.exit_code != 0 { return error('could not read administrative service help') }
+	if help.output.contains('services status-json') {
+		alias := run([admin_program, 'services', 'status-json'], '')
+		if alias.exit_code != 0 || alias.output != result.output {
+			return error('administrative service status JSON differs: ${alias.output}')
+		}
+		println('administrative service status JSON matches the direct command')
+	}
+}
+
 fn service_admin_stop_broker(pid int) ! {
 	if !sessionipc.session_call_ok('shutdown', []) { return error('broker rejected shutdown') }
 	sessionipc.session_close_control()
@@ -76,6 +116,21 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	if status.exit_code != 0 || !status.output.contains('${service_cli_name}\tstopped\t0\t0\t0') {
 		return error('service status failed: ${status.output}')
 	}
+	service_admin_status_json('stopped', false, false)!
+	invalid := run([service_cli_broker, '--service-status-json', service_cli_name], '')
+	if invalid.exit_code != 2 || invalid.output.contains('"services"') {
+		return error('service status JSON accepted an extra operand: ${invalid.output}')
+	}
+	os.write_file(home + '/.service-status-ready', 'ready')!
+	mut isolation_checked := false
+	for _ in 0 .. 500 {
+		if os.exists(home + '/.service-status-checked') {
+			isolation_checked = true
+			break
+		}
+		time.sleep(20 * time.millisecond)
+	}
+	if !isolation_checked { return error('the guest did not finish the status isolation check') }
 	for operation in ['service.enable', 'service.authorized'] {
 		params := if operation == 'service.enable' {
 			['0', '1']
@@ -90,6 +145,7 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	}
 	service_admin_cli('start', password)!
 	service_admin_wait('running', false, true)!
+	service_admin_status_json('running', false, true)!
 	for _ in 0 .. 100 {
 		if (os.read_file(service_cli_worker_record) or { '' }) == uid.str() { break }
 		time.sleep(20 * time.millisecond)
@@ -103,6 +159,7 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	service_admin_wait('running', true, true)!
 	service_admin_cli('stop', password)!
 	service_admin_wait('stopped', true, false)!
+	service_admin_status_json('stopped', true, false)!
 	service_admin_stop_broker(broker)!
 	broker = sessionipc.session_start_broker_at(home, service_cli_broker) or {
 		return error('could not restart service broker')

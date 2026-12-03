@@ -229,7 +229,7 @@ fn session_handle_service_status(mut daemon SessionDaemon, mut _ SessionRequest)
 	states := ['stopped', 'starting', 'running', 'stopping', 'backoff', 'failed']!
 	mut w := &sessioncore.Writer{}
 	defer { unsafe { free(w) } }
-	w.add('NAME\tSTATE\tENABLED\tREQUESTED\tPID\n')
+	w.add(sessioncore.service_status_header)
 	for i in 0 .. daemon.supervisor.count {
 		v := unsafe { &daemon.supervisor.services[i] }
 		w.add(v.name.str())

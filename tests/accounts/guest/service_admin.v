@@ -12,14 +12,35 @@ fn service_admin_worker() {
 fn scenario_service_admin(mut t Test) {
 	db := t.make_accounts()
 	owner := must_user(db, 'sam')
+	other := must_user(db, 'alex')
 	sessioncore.make_runtime_directory(owner) or {
 		t.check(false, 'ordinary runtime directory: ${err}')
 		return
 	}
 	t.start_authd()
-	result := run(['/usr/bin/service-admin-fixture'], sam_password + '\n', db, owner)
+	fixture := spawn run(['/usr/bin/service-admin-fixture'], sam_password + '\n', db, owner)
+	for _ in 0 .. 500 {
+		if os.exists(owner.home + '/.service-status-ready') { break }
+		C.usleep(20_000)
+	}
+	if t.check(os.exists(owner.home + '/.service-status-ready'), 'ordinary broker ready for status isolation check') {
+		command := ['/usr/bin/vinix-session', '--service-status-json']
+		root_status := run(command, '', none, none)
+		other_status := run(command, '', db, other)
+		t.check(root_status.status == 1 && other_status.status == 1
+			&& !root_status.output.contains('"services"') && !other_status.output.contains('"services"'),
+			'root and another UID receive no status from the ordinary broker')
+		os.write_file(owner.home + '/.service-status-checked', 'checked') or {
+			t.check(false, 'could not release the service fixture: ${err.msg()}')
+		}
+	}
+	result := fixture.wait()
 	if !t.check(result.status == 0, 'ordinary terminal service lifecycle and persistence: ${result.output}') {
 		return
+	}
+	t.info('Service status JSON checked live state, configured and requested flags, and caller isolation')
+	if result.output.contains('administrative service status JSON matches the direct command') {
+		t.info('Administrative service status JSON matched the direct command')
 	}
 	log := read_text('/var/log/vinix/auth.log')
 	for operation in ['start', 'stop', 'enable', 'disable'] {

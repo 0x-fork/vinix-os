@@ -48,6 +48,14 @@ could not start.
 One minute of actual running time replenishes the automatic restart budget.
 An intentional stop leaves no restart event.
 
+`vinix-session --service-status-json` reads one snapshot from the caller's
+running desktop session broker. Its version `1` JSON object contains a
+`services` array with `name`, `state`, `enabled`, `requested` and `pid` for each
+service. `enabled` is the saved setting. `requested` is the current session's
+request, including temporary overrides. A service without a tracked process
+has PID zero. An empty broker returns an empty array. An unavailable broker
+or an invalid response causes the command to exit with an error.
+
 Root's `/var/log/vinix-diagnostics` records the start of desktop boot,
 graphical manager startup failures and abnormal greeter/compositor exits.
 The boot helper observes the console entering graphics mode. It reports

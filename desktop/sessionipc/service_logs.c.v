@@ -4,19 +4,37 @@ module sessionipc
 import desktop.sessioncore
 import desktop.sessionruntime
 
-pub fn service_logs(name string, lines int) !string {
-	if !sessioncore.identifier(name) || lines < 1 || lines > sessioncore.service_log_lines {
-		return error('expected a service name and 1 to 200 lines')
-	}
+fn service_inspection_connection() !int {
 	directory := session_runtime_directory()
 	defer { unsafe { directory.free() } }
 	if !sessionruntime.existing_private_directory(directory) {
 		return error('session services unavailable')
 	}
 	fd := session_connect_at(directory) or { return error('session services unavailable') }
+	peer := session_peer(fd) or {
+		desktop_close(fd)
+		return error('cannot authenticate the session broker')
+	}
+	if peer.pid <= 0 {
+		desktop_close(fd)
+		return error('cannot authenticate the session broker')
+	}
+	return fd
+}
+
+pub fn service_status() !string {
+	fd := service_inspection_connection()!
 	defer { desktop_close(fd) }
-	peer := session_peer(fd) or { return error('cannot authenticate the session broker') }
-	if peer.pid <= 0 { return error('cannot authenticate the session broker') }
+	if !session_send_message(fd, 'service.status') { return error('could not request service status') }
+	return session_receive_timeout(fd, 300)
+}
+
+pub fn service_logs(name string, lines int) !string {
+	if !sessioncore.identifier(name) || lines < 1 || lines > sessioncore.service_log_lines {
+		return error('expected a service name and 1 to 200 lines')
+	}
+	fd := service_inspection_connection()!
+	defer { desktop_close(fd) }
 	count := lines.str()
 	defer { unsafe { count.free() } }
 	args := [name, count]
