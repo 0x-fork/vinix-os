@@ -14,7 +14,7 @@ $if !linux {
 		return error('the network snapshot is available on Vinix')
 	}
 
-	fn read_traffic_sample() !TrafficSample {
+	fn read_traffic_sample(_ string) !TrafficSample {
 		return error('network traffic sampling is available on Vinix')
 	}
 }

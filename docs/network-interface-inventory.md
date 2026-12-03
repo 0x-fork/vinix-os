@@ -54,6 +54,14 @@ samples. A missing counter row, changed identity, or decreasing counter
 causes an error before any JSON is written. The command runs under the
 caller's credentials and reads the caller's network namespace.
 
+Run `vinix-admin network interface-traffic-delta-json NAME SECONDS` to
+sample just one link. The version 1 report keeps the same schema and its
+`interfaces` array contains one entry. The command verifies the named
+link's index, type and available hardware address before and after each
+counter read and across the interval. Other links can appear or disappear
+during the interval. A missing or replaced target or a decreasing target
+counter causes an error before JSON output.
+
 ## Routes by interface
 
 Run `vinix-admin network routes` for a version 1 JSON object with an

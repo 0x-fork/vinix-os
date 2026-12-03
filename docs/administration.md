@@ -360,6 +360,8 @@ grouped by interface.
 `vinix-admin network status-json` reports cumulative receive and transmit
 counters by interface. `vinix-admin network traffic-delta-json SECONDS`
 measures how much each interface's counters change over 1 to 10 seconds.
+Use `vinix-admin network interface-traffic-delta-json NAME SECONDS` to
+measure one named link with the same report format.
 [Traffic counter schema](network-interface-inventory.md#traffic-counters-by-interface) · [Interval report](network-interface-inventory.md#traffic-over-an-interval)
 
 `vinix-admin network snapshot-json` gathers links, addresses, published

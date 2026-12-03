@@ -35,13 +35,22 @@ fn traffic_interval(value string) !int {
 	return int(seconds)
 }
 
-fn decode_traffic_sample(before [][]u8, traffic TrafficInventory, after [][]u8, at_ns u64) !TrafficSample {
-	links := decode_inventory(before, [])!.interfaces
-	verified := decode_inventory(after, [])!.interfaces
+fn decode_traffic_sample(before [][]u8, traffic TrafficInventory, after [][]u8, at_ns u64, name string) !TrafficSample {
+	mut links := decode_inventory(before, [])!.interfaces
+	mut verified := decode_inventory(after, [])!.interfaces
+	mut selected := traffic
+	if name != '' {
+		links = links.filter(it.name == name)
+		verified = verified.filter(it.name == name)
+		if links.len != 1 || verified.len != 1 {
+			return error('requested interface is missing or ambiguous during the traffic sample')
+		}
+		selected = TrafficInventory{interfaces: traffic.interfaces.filter(it.name == name)}
+	}
 	if !matching_link_identities(links, verified) {
 		return error('network interface identities changed during the traffic sample. Run the command again.')
 	}
-	counters := traffic_in_link_order(links, traffic) or {
+	counters := traffic_in_link_order(links, selected) or {
 		return error('network traffic counters do not match the sampled interfaces. Run the command again.')
 	}
 	return TrafficSample{at_ns: at_ns, links: links, counters: counters}
@@ -103,9 +112,20 @@ fn compare_traffic_samples(before TrafficSample, after TrafficSample) !TrafficDe
 }
 
 pub fn sample_traffic_delta(duration string) !TrafficDelta {
+	return sample_traffic_interval(duration, '')
+}
+
+pub fn sample_interface_traffic_delta(name string, duration string) !TrafficDelta {
+	if !valid_traffic_name(name) {
+		return error('invalid interface name for network traffic sampling')
+	}
+	return sample_traffic_interval(duration, name)
+}
+
+fn sample_traffic_interval(duration string, name string) !TrafficDelta {
 	seconds := traffic_interval(duration)!
-	before := read_traffic_sample()!
+	before := read_traffic_sample(name)!
 	time.sleep(seconds * time.second)
-	after := read_traffic_sample()!
+	after := read_traffic_sample(name)!
 	return compare_traffic_samples(before, after)
 }
