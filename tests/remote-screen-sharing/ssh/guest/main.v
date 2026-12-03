@@ -374,7 +374,10 @@ fn smoke() ! {
 	mut daemon := os.new_process('/usr/sbin/sshd')
 	daemon.set_args(['-D', '-e', ...options])
 	daemon.run()
-	defer { stop_child(mut daemon) }
+	mut keep_listener := false
+	defer {
+		if !keep_listener { stop_child(mut daemon) }
+	}
 	for user, uid_value in {
 		owner: uid
 		other: other_uid
@@ -392,6 +395,11 @@ fn smoke() ! {
 	}
 	$if graphical_ssh ? {
 		graphical_share(uid)!
+		$if graphical_ssh_file_send ? {
+			// QEMU owns cleanup after the host observes EOF on the existing
+			// viewer channel and verifies that the SSH transports stay live.
+			keep_listener = true
+		}
 	} $else {
 		transport_share(uid)!
 	}

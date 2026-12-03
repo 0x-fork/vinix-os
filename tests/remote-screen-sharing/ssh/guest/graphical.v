@@ -2,13 +2,18 @@
 module main
 
 import desktop.sessionipc
+import encoding.binary
 import net
 import os
 import time
 import x.json2
 
+#include <errno.h>
+#include <sys/inotify.h>
 #include <sys/ioctl.h>
 
+fn C.inotify_init1(int) int
+fn C.inotify_add_watch(int, &char, u32) int
 fn C.ioctl(int, u64, ...) int
 
 const sndctl_dsp_setfmt = u64(0xc0045005)
@@ -265,6 +270,38 @@ fn graphical_clipboard_send(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one completed clipboard send and one cancellation')
 }
 
+fn outgoing_socket_creations(watch int, name string) !int {
+	// An inotify read returns whole records. Watch creation as well as relying
+	// on pathname checks so a socket that opens and closes between probes fails.
+	mut records := []u8{len: 4096}
+	mut creations := 0
+	for {
+		read := C.read(watch, records.data, records.len)
+		if read < 0 {
+			if C.errno == C.EINTR { continue }
+			if C.errno == C.EAGAIN { return creations }
+			return error('cannot read outgoing socket watch')
+		}
+		if read == 0 { return error('outgoing socket watch closed') }
+		mut at := 0
+		for at < read {
+			if read - at < 16 { return error('incomplete outgoing socket watch event') }
+			mask := binary.little_endian_u32_at(records, at + 4)
+			length := binary.little_endian_u32_at(records, at + 12)
+			at += 16
+			if mask & C.IN_Q_OVERFLOW != 0 || u64(length) > u64(read - at) {
+				return error('outgoing socket watch lost events')
+			}
+			end := at + int(length)
+			if mask & C.IN_CREATE != 0 && records[at..end].bytestr().all_before('\x00') == name {
+				creations++
+			}
+			at = end
+		}
+	}
+	return creations
+}
+
 fn graphical_file_send(path string, active string, uid u32) ! {
 	file_socket := path + '-file'
 	home := '/home/${owner}'
@@ -279,6 +316,12 @@ fn graphical_file_send(path string, active string, uid u32) ! {
 	row := names.index(outgoing_name)
 	if row < 0 || row >= 128 { return error('outgoing fixture is outside the picker’s ${names.len} entries') }
 	if os.exists(file_socket) { return error('outgoing file socket existed before local consent') }
+	watch := C.inotify_init1(C.IN_CLOEXEC | C.IN_NONBLOCK)
+	if watch < 0 { return error('cannot create outgoing socket watch') }
+	defer { C.close(watch) }
+	if C.inotify_add_watch(watch, os.dir(file_socket).str, C.IN_CREATE) < 0 {
+		return error('cannot watch outgoing socket creation')
+	}
 	report('GRAPHICAL SSH outgoing picker ready at row ${row}')
 	for count in 1 .. 3 {
 		wait_sharing_record(journal, 'screen_share_file_send_approved', count)!
@@ -293,17 +336,23 @@ fn graphical_file_send(path string, active string, uid u32) ! {
 		if os.exists(file_socket) || os.read_file(active)!.trim_space() != uid.str() {
 			return error('closing a file offer left a socket or retired the active desktop')
 		}
+		if outgoing_socket_creations(watch, os.base(file_socket))! != 1 {
+			return error('the outgoing socket watch did not record exactly one approved offer')
+		}
 		report(if count == 1 { 'GRAPHICAL SSH outgoing file downloaded once' } else {
 			'GRAPHICAL SSH second outgoing file locally cancelled'
 		})
 	}
+	report('GRAPHICAL SSH outgoing picker lock watch armed')
 	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
 		'screen_share_file_send_approved', 'screen_share_file_send_completed',
 		'screen_share_file_send_approved', 'screen_share_file_send_cancelled', 'screen_share_stopped',
 		'screen_share_stopped_session_switch'])!
-	if os.exists(file_socket) || os.read_file(selected)! != outgoing_payload {
-		return error('lock left the outgoing file socket or changed the selected source file')
+	if outgoing_socket_creations(watch, os.base(file_socket))! != 0 || os.exists(file_socket)
+		|| os.read_file(selected)! != outgoing_payload {
+		return error('lock exposed the unconfirmed file or changed the selected source file')
 	}
+	report('GRAPHICAL SSH lock opened no file socket for the unconfirmed selection')
 	report('GRAPHICAL SSH owner-only journal contains one completed file send and one cancellation')
 }
 
@@ -347,6 +396,14 @@ fn graphical_limit_view(active string, uid u32) ! {
 
 fn graphical_share(uid u32) ! {
 	configure_graphical_password()!
+	$if amd64 && graphical_ssh_file_send ? {
+		// QMP captures the desktop after RFB sends its first picker-free frame.
+		// Hide seconds under TCG to keep that full-frame comparison stable.
+		preferences := '/home/${owner}/.vinix-desktop-settings'
+		os.write_file(preferences, 'version=1\nclock_show_seconds=false\n')!
+		os.chmod(preferences, 0o600)!
+		os.chown(preferences, int(uid), int(uid))!
+	}
 	// The QEMU runner owns cleanup. Terminating the live session manager
 	// in PID 1 would switch off the machine before the locked screen is read.
 	mut manager := os.new_process('/usr/sbin/vinix-session')

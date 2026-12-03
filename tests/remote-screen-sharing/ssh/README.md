@@ -204,19 +204,27 @@ files. The same outside RFB client stays connected through the local
 framebuffer request stays pending while the picker is visible and its local
 selection changes. Confirmation satisfies that request with the first
 picker-free frame, which matches every pixel of the local desktop at the
-viewer's resolution. The owner's SSH forward refuses a download before
-opening the picker and again after selection, before confirmation. An
+viewer's resolution. The x86-64 fixture account hides clock seconds so the
+RFB frame and subsequent QMP capture can be compared across a second boundary.
+The owner's SSH forward refuses a download before opening the picker and
+again after selection, before confirmation. An
 authenticated second account is denied while the confirmed offer is active.
 The owner's first download returns HTTP 200 with the exact binary fixture,
 and a replay returns zero bytes.
 
 The local user confirms another offer and clicks **Cancel file offer**. The
 owner's forward again refuses the download with zero bytes. The original
-viewer receives a changed framebuffer that matches the local display and
-closes at local lock while the SSH tunnels stay connected. The private
-session journal contains two approvals, one download completion, one
-cancellation and one stop attributed to local lock. Its transfer records
-contain no filenames or payload fields.
+viewer receives a changed framebuffer that matches the local display. The
+user then reopens the picker, selects a file, and locks with Super+L before
+confirming it. The viewer's pending framebuffer request ends with EOF and
+the SSH tunnels stay connected. The guest keeps its OpenSSH listener running
+until QEMU exits. The owner's download probes return zero
+bytes both before and after lock. The guest's inotify watch verifies the
+socket creation for each confirmed offer and records no socket creation
+for the unconfirmed selection. The greeter returns, and the private session
+journal contains two approvals, one download completion, one cancellation
+and one stop attributed to local lock. Its transfer records contain no
+filenames or payload fields.
 
 ### View-only video pause
 

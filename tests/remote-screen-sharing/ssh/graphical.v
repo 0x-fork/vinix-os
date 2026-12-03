@@ -600,12 +600,29 @@ fn drive_file_send(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	last_matches := count_matching_pixels(after, local_after)!
 	changed := count_updated_pixels(before, local_before, after, local_after)
 	if changed < 256 { return error('only ${changed} changed pixels reached the viewer after file cancellation') }
+	wait_marker(mut child, state, 'GRAPHICAL SSH outgoing picker lock watch armed')!
+	// Cancelling clears the completed status, returning Offer a file to its original row.
+	click(mut monitor, 792, 558)!
+	lock_picker := shot(mut monitor, state, 'send-lock-picker')!
+	if picture_region_changes(local_after, lock_picker, 140, 90, 650, 450)! < 1024 {
+		return error('the outgoing file picker did not reopen before lock')
+	}
+	select_outgoing_picker_file(mut monitor, row)!
+	lock_selected := shot(mut monitor, state, 'send-lock-picker-selected')!
+	lock_changes := picture_region_changes(lock_picker, lock_selected, 140, 90, 650, 450)!
+	if lock_changes < 256 { return error('the file selection did not change the picker before lock') }
+	request_desktop_picture(mut viewer)!
+	expect_transfer_refusal(state, 'send-lock-before-confirmation', owner_probe, remote, owner_log,
+		missing, '000 0')!
+	expect_quiet(mut viewer, 800 * time.millisecond,
+		'RFB sent bytes with the selected file still unconfirmed before lock')!
 	key(mut monitor, ['meta_l', 'l'])!
+	wait_marker(mut child, state, 'GRAPHICAL SSH lock opened no file socket for the unconfirmed selection')!
 	wait_marker(mut child, state, 'GRAPHICAL SSH lock retired the active seat and invitation')!
 	expect_transfer_refusal(state, 'send-after-lock', owner_probe, remote, owner_log, missing, '000 0')!
 	if owner.poll() || other.poll() { return error('file SSH forwarding disconnected during the lock check') }
-	os.write_file(state + '/host-file-send-check.log', 'No download before opening or confirming the local picker\nWrong UID rejected while the first offer was active\nHTTP 200 returned exactly ${outgoing_payload.len} selected bytes\nNo download on replay, after local cancellation, or after lock\nFile SSH tunnels stayed connected after lock\n')!
-	return 'Before the first offer ${first_matches} viewer pixels matched the local desktop\nThe pending RFB request received zero bytes while the picker showed and while ${selection_changes} local picker pixels changed\nAfter confirmation the same request matched all ${resumed_matches} picker-free pixels\nAfter local cancellation ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\n'
+	os.write_file(state + '/host-file-send-check.log', 'No download before opening or confirming the local picker\nWrong UID rejected while the first offer was active\nHTTP 200 returned exactly ${outgoing_payload.len} selected bytes\nNo download on replay, after cancellation, with a selected file still unconfirmed before lock, or after lock\nFile SSH tunnels stayed connected after lock\n')!
+	return 'Before the first offer ${first_matches} viewer pixels matched the local desktop\nThe pending RFB request received zero bytes while the picker showed and while ${selection_changes} local picker pixels changed\nAfter confirmation the same request matched all ${resumed_matches} picker-free pixels\nAfter local cancellation ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\nLocal lock took place with a selected, unconfirmed file and a pending framebuffer request after ${lock_changes} local picker pixels changed\n'
 }
 
 fn check_audio_recording(state string) ! {
@@ -1090,7 +1107,10 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		}
 	}
 	mut byte := []u8{len: 1}
-	viewer.set_read_deadline(time.now().add(3 * time.second))
+	// The file-send fixture leaves a frame pending through the seat switch and
+	// waits for the stream-local SSH channel to deliver its EOF.
+	eof_timeout := if check == .file_send { 10 * time.second } else { 3 * time.second }
+	viewer.set_read_deadline(time.now().add(eof_timeout))
 	if _ := viewer.read(mut byte) {
 		return error('viewer received RFB data after local lock')
 	} else {
