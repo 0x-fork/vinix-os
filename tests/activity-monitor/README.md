@@ -46,6 +46,13 @@ event wait path, including timer and signal returns. They exclude immediate
 reads, scheduler preemption, and the number of physical CPU wakeups. The GPU
 counter is available on backends that publish per-process engine time.
 
+History calculates rates between consecutive live observations with the
+same verified accounting identity. A missed observation, paused refresh,
+or conflicting timestamp leaves a gap. A stale timestamp leaves the
+previously completed samples visible. Each counter can resume after two
+compatible observations, and an individual reset leaves the other counters
+available for that interval.
+
 **GPU engine usage** compares completed engine time in adjacent live
 process snapshots with the same verified accounting identity. An unchanged
 counter displays **0%**. An unavailable reading, a counter reset, or an

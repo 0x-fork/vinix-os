@@ -26,9 +26,10 @@ fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	history.apply(&row, point.at_ns, ActivityInspectorIoSnapshot{}, false, none, none, none)
 	assert history.sample_at(0).received_bytes != none
 	history.apply(&row, 1, ActivityInspectorIoSnapshot{}, false, none, none, none)
-	assert history.count == 1
-	assert history.sample_at(0).wakeups == none
-	assert history.sample_at(0).idle_dispatches == none
+	assert history.count == activity_diagnostic_samples
+	assert history.sample_at(0).at_ns == point.at_ns
+	assert history.sample_at(0).wakeups == point.wakeups
+	assert history.sample_at(0).idle_dispatches == point.idle_dispatches
 }
 
 fn test_activity_history_displays_rates_for_adjacent_verified_counters() {
@@ -243,7 +244,7 @@ fn test_activity_history_shows_user_and_system_cpu_utilization_for_adjacent_live
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.starts_with('User CPU usage'))
 	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, busy)
-	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, zero)
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, busy)
 	inspector.diagnostics.apply(&row, 3_500_000_000, io, true, none, none, user_reset)
 	inspector.diagnostics.apply(&row, 4_500_000_000, io, true, none, none, system_reset)
 	inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, activityproc.ProcessAccounting{})
@@ -260,7 +261,7 @@ fn test_activity_history_shows_user_and_system_cpu_utilization_for_adjacent_live
 	assert inspector.diagnostic_lines.any(it.starts_with('CPU time 8.00'))
 	inspector.diagnostics.apply(&row, 1, io, true, none, none, busy)
 	inspector.rebuild_diagnostics()
-	assert !inspector.diagnostic_lines.any(it.starts_with('User CPU usage'))
+	assert inspector.diagnostic_lines.filter(it.starts_with('User CPU usage')).len == 3
 }
 
 fn test_activity_history_cpu_utilization_translations_use_drawable_glyphs() {
@@ -356,12 +357,67 @@ fn test_activity_history_gpu_gaps_survive_without_reusing_a_baseline() {
 	app.inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, none)
 	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
 	app.inspector.diagnostics.apply(&row, 1, io, true, none, none, none)
-	assert app.inspector.diagnostics.count == 1
+	assert app.inspector.diagnostics.count == 5
+	assert app.inspector.diagnostics.sample_at(2).gpu_percent == ?f64(0)
 	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
 	row.accounting_id = 0
-	app.inspector.diagnostics.apply(&row, 2, io, true, none, none, none)
-	app.inspector.diagnostics.apply(&row, 3, io, true, none, none, none)
+	app.inspector.diagnostics.apply(&row, 6_000_000_000, io, true, none, none, none)
+	app.inspector.diagnostics.apply(&row, 7_000_000_000, io, true, none, none, none)
 	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+}
+
+fn test_activity_history_rates_keep_completed_intervals_across_observation_gaps() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 300
+	app.inspector.width = 1000
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`, gpu_time_ns: 0}
+	prior := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 64\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 16\n', true)
+	counted := activityproc.ProcessAccounting{
+		page_faults: activityproc.ProcessPageFaults{minor: 2}
+		cpu_times: activityproc.ProcessCpuTimes{user_ns: 500_000_000}
+	}
+	app.inspector.diagnostics.apply(&row, 1_000_000_000, prior, true, u64(0), u64(0),
+		activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{}})
+	row.gpu_time_ns = 250_000_000
+	app.inspector.diagnostics.apply(&row, 2_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert app.inspector.diagnostics.sample_at(0).rate_from_previous
+	// A failed monitor read leaves both retained points in the ring.
+	app.monitor.set_error('test snapshot failure'.clone())
+	app.refresh_inspector()
+	app.monitor.set_error('')
+	app.inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	app.inspector.diagnostics.apply(&row, 4_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert app.inspector.diagnostics.sample_at(0).rate_from_previous
+	assert app.handle_browse(activity_action_pause)
+	assert app.handle_browse(activity_action_pause)
+	// A replay of the last point cannot rearm the baseline after a pause.
+	app.inspector.diagnostics.apply(&row, 4_000_000_000, busy, true, u64(3), u64(0), counted)
+	app.inspector.diagnostics.apply(&row, 5_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	// A conflicting reading at the same timestamp keeps the old point intact.
+	app.inspector.diagnostics.apply(&row, 5_000_000_000, prior, true, u64(0), u64(0), counted)
+	app.inspector.diagnostics.apply(&row, 6_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	app.inspector.diagnostics.apply(&row, 7_000_000_000, busy, false, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	app.inspector.diagnostics.apply(&row, 8_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	row.accounting_id = 301
+	app.inspector.diagnostics.apply(&row, 9_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert !app.inspector.diagnostics.sample_at(0).rate_from_previous
+	app.inspector.diagnostics.apply(&row, 10_000_000_000, busy, true, u64(3), u64(0), counted)
+	assert app.inspector.diagnostics.sample_at(0).rate_from_previous
+	app.inspector.rebuild_diagnostics()
+	for label in ['GPU engine usage', 'User CPU usage', 'Disk read', 'Network received',
+		'Minor page faults', 'Event wakeups']! {
+		assert app.inspector.diagnostic_lines.filter(it.starts_with(label)).len == 3
+	}
+	assert app.inspector.diagnostic_lines.contains('Event wakeups 3.0/s · Dispatches from idle 0/s')
+	assert app.inspector.diagnostic_lines.contains('GPU engine usage 25.0% (100% = one engine)')
 }
 
 fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {

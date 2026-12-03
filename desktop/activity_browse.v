@@ -749,6 +749,7 @@ fn (mut a ActivityApp) handle_browse(action string) bool {
 		'activity.columns.down' { a.columns_scroll++; a.clamp_columns_scroll() }
 		activity_action_pause {
 			a.monitor.paused = !a.monitor.paused
+			a.inspector.diagnostics.break_rate_interval()
 			if !a.monitor.paused {
 				a.groups.rate_samples.clear()
 				a.monitor.last_poll_ms = monotonic_millis() - a.monitor.interval_ms

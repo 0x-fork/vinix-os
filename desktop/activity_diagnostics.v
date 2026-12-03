@@ -19,7 +19,6 @@ struct ActivityDiagnosticSample {
 	at_ns            u64
 	cpu_ns           u64
 	gpu_ns           u64
-	gpu_percent      ?f64
 	rss_bytes        u64
 	received_bytes   ?u64
 	sent_bytes       ?u64
@@ -28,7 +27,9 @@ struct ActivityDiagnosticSample {
 	accounting       ?activityproc.ProcessAccounting
 	wakeups          ?u64
 	idle_dispatches  ?u64
-	io_verified      bool
+mut:
+	rate_from_previous bool
+	gpu_percent        ?f64
 }
 
 struct ActivityDiagnostics {
@@ -37,58 +38,65 @@ mut:
 	first_ns u64
 	next     int
 	count    int
-	// The identity of the last live, verified GPU baseline. A missed sample
+	// The identity of the last live, verified baseline. A missed sample
 	// clears it without dropping any completed intervals from History.
-	gpu_baseline_id u64
+	rate_baseline_id u64
+}
+
+fn (mut history ActivityDiagnostics) break_rate_interval() {
+	history.rate_baseline_id = 0
 }
 
 fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 	io ActivityInspectorIoSnapshot, identity_verified bool, wakeups ?u64, idle_dispatches ?u64,
 	accounting ?activityproc.ProcessAccounting) {
-	gpu_id := if identity_verified && row.state != `Z` && row.gpu_time_ns != activity_gpu_unavailable {
-		row.accounting_id
-	} else {
-		u64(0)
-	}
 	if at_ns == 0 {
-		history.gpu_baseline_id = 0
+		history.break_rate_interval()
 		return
 	}
-	mut gpu_percent := ?f64(none)
-	if history.count > 0 {
-		latest := history.sample_at(0)
-		if at_ns == latest.at_ns {
-			if gpu_id != history.gpu_baseline_id || row.gpu_time_ns != latest.gpu_ns {
-				history.gpu_baseline_id = 0
-			}
-			return
-		}
-		if at_ns < latest.at_ns {
-			history = ActivityDiagnostics{}
-		} else if gpu_id != 0 && gpu_id == history.gpu_baseline_id {
-			gpu_percent = activity_gpu_engine_percent(row.gpu_time_ns, latest.gpu_ns,
-				at_ns - latest.at_ns)
-		}
-	}
-	if history.count == 0 { history.first_ns = at_ns }
-	history.samples[history.next] = ActivityDiagnosticSample{
+	live_verified := identity_verified && row.state != `Z`
+	identity := if live_verified { row.accounting_id } else { u64(0) }
+	mut point := ActivityDiagnosticSample{
 		at_ns:           at_ns
 		cpu_ns:          row.cpu_time_ns
 		gpu_ns:          row.gpu_time_ns
-		gpu_percent:     gpu_percent
 		rss_bytes:       row.memory_bytes
 		received_bytes:  if io.valid[4] { io.values[4] } else { none }
 		sent_bytes:      if io.valid[5] { io.values[5] } else { none }
 		disk_read_bytes:  if identity_verified && io.valid[2] { io.values[2] } else { none }
 		disk_write_bytes: if identity_verified && io.valid[3] { io.values[3] } else { none }
-		accounting:       if identity_verified && row.state != `Z` { accounting } else { none }
+		accounting:       if live_verified { accounting } else { none }
 		wakeups:         wakeups
 		idle_dispatches:  idle_dispatches
-		io_verified:      identity_verified
 	}
+	if history.count > 0 {
+		mut latest := history.sample_at(0)
+		if at_ns < latest.at_ns {
+			history.break_rate_interval()
+			return
+		}
+		if at_ns == latest.at_ns {
+			// Ignore an identical reread. A conflicting observation breaks the
+			// next interval while preserving rates already recorded for this point.
+			latest.rate_from_previous = false
+			latest.gpu_percent = none
+			if identity != history.rate_baseline_id || latest != point {
+				history.break_rate_interval()
+			}
+			return
+		}
+		if identity != 0 && identity == history.rate_baseline_id {
+			point.rate_from_previous = true
+			point.gpu_percent = activity_gpu_engine_percent(point.gpu_ns, latest.gpu_ns,
+				at_ns - latest.at_ns)
+		}
+	} else {
+		history.first_ns = at_ns
+	}
+	history.samples[history.next] = point
 	history.next = (history.next + 1) % activity_diagnostic_samples
 	if history.count < activity_diagnostic_samples { history.count++ }
-	history.gpu_baseline_id = gpu_id
+	history.rate_baseline_id = identity
 }
 
 fn (history &ActivityDiagnostics) sample_at(index int) ActivityDiagnosticSample {
@@ -178,16 +186,13 @@ fn (mut inspector ActivityInspector) append_history_count_rates(label string, fi
 
 fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
 	previous ActivityDiagnosticSample, columns int) {
-	if point.at_ns <= previous.at_ns { return }
 	elapsed := point.at_ns - previous.at_ns
 	inspector.append_history_byte_rates('activity.inspector.history_disk_rates',
 		activity_diagnostic_rate(point.disk_read_bytes, previous.disk_read_bytes, elapsed),
 		activity_diagnostic_rate(point.disk_write_bytes, previous.disk_write_bytes, elapsed), columns)
-	if point.io_verified && previous.io_verified {
-		inspector.append_history_byte_rates('activity.inspector.history_network_rates',
-			activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
-			activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
-	}
+	inspector.append_history_byte_rates('activity.inspector.history_network_rates',
+		activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
+		activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
 	if current_accounting := point.accounting {
 		if previous_accounting := previous.accounting {
 			inspector.append_history_cpu_rates(current_accounting.cpu_times, previous_accounting.cpu_times,
@@ -273,7 +278,7 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 				line.free()
 			}
 		}
-		if index + 1 < inspector.diagnostics.count {
+		if point.rate_from_previous && index + 1 < inspector.diagnostics.count {
 			inspector.append_history_rates(point, inspector.diagnostics.sample_at(index + 1), columns)
 		}
 		unsafe {

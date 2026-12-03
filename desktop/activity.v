@@ -857,7 +857,11 @@ fn (mut a ActivityApp) sample_panels() {
 		a.groups.sample(&a.monitor, '/proc', scroll: a.panel_scroll, height: a.panel_height)
 		a.groups.sample_rates()
 	}
-	if a.inspector_open { a.refresh_inspector() }
+	if a.inspector_open {
+		a.refresh_inspector()
+	} else {
+		a.inspector.diagnostics.break_rate_interval()
+	}
 }
 
 fn (mut a ActivityApp) inspect_selected() {
@@ -870,7 +874,7 @@ fn (mut a ActivityApp) inspect_selected() {
 fn (mut a ActivityApp) refresh_inspector() {
 	if a.inspector.pid <= 0 { return }
 	if a.monitor.error != '' {
-		a.inspector.diagnostics.gpu_baseline_id = 0
+		a.inspector.diagnostics.break_rate_interval()
 		return
 	}
 	if a.inspector.exited {
@@ -886,7 +890,7 @@ fn (mut a ActivityApp) refresh_inspector() {
 			a.inspector.mark_exited()
 		}
 	} else {
-		a.inspector.diagnostics.gpu_baseline_id = 0
+		a.inspector.diagnostics.break_rate_interval()
 		if u32(a.monitor.rows.len) == a.monitor.process_total {
 			a.inspector.mark_exited()
 		}

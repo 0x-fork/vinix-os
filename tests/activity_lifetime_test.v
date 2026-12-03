@@ -68,6 +68,11 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	inspector.diagnostics.apply(&row, 63_000_000_000, slow, true, u64(7), none,
 		activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 4}})
 	inspector.diagnostics.apply(&row, 64_000_000_000, slow, true, u64(8), u64(4), none)
+	steady := activityproc.ProcessAccounting{
+		page_faults: activityproc.ProcessPageFaults{minor: 8}
+		cpu_times: activityproc.ProcessCpuTimes{user_ns: 100_000_000, system_ns: 20_000_000}
+	}
+	inspector.diagnostics.apply(&row, 65_000_000_000, slow, true, u64(9), u64(4), steady)
 	// Warm the scrollable History frame before measuring repeated rebuilds.
 	inspector.rebuild_lines()
 	begin_frame_elements()
@@ -75,6 +80,8 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	free_tree(warm)
 	C.vinix_heap_begin()
 	for iteration in 0 .. 100 {
+		if iteration == 50 { inspector.diagnostics.break_rate_interval() }
+		inspector.diagnostics.apply(&row, 65_000_000_000, slow, true, u64(9), u64(4), steady)
 		inspector.oom_adjustment = if iteration % 2 == 0 { iteration } else { none }
 		inspector.cpu_affinity = if iteration % 2 == 0 { u64(0b11101) } else { none }
 		inspector.leader_scheduling = if iteration % 2 == 0 {
