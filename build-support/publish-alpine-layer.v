@@ -76,9 +76,9 @@ fn retain_downloads(build string, work string) ! {
 	}
 }
 
-fn publish(build string, work string) ! {
-	if os.dir(work) != build || !os.file_name(work).starts_with('.alpine-network.') {
-		return error('expected a private network build workspace')
+fn publish(layer string, build string, work string) ! {
+	if os.dir(work) != build || !os.file_name(work).starts_with('.alpine-${layer}.') {
+		return error('expected a private ${layer} build workspace')
 	}
 	fd := unsafe { C.open(build.str, C.O_RDONLY | C.O_DIRECTORY | C.O_CLOEXEC) }
 	if fd < 0 { return os.error_posix() }
@@ -87,9 +87,9 @@ fn publish(build string, work string) ! {
 		if C.errno != C.EINTR { return os.error_posix() }
 	}
 
-	outputs := [output_path(build, work, 'packages', .regular)!,
-		output_path(build, work, 'gtk-smoke-auto-close.o', .regular)!,
-		output_path(build, work, 'staging', .directory)!]
+	mut outputs := [output_path(build, work, 'packages', .regular)!]
+	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
+	outputs << output_path(build, work, 'staging', .directory)!
 	retain_downloads(build, work)!
 	// The old stage stays in place until the last rename. Roll back any
 	// earlier outputs if that rename fails.
@@ -108,13 +108,15 @@ fn publish(build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 2 { return error('usage: publish-network-layer BUILD PRIVATE_WORKSPACE') }
-	publish(os.real_path(args[0]), os.real_path(args[1]))!
+	if args.len != 3 || args[0] !in ['go', 'network'] {
+		return error('usage: publish-alpine-layer go|network BUILD PRIVATE_WORKSPACE')
+	}
+	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }
 
 fn main() {
 	run(os.args[1..]) or {
-		eprintln('publish-network-layer: ${err}')
+		eprintln('publish-alpine-layer: ${err}')
 		exit(if err.code() == rollback_failure { rollback_failure } else { 1 })
 	}
 }

@@ -248,8 +248,8 @@ fi
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" stage network \
     "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$work/packages" "$work/archives"
 
-if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-network-layer.v" \
-    "$BUILD_DIR" "$work"; then
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-alpine-layer.v" \
+    network "$BUILD_DIR" "$work"; then
     :
 else
     status=$?

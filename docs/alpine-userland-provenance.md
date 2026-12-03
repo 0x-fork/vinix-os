@@ -239,6 +239,18 @@ receipt records archive hashes, declared licenses, available aports metadata
 and regular payload file digests. The full AArch64 userland carries the receipt
 when it merges the Go stage.
 
+The builder verifies the `main` and `community` indexes with the pinned
+AArch64 Alpine 3.21 release key. Every selected APK must match its signed-index
+identity and pass RSA signature and payload SHA-256 checks before extraction.
+The builder uses those same private archive copies for provenance, then
+publishes the complete stage and package list. Authentication and publication
+refusals preserve the prior stage and package list.
+
+The signed archives in `build-aarch64-go/downloads` support rebuilding with the
+mirror offline. Refresh the index cache by removing both `*_APKINDEX.tar.gz`
+files before rebuilding. If an APK fails verification, remove the rejected
+archive from `downloads` before rebuilding to fetch a replacement.
+
 The ISO manifest's optional `alpine_go` field binds the receipt and lists
 regular paths whose final bytes match their source APK. Rebuild the Go stage
 before rebuilding the full userland to include the receipt. Earlier manifests
