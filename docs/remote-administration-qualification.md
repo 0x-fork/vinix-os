@@ -256,6 +256,14 @@ service. Native checks verified zero retained bytes across
 100 requests.
 [Private service log qualification](../tests/session-services/README.md#private-service-log-qualification)
 
+`vinix-admin services status-json` reports the caller's desktop service states,
+PIDs, configured enable flags and current run requests. AArch64 and x86-64
+QEMU guests checked live and stopped services and matched the direct command
+byte for byte. Root and a second ordinary UID received no status from the
+service owner's broker. Over pinned SSH, the direct command on the physical
+M1 returned an empty services array that matched its text status.
+[Service status JSON qualification](../tests/accounts/README.md#service-status-json-qualification)
+
 The AArch64 and x86-64 diagnostics guests also ran the explicit user-stack
 command for a blocked process and thread. The reports matched the kernel's
 address list, access to foreign and non-dumpable tasks was refused, and the
@@ -849,6 +857,13 @@ and unchanged backing disk bytes. The full storage host runner passed its
 three test files with AddressSanitizer and UndefinedBehaviorSanitizer.
 [Reviewed volume verification](../tests/storage-volumes/managed-map/README.md#reviewed-growth-and-removal)
 
+`vinix-admin storage mounts-json` reports the caller's mount namespace,
+including mount and parent IDs, device numbers, and read-only state. AArch64
+and x86-64 QEMU guests checked an ordinary user's copied namespace, escaped
+paths and a read-only bind. On the physical M1 the direct command matched all
+eight kernel mount records as UID 1000 over pinned SSH.
+[Mount inventory qualification](administration.md#mount-inventory-qualification)
+
 The x86-64 UEFI alternate-slot fixture installed an original ext2 system,
 refused an occupied alternate and interrupted a separate install after a
 partial EFI write. It booted the original from disk, retried the alternate,
@@ -1084,6 +1099,13 @@ receipts and reports counts of added, removed and changed enrollments.
 Offline replays from both guest architectures checked exact counts and
 refused mismatched host or authority scope before emitting a report.
 [Count-only directory export qualification](fleet-directory-comparison.md#count-only-export-qualification)
+
+`vinix-ssh-directory --export-fleet-status` verifies one approved review and
+reports selected hosts, empty inventories, and counts of matching, drifting,
+or absent directory enrollments. Offline replays of the retained OpenSSH and
+TLS LDAP reviews from both guest architectures verified the same counts and
+refused partial host selections and altered receipts.
+[Count-only fleet status qualification](fleet-directory-comparison.md#count-only-fleet-status-qualification)
 
 ## Release verification
 
