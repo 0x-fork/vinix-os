@@ -310,7 +310,10 @@ and route inventories. The fixture brackets each observation to handle
 changes to IPv6 addresses during boot. Invalid operands produced no JSON.
 
 The source patch, test logs, staged binaries and guest workspaces are in
-`~/.local/state/vinix/section18-network-summary.xYDhmc/network-summary.tar.gz`.
-The durable copy and a fresh restoration matched the full byte and metadata
-inventory. Archive SHA-256 is
+`~/.local/state/vinix/section18-network-summary.xYDhmc/network-summary.zdelta`.
+Its SHA-256 is
+`8070bcd760c027835ff462ddedb31e0680132466f1bbd50c33a8adccc6507b9f`.
+The adjacent `RESTORE.md` pins the selected-interface snapshot used as the
+Zstandard delta base. A fresh restoration matched the original archive
+and its full byte and metadata inventory. Restored archive SHA-256 is
 `26fe9972ffc0e6166eeec75d789a8c64bfd37b03ec8bf3cc22571879161d9194`.
