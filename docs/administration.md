@@ -308,6 +308,10 @@ signal using the same caller-scoped permissions.
 kernel pressure counters under the caller's credentials.
 [Live memory and swap counters](system-diagnostics.md#read-live-memory-and-swap-counters)
 
+`vinix-admin diagnostics cpu-json SECONDS` samples system and per-CPU
+utilization for 1 to 10 seconds under the caller's credentials.
+[Live CPU utilization](system-diagnostics.md#sample-live-cpu-utilization)
+
 Run `vinix-admin diagnostics desktop-health` as the account that owns the
 desktop session, locally or over an authenticated SSH connection. The version
 1 JSON result contains a `state` field. The command exits successfully for

@@ -92,54 +92,46 @@ pub fn memory_snapshot(data string, fallback_total u64, fallback_free u64) Memor
 	}
 }
 
+// The aggregate row uses -1. Per-CPU rows retain their kernel IDs.
+pub fn cpu_stat_row(line string) ?(int, CpuCounter) {
+	if line.len < 5 || !line.starts_with('cpu') { return none }
+	mut at := 3
+	mut core := -1
+	if line[at] != ` ` && line[at] != `\t` {
+		value, next := number(line, at)?
+		if value > 2147483647 { return none }
+		core = int(value)
+		at = next
+	}
+	mut fields := [8]u64{}
+	mut count := 0
+	for count < fields.len {
+		value, next := number(line, at) or { break }
+		fields[count] = value
+		count++
+		at = next
+	}
+	if count < 4 { return none }
+	mut total := u64(0)
+	for n in fields {
+		if total > max_u64 - n { return core, CpuCounter{} }
+		total += n
+	}
+	return core, CpuCounter{ total: total, idle: fields[3] + fields[4], valid: true }
+}
+
 pub fn cpu_snapshot(data string) CpuSnapshot {
 	mut snapshot := CpuSnapshot{}
 	mut start := 0
 	for start < data.len {
 		mut end := start
 		for end < data.len && data[end] != `\n` { end++ }
-		if end - start >= 5 && data[start] == `c` && data[start + 1] == `p` && data[start + 2] == `u` {
-			mut at := start + 3
-			mut core := -1
-			if data[at] != ` ` && data[at] != `\t` {
-				value, next := number(data, at) or {
-					start = end + 1
-					continue
-				}
-				if value >= cpu_limit {
-					start = end + 1
-					continue
-				}
-				core = int(value)
-				at = next
-			}
-			mut fields := [8]u64{}
-			mut count := 0
-			for count < 8 {
-				value, next := number(data, at) or { break }
-				if next > end { break }
-				fields[count] = value
-				count++
-				at = next
-			}
-			if count >= 4 {
-				mut total := u64(0)
-				mut valid := true
-				for n in fields {
-					if total > u64(-1) - n {
-						valid = false
-						break
-					}
-					total += n
-				}
-				if fields[3] > u64(-1) - fields[4] { valid = false }
-				counter := CpuCounter{ total: total, idle: fields[3] + fields[4], valid: valid }
-				if core == -1 {
-					snapshot.all = counter
-				} else {
-					snapshot.cores[core] = counter
-					if core + 1 > snapshot.count { snapshot.count = core + 1 }
-				}
+		if core, counter := cpu_stat_row(unsafe { tos(data.str + start, end - start) }) {
+			if core == -1 {
+				snapshot.all = counter
+			} else if core < cpu_limit {
+				snapshot.cores[core] = counter
+				if core + 1 > snapshot.count { snapshot.count = core + 1 }
 			}
 		}
 		start = end + 1

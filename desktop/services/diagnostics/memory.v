@@ -2,7 +2,6 @@
 module main
 
 import desktop.activityhistory
-import os
 
 const meminfo_limit = 8192
 const meminfo_fields = ['MemTotal', 'MemFree', 'MemAvailable', 'Cached', 'Slab', 'SwapTotal', 'SwapFree',
@@ -121,17 +120,7 @@ fn memory_report(data string) !MemoryReport {
 }
 
 fn read_memory_report() !MemoryReport {
-	mut file := os.open('/proc/meminfo')!
-	defer { file.close() }
 	mut data := [meminfo_limit + 1]u8{}
-	mut length := 0
-	for length < data.len {
-		count := file.read_into_ptr(unsafe { &data[length] }, data.len - length) or {
-			if err is os.Eof { break }
-			return err
-		}
-		if count == 0 { break }
-		length += count
-	}
+	length := read_proc_snapshot('/proc/meminfo', &data[0], data.len)!
 	return memory_report(unsafe { tos(&data[0], length) })
 }

@@ -72,6 +72,13 @@ fn main() {
 			ending:   .poweroff
 			timeout:  40
 		}, hwhost.Scenario{
+			name:     'cpu-report'
+			about:    'live system and per-CPU diagnostics as root and an ordinary account'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START cpu-report', 'HWTEST CPU REPORT PASS', 'HWTEST PASS cpu-report']
+			ending:   .poweroff
+			timeout:  85
+		}, hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

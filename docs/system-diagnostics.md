@@ -109,6 +109,21 @@ in compressed RAM, and the cumulative `pageouts`, `refaults`, and
 `io_errors` counters. Unavailable fields are omitted. A failed read or
 invalid snapshot returns an error with empty standard output.
 
+### Sample live CPU utilization
+
+Run `vinix-admin diagnostics cpu-json SECONDS` or
+`vinix-diagnostics cpu-json SECONDS` to measure CPU utilization over 1 to
+10 seconds. The command
+takes two bounded `/proc/stat` snapshots under the caller's credentials.
+
+The version 1 JSON includes the measured monotonic `elapsed_ms`, aggregate
+`busy_percent`, and a `cores` array with one row per reported logical CPU ID.
+Busy time excludes idle and I/O-wait time. Each core reports its percentage
+independently of the aggregate. The report omits a percentage when the
+corresponding counters cannot be compared. A change in the visible CPU set
+also suppresses the aggregate percentage while leaving comparable cores in
+the report.
+
 ### Collect installed desktop readiness
 
 After the root boot probe observes the first frame, it publishes the current
