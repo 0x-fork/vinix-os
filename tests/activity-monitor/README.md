@@ -945,6 +945,10 @@ post-commit hook published AArch64 version `1833701981 18464480` with
 SHA-256 `d816fdad7925bcbde522a59f3774b5621248eb2ca65ec5db63017e2e47e1141b`.
 The retained executable and version marker matched the host store.
 
+The [live installation replay](live-sync/README.md#group-population-build)
+verified the same published executable and version in an isolated AArch64
+desktop guest.
+
 The source patch, build pins, native logs, guest workspaces and published
 executable matched `~/.local/state/vinix/section18-activity-population.MmBton.tar.gz`.
 Its SHA-256 is `f647efc82da62559143abe91b126d90e3e5035ff1ecc4dc6f3f4ada273dd399a`.

@@ -38,3 +38,18 @@ The source patch, input pins, staged files, linked observer and boot logs
 are in `~/.local/state/vinix/section18-activity-live-install.chcjdU`.
 The verified sibling `.inventory.json` has SHA-256
 `979b985fcb7b9383fb8388dff450c229642ea460e2a6bcab2fd70408b31352f5`.
+
+### Group population build
+
+An isolated AArch64 HVF guest installed the Activity Monitor build from
+`567be6312` with version `1833701981 18464480`. The replay rebuilt the
+baseline archive from the verified retained desktop stage and its original
+init, and used the retained peak-memory kernel. The normal sync helper
+installed the published binary after the guest reported its packaged
+baseline. The observer verified the binary's SHA-256, version, file mode
+and ownership, and the packaged desktop's checksum. QMP recorded
+guest-initiated shutdown.
+
+The baseline, published bytes, source patch and guest workspace matched
+`~/.local/state/vinix/section18-activity-population-install.19rV3w.tar.gz`.
+Its SHA-256 is `47158ae9df7dd52556945bc15f70576d343c2e95b7a860277f1070fe8731f287`.
