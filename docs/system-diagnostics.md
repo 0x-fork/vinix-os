@@ -1169,3 +1169,25 @@ both archives to `~/.local/state/vinix/section18-boot-status.KLCVIJ`.
 | --- | --- |
 | `first-frame.tar.gz` | `00f3176c612c376c55ae584b3839a319a61901ca06581698b28fdd0539a73d57` |
 | `retained-boot.tar.gz` | `1e2b2ffe4e3c6dd26000e5b794a2a8fc2b9948599da4d6a5f19f77f2fdbbcb43` |
+
+### Count-only task observation qualification
+
+Revision `fc1b87cb9` passed all four native diagnostics test files.
+All eight inspection cases also passed with AddressSanitizer and
+UndefinedBehaviorSanitizer under manual allocation. The count and format
+checks covered interrupted runs, a sleeping sample without a syscall, and
+suppression of per-task fields in the JSON.
+
+The `process-diagnostics` scenario passed using the pinned `14021c7db`
+kernels on AArch64 HVF in 14.0 seconds and x86-64 TCG in 49.1 seconds.
+The fixtures checked a sleeping process and thread, a stopped process,
+foreign-task denial and an empty standard output after dumpability was
+revoked during collection. The original inspection, stack and failure
+tests also passed. The x86-64 replay used a larger APFS scratch volume
+after the first ISO build failed.
+
+The complete retained workspaces, native logs and inputs were checked after
+copying the archive to
+`~/.local/state/vinix/section18-observe-summary.337jAw/observe-summary.tar.gz`.
+Its SHA-256 is
+`6034b89eac6897eb50637311b62b0004515cf4b3b3ec880b5a07e37434bbc2d4`.
