@@ -119,9 +119,11 @@ fn build(arch string, clang string, sysroot string, gcc string, cache string, vi
 	source := witty_source(vinix)!
 	revision := run(['git', '-C', source, 'rev-parse', 'HEAD'])!
 	compiler := os.getenv('VINIX_WITTY_V')
-	patches := ['physical-keys.patch', 'desktop-shell.patch'].map(os.join_path(os.dir(@FILE), it))
+	patches := ['physical-keys.patch', 'desktop-shell.patch', 'managed-heap.patch'].map(
+		os.join_path(os.dir(@FILE), it))
+	compiler_patch := os.join_path(os.dir(@FILE), 'v-cross-gc.patch')
 	mut inputs := [arch, revision, clang, run([clang, '--version'])!, sysroot, gcc, compiler]
-	for path in [@FILE, ...patches, os.join_path(vinix, 'desktop/tools/ui2_vinix_backend.v'),
+	for path in [@FILE, ...patches, compiler_patch, os.join_path(vinix, 'desktop/tools/ui2_vinix_backend.v'),
 		os.join_path(sysroot, 'usr/lib/libc.a'), os.join_path(sysroot, 'usr/lib/libstdc++.a')] {
 		inputs << sha256.hexhash(os.read_file(path)!)
 	}
@@ -137,7 +139,11 @@ fn build(arch string, clang string, sysroot string, gcc string, cache string, vi
 	run(['git', 'clone', '-q', '--shared', '--no-checkout', source, checkout])!
 	run(['git', '-C', checkout, 'checkout', '-q', '--detach', revision])!
 	run(['git', '-C', checkout, 'apply', ...patches])!
-	v := if compiler != '' { os.real_path(compiler) } else { build_compiler(checkout, work)! }
+	v := if compiler != '' {
+		os.real_path(compiler)
+	} else {
+		build_compiler(checkout, work, compiler_patch)!
+	}
 	cc := os.join_path(work, 'vinix-witty-cc')
 	cxx := os.join_path(work, 'vinix-witty-cxx')
 	for wrapper in [cc, cxx] {
@@ -160,14 +166,12 @@ fn build(arch string, clang string, sysroot string, gcc string, cache string, vi
 	return package
 }
 
-fn build_compiler(checkout string, work string) !string {
-	env_file := os.join_path(work, 'compiler.env')
+fn build_compiler(checkout string, work string, compiler_patch string) !string {
+	root := os.join_path(work, 'v')
 	platform := if os.user_os() == 'macos' { 'macOS' } else { 'Linux' }
-	run(['env', '-u', 'VEXE', '-u', 'VFLAGS', 'RUNNER_OS=${platform}', 'RUNNER_TEMP=${work}',
-		'GITHUB_ENV=${env_file}', 'GITHUB_PATH=${work}/compiler.path', 'bash',
-		os.join_path(checkout, '.github/scripts/install-v.sh')])!
-	for line in os.read_lines(env_file)! {
-		if line.starts_with('VEXE=') { return line.all_after('=') }
-	}
-	return error('Witty compiler setup produced no executable')
+	run(['git', 'clone', '--quiet', '--depth', '1', 'https://github.com/vlang/v.git', root])!
+	run(['bash', os.join_path(checkout, '.github/scripts/patch-v.sh'), root, platform])!
+	run(['git', '-C', root, 'apply', compiler_patch])!
+	run(['env', '-u', 'VEXE', '-u', 'VFLAGS', 'make', '-C', root, 'CC=clang', 'VFLAGS=-cc clang'])!
+	return os.join_path(root, 'v')
 }

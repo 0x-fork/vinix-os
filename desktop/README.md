@@ -693,9 +693,13 @@ arm64 desktop images include it as `/usr/bin/witty`, including the compact M1
 deployment image. The image builders use a committed revision of the sibling
 `witty` checkout. Set `VINIX_WITTY_SOURCE` to use a different checkout, or
 `VINIX_WITTY_AARCH64_BINARY` or `VINIX_WITTY_X86_64_BINARY` to stage a prebuilt
-static Vinix Witty executable for that architecture. Set `VINIX_WITTY_V` to
-reuse a V compiler prepared by Witty's `install-v.sh`. The builders also stage
-Witty's terminfo, shell integration and themes from its installation prefix.
+static Vinix Witty executable for that architecture. The build uses bundled
+Boehm GC to reclaim Witty's redraw allocations. Set `VINIX_WITTY_V` to reuse a
+V compiler prepared by Witty's `install-v.sh` with support for bundled Boehm
+when cross-compiling to the selected Linux architecture. The default build
+applies `build-support/witty/v-cross-gc.patch` before building V. The builders
+also stage Witty's terminfo, shell integration and themes from its installation
+prefix.
 
 The built-in terminal handles first-run installs, desktop rebuild recovery,
 and the Software command console. It also opens on images without Witty.

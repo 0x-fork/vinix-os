@@ -1,0 +1,30 @@
+diff --git a/build_support/artifacts.v b/build_support/artifacts.v
+index c496bfc5..514715fd 100644
+--- a/build_support/artifacts.v
++++ b/build_support/artifacts.v
+@@ -63,6 +63,11 @@ pub fn (d Driver) v_arguments(artifact Artifact, deps NativeDeps) ![]string {
+ 	if d.cfg.target.os == 'vinix' {
+ 		args << ['-d', 'vinix', '-d', 'use_bundled_libgc']
+ 		if artifact == .exe && d.cfg.app_runtime == 'ui2' {
++			// UI2 builds a fresh display tree on each redraw. Keep the collector
++			// in cross builds and provide the data boundary missing from musl's crt.
++			args << ['-gc', 'boehm', '-d', 'vinix_require_gc',
++				'-cflags', '-DNO_GETCONTEXT=1 -DNO_MPROTECT_VDB=1',
++				'-ldflags', '-Wl,--defsym=__data_start=ADDR(.data)']
+ 			// Recent Clang versions reject the pointer aliases V emits for
+ 			// existing C bindings such as FreeType and pollfd.
+ 			args << ['-d', 'ui2_headless', '-ldflags', '-static',
+diff --git a/main_desktop.v b/main_desktop.v
+index 098dcbd2..35e9eb00 100644
+--- a/main_desktop.v
++++ b/main_desktop.v
+@@ -9,6 +9,9 @@ $if (linux || macos || windows) && app_runtime_ui2 ? && !app_runtime_none ? {
+ 	import source_startup
+
+ 	fn main() {
++		$if vinix_require_gc ? && !gcboehm ? {
++			$compile_error('The Vinix Witty package needs V with bundled Boehm support for the target.')
++		}
+ 		source_startup.prepare_app()
+ 		mut screenshot := ScreenshotLaunch{}
+ 		mut args := if os.args.len > 1 { os.args[1..] } else { []string{} }

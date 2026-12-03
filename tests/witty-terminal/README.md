@@ -112,3 +112,31 @@ An explicit `command = /bin/sh` in the Witty configuration still opened
 `/bin/sh`. Both Witty builds passed their static ELF checks, and the desktop
 cache tests verified that editing the patch invalidates the image cache.
 [Screenshots, serial logs and checksums](/Users/alex/.local/state/vinix/witty-history.26IlpJ)
+
+## Redraw memory on the M1
+
+Build `redraw_memory.c.v` as a Linux executable for the guest architecture
+and run `redraw-memory /usr/bin/witty` on Vinix. The fixture drives the hosted
+window protocol, resizes the terminal, checks that it keeps publishing
+frames, and measures the Witty process's RSS after the resize. Pass
+`--btop` to run the longer workload with `/usr/bin/btop`.
+
+The original live Witty process had about 738 MiB RSS, mostly anonymous
+mappings, and grew by about 2 MiB/s with btop open. In the isolated fixture,
+the same executable grew from 76,032 to 120,736 KiB after 200 redraw requests.
+The AArch64 cross build had omitted V's garbage collector, leaving display-tree
+allocations behind on each redraw.
+
+With bundled Boehm enabled, the packaged `/usr/bin/witty` completed 3,000
+redraw requests on the physical M1 at 45,472–45,632 KiB RSS. The same binary
+completed 9,500 redraw requests with btop over about 80 seconds and peaked at
+59,568 KiB RSS.
+The live installation uses a RAM-backed root filesystem. New desktop images
+include the fix when built from this change.
+
+The build used Vinix `0bb3970b7abd49f4a385eb1ffce2e26c82bf74b7` with this
+change, Witty `a5f12f2422fd1717dace27e33771b42545b42055`, and V
+`c23cc1e8421aef547fe555768709e7408c9e2eea` with the cross-build compiler fix.
+The evidence archive has SHA-256
+`81d8135714016bc1be9302d10568a1fd73a489168557906d1c118b58500ec74e`.
+[Evidence archive](/Users/alex/.local/state/vinix/m1-witty-rss.0aHFOh/m1-witty-memory.tar.gz)
