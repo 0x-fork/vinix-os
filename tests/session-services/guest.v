@@ -9,6 +9,8 @@ import json2
 import os
 import time
 
+#include <sys/syscall.h>
+
 fn C.setuid(u32) int
 fn C.setgid(u32) int
 
@@ -215,23 +217,116 @@ fn check_log_command(name string, lines string, code int, expected string) ! {
 	}
 }
 
+struct WaitService {
+	name      string
+	state     string
+	enabled   bool
+	requested bool
+	pid       int
+}
+
+struct WaitReport {
+	version      int
+	target_state string
+	matched      bool
+	elapsed_ms   i64
+	service      WaitService
+}
+
+fn start_wait_command(name string, state string, seconds string) &os.Process {
+	mut command := os.new_process('/usr/bin/vinix-admin')
+	command.set_args(['services', 'wait-json', name, state, seconds])
+	command.set_redirect_stdio()
+	command.run()
+	return command
+}
+
+fn check_wait_result(mut command os.Process, status int, target string) !WaitReport {
+	output := command.stdout_slurp()
+	command.wait()
+	if command.code != status {
+		return error('unexpected service wait status ${command.code}: ${command.stderr_slurp()}')
+	}
+	if status !in [0, 75] {
+		if output != '' {
+			return error('a rejected service wait wrote JSON')
+		}
+		return WaitReport{}
+	}
+	report := json2.decode[WaitReport](output, strict: true)!
+	if report.version != 1 || report.target_state != target || report.matched != (status == 0)
+		|| report.elapsed_ms < 0 || report.service.name != 'wait-probe' {
+		return error('invalid service wait report: ${output}')
+	}
+	return report
+}
+
+fn check_wait_command(name string, state string, seconds string, status int) !WaitReport {
+	mut command := start_wait_command(name, state, seconds)
+	defer { command.close() }
+	return check_wait_result(mut command, status, state)
+}
+
+fn wait_for_service_poll(mut command os.Process) ! {
+	path := '/proc/${command.pid}/syscall'
+	for _ in 0 .. 300 {
+		if !command.is_alive() { break }
+		active := os.read_file(path) or { '' }
+		call := active.all_before(' ').int()
+		if call == C.SYS_nanosleep || call == C.SYS_clock_nanosleep { return }
+		time.sleep(10 * time.millisecond)
+	}
+	return error('service wait did not pause after an unmatched sample')
+}
+
+fn exercise_service_wait() ! {
+	initial := check_wait_command('wait-probe', 'stopped', '2', 0)!
+	assert !initial.service.enabled && !initial.service.requested && initial.service.pid == 0
+	mut waiting := start_wait_command('wait-probe', 'running', '10')
+	defer {
+		if waiting.is_alive() { waiting.signal_term(); waiting.wait() }
+		waiting.close()
+	}
+	wait_for_service_poll(mut waiting)!
+	assert sessionipc.session_call_ok('service.enable', ['1', '1'])
+	running := check_wait_result(mut waiting, 0, 'running')!
+	assert running.service.state == 'running' && running.service.enabled && running.service.requested
+	assert running.service.pid > 0 && running.elapsed_ms <= 10000
+	timed_out := check_wait_command('wait-probe', 'failed', '1', 75)!
+	assert timed_out.service.state == 'running' && timed_out.service.pid == running.service.pid
+	assert timed_out.elapsed_ms >= 1000 && timed_out.elapsed_ms < 5000
+	check_wait_command('absent', 'stopped', '2', 1)!
+	check_wait_command('../wait-probe', 'running', '2', 1)!
+	check_wait_command('wait-probe', 'healthy', '2', 1)!
+	check_wait_command('wait-probe', 'running', '31', 2)!
+}
+
 fn exercise_ordinary_logs(home string) ! {
 	os.setenv('VINIX_SESSION_RUNTIME', home, true)
 	// The broker's profile is authoritative even with a different client HOME.
 	os.setenv('HOME', '/tmp', true)
 	check_log_command('log-probe', '2', 1, '')!
+	check_wait_command('wait-probe', 'running', '2', 1)!
 	assert !os.exists(home + '/vinix-session.1000')
-	mut config := sessioncore.Supervisor{count: 1}
+	mut config := sessioncore.Supervisor{count: 2}
 	config.services[0] = sessioncore.Service{
 		name:           sessioncore.text('log-probe')!
 		executable:     sessioncore.text('/sbin/init')!
 		argument_count: 1
 	}
 	config.services[0].arguments[0].set('--emit-service-log')!
+	config.services[1] = sessioncore.Service{
+		name:           sessioncore.text('wait-probe')!
+		executable:     sessioncore.text('/sbin/init')!
+		enabled:        false
+		argument_count: 1
+	}
+	config.services[1].arguments[0].set('--hold-service')!
 	config.validate()!
 	sessioncore.save(home + '/.vinix-services', config.encode())!
 	broker := sessionipc.session_start_broker(home) or { return error('cannot start service log fixture broker') }
 	wait_ready()
+	exercise_service_wait()!
 	mut finished := false
 	for _ in 0 .. 100 {
 		reply := sessionipc.session_call('service.status', [])!
@@ -276,12 +371,16 @@ fn check_service_logs() ! {
 	mut status := 0
 	assert C.waitpid(child, &status, 0) == child && status == 0
 	println('SERVICE CHECK: ordinary private service log tail and refusal PASS')
+	println('SERVICE CHECK: ordinary bounded service state wait and timeout PASS')
 }
 
 fn main() {
 	if os.args.len == 2 && os.args[1] == '--emit-service-log' {
 		print('first\nsecond\x1b[2J\nlast')
 		return
+	}
+	if os.args.len == 2 && os.args[1] == '--hold-service' {
+		for { time.sleep(time.second) }
 	}
 	$if amd64 {
 		serial := C.open(c'/dev/com1', C.O_WRONLY, 0)

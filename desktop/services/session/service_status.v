@@ -73,22 +73,26 @@ struct ServiceStatusFormat {
 	detailed bool
 }
 
-fn service_status_json(reply string, format ServiceStatusFormat) !string {
-	header := if format.detailed { sessioncore.service_status_detail_header } else { sessioncore.service_status_header }
+fn parse_service_status(reply string, detailed bool, mut rows []ServiceStatusRow) ! {
+	header := if detailed { sessioncore.service_status_detail_header } else { sessioncore.service_status_header }
 	if !reply.starts_with(header) || !reply.ends_with('\n') {
 		return error('invalid service status reply')
 	}
-	mut rows := []ServiceStatusRow{cap: sessioncore.max_services}
-	defer { unsafe { rows.free() } }
 	mut start := header.len
 	for end in start .. reply.len {
 		if reply[end] != `\n` { continue }
 		if rows.len == sessioncore.max_services { return error('too many service status rows') }
-		row := parse_service_status_row(unsafe { tos(&reply.str[start], end - start) }, format.detailed)!
+		row := parse_service_status_row(unsafe { tos(&reply.str[start], end - start) }, detailed)!
 		if rows.any(it.name == row.name) { return error('duplicate service status row') }
 		rows << row
 		start = end + 1
 	}
+}
+
+fn service_status_json(reply string, format ServiceStatusFormat) !string {
+	mut rows := []ServiceStatusRow{cap: sessioncore.max_services}
+	defer { unsafe { rows.free() } }
+	parse_service_status(reply, format.detailed, mut rows)!
 	return json2.encode(ServiceStatusReport{ services: rows })
 }
 

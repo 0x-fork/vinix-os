@@ -30,6 +30,24 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len >= 2 && os.args[1] == '--service-wait-json' {
+		if os.args.len != 5 {
+			eprintln('usage: vinix-session --service-wait-json NAME STATE SECONDS')
+			exit(2)
+		}
+		seconds := sessioncore.number(os.args[4], 1, service_wait_seconds) or {
+			eprintln('vinix-session: expected 1 to ${service_wait_seconds} seconds')
+			exit(2)
+		}
+		matched := print_service_wait(os.args[2], os.args[3], seconds) or {
+			eprintln('vinix-session: ${err}')
+			exit(1)
+		}
+		if !matched {
+			exit(service_wait_timeout_status)
+		}
+		return
+	}
 	if os.args.len >= 2 && os.args[1] == '--service-dependencies-json' {
 		if os.args.len != 3 {
 			eprintln('usage: vinix-session --service-dependencies-json NAME')

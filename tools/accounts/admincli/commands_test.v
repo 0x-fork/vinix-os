@@ -88,6 +88,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['services', 'audit-flush-json', '--source'], ['services', 'audit-flush-json', '--directory'],
 		['services', 'status-json', 'clock-sync'],
 		['services', 'status-detail-json', 'clock-sync'], ['services', 'dependencies-json'],
+		['services', 'wait-json', 'clock-sync', 'running'],
+		['services', 'wait-json', 'clock-sync', 'running', '1', '--system'],
 		['services', 'dependencies-json', 'clock-sync', 'other']] {
 		find(args) or { continue }
 		assert false, 'accepted ${args}'
@@ -150,6 +152,14 @@ fn test_service_detailed_status_uses_the_callers_session() ! {
 	assert command.program == '/usr/bin/vinix-session'
 	assert command.argv([], false) == ['--service-status-detail-json']
 	assert command.argv([], true) == ['--service-status-detail-json']
+}
+
+fn test_service_wait_uses_the_callers_session() ! {
+	args := ['clock-sync', 'running', '5']
+	command := find(['services', 'wait-json', ...args])!
+	assert command.program == '/usr/bin/vinix-session' && !command.approves
+	assert command.argv(args, false) == ['--service-wait-json', ...args]
+	assert command.argv(args, true) == ['--service-wait-json', ...args]
 }
 
 fn test_service_dependencies_uses_the_callers_session() ! {

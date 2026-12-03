@@ -18,6 +18,20 @@ fn test_service_status_json_accepts_each_supervisor_state() ! {
 	}
 }
 
+fn test_service_wait_uses_the_exact_row_from_a_complete_verified_reply() ! {
+	header := sessioncore.service_status_header
+	neighbor := 'worker-extra\trunning\t1\t1\t335\n'
+	selected := 'worker\tstopping\t1\t0\t337\n'
+	row := service_wait_row(header + neighbor + selected, 'worker')!
+	assert row == ServiceStatusRow{name: 'worker', state: 'stopping', enabled: true, pid: 337}
+	for invalid in [header + neighbor, header + selected + selected,
+		header + selected + 'broken service row\n', header + selected.trim_right('\n')] {
+		if _ := service_wait_row(invalid, 'worker') {
+			assert false, 'accepted a missing or unverified service status'
+		}
+	}
+}
+
 fn test_service_status_json_rejects_incomplete_or_invalid_snapshots() {
 	header := sessioncore.service_status_header
 	row := 'worker\trunning\t1\t1\t335\n'

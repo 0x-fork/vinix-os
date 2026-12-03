@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `status-detail-json`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `export-log-counts NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `status-detail-json`, `wait-json NAME STATE SECONDS`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `export-log-counts NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-retention-json` reports retention settings and verified log sizes. `audit-flush`, `audit-flush-json` save the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -45,6 +45,21 @@ current retry accounting and can reach `restart_limit + 1` when the budget is
 exhausted. An `always` restart policy counts successful exits too.
 `backoff_remaining_ms` appears during backoff and measures the time until the
 retry deadline. Starting still depends on the current request and dependencies.
+
+Use `vinix-admin services wait-json NAME STATE SECONDS` to observe a named
+service in the caller's desktop session. The states are `stopped`,
+`starting`, `running`, `stopping`, `backoff`, and `failed`. The timeout is
+1 to 30 seconds and uses the host's monotonic clock. The command reads the
+broker through the same service status interface as `status-json`.
+
+The version 1 JSON includes `target_state`, `matched`, `elapsed_ms`, and
+the last observed `service` row. Exit status `0` means the requested
+state was observed by the deadline. Status `75` reports a timeout with
+`matched: false`. An in-flight broker request can finish after the
+deadline. An unavailable broker, unknown service, or invalid argument
+returns an error with empty standard output. From SSH, run the command
+as the desktop owner. Waiting leaves the service's run request and saved
+configuration intact.
 
 `vinix-admin services dependencies-json NAME` shows one service's `state`,
 current `requested` flag, and `dependencies_ready` from the caller's broker.

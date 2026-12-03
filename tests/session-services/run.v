@@ -25,6 +25,7 @@ fn main() {
 				'SERVICE CHECK: desktop health starting, responsive, stalled, recovered and unavailable PASS',
 				'SERVICE CHECK: boot-bound desktop health receipts PASS',
 				'SERVICE CHECK: ordinary private service log tail and refusal PASS',
+				'SERVICE CHECK: ordinary bounded service state wait and timeout PASS',
 				'HWTEST PASS session-services']
 			ending:   .running
 			timeout:  90

@@ -45,6 +45,12 @@ file modes or a removed service. The unset broker case checks that a
 read leaves the runtime path absent. Host tests exercise the byte cap,
 symbolic and hard links, selector checks and retained allocations.
 
+The service wait check runs `vinix-admin services wait-json` as UID 1000.
+It observes a stopped service, waits through a real transition to running,
+and checks that a timeout returns the observed state and status `75`. It
+also checks requests for unknown services, invalid operands, and an absent
+broker.
+
 ```sh
 VINIX_SESSION_GUEST_BIN_DIR=/path/to/built/services \
     v -path '@vlib|@vmodules|tests/hardware-platform' run tests/session-services/run.v \
