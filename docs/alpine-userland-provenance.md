@@ -1352,6 +1352,31 @@ The separate `guest-aarch64/guest.tar.gz` restored to the exact booted archive
 and has SHA-256
 `48a95d2f1459f6ae1827eb0da36393f890b79291d071f31659eec455e52bf4fd`.
 
+### Chromium APK authentication qualification
+
+Revision `17ec5848d` migrated the retained signed Alpine 3.21 indexes and
+authenticated the original 182 AArch64 APKs, including Chromium and
+SwiftShader `136.0.7103.113-r0`. The package list, provenance receipt and
+complete staged tree matched the historical build, including all 287
+hard-link groups.
+
+Cold and offline builds passed with a configured branch. The builder refused
+an unsigned cache, an altered signed index, a substituted final APK and a
+damaged final payload before extraction. A forced final stage exchange
+failure on macOS preserved the prior stage, package list and download cache.
+Nine native test files passed, and the publisher statically linked for
+Linux AArch64 and x86-64.
+
+The unbooted AArch64 ISO fixture attributed the unchanged resource pack to
+its package and recorded the patched browser executable's final digest.
+Repeat captures matched and the image manifest passed verification.
+
+The production stage, signed inputs, ISO fixture and verification logs are in
+`~/.local/state/vinix/section18-chromium-apk-authentication.6SPm09/chromium-apk-authentication.tar.gz`.
+The archive restored with identical paths, modes, bytes and hard-link groups.
+Its SHA-256 is
+`b08e76fe4696b8f1c9fe31fad4f4ffbb753a0513a552bb138c0995f1621f4a06`.
+
 ### Python APK authentication qualification
 
 Revision `0dba1c373` authenticated both signed Alpine 3.21 indexes and all
