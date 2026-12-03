@@ -1006,3 +1006,25 @@ The source patch, native logs, pinned kernels and complete guest workspaces
 are in `~/.local/state/vinix/section18-share-video-pause.OA9uOG/video-pause.tar.gz`.
 Byte and metadata verification passed. Its SHA-256 is
 `98a15e9f65a04b1c02b297e8417fe79d6b77314177a90fe766f249a2f2aedbee`.
+
+### Video pause journal qualification
+
+Revision `6d83ae33b` passed 38 native journal tests, including 10 cases
+under AddressSanitizer and UndefinedBehaviorSanitizer. The native
+`vinix-diagnostics kinds` command listed both video event names.
+
+All 12 headless sharing, clipboard and input cases passed. The compositor
+checked the exact event order and count-only JSON, including one record per
+successful local transition. Preapproval, duplicate, control-grant and
+stale actions left the transition counts unchanged. Session lock and timed
+expiry recorded their stop reasons. A pause during a partially written
+frame recorded a local stop. The heap replay also passed the compositor's
+100-frame retention checks. The unchanged RFB transport uses the prior
+AArch64 and x86-64 QEMU qualification.
+[Video pause qualification](#video-pause-qualification)
+
+The source patch, native and headless logs, and the prior transport pins
+are in
+`~/.local/state/vinix/section18-video-pause-journal.hQtskJ/video-pause-journal.tar.gz`.
+Complete byte and metadata comparison passed. The archive SHA-256 is
+`56f75fef48d729ccf03e9aa2d07931f8bdebc6f501fc654053c5230c1e02a53e`.
