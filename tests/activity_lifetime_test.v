@@ -51,11 +51,13 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	inspector.tab = .diagnostics
 	inspector.cgroup = '/session/desktop'.clone()
 	row := ActivityRow{memory_bytes: 4000}
-	io := ActivityInspectorIoSnapshot{}
-	inspector.diagnostics.apply(&row, 1_000_000_000, io, u64(3), u64(0))
-	inspector.diagnostics.apply(&row, 3_000_000_000, io, u64(6), u64(0))
-	inspector.diagnostics.apply(&row, 63_000_000_000, io, u64(7), none)
-	inspector.diagnostics.apply(&row, 64_000_000_000, io, u64(8), u64(4))
+	first := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 0\n', true)
+	slow := activity_inspector_io_snapshot('read_bytes: 2049\n', true)
+	inspector.diagnostics.apply(&row, 1_000_000_000, first, true, u64(3), u64(0))
+	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(6), u64(0))
+	inspector.diagnostics.apply(&row, 63_000_000_000, slow, true, u64(7), none)
+	inspector.diagnostics.apply(&row, 64_000_000_000, slow, true, u64(8), u64(4))
 	// Warm the scrollable History frame before measuring repeated rebuilds.
 	inspector.rebuild_lines()
 	begin_frame_elements()

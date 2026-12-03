@@ -7,7 +7,7 @@ fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	io := activity_inspector_io_snapshot('net_recv_bytes: 0\n', true)
 	for index in 1 .. activity_diagnostic_samples + 5 {
 		row.cpu_time_ns = u64(index * 100)
-		history.apply(&row, u64(index), io, u64(index), u64(0))
+		history.apply(&row, u64(index), io, true, u64(index), u64(0))
 	}
 	assert history.count == activity_diagnostic_samples
 	assert history.first_ns == 1
@@ -21,9 +21,9 @@ fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	assert (point.wakeups or { u64(0) }) == point.at_ns
 	assert (point.idle_dispatches or { u64(9) }) == 0
 	assert history.sample_at(history.count - 1).at_ns == 5
-	history.apply(&row, point.at_ns, ActivityInspectorIoSnapshot{}, none, none)
+	history.apply(&row, point.at_ns, ActivityInspectorIoSnapshot{}, false, none, none)
 	assert history.sample_at(0).received_bytes != none
-	history.apply(&row, 1, ActivityInspectorIoSnapshot{}, none, none)
+	history.apply(&row, 1, ActivityInspectorIoSnapshot{}, false, none, none)
 	assert history.count == 1
 	assert history.sample_at(0).wakeups == none
 	assert history.sample_at(0).idle_dispatches == none
@@ -35,14 +35,14 @@ fn test_activity_history_displays_rates_for_adjacent_verified_counters() {
 	row := ActivityRow{pid: 42, accounting_id: 300}
 	io := ActivityInspectorIoSnapshot{}
 
-	inspector.diagnostics.apply(&row, 1_000_000_000, io, u64(4), u64(9))
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, u64(4), u64(9))
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.contains('/s'))
-	inspector.diagnostics.apply(&row, 3_000_000_000, io, u64(7), u64(9))
-	inspector.diagnostics.apply(&row, 4_000_000_000, io, none, u64(11))
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, u64(7), u64(9))
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, u64(11))
 	// Neither a missing counter nor a counter reset supplies a baseline.
-	inspector.diagnostics.apply(&row, 6_000_000_000, io, u64(8), u64(9))
-	inspector.diagnostics.apply(&row, 7_000_000_000, io, u64(9), u64(10))
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, true, u64(8), u64(9))
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, u64(9), u64(10))
 	inspector.rebuild_diagnostics()
 	expected := ['Event wakeups 1.0/s · Dispatches from idle 1.0/s',
 		'Event wakeups Unknown · Dispatches from idle 2.0/s',
@@ -65,6 +65,42 @@ fn test_activity_history_rates_use_monotonic_nanoseconds() {
 	assert activity_diagnostic_rate(none, u64(1), 1) == none
 }
 
+fn test_activity_history_shows_verified_disk_rates_independently() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	row := ActivityRow{pid: 42, accounting_id: 300}
+	initial := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 7\nrchar: 10240\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 7\nrchar: 10240\n', true)
+	reset := activity_inspector_io_snapshot('read_bytes: 16\nwrite_bytes: 23\n', true)
+	missing := activity_inspector_io_snapshot('read_bytes: 24\nwchar: 16384\n', true)
+	recovered := activity_inspector_io_snapshot('read_bytes: 32\nwrite_bytes: 24\n', true)
+	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none)
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.contains('Disk read'))
+	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none)
+	inspector.diagnostics.apply(&row, 5_000_000_000, reset, true, none, none)
+	inspector.diagnostics.apply(&row, 6_000_000_000, missing, true, none, none)
+	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, false, none, none)
+	point := inspector.diagnostics.sample_at(0)
+	assert point.disk_read_bytes == none && point.disk_write_bytes == none
+	inspector.diagnostics.apply(&row, 8_000_000_000, recovered, true, none, none)
+	inspector.rebuild_diagnostics()
+	expected := ['Disk read 8 B/s · Disk write Unknown',
+		'Disk read Unknown · Disk write 8 B/s',
+		'Disk read 1.0 KB/s · Disk write 0 B/s']!
+	mut index := 0
+	for line in inspector.diagnostic_lines {
+		if !line.contains('Disk read') { continue }
+		assert index < expected.len
+		assert line == expected[index]
+		index++
+	}
+	assert index == expected.len
+	slow := activity_diagnostic_disk_rate_text(f64(0.25))
+	defer { unsafe { slow.free() } }
+	assert slow == '<1 B/s'
+}
+
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
 	mut app := ActivityApp{}
 	defer { app.close_app() }
@@ -73,8 +109,12 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.inspector.width = 1000
 	app.inspector.cgroup = '/workload/team'.clone()
 	app.inspector.oom_adjustment = 21
-	app.inspector.diagnostics.apply(&ActivityRow{ pid: 42, accounting_id: 100, cpu_time_ns: 20 }, 1000,
-		activity_inspector_io_snapshot('net_send_bytes: 16\n', true), u64(3), u64(0))
+	row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20}
+	app.inspector.diagnostics.apply(&row, 1_000_000_000,
+		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\n', true), true, u64(3), u64(0))
+	app.inspector.diagnostics.apply(&row, 2_000_000_000,
+		activity_inspector_io_snapshot('net_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
+		u64(3), u64(0))
 	app.monitor.process_total = 1
 	app.refresh_inspector()
 	assert !app.inspector.exited
@@ -82,13 +122,14 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.refresh_inspector()
 	assert app.inspector.exited
 	assert app.inspector.oom_adjustment == none
-	assert app.inspector.diagnostics.count == 1
+	assert app.inspector.diagnostics.count == 2
 	assert app.inspector.diagnostics.sample_at(0).cpu_ns == 20
 	assert app.inspector.handle(activity_inspect_diagnostics)
 	joined := app.inspector.diagnostic_lines.join('\n')
 	defer { unsafe { joined.free() } }
 	assert joined.contains('/workload/team')
 	assert joined.contains(tr('activity.inspector.exited'))
+	assert joined.contains('Disk read 64 B/s · Disk write 0 B/s')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

@@ -2714,6 +2714,9 @@ Turnos tras inactividad {0}
 activity.inspector.history_rates
 Activaciones por eventos {0} · Turnos tras inactividad {1}
 -----
+activity.inspector.history_disk_rates
+Lectura de disco {0} · Escritura de disco {1}
+-----
 activity.search.done
 Cerrar búsqueda
 -----

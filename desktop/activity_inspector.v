@@ -457,7 +457,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	} else {
 		''
 	}
-	inspector.diagnostics.apply(row, sampled_ns, inspector.io.totals,
+	inspector.diagnostics.apply(row, sampled_ns, inspector.io.totals, verified,
 		activity_resource_field(counter_source, 'event_wakeups'),
 		activity_resource_field(counter_source, 'idle_dispatches'))
 	if row.state == `Z` {

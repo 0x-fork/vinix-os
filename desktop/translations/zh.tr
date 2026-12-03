@@ -2713,6 +2713,9 @@ activity.inspector.idle_dispatches
 activity.inspector.history_rates
 事件恢复 {0} · 空闲后调度 {1}
 -----
+activity.inspector.history_disk_rates
+磁盘读取 {0} · 磁盘写入 {1}
+-----
 activity.search.done
 关闭搜索
 -----

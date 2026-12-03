@@ -15,14 +15,16 @@ fn activity_exit_record(accounting_id u64) ?ActivityExitRecord {
 }
 
 struct ActivityDiagnosticSample {
-	at_ns           u64
-	cpu_ns          u64
-	gpu_ns          u64
-	rss_bytes       u64
-	received_bytes  ?u64
-	sent_bytes      ?u64
-	wakeups         ?u64
-	idle_dispatches ?u64
+	at_ns            u64
+	cpu_ns           u64
+	gpu_ns           u64
+	rss_bytes        u64
+	received_bytes   ?u64
+	sent_bytes       ?u64
+	disk_read_bytes  ?u64
+	disk_write_bytes ?u64
+	wakeups          ?u64
+	idle_dispatches  ?u64
 }
 
 struct ActivityDiagnostics {
@@ -34,7 +36,7 @@ mut:
 }
 
 fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
-	io ActivityInspectorIoSnapshot, wakeups ?u64, idle_dispatches ?u64) {
+	io ActivityInspectorIoSnapshot, io_verified bool, wakeups ?u64, idle_dispatches ?u64) {
 	if at_ns == 0 { return }
 	if history.count > 0 {
 		latest := history.sample_at(0)
@@ -43,14 +45,16 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 	}
 	if history.count == 0 { history.first_ns = at_ns }
 	history.samples[history.next] = ActivityDiagnosticSample{
-		at_ns:          at_ns
-		cpu_ns:         row.cpu_time_ns
-		gpu_ns:         row.gpu_time_ns
-		rss_bytes:      row.memory_bytes
-		received_bytes: if io.valid[4] { io.values[4] } else { none }
-		sent_bytes:     if io.valid[5] { io.values[5] } else { none }
-		wakeups:        wakeups
-		idle_dispatches: idle_dispatches
+		at_ns:           at_ns
+		cpu_ns:          row.cpu_time_ns
+		gpu_ns:          row.gpu_time_ns
+		rss_bytes:       row.memory_bytes
+		received_bytes:  if io.valid[4] { io.values[4] } else { none }
+		sent_bytes:      if io.valid[5] { io.values[5] } else { none }
+		disk_read_bytes:  if io_verified && io.valid[2] { io.values[2] } else { none }
+		disk_write_bytes: if io_verified && io.valid[3] { io.values[3] } else { none }
+		wakeups:         wakeups
+		idle_dispatches:  idle_dispatches
 	}
 	history.next = (history.next + 1) % activity_diagnostic_samples
 	if history.count < activity_diagnostic_samples { history.count++ }
@@ -89,10 +93,34 @@ fn activity_diagnostic_rate_text(rate ?f64) string {
 	return text
 }
 
+fn activity_diagnostic_disk_rate_text(rate ?f64) string {
+	bytes := rate or { return tr('activity.inspector.io.unknown').clone() }
+	if bytes > 0 && bytes < 1 {
+		size := tr_fill('files.size.bytes', '<1')
+		text := tr_fill('activity.resources.rate', size)
+		unsafe { size.free() }
+		return text
+	}
+	return activity_byte_rate_text(bytes)
+}
+
+fn (mut inspector ActivityInspector) append_history_disk_rates(point ActivityDiagnosticSample,
+	previous ActivityDiagnosticSample, elapsed u64, columns int) {
+	read := activity_diagnostic_rate(point.disk_read_bytes, previous.disk_read_bytes, elapsed)
+	write := activity_diagnostic_rate(point.disk_write_bytes, previous.disk_write_bytes, elapsed)
+	if read == none && write == none { return }
+	read_text := activity_diagnostic_disk_rate_text(read)
+	write_text := activity_diagnostic_disk_rate_text(write)
+	line := tr_fill2('activity.inspector.history_disk_rates', read_text, write_text)
+	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	unsafe { read_text.free() write_text.free() line.free() }
+}
+
 fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
 	previous ActivityDiagnosticSample, columns int) {
 	if point.at_ns <= previous.at_ns { return }
 	elapsed := point.at_ns - previous.at_ns
+	inspector.append_history_disk_rates(point, previous, elapsed, columns)
 	wakeups := activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed)
 	dispatches := activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed)
 	if wakeups == none && dispatches == none { return }

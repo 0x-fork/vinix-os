@@ -2714,6 +2714,9 @@ activity.inspector.idle_dispatches
 activity.inspector.history_rates
 Пробуждения {0} · Запуски после простоя {1}
 -----
+activity.inspector.history_disk_rates
+Чтение диска {0} · Запись на диск {1}
+-----
 activity.search.done
 Закрыть поиск
 -----

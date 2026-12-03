@@ -2714,6 +2714,9 @@ Dispatches from idle {0}
 activity.inspector.history_rates
 Event wakeups {0} · Dispatches from idle {1}
 -----
+activity.inspector.history_disk_rates
+Disk read {0} · Disk write {1}
+-----
 activity.search.done
 Close search
 -----

@@ -72,6 +72,14 @@ monotonic time between the samples. A verified unchanged counter shows zero.
 A missing or decreasing counter leaves a gap for that rate, and the other
 rate can still be shown if its samples are valid.
 
+History also shows disk read and write rates from the kernel's cumulative
+disk counters in `/proc/PID/io`. Each rate uses two adjacent samples with
+the same verified accounting identity. An unchanged counter displays
+**0 B/s**. Unavailable readings and counter resets leave a gap. The rates
+cover disk traffic that the kernel attributes to the process. A cache hit
+adds no disk bytes. The last live rates remain in History after the process
+exits.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

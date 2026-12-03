@@ -2713,6 +2713,9 @@ Sélections après inactivité {0}
 activity.inspector.history_rates
 Réveils sur événement {0} · Sélections après inactivité {1}
 -----
+activity.inspector.history_disk_rates
+Lecture disque {0} · Écriture disque {1}
+-----
 activity.search.done
 Fermer la recherche
 -----
