@@ -38,6 +38,15 @@ struct ReviewComparison {
 	hosts                  []HostReviewComparison
 }
 
+struct ReviewChangeCounts {
+	format int = 1
+	hosts  int
+mut:
+	added   int
+	omitted int
+	changed int
+}
+
 fn same_review_permissions(previous []string, current []string) bool {
 	return previous.len == current.len && previous.all(it in current)
 }
@@ -125,7 +134,7 @@ fn checked_locked_review(entry Entry, versions map[string]string) !pkgprotocol.R
 	return review
 }
 
-fn compare_reviews(args []string) !int {
+fn compare_reviews(args []string, counts_only bool) !int {
 	previous := load_approved_receipt(args[0], args[1]) or { return error('previous review: ${err.msg()}') }
 	current := load_approved_receipt(args[2], args[3]) or { return error('current review: ${err.msg()}') }
 	if previous.architecture != current.architecture || previous.lock_sha256 != current.lock_sha256
@@ -141,7 +150,7 @@ fn compare_reviews(args []string) !int {
 		return error('fleet reviews cover different host aliases')
 	}
 	mut hosts := []HostReviewComparison{cap: before.len}
-	mut changed := false
+	mut counts := ReviewChangeCounts{hosts: before.len}
 	for index, entry in before {
 		other := after[index]
 		if entry.host != other.host {
@@ -152,15 +161,26 @@ fn compare_reviews(args []string) !int {
 		mut new := checked_locked_review(other, versions) or { return error('current review: ${err.msg()}') }
 		defer { new.close() }
 		comparison := review_changes(entry.host.name, old, new)
-		changed = changed || comparison.changes.len != 0
-		hosts << comparison
+		for row in comparison.changes {
+			match row.change {
+				'added' { counts.added++ }
+				'omitted' { counts.omitted++ }
+				'changed' { counts.changed++ }
+				else { return error('invalid fleet review change') }
+			}
+		}
+		if !counts_only { hosts << comparison }
 	}
-	println(json2.encode(ReviewComparison{
-		architecture:           current.architecture
-		lock_sha256:            current.lock_sha256
-		previous_review_sha256: args[1]
-		current_review_sha256:  args[3]
-		hosts:                  hosts
-	}))
-	return if changed { 3 } else { 0 }
+	if counts_only {
+		println(json2.encode(counts))
+	} else {
+		println(json2.encode(ReviewComparison{
+			architecture:           current.architecture
+			lock_sha256:            current.lock_sha256
+			previous_review_sha256: args[1]
+			current_review_sha256:  args[3]
+			hosts:                  hosts
+		}))
+	}
+	return if counts.added + counts.omitted + counts.changed > 0 { 3 } else { 0 }
 }

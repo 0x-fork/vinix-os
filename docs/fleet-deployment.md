@@ -101,6 +101,22 @@ compared rows are equivalent, 3 means at least one differs, and 1 means
 verification failed. A failed verification emits no comparison. Use `inspect`
 to read the complete proposals.
 
+### Export shareable proposal change counts
+
+Use the same receipts, approval digests and deployment lock with
+`export-review-changes`.
+
+```sh
+/tmp/vinix-fleet export-review-changes previous-review "$previous_receipt_sha256" \
+    current-review "$current_receipt_sha256" editor-lock.json
+```
+
+The format-1 JSON object gives the number of verified `hosts` and `added`,
+`omitted` and `changed` package rows across them. A package change on two
+hosts counts twice. The format number and aggregate totals are the complete
+report. Exit status 0 means equivalent package rows, 3 means some rows
+differ, and 1 means the verification failed before writing any JSON.
+
 ### Apply the full reviewed set
 
 Use `apply-all` to apply the proposals for every host in one approved receipt.
@@ -293,10 +309,10 @@ missing or changed reviewed inventory entry before SSH, all package rows, and
 publication for both complete match and drift outcomes. Rollout checks cover
 alias ordering, terminal approval, receipt and inventory preflight, an
 unreviewed inventory entry and stop on the first unconfirmed host. Proposal
-comparison checks use a path without SSH and verify exact approval, package
-changes and deterministic output. Offline audit verification also checks both
-approval digests, the complete reviewed host set, pinned host fields and
-locked package coverage on both sides.
+comparison and count export checks use a path without SSH and verify exact
+approval, package changes and deterministic output. Offline audit verification
+also checks both approval digests, the complete reviewed host set, pinned
+host fields and locked package coverage on both sides.
 
 ```sh
 v -cc cc -path '@vlib|@vmodules|.' -o /tmp/fleet-fixture tests/fleet/run.c.v

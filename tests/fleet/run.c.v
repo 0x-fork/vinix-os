@@ -333,6 +333,14 @@ fn receipt_review_row(line string, review pkgprotocol.Review) string {
 	return fields[..6].join('\t') + '\t' + base64.encode_str(json2.encode(review))
 }
 
+fn expect_review_change_export(fleet string, args []string, status int, expected string,
+	env map[string]string) !string {
+	result := capture(fleet, ['export-review-changes', ...args], env)!
+	check(result.status == status && result.stdout == expected + '\n' && result.stderr == '',
+		'wrong shareable proposal report: ${result.stdout}${result.stderr}')!
+	return result.stdout
+}
+
 fn qualify_review_comparison(fleet string, work string, log string, env map[string]string) ! {
 	previous, current, deployment := work + '/previous-proposal', work + '/current-proposal', work + '/lock.json'
 	os.mkdir(previous, mode: 0o700)!
@@ -383,9 +391,17 @@ fn qualify_review_comparison(fleet string, work string, log string, env map[stri
 		'identical proposal had row differences')!
 	os.write_file(work + '/proposal-comparison.json', result.stdout)!
 	os.write_file(work + '/proposal-comparison-identical.json', same.stdout)!
-	for pin in ['', old_pin] {
-		refused := capture(fleet, ['compare-reviews', previous, old_pin, current, pin, deployment], offline)!
-		check(refused.status == 1 && refused.stdout == '', 'proposal comparison accepted a missing or stale pin')!
+	exported := expect_review_change_export(fleet, args[1..], 3,
+		'{"format":1,"hosts":2,"added":1,"omitted":1,"changed":2}', offline)!
+	os.write_file(work + '/proposal-change-counts.json', exported)!
+	unchanged := expect_review_change_export(fleet, [previous, old_pin, previous, old_pin, deployment],
+		0, '{"format":1,"hosts":2,"added":0,"omitted":0,"changed":0}', offline)!
+	os.write_file(work + '/proposal-change-counts-identical.json', unchanged)!
+	for command in ['compare-reviews', 'export-review-changes'] {
+		for pin in ['', old_pin] {
+			refused := capture(fleet, [command, previous, old_pin, current, pin, deployment], offline)!
+			check(refused.status == 1 && refused.stdout == '', '${command} accepted a missing or stale pin')!
+		}
 	}
 	missing := receipt_review_row(lines[2], pkgprotocol.Review{...final_first, rows: final_first.rows.filter(it.id != 'runtime')})
 	mut wrong_rows := final_first.rows.clone()
@@ -399,16 +415,22 @@ fn qualify_review_comparison(fleet string, work string, log string, env map[stri
 		[lines[0], lines[1], second, wrong_version].join('\n') + '\n': 'complete locked package set'
 	} {
 		os.write_file(path, invalid)!
-		refused := capture(fleet, ['compare-reviews', previous, old_pin, current, sha256.hexhash(invalid), deployment], offline)!
-		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains(message),
-			'proposal comparison did not refuse ${message}: ${refused.stderr}')!
+		for command in ['compare-reviews', 'export-review-changes'] {
+			refused := capture(fleet, [command, previous, old_pin, current, sha256.hexhash(invalid), deployment], offline)!
+			check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains(message),
+				'${command} did not refuse ${message}: ${refused.stderr}')!
+		}
 	}
 	os.write_file(path, after)!
 	os.write_file(deployment, fixture_lock + ' ')!
-	wrong_lock := capture(fleet, args, offline)!
+	for command in ['compare-reviews', 'export-review-changes'] {
+		wrong_lock := capture(fleet, [command, ...args[1..]], offline)!
+		check(wrong_lock.status == 1 && wrong_lock.stdout == ''
+			&& wrong_lock.stderr.contains('local deployment lock differs'),
+			'${command} accepted different lock bytes')!
+	}
 	os.write_file(deployment, fixture_lock)!
-	check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs')
-		&& calls(log)! == baseline_calls, 'proposal comparison accepted different lock bytes or reached SSH')!
+	check(calls(log)! == baseline_calls, 'offline proposal comparison reached SSH')!
 }
 
 fn qualify_saved_audit(fleet string, work string, approved string, log string, mut env map[string]string) ! {
@@ -874,7 +896,7 @@ fn qualify(fleet string, work string) ! {
 	qualify_audit_all(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only export and comparison, ordered rollout and proposal comparison')
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout and proposal comparison')
 }
 
 fn retained_audit(directory string) ![]string {
@@ -918,6 +940,33 @@ fn qualify_retained_audit_changes(fleet string, work string, captures string) ! 
 	}
 }
 
+fn qualify_retained_review_changes(fleet string, work string, captures string) ! {
+	os.mkdir(work, mode: 0o700)!
+	mut offline := os.environ()
+	offline['PATH'] = work + '/no-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	for arch in ['aarch64', 'x86_64'] {
+		dir := os.join_path(captures, arch)
+		previous, current, lock_file := dir + '/previous', dir + '/current', dir + '/lock.json'
+		previous_pin := sha256.hexhash(os.read_file(previous + '/review.tsv')!)
+		current_pin := sha256.hexhash(os.read_file(current + '/review.tsv')!)
+		args := [previous, previous_pin, current, current_pin, lock_file]
+		detail := capture(fleet, ['compare-reviews', ...args], offline)!
+		check(detail.status == 3 && detail.stderr == ''
+			&& detail.stdout == os.read_file(dir + '/comparison.json')!,
+			'${arch} detailed comparison differs from the recorded result')!
+		for label, report in {
+			'changed': expect_review_change_export(fleet, args, 3,
+				'{"format":1,"hosts":2,"added":0,"omitted":0,"changed":2}', offline)!
+			'unchanged': expect_review_change_export(fleet, [current, current_pin, current, current_pin,
+				lock_file], 0, '{"format":1,"hosts":2,"added":0,"omitted":0,"changed":0}', offline)!
+		} {
+			os.write_file(work + '/${arch}-${label}.json', report)!
+		}
+		println('FLEET REVIEW CHANGES PASS ${arch} retained OpenSSH proposals and unchanged detailed report with no SSH executable')
+	}
+}
+
 fn main() {
 	if os.file_name(os.args[0]) == 'ssh' {
 		exit(fake_ssh(os.args[1..]) or {
@@ -933,8 +982,16 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len == 5 && os.args[3] == '--retained-review-captures' {
+		qualify_retained_review_changes(os.real_path(os.args[1]), os.abs_path(os.args[2]),
+			os.real_path(os.args[4])) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
 	if os.args.len != 3 {
-		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR]')
+		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR | --retained-review-captures CAPTURE_DIR]')
 		exit(2)
 	}
 	qualify(os.real_path(os.args[1]), os.abs_path(os.args[2])) or {
