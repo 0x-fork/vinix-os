@@ -5497,6 +5497,9 @@ Share screen (15 min)
 tray.share.limit_view
 End in 15 min
 -----
+tray.share.transfers.cancel
+Cancel all transfers
+-----
 tray.share.timed_active
 Timed sharing. View only.
 -----

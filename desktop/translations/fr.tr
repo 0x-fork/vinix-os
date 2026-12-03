@@ -5487,6 +5487,9 @@ Partager l’écran (15 min)
 tray.share.limit_view
 Arrêter dans 15 min
 -----
+tray.share.transfers.cancel
+Annuler tous les transferts
+-----
 tray.share.timed_active
 Partage temporaire en lecture seule.
 -----

@@ -918,6 +918,63 @@ fn test_cancel_clipboard_send_closes_a_partially_written_transport_message() ! {
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }
 
+fn test_cancel_transfers_keeps_timed_and_paused_sharing() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	assert !server.transfers_pending() && !server.cancel_transfers(100)
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	assert !server.cancel_transfers(100)
+	pixels := [u32(0x123456)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 200, .timed_view_only)!
+	assert server.set_video_paused(true, 300)
+	assert server.arm_clipboard(301)
+	assert server.send_clipboard('private text', 301)
+	server.file = FileOffer{phase: .complete}
+	server.upload = FileUpload{phase: .ready, body: [u8(42)], deadline: 1000}
+	assert server.transfers_pending() && server.cancel_transfers(302)
+	assert !server.transfers_pending() && !server.cancel_transfers(303)
+	assert server.clipboard_phase() == .idle && !server.clipboard_send_pending()
+	assert server.upload_phase() == .idle && server.upload.body.cap == 0
+	assert server.file_phase() == .complete
+	assert server.timed_viewing() && server.remaining_ms(304) == 899_896
+	assert server.video_paused() && no_bytes_available(peer.fd)
+
+	// A late clipboard reply cannot rearm the canceled receive.
+	send_bytes(peer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 1, `x`])
+	server.tick(frame, false, 305)
+	assert server.take_clipboard(305) == none
+	assert server.set_video_paused(false, 306)
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])
+	server.tick(frame, true, 307)
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0x56), 0x34, 0x12, 0]
+	assert server.send_clipboard('new approval', 308)
+	peer.close()
+	assert !server.cancel_transfers(309) && server.phase() == .off
+	assert server.take_stop_reason() == .viewer_disconnected
+}
+
+fn test_cancel_transfers_attributes_partial_clipboard_disconnect_to_local_action() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
+	assert server.send_clipboard('pending', 300)
+	server.queue_clipboard(300)
+	send_bytes(server.input_fd(), server.output[..cut_text_header])
+	server.sent = cut_text_header
+	assert server.cancel_transfers(301)
+	assert server.phase() == .off && server.take_stop_reason() == .local_request
+	assert !server.cancel_transfers(302) && !server.take_clipboard_send_completed()
+	assert read_bytes(peer.fd, cut_text_header)! == [u8(3), 0, 0, 0, 0, 0, 0, 7]
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
 fn test_cancel_clipboard_receive_drains_late_bytes_and_preserves_outgoing_text() ! {
 	mut server := Server{}
 	defer { server.stop() }

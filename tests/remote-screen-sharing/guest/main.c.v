@@ -568,6 +568,9 @@ fn video_pause_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 	if read_bytes(peer.fd, 9)! != [u8(3), 0, 0, 0, 0, 0, 0, 1, `a`] || readable(peer.fd, 0) {
 		return error('video pause did not isolate independently approved clipboard bytes')
 	}
+	if !server.take_clipboard_send_completed() {
+		return error('paused video did not report the completed clipboard send')
+	}
 	if !server.set_video_paused(false, now + 602) || !server.pending_frame() {
 		return error('local resume lost the pending viewer request')
 	}
@@ -581,6 +584,51 @@ fn video_pause_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 		return error('video pause or resume changed the original share deadline')
 	}
 	expect_eof(peer.fd)!
+}
+
+fn cancel_all_transfers_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	now := i64(63_000)
+	mut viewer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
+	defer { viewer.close() }
+	path := runtime_base + '/offered.bin'
+	os.write_file(path, 'file awaiting transmission')!
+	defer { os.rm(path) or {} }
+	if !server.offer_file(path, now + 1) || !server.arm_upload(now + 1) || !server.arm_audio(now + 1) {
+		return error('could not prepare the independent file and audio transfers')
+	}
+	file_path := runtime_base + '/vinix-session.1000/screen-share-file'
+	upload_path := runtime_base + '/vinix-session.1000/screen-share-upload'
+	mut file := windowfb.connect(file_path)!
+	defer { file.close() }
+	mut upload := windowfb.connect(upload_path)!
+	defer { upload.close() }
+	mut audio := windowfb.connect(audio_path)!
+	defer { audio.close() }
+	server.tick(frame, false, now + 2)
+	if !server.arm_clipboard(now + 3) || !server.send_clipboard('clipboard awaiting transmission', now + 3)
+		|| !server.transfers_pending() || !server.cancel_transfers(now + 4) {
+		return error('local cancellation did not revoke the prepared transfers')
+	}
+	if server.transfers_pending() || server.cancel_transfers(now + 5) {
+		return error('transfer cancellation left a grant active or repeated the action')
+	}
+	if server.take_clipboard_send_completed() {
+		return error('transfer cancellation reported an undelivered clipboard send as complete')
+	}
+	if os.exists(file_path) || os.exists(upload_path) || os.exists(audio_path) {
+		return error('transfer cancellation left a listener socket on disk')
+	}
+	expect_eof(file.fd)!
+	expect_eof(upload.fd)!
+	expect_eof(audio.fd)!
+	send_bytes(viewer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 1, `x`])!
+	send_bytes(viewer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])!
+	server.tick(frame, true, now + 6)
+	if read_bytes(viewer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0]
+		|| server.take_clipboard(now + 6) != none || server.remaining_ms(now + 6) != 899_994 {
+		return error('transfer cancellation changed the timed view or accepted late clipboard bytes')
+	}
+	server.stop()
 }
 
 fn partial_video_pause_test(mut server remoteshare.Server) ! {
@@ -781,6 +829,7 @@ fn session_test(ready_pipe int) ! {
 	timed_view_expiry_test(mut server, frame, true)!
 	invitation_countdown_test(mut server, frame)!
 	video_pause_test(mut server, frame)!
+	cancel_all_transfers_test(mut server, frame)!
 	partial_video_pause_test(mut server)!
 }
 
@@ -832,6 +881,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
 	report('HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame')
+	report('HWTEST STEP screen-sharing canceled all transfers and kept the timed viewer')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

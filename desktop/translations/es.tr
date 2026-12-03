@@ -5488,6 +5488,9 @@ Compartir pantalla (15 min)
 tray.share.limit_view
 Terminar en 15 min
 -----
+tray.share.transfers.cancel
+Cancelar todas las transferencias
+-----
 tray.share.timed_active
 Vista temporal sin control.
 -----

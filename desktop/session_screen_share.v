@@ -28,6 +28,7 @@ const action_screen_share_cancel_upload = 'tray.share.upload.cancel'
 const action_screen_share_save_upload = 'tray.share.upload.save'
 const action_screen_share_allow_audio = 'tray.share.audio.allow'
 const action_screen_share_cancel_audio = 'tray.share.audio.cancel'
+const action_screen_share_cancel_transfers = 'tray.share.transfers.cancel'
 const screen_share_badge_width = 100
 const cancellable_file_phases = [remoteshare.FilePhase.offered, .sending]!
 const cancellable_upload_phases = [remoteshare.UploadPhase.waiting, .receiving, .acknowledging, .ready]!
@@ -317,6 +318,13 @@ fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 			d.screen_share.cancel_audio()
 			if pending { d.report_screen_share_transfer(.screen_share_audio_receive_cancelled) }
 		}
+		action_screen_share_cancel_transfers {
+			if !d.screen_share_file_allowed() { return }
+			if d.screen_share.cancel_transfers(now) {
+				d.report_screen_share_transfer(.screen_share_transfers_cancelled)
+			}
+			if d.screen_share.phase() == .off { d.close_screen_share_ui() }
+		}
 		action_screen_share_send_text, action_screen_share_cancel_send, action_screen_share_receive_text,
 			action_screen_share_copy_text, action_screen_share_discard_text {
 			d.screen_share_failed = !d.screen_share_clipboard_action(action, now)
@@ -542,6 +550,11 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			if d.screen_share.can_limit_view() {
 				children << d.tray_flyout_button(action_screen_share_limit_view,
 					tr(action_screen_share_limit_view), pad, y, width)
+				y += 36
+			}
+			if d.screen_share_file_allowed() && d.screen_share.transfers_pending() {
+				children << d.tray_flyout_button(action_screen_share_cancel_transfers,
+					tr(action_screen_share_cancel_transfers), pad, y, width)
 				y += 36
 			}
 			if d.screen_share.controlling() {

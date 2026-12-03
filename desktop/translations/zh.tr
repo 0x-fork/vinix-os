@@ -5487,6 +5487,9 @@ tray.share.approve_timed
 tray.share.limit_view
 15 分钟后停止
 -----
+tray.share.transfers.cancel
+取消所有传输
+-----
 tray.share.timed_active
 限时查看模式。
 -----

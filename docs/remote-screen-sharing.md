@@ -61,6 +61,14 @@ The original viewing deadline, session lock and display privacy controls
 still apply while paused. Clipboard, file and audio transfers retain their
 independent local consent controls.
 
+Choose **Cancel all transfers** in the local sharing panel to revoke every
+pending clipboard, file and audio transfer in one action. This discards
+unsaved incoming content and stops viewer audio. The same view and its
+deadline stay active, including a paused video. If a clipboard message was
+already partly written, the compositor disconnects the viewer to avoid
+sending another message into that partial response. Any new transfer needs
+fresh local consent.
+
 The share closes when the display blanks, its dimensions change, an application
 takes over the physical display, or the desktop exits. It streams the composed
 desktop at up to 640 × 480 and five frames per second. The viewer can see the
@@ -80,6 +88,7 @@ vinix-diagnostics export --session --current-boot --kind screen_share_view_expir
 vinix-diagnostics export --session --current-boot --kind screen_share_view_limited
 vinix-diagnostics export --session --current-boot --kind screen_share_video_paused
 vinix-diagnostics export --session --current-boot --kind screen_share_video_resumed
+vinix-diagnostics export --session --current-boot --kind screen_share_transfers_cancelled
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
@@ -111,7 +120,7 @@ attribute the stop.
 
 | Event | When recorded |
 | --- | --- |
-| `screen_share_stopped_locally` | The local user chooses **Stop sharing** or pauses a framebuffer update that has started writing |
+| `screen_share_stopped_locally` | The local user chooses **Stop sharing**, pauses a framebuffer update that has started writing, or cancels all transfers during a partial clipboard write |
 | `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error while the server checks the connection, reads, or writes |
 | `screen_share_stopped_session_switch` | The desktop ends sharing before requesting the greeter from **Super+L** or **Switch user** |
 | `screen_share_stopped_display_privacy` | The desktop ends sharing for display blanking or a sleep request |
@@ -131,8 +140,9 @@ after a fresh invitation and approval.
 
 The compositor records successful local transfer approvals as separate event
 types. Each approval authorizes one send or one incoming transfer.
-The panel records an explicit cancellation once when it revokes a pending
-transfer. A send gets a completion record after the server writes the full
+The panel records an explicit cancellation when it revokes a pending
+transfer. **Cancel all transfers** records one event for the whole action.
+A send gets a completion record after the server writes the full
 response to the authenticated file-transfer socket. Saving an incoming file
 records success at the destination chosen in the local picker. An audio
 completion records that the playback worker drained the clip for a live
@@ -153,6 +163,7 @@ after the text reaches the session clipboard as sensitive data.
 | `screen_share_file_send_cancelled` | Cancel a file offer or an in-progress download |
 | `screen_share_file_receive_cancelled` | Cancel a pending upload or discard an unsaved incoming file from the sharing panel |
 | `screen_share_audio_receive_cancelled` | Cancel a pending or playing audio clip |
+| `screen_share_transfers_cancelled` | Cancel all transfers while at least one transfer is pending |
 | `screen_share_clipboard_send_expired` | The approved send reaches its clipboard deadline |
 | `screen_share_clipboard_receive_expired` | The clipboard deadline clears an active receive or unclaimed text |
 | `screen_share_file_send_expired` | The approved file offer or download reaches its deadline |

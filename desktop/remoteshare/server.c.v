@@ -197,6 +197,53 @@ pub fn (mut s Server) revoke_control() {
 	s.input_count = 0
 }
 
+struct PendingTransfers {
+	clipboard bool
+	file      bool
+	upload    bool
+	audio     bool
+}
+
+fn (pending PendingTransfers) any() bool {
+	return pending.clipboard || pending.file || pending.upload || pending.audio
+}
+
+fn (s &Server) pending_transfers() PendingTransfers {
+	return PendingTransfers{
+		clipboard: s.clipboard_send_pending() || s.clipboard.phase != .idle
+		file:      s.file.phase in [.offered, .sending]!
+		upload:    s.upload.phase in [.waiting, .receiving, .acknowledging, .ready]!
+		audio:     s.audio.phase in [.waiting, .playing]!
+	}
+}
+
+pub fn (s &Server) transfers_pending() bool {
+	return s.file_available() && s.pending_transfers().any()
+}
+
+pub fn (mut s Server) cancel_transfers(now i64) bool {
+	if s.expire_view(now) || !s.file_available() { return false }
+	pending := s.pending_transfers()
+	if !pending.any() { return false }
+	match s.peek_peer_input() {
+		.closed {
+			s.stop_for(.viewer_disconnected)
+			return false
+		}
+		.failed { return false }
+		.quiet, .data {}
+	}
+	if pending.file { s.cancel_file() }
+	if pending.upload { s.cancel_upload() }
+	if pending.audio { s.cancel_audio() }
+	if pending.clipboard {
+		// A partial clipboard packet forces a disconnect to preserve RFB framing.
+		s.revoke_clipboard()
+		if s.state == .off { s.stop_reason = .local_request }
+	}
+	return true
+}
+
 pub fn (mut s Server) take_input() ?InputEvent {
 	if !s.controlling() || s.input_count == 0 { return none }
 	position := s.input_head

@@ -553,12 +553,75 @@ fn test_screen_share_records_transfer_deadline_expiry_once() ! {
 	}
 }
 
+fn test_screen_share_cancels_all_transfers_once_from_the_local_panel() ! {
+	was_managed := desktop_managed_session
+	desktop_managed_session = true
+	defer { desktop_managed_session = was_managed }
+	base := os.join_path(screen_share_test_root(), 'vcan-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	path := base + '/private-cancel.bin'
+	os.write_file(path, 'unused file payload')!
+	pixels := [u32(0x123456), 0, 0, 0]!
+	mut desktop := Desktop{
+		running: true
+		home: os.real_path(base)
+		canvas: Canvas{width: 2, height: 2, physical_width: 2, physical_height: 2, stride: 2,
+			pixels: unsafe { &pixels[0] }}
+	}
+	now := monotonic_millis()
+	mut viewer := share_clipboard_test_peer(mut desktop, now)!
+	previous := os.getenv_opt('VINIX_SESSION_RUNTIME')
+	os.setenv('VINIX_SESSION_RUNTIME', base, true)
+	defer {
+		desktop.stop_screen_share()
+		viewer.close()
+		if value := previous { os.setenv('VINIX_SESSION_RUNTIME', value, true) }
+		else { os.unsetenv('VINIX_SESSION_RUNTIME') }
+		os.rmdir_all(base) or { panic(err) }
+	}
+	desktop.report_screen_share_change()
+	assert desktop.screen_share.arm_clipboard(now + 1)
+	assert desktop.screen_share.send_clipboard('unused clipboard payload', now + 1)
+	assert desktop.screen_share.offer_file(path, now + 1)
+	assert desktop.screen_share.arm_upload(now + 1)
+	assert desktop.screen_share.arm_audio(now + 1)
+	// The tray dispatcher cannot invoke the control with the local panel closed.
+	desktop.handle_tray_action(action_screen_share_cancel_transfers)
+	assert desktop.screen_share.transfers_pending()
+	desktop.tray.flyout = .share
+	begin_frame_elements()
+	mut offered := frame_elements(20)
+	_ = desktop.screen_share_controls(mut offered, 14, 236)
+	assert offered.any(it.id == action_screen_share_cancel_transfers)
+	free_tree(ui2.screen(0, offered))
+
+	fd := desktop.screen_share.input_fd()
+	desktop.handle_tray_action(action_screen_share_cancel_transfers)
+	desktop.handle_tray_action(action_screen_share_cancel_transfers)
+	assert desktop.screen_share.input_fd() == fd && desktop.screen_share.phase() == .sharing
+	assert !desktop.screen_share.transfers_pending() && desktop.tray.flyout == .share
+	begin_frame_elements()
+	mut cancelled := frame_elements(20)
+	_ = desktop.screen_share_controls(mut cancelled, 14, 236)
+	assert cancelled.all(it.id != action_screen_share_cancel_transfers)
+	free_tree(ui2.screen(0, cancelled))
+	mut reply := [20]u8{}
+	update := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]!
+	assert desktop_write_all(viewer.fd, &update[0], u64(update.len))
+	desktop.tick_screen_share_at(true, now + 5)
+	sessionipc.session_read_exact(viewer.fd, &reply[0], reply.len, 100)!
+	assert reply[16..] == [u8(0x56), 0x34, 0x12, 0]
+	private_values := [path, 'private-cancel.bin', 'unused file payload', 'unused clipboard payload']
+	require_screen_share_records(desktop.home, .screen_share_transfers_cancelled, 1, private_values)!
+	require_screen_share_records(desktop.home, .screen_share_stopped, 0, private_values)!
+}
+
 fn test_file_offer_labels_are_translated_and_renderable() {
 	fonts := load_fonts()
 	for language in desktop_languages {
 		for key in ['tray.share.file.offer', 'tray.share.file.cancel', 'tray.share.file.waiting',
 			'tray.share.file.sending', 'tray.share.file.complete', 'tray.share.file.failed',
-			'tray.share.file.invalid']! {
+			'tray.share.file.invalid', action_screen_share_cancel_transfers]! {
 			text := desktop_translations[language.code()][key]
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
 			for point in text.runes() {

@@ -738,7 +738,7 @@ fn (mut d Desktop) handle_tray_action(action string) {
 			action_screen_share_discard_text,
 			action_screen_share_offer_file, action_screen_share_cancel_file,
 			action_screen_share_receive_file, action_screen_share_cancel_upload, action_screen_share_save_upload,
-			action_screen_share_allow_audio, action_screen_share_cancel_audio {
+			action_screen_share_allow_audio, action_screen_share_cancel_audio, action_screen_share_cancel_transfers {
 			d.handle_screen_share_action(action)
 		}
 		else {}
