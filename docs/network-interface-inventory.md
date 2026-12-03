@@ -111,3 +111,27 @@ The retained workspace `~/.local/state/vinix/section18-routes.TJx5hp`
 contains source, binary and kernel pins, boot media and serial output.
 The independently checked sibling inventory has SHA-256
 `8015117b4ef091b883296db746c276a51b5ed1811c3b6988a6ca3b6d50fb302f`.
+
+### Traffic counter qualification
+
+Revision `a6d84be93` passed five native test files and three sanitizer
+test files. The parser checks covered exact column mapping, unsigned
+64-bit values, duplicate names, malformed and truncated input, and the
+read size bound.
+
+The stock inventory runner passed loopback, unconfigured Ethernet and
+configured Ethernet on AArch64 HVF and x86-64 TCG using retained route
+qualification kernels. UID 1000 read the JSON and text views, and the
+configured TFTP exchange advanced Ethernet byte and packet counts in
+both directions.
+
+The same AArch64 system executable ran from a temporary directory on
+the physical M1 over host-key-verified SSH. The guest and physical
+executable hashes matched. The ordinary account's JSON counters
+matched the idle fields and fell within the preceding and following
+`/proc/net/dev` readings for active traffic. The temporary executable
+was removed after the read.
+
+The source patch, guest workspaces, native logs and physical SSH checks
+matched `~/.local/state/vinix/section18-network-traffic-json.F27TG4.tar.gz`.
+Its SHA-256 is `b69f42b41990023fa9a9cef99506dc7de3e35264811b3b4db00d91dd2197cc81`.
