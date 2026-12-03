@@ -19,7 +19,7 @@ fn test_studio_entry_keeps_the_panel_and_recovery_entries() {
 	assert updated.all_after(studio_title + '\n') == '    protocol: limine
     kernel_path: boot():/boot/vinix
     module_path: $boot():/boot/initramfs.tar
-    cmdline: vinix.apple_gpu=1 vinix.apple_wifi=1 vinix.persist=PARTUUID=test vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=0
+    cmdline: vinix.apple_gpu=1 vinix.apple_wifi=1 vinix.persist=PARTUUID=test vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=1
 '
 	assert studio_entry(updated)! == updated
 }

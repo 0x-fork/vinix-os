@@ -56,7 +56,10 @@ Deploy with `sudo ~/code/kek.sh` or `./deploy-to-m1.sh` and choose **Vinix**
 for automatic switching. The `desktop-brightness` profile explicitly probes
 the built-in panel and leaves automatic Type-C monitoring off.
 **Vinix on Studio Display** uses the same desktop image with the explicit
-external profile.
+external profile. If firmware supplies only the native M1 Air framebuffer
+and both USB-C ports report no plug, this entry can start the internal
+backlight driver. An active or still-negotiating USB-C connection keeps
+the external profile on firmware scanout.
 
 To test a deployment already on the M1, leave the cable attached during a
 restart and select **Vinix on Studio Display** in Limine. After SSH returns,
@@ -64,7 +67,7 @@ check the inherited framebuffer and both Type-C ports:
 
 ```sh
 grep -Ei 'framebuffer:|display:|apple-typec:' /proc/bootlog
-cat /dev/display-hpd
+head -n 1 /dev/display-hpd
 ```
 
 One GOP at 2560×1600 with no Type-C log lines means Vinix booted on the
@@ -76,7 +79,7 @@ in Limine and press **E**. Append the following to the `cmdline:` line,
 then press **Ctrl+X**. Leave the display connected while booting.
 
 ```text
-vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=0
+vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=1
 ```
 
 To make Studio Display the default output entry, deploy the external-display
@@ -112,9 +115,9 @@ sudo ~/code/kek.sh studio
 - add `vinix.display_coldplug=reboot` so a first connection after booting on
   the M1 Air panel restarts once with the cable present; use
   `vinix.display_coldplug=off` as a later command-line token to disable this;
-- add `vinix.apple_dcp=0` and enforce that override in the kernel, because the
-  current experimental DCP driver binds the built-in panel and can reset the
-  display fabric underneath the inherited external scanout;
+- request panel DCP on desktop installs. The kernel permits the probe only
+  for the built-in fallback described above. Use `--no-apple-dcp` to disable
+  that probe;
 - register `/dev/fb0` for the selected output. With two eligible surfaces the
   name follows the debounced external connection state.
 

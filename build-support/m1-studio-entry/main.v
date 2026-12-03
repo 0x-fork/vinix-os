@@ -40,7 +40,7 @@ fn studio_entry(config string) !string {
 			}
 		}
 		flags << ['vinix.display=external', 'vinix.display_hotplug=1', 'vinix.display_coldplug=reboot',
-			'vinix.apple_dcp=0']
+			'vinix.apple_dcp=1']
 		entry << '    cmdline: ' + flags.join(' ')
 	}
 	if !has_cmdline {

@@ -22,8 +22,9 @@ unset VINIX_FUSECODE_SOURCE
 printf '%s\n' 'Limine 12.9.3 (aarch64, UEFI)' \
     > "$fixture/boot-image/limine-bin/BOOTAA64.EFI"
 cp "$repo/build-support/limine.conf" "$fixture/build-support/limine.conf"
-mkdir -p "$work/root/sbin"
+mkdir -p "$work/root/sbin" "$work/root/usr/bin"
 printf '#!/bin/sh\n' > "$work/root/sbin/init"
+cp "$work/root/sbin/init" "$work/root/usr/bin/witty"
 image="$fixture/build-support/init-aarch64/initramfs-desktop.tar.gz"
 printf '%s\n' old > "$esp/boot/initramfs.tar"
 
@@ -49,6 +50,17 @@ fi
 grep -Fq 'M1 desktop initramfs is missing /usr/lib/codex/bin/codex' "$work/incomplete.log"
 cp "$work/root/usr/bin/codex" "$work/root/usr/lib/codex/bin/codex"
 printf '{}\n' > "$work/root/usr/lib/codex/codex-package.json"
+vox_stage="$work/root/usr/libexec/vinix-vox"
+vox_runtime="$vox_stage/root"
+mkdir -p "$vox_runtime/usr/bin" "$vox_runtime/lib" \
+    "$vox_runtime/usr/share/fonts/vinix" "$vox_runtime/etc/fonts" "$vox_runtime/etc/ssl/certs"
+cp "$work/root/usr/bin/codex" "$work/root/usr/bin/vox"
+cp "$work/root/usr/bin/vox" "$vox_runtime/usr/bin/vox"
+touch "$vox_runtime/lib/ld-musl-aarch64.so.1" "$vox_runtime/usr/share/fonts/vinix/Roboto-Regular.ttf" \
+    "$vox_runtime/etc/fonts/vox.conf" "$vox_runtime/etc/ssl/certs/ca-certificates.crt"
+printf '%040d\n' 1 > "$vox_stage/source-revision"
+printf '%064d\n' 1 > "$vox_stage/browser-sha256"
+unset VINIX_VOX_ARM64_STAGING
 tar --format=ustar -cf "$work/initramfs-desktop.tar" -C "$work/root" .
 gzip -n -6 -c "$work/initramfs-desktop.tar" > "$image"
 "$fixture/scripts/deploy-m1-efi.sh" --check-desktop-initramfs "$image" > "$work/check.log"
@@ -159,9 +171,15 @@ fi
 grep -Fxq 'timeout: 0' "$conf"
 grep -Fxq '    cmdline: vinix.hang_dump=1 vinix.apple_dcp=0' "$conf"
 
-# External handoff wins over an explicit DCP request, regardless of flag order.
-"$fixture/scripts/deploy-m1-efi.sh" --desktop-initramfs --external-display --apple-dcp \
+# Studio can request panel brightness if firmware falls back to the panel.
+"$fixture/scripts/deploy-m1-efi.sh" --desktop-initramfs --external-display \
     "$esp" > "$work/studio.log"
+[ "$(grep '^/' "$conf" | tr '\n' '|')" = '/Vinix|/Vinix without Apple DCP|' ]
+sed -n '/^\/Vinix$/,/^$/p' "$conf" | grep -Fxq '    cmdline: vinix.hang_dump=1 vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=1'
+sed -n '/^\/Vinix without Apple DCP$/,$p' "$conf" | grep -Fxq '    cmdline: vinix.hang_dump=1 vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=0'
+
+"$fixture/scripts/deploy-m1-efi.sh" --desktop-initramfs --external-display --no-apple-dcp \
+    "$esp" > "$work/studio-dcp-off.log"
 [ "$(grep '^/' "$conf")" = '/Vinix' ]
 grep -Fxq '    cmdline: vinix.hang_dump=1 vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot vinix.apple_dcp=0' "$conf"
 

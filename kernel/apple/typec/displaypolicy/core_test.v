@@ -28,3 +28,9 @@ fn test_panel_geometry_requires_the_native_air_mode() {
 	assert !air_panel(1024, 768)
 	assert !air_panel(0, 0)
 }
+
+fn test_a_plug_is_present_before_displayport_negotiates() {
+	assert port_unplugged(0)
+	assert !port_unplugged(plug_present)
+	assert !display_connected(plug_present, 0)
+}

@@ -167,9 +167,19 @@ reaches the slider limit. Check this with Terminal focused as well as on the
 empty desktop. Hold Fn for ordinary F1/F2 input. Release alone should leave
 brightness unchanged.
 
-There is no PWM/GPIO fallback and no software dimming masquerading as hardware
-brightness. External-display handoff explicitly keeps this internal-panel DCP
-path disabled.
+External display scanout stays on the firmware handoff. The Studio Display
+desktop profile can probe internal DCP when firmware supplies only the native
+M1 Air panel framebuffer and both USB-C ports report no plug.
+
+On December 3, 2026, the live J313 had one 2560×1600 GOP and reported the
+external display disconnected. The installed Studio Display entry disabled
+DCP and the EFI partition was read-only, with m1n1 `v1.4.21`. An ARM64
+kernel built from `14a63954f` plus the panel fallback passed the host ELF
+checks and matched its checksum after transfer. The running kernel returned
+`ENOMEM` during staging with about 5.8 GiB free. The boot ID stayed the same
+and physical brightness remains unverified. The build, boot configuration,
+SSH evidence and checksums are in
+`~/.local/state/vinix/m1-panel-fallback.0IrAGT/`.
 
 ## Driver contract
 

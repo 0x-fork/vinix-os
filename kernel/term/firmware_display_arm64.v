@@ -39,6 +39,11 @@ pub fn boot_framebuffer_config() ?simple.SimpleFBConfig {
 	return framebuffer_config(fb)
 }
 
+pub fn single_air_panel_framebuffer() bool {
+	return fb_req.response != unsafe { nil } && fb_req.response.framebuffer_count == 1
+		&& boot_framebuffer_config() != none
+}
+
 fn switchable_framebuffer(fb &limine.LimineFramebuffer) bool {
 	if fb == unsafe { nil } || fb.address == unsafe { nil } || fb.bpp != 32
 		|| fb.width < 120 || fb.height < 60 || fb.width > 8192 || fb.height > 8192

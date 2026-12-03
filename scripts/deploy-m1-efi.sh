@@ -182,8 +182,7 @@ for argument in "$@"; do
         --apple-studio-display|--external-display)
             # Preserve the GOP scanout selected by iBoot/m1n1 and ask Vinix
             # to choose the largest output if firmware exposes more than one.
-            # The native internal-panel DCP probe must stay off: it owns a
-            # different connector and can reset the shared display fabric.
+            # The kernel may probe DCP only on a confirmed built-in fallback.
             USE_EXTERNAL_DISPLAY=1
             USE_NATIVE_RESOLUTION=1
             CMDLINE_EXTRA="$CMDLINE_EXTRA vinix.display=external vinix.display_hotplug=1 vinix.display_coldplug=reboot"
@@ -279,16 +278,15 @@ if [ ! -d "$ESP_MOUNT" ]; then
 fi
 
 # The t8103 DCP backlight uses the built-in panel and inherits firmware scanout.
-# External-display handoff always takes priority over a request to start DCP.
-if [ "$USE_EXTERNAL_DISPLAY" -eq 1 ]; then
-    APPLE_DCP=0
-elif [ "$USE_DESKTOP_INITRAMFS" -eq 1 ] && [ -z "$APPLE_DCP" ]; then
+if [ "$USE_DESKTOP_INITRAMFS" -eq 1 ] && [ -z "$APPLE_DCP" ]; then
     APPLE_DCP=1
+elif [ "$USE_EXTERNAL_DISPLAY" -eq 1 ] && [ -z "$APPLE_DCP" ]; then
+    APPLE_DCP=0
 fi
 # An explicit panel probe uses firmware's primary output. Automatic output
 # selection can suppress DCP when the inherited GOP uses a different mode.
 if [ "$USE_DESKTOP_INITRAMFS" -eq 1 ] && [ "$APPLE_DCP" = 1 ] &&
-   [ "$USE_INTERNAL_DISPLAY" -eq 0 ]; then
+   [ "$USE_INTERNAL_DISPLAY" -eq 0 ] && [ "$USE_EXTERNAL_DISPLAY" -eq 0 ]; then
     CMDLINE_EXTRA="$CMDLINE_EXTRA vinix.display=auto"
 fi
 if [ -n "$APPLE_DCP" ]; then
@@ -516,7 +514,7 @@ if [ "$WIFI_RECOVERY" -eq 1 ] || [ "$APPLE_DCP" = 1 ]; then
         echo 'APPLE DCP: the boot menu offers "Vinix without Apple DCP" for 5 seconds'
     fi
 fi
-if [ "$USE_DESKTOP_INITRAMFS" -eq 1 ] && [ "$APPLE_DCP" = 1 ]; then
+if [ "$USE_DESKTOP_INITRAMFS" -eq 1 ] && [ "$APPLE_DCP" = 1 ] && [ "$USE_EXTERNAL_DISPLAY" -eq 0 ]; then
     studio_source="$SCRIPT_DIR/build-support/m1-studio-entry"
     studio_tool="$SCRIPT_DIR/build-support/m1-studio-entry-tool"
     if [ -x "$studio_tool" ]; then

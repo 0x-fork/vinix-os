@@ -335,6 +335,17 @@ fn kmain_thread(qemu_platform bool, acpi_platform bool) {
 			print('kmain_thread: skipping GPU (not enabled)\n')
 		}
 
+		if external_display_handoff {
+			// A single native Air framebuffer and two unplugged ports identify
+			// the built-in scanout even when the Studio Display entry was used.
+			enable_apple_dcp = enable_apple_dcp && term.single_air_panel_framebuffer()
+				&& typec.air_ports_unplugged()
+			if enable_apple_dcp {
+				println('display: Studio Display profile fell back to the built-in panel')
+			} else {
+				println('display: external GOP handoff active; native DCP probe disabled')
+			}
+		}
 		if enable_apple_dcp {
 			print('kmain_thread: init DCP driver...\n')
 			dcp.initialise()
@@ -696,7 +707,7 @@ fn configure_apple_bringup_from_cmdline(automatic_display bool) {
 	// reset the display fabric and blank the only usable output. Handoff mode
 	// therefore owns the selected GOP surface and leaves DCP untouched.
 	width, height := term.selected_framebuffer_dimensions()
-	if external_display_handoff || (automatic_display && !displaypolicy.air_panel(width, height)) {
+	if automatic_display && !displaypolicy.air_panel(width, height) {
 		enable_apple_dcp = false
 		print('display: external GOP handoff active; native DCP probe disabled\n')
 	}

@@ -498,6 +498,27 @@ pub fn connected() bool {
 	return value
 }
 
+// Called before polling starts. Refresh both physical plug states because a
+// connected display can still be negotiating when the monitor starts.
+pub fn air_ports_unplugged() bool {
+	mut controller := monitor
+	if controller == unsafe { nil } || controller.address_count != max_ports {
+		return false
+	}
+	root := devicetree.find_node('/') or { return false }
+	if !compatible(root, 'apple,j313') {
+		return false
+	}
+	for address in controller.addresses {
+		mut bytes := [4]u8{}
+		if !controller.smbus_read(address, cd321x_status, &bytes[0], bytes.len)
+			|| !displaypolicy.port_unplugged(read_le32(&bytes[0])) {
+			return false
+		}
+	}
+	return true
+}
+
 // Must be called from a scheduled kernel thread after the device tree, PMGR
 // and timers exist.  Every hardware write follows complete, t8103-specific DT
 // discovery; there are no fixed-address fallbacks.
