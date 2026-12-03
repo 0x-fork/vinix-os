@@ -100,7 +100,7 @@ fn main() {
 			about:    'caller-scoped final process resource counters, including successful exits'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-exit-report', 'HWTEST PROCESS EXIT REPORT PASS',
-				'HWTEST PASS process-exit-report']
+				'HWTEST PROCESS EXIT TOTALS PASS', 'HWTEST PASS process-exit-report']
 			ending:   .poweroff
 			timeout:  45
 		}, hwhost.Scenario{

@@ -552,6 +552,26 @@ current boot. The report uses the same caller credentials, namespace, and
 dumpability checks as `failures`. Both commands send the private records
 only to their standard output. Use `export-failures` for shareable counts.
 
+### Export aggregate process exit resource use
+
+```sh
+vinix-admin diagnostics export-process-exits
+vinix-diagnostics export-process-exits --uptime-from-ms 12000 --uptime-to-ms 18000
+```
+
+The version 1 report counts successful exits, nonzero exits, and signal
+deaths. For the matching exits it sums lifetime CPU time, INET socket
+payload bytes sent and received, and event wakeups. `max_peak_rss_bytes`
+is the largest individual peak resident memory value. `gpu_ns` sums the
+GPU times available for the `gpu_samples` eligible records and is omitted
+when that count is zero.
+
+The direct command accepts either or both inclusive bounds on process exit
+uptime in decimal milliseconds. The administrative command includes all
+retained exits visible to its caller. Both use the current boot's retained
+exit ring and publish only aggregate values to standard output. An empty
+selection has zero counts and zero totals for the available counters.
+
 ### Review recent process failures
 
 ```sh
