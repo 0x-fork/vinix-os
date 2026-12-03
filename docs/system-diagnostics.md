@@ -1426,3 +1426,29 @@ the retained inventory in
 `~/.local/state/vinix/section18-process-io-interval.U1EgQP/process-io-interval.tar.gz`.
 Its SHA-256 is
 `ddff34894f7e08d3a50f3f3dc9bab03fe7521eed6b37e4c375ae3ebe7885e2ec`.
+
+### System I/O interval qualification
+
+Revision `a8c833156` passed all ten native diagnostics and administrative
+CLI test files. The four focused cases passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation. They checked bounded
+parsing, zero-byte changes, counter overflow and backwards readings.
+
+The pinned `14021c7db` kernels passed the system I/O fixture in 11.8 seconds
+on AArch64 HVF and 30.8 seconds on x86-64 TCG. The root workload read and
+wrote an aligned 4 KiB block on a private VirtIO or ATA fixture disk. Both
+root and UID 1000 sent and received a 256-byte UDP loopback payload during
+the sampling interval. The results accounted for that work and fell within
+the surrounding raw `/proc/activity_io` deltas. Both guests refused a path
+override and an invalid duration.
+
+The physical M1 ran the same AArch64 diagnostics binary over pinned SSH as
+UID 1000. The quiet two-second sample reported zero bytes and fit the raw
+procfs bounds. The path-override attempt returned status 1 with empty
+standard output. The private remote staging directory was removed.
+
+The source patch, native logs, complete guest workspaces and physical
+transcript were checked against
+`~/.local/state/vinix/section18-system-io.1k6Pq0/system-io.tar.gz`.
+Its SHA-256 is
+`c0baab7a904288e5c454b3816adc87ffb60fbf9867538d21b2f64976085bc70b`.
