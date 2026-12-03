@@ -235,6 +235,16 @@ fn (fixture &Fixture) audit_all(arguments []string, architecture string, lock_di
 	if result.status != status || result.stdout != report || (result.stderr != '') != (status == 1) {
 		return error('incorrect full audit status: ${result.status} ${result.stdout}${result.stderr}')
 	}
+	exported := fixture.command('export-audit-all ${expected.join(" ")}', ['export-audit-all', ...arguments])!
+	matching := expected.filter(it == 'match').len
+	drifting := expected.filter(it == 'drift').len
+	unavailable := expected.filter(it == 'unavailable').len
+	summary := if unavailable > 0 { 'unavailable' } else if drifting > 0 { 'drift' } else { 'match' }
+	counts := '{"format":1,"status":"${summary}","matching_hosts":${matching},"drifting_hosts":${drifting},"unavailable_hosts":${unavailable}}\n'
+	diagnostic := if unavailable > 0 { 'vinix-fleet: one or more reviewed host audits were unavailable\n' } else { '' }
+	if exported.status != status || exported.stdout != counts || exported.stderr != diagnostic {
+		return error('incorrect full audit export: ${exported.status} ${exported.stdout}${exported.stderr}')
+	}
 }
 
 struct LiveSpace {
@@ -359,6 +369,10 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	audit := ['audit', inventory, receipt, digest, first.name, second.name]
 	aliases := [first.name, second.name]
 	saved_audit := [inventory, receipt, digest, deployment_path]
+	bad_audit_pin := fixture.command('refuse full audit export with wrong approval', ['export-audit-all',
+		inventory, receipt, '0'.repeat(64), deployment_path])!
+	require_status(bad_audit_pin, 1, ['approved SHA-256'])!
+	if bad_audit_pin.stdout != '' { return error('invalid audit export approval produced standard output') }
 	apply_first := ['apply', inventory, receipt, digest, first.name]
 	rollout := ['apply-all', inventory, receipt, digest]
 	checked_rollout := [...rollout, '--preflight', deployment_path]

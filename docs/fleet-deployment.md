@@ -386,6 +386,24 @@ The command reports individual request errors on standard error. Exit status
 one host differed, and 1 means a report was unavailable or input validation
 failed. An input validation error stops the command before it emits JSON.
 
+### Export host counts from a live audit
+
+```sh
+/tmp/vinix-fleet export-audit-all inventory.tsv nightly-review "$approved_receipt_sha256" editor-lock.json
+```
+
+`export-audit-all` runs the same verified checks over the reviewed hosts.
+Its format-1 JSON contains `status`, `matching_hosts`, `drifting_hosts`, and
+`unavailable_hosts`. Each host contributes to one count. An unavailable
+report takes precedence over drift for the overall status and exit code.
+`match` exits 0, `drift` exits 3, and `unavailable` exits 1. Invalid input
+exits 1 before any SSH request and leaves standard output empty.
+
+Standard output omits host aliases, addresses, architecture, hashes, and
+package details. Standard error may describe invalid local input. Once the
+audit starts, the export reports host failures there with a single generic
+message. Use `audit-all` to see which hosts failed and why.
+
 ### Save package coverage for later inspection
 
 Keep the exact deployment lock used for review. `audit-save` verifies the

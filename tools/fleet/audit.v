@@ -134,7 +134,15 @@ struct FleetAuditStatus {
 	hosts         []AuditHostStatus
 }
 
-fn audit_all(args []string) !int {
+struct FleetAuditCounts {
+	format            int = 1
+	status            string
+	matching_hosts    int
+	drifting_hosts    int
+	unavailable_hosts int
+}
+
+fn audit_all(args []string, counts_only bool) !int {
 	receipt, hosts := approved_hosts(args[0], args[1], args[2], [])!
 	versions := locked_versions(args[3], receipt.lock_sha256, receipt.architecture, receipt.names)!
 	ssh := os.find_abs_path_of_executable('ssh')!
@@ -142,17 +150,34 @@ fn audit_all(args []string) !int {
 	defer { os.rmdir_all(work) or {} }
 	pins := fleetcore.ssh_pins(work, hosts)!
 	mut statuses := []AuditHostStatus{cap: hosts.len}
-	mut code := 0
+	mut drifting := 0
+	mut unavailable := 0
 	for host in hosts {
 		mut report := request_complete_audit(ssh, pins, receipt, host, versions) or {
-			eprintln('vinix-fleet: ${err}')
+			if !counts_only { eprintln('vinix-fleet: ${err}') }
 			statuses << AuditHostStatus{host.name, 'unavailable'}
-			code = 1
+			unavailable++
 			continue
 		}
 		statuses << AuditHostStatus{host.name, if report.matches { 'match' } else { 'drift' }}
-		if !report.matches && code == 0 { code = 3 }
+		if !report.matches { drifting++ }
 		report.close()
+	}
+	status := if unavailable > 0 { 'unavailable' } else if drifting > 0 { 'drift' } else { 'match' }
+	code := match status {
+		'unavailable' { 1 }
+		'drift' { 3 }
+		else { 0 }
+	}
+	if counts_only {
+		if unavailable > 0 { eprintln('vinix-fleet: one or more reviewed host audits were unavailable') }
+		println(json2.encode(FleetAuditCounts{
+			status:            status
+			matching_hosts:    hosts.len - drifting - unavailable
+			drifting_hosts:    drifting
+			unavailable_hosts: unavailable
+		}))
+		return code
 	}
 	println(json2.encode(FleetAuditStatus{
 		architecture: receipt.architecture
