@@ -517,6 +517,26 @@ identity around each read. If access is revoked, the process exits or changes
 identity, or a counter goes backwards between samples, the command exits with
 an error and empty standard output. These samples stay out of the journal.
 
+#### Process page-fault report qualification
+
+Revision `87caeab9a` passed 18 diagnostics and administrator CLI test files.
+Four focused files also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+The tests verified unsigned counter width, real zeroes, nonmonotonic samples,
+changed accounting identity and command arity.
+
+The packaged `process-diagnostics` fixture passed in 29.7 seconds on AArch64
+HVF and 73.3 seconds on x86-64 TCG using kernels from `14021c7db`. An ordinary
+worker touched 32 anonymous pages after the first interval sample. Its
+cumulative and interval reports matched the selected `/proc/PID/stat` fields,
+and a subsequent idle interval measured zero minor and major faults. Both
+guests also checked empty output for an exited process, permission revocation,
+and a substituted procfs file. The ordinary account was refused for PID 1.
+
+The native logs, guest build and boot workspaces, and kernel pins are in
+`~/.local/state/vinix/section18-diagnostics-page-faults.e0kzNl/page-faults.tar.gz`.
+The archive matched the original and restored workspaces. Its SHA-256 is
+`b008aaa2690ca86db5dd1e9f6e98e60a0244a47ea44ee0243927756710d55827`.
+
 ### Read per-process I/O counters
 
 `vinix-diagnostics process-io-json PID` and `vinix-admin diagnostics
