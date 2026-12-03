@@ -1143,3 +1143,25 @@ The follow-up source patch, headless logs and both baseline replays are in
 `~/.local/state/vinix/section18-share-picker-cache.8C0TOz/picker-cache-all-baselines.tar.gz`.
 The archive and a fresh restoration matched all 11 inventory entries. Its
 SHA-256 is `3b09ab1b2127e3c68a96cc5771bbf592f916e3663fcc94d4d1c43d6108bf93fc`.
+
+### Application file picker privacy qualification
+
+Revision `f35df8267` passed all 26 headless compositor cases and all 37
+native transport cases. The native transport suite also passed with
+AddressSanitizer and UndefinedBehaviorSanitizer. In the new compositor
+case, a local RFB peer lost input control when the application opened a
+system file chooser. It received no new pixels while the chooser was open,
+when a Save chooser replaced it, or during the partial redraw after
+cancellation. The first complete redraw delivered the expected clean
+pixels. With manual pause active, the peer received those pixels after the
+user explicitly resumed sharing.
+
+The guest transport suite passed on AArch64 HVF in 6.1 seconds and x86-64
+TCG in 30.8 seconds with kernels pinned to `14021c7db`. The application
+chooser itself was exercised in the native compositor with a local RFB
+peer.
+
+The source patch, native logs, guest workspaces, and kernel pins are in
+`~/.local/state/vinix/section18-app-picker-privacy.gTT8Av/app-picker-privacy.tar.gz`.
+The archive and a fresh restoration matched all 49 inventory entries.
+Its SHA-256 is `920b4574f2acb242866e11a59d099eb1403238dce12daa3c8eb5b5caea7d4192`.
