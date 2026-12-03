@@ -61,6 +61,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
 		['network', 'routes', 'eth0'],
 		['network', 'status-json', '/proc/net/dev'], ['network', 'snapshot-json', 'unexpected'],
+		['network', 'interface-snapshot-json'], ['network', 'interface-snapshot-json', 'eth0', 'extra'],
 		['network', 'traffic-delta-json'], ['network', 'traffic-delta-json', '1', '/proc/net/dev'],
 		['network', 'interface-traffic-delta-json', 'eth0'],
 		['network', 'interface-traffic-delta-json', 'eth0', '1', 'unexpected'],
@@ -375,6 +376,10 @@ fn test_network_inventory_runs_with_the_callers_credentials() ! {
 	assert snapshot.program == '/usr/sbin/vinix-system'
 	assert snapshot.argv([], false) == ['network-snapshot-json']
 	assert snapshot.argv([], true) == ['network-snapshot-json']
+	one_snapshot := find(['network', 'interface-snapshot-json', 'eth0'])!
+	assert one_snapshot.program == snapshot.program && !one_snapshot.approves
+	assert one_snapshot.argv(['eth0'], false) == ['network-interface-snapshot-json', 'eth0']
+	assert one_snapshot.argv(['eth0'], true) == ['network-interface-snapshot-json', 'eth0']
 }
 
 fn test_managed_dns_json_reports_run_with_the_callers_credentials() ! {

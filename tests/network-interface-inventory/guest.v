@@ -218,6 +218,46 @@ fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkin
 	return snapshot
 }
 
+fn traffic_snapshot_within[T](first T, sample T, last T) bool {
+	$for field in T.fields {
+		if sample.$(field.name) < first.$(field.name) || sample.$(field.name) > last.$(field.name) {
+			return false
+		}
+	}
+	return true
+}
+
+fn verify_selected_snapshot(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !string {
+	mut selected := []networkinterfaces.SnapshotInterface{}
+	for i, link in interfaces.interfaces {
+		before := read_traffic_report(interfaces)!
+		commands := [run('/usr/bin/vinix-admin', ['network', 'interface-snapshot-json', link.name]),
+			run('/usr/sbin/vinix-system', ['network-interface-snapshot-json', link.name])]
+		after_links := read_links()!
+		after := read_traffic_report(after_links)!
+		if after_links.interfaces.len != interfaces.interfaces.len {
+			return error('test interfaces changed around the selected snapshot')
+		}
+		for command_index, result in commands {
+			if result.exit_code != 0 { return error('selected snapshot failed. ${result.output}') }
+			snapshot := json2.decode[networkinterfaces.NetworkSnapshot](result.output, strict: true)!
+			if snapshot.version != 1 || snapshot.interfaces.len != 1
+				|| result.output != json2.encode(snapshot) + '\n' {
+				return error('selected snapshot did not return one interface in version 1 JSON')
+			}
+			row := snapshot.interfaces[0]
+			if (row.link != link && row.link != after_links.interfaces[i])
+				|| row.routes != routes.interfaces[i].routes
+				|| !traffic_snapshot_within(before.interfaces[i].receive, row.receive, after.interfaces[i].receive)
+				|| !traffic_snapshot_within(before.interfaces[i].transmit, row.transmit, after.interfaces[i].transmit) {
+				return error('selected snapshot disagreed with its surrounding link, route or counter reads. ${result.output}')
+			}
+			if command_index == 0 { selected << row }
+		}
+	}
+	return json2.encode(networkinterfaces.NetworkSnapshot{interfaces: selected})
+}
+
 fn read_links() !networkinterfaces.Inventory {
 	result := run('/usr/bin/vinix-admin', ['network', 'interfaces'])
 	if result.exit_code != 0 {
@@ -226,7 +266,7 @@ fn read_links() !networkinterfaces.Inventory {
 	return json2.decode[networkinterfaces.Inventory](result.output)
 }
 
-fn ordinary(name string) !(string, string, string, string, string, string) {
+fn ordinary(name string) !(string, string, string, string, string, string, string) {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not switch to the ordinary caller')
 	}
@@ -296,13 +336,22 @@ fn ordinary(name string) !(string, string, string, string, string, string) {
 			return error('direct traffic delta accepted an invalid operand')
 		}
 	}
-	return link_json, routes, traffic, json2.encode(snapshot), verify_traffic_delta(name, after_links, false)!,
+	for invalid_snapshot in [run('/usr/bin/vinix-admin', ['network', 'interface-snapshot-json']),
+		run('/usr/bin/vinix-admin', ['network', 'interface-snapshot-json', 'lo', 'extra']),
+		run('/usr/sbin/vinix-system', ['network-interface-snapshot-json', '/proc/net/dev']),
+		run('/usr/sbin/vinix-system', ['network-interface-snapshot-json', 'not-present'])] {
+		if invalid_snapshot.exit_code == 0 || invalid_snapshot.output.contains('"interfaces"') {
+			return error('selected snapshot accepted an invalid or missing target')
+		}
+	}
+	return link_json, routes, traffic, json2.encode(snapshot), verify_selected_snapshot(after_links, after_routes)!,
+		verify_traffic_delta(name, after_links, false)!,
 		verify_traffic_delta(name, after_links, true)!
 }
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == '--ordinary' {
-		links, routes, traffic, snapshot, delta, selected := ordinary(os.args[2]) or {
+		links, routes, traffic, snapshot, link_snapshot, delta, selected := ordinary(os.args[2]) or {
 			eprintln(err)
 			exit(1)
 		}
@@ -310,6 +359,7 @@ fn main() {
 		println(routes)
 		println(traffic)
 		println(snapshot)
+		println(link_snapshot)
 		println(delta)
 		println(selected)
 		return
@@ -320,15 +370,16 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 6 {
+	if result.exit_code != 0 || lines.len != 7 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
 		report(serial, 'HWTEST ROUTES uid=1000 ${lines[1]}')
 		report(serial, 'HWTEST TRAFFIC uid=1000 ${lines[2]}')
 		report(serial, 'HWTEST SNAPSHOT uid=1000 ${lines[3]}')
-		report(serial, 'HWTEST TRAFFIC DELTA uid=1000 ${lines[4]}')
-		report(serial, 'HWTEST INTERFACE TRAFFIC DELTA uid=1000 ${lines[5]}')
+		report(serial, 'HWTEST INTERFACE SNAPSHOT uid=1000 ${lines[4]}')
+		report(serial, 'HWTEST TRAFFIC DELTA uid=1000 ${lines[5]}')
+		report(serial, 'HWTEST INTERFACE TRAFFIC DELTA uid=1000 ${lines[6]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

@@ -10,7 +10,7 @@ $if !linux {
 		return error('the network route inventory is available on Vinix')
 	}
 
-	pub fn read_snapshot() !NetworkSnapshot {
+	fn read_link_snapshot(_ string) !NetworkSnapshot {
 		return error('the network snapshot is available on Vinix')
 	}
 

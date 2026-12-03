@@ -9,7 +9,7 @@ const mac = '52:54:00:18:14:26'
 fn scenario(name string, cmdline string, attached bool) hwhost.Scenario {
 	return hwhost.Scenario{
 		name:         name
-		about:        'read ${name} network inventories and the combined snapshot as UID 1000'
+		about:        'read ${name} network inventories and both snapshot views as UID 1000'
 		arches:       ['aarch64', 'x86_64']
 		cmdline:      cmdline
 		qemu_aarch64: if attached {
@@ -29,7 +29,8 @@ fn scenario(name string, cmdline string, attached bool) hwhost.Scenario {
 			[]
 		}
 		required:     ['HWTEST START ${name}', 'HWTEST NETWORK uid=1000', 'HWTEST ROUTES uid=1000', 'HWTEST TRAFFIC uid=1000',
-			'HWTEST SNAPSHOT uid=1000', 'HWTEST TRAFFIC DELTA uid=1000', 'HWTEST INTERFACE TRAFFIC DELTA uid=1000',
+			'HWTEST SNAPSHOT uid=1000', 'HWTEST INTERFACE SNAPSHOT uid=1000',
+			'HWTEST TRAFFIC DELTA uid=1000', 'HWTEST INTERFACE TRAFFIC DELTA uid=1000',
 			'HWTEST PASS ${name}']
 		ending:       .poweroff
 		timeout:      60

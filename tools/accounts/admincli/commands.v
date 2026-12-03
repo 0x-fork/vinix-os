@@ -85,6 +85,8 @@ pub const commands = [
 	Command{'network', 'interface-traffic-delta-json', ['NAME', 'SECONDS'], '/usr/sbin/vinix-system',
 		['network-interface-traffic-delta-json'], false},
 	Command{'network', 'snapshot-json', [], '/usr/sbin/vinix-system', ['network-snapshot-json'], false},
+	Command{'network', 'interface-snapshot-json', ['NAME'], '/usr/sbin/vinix-system',
+		['network-interface-snapshot-json'], false},
 	Command{'network', 'interfaces', [], '/usr/sbin/vinix-system', ['interfaces'], false},
 	Command{'network', 'routes', [], '/usr/sbin/vinix-system', ['routes'], false},
 	Command{'network', 'hostname', ['NAME'], auth, ['run', 'hostname-set'], false},

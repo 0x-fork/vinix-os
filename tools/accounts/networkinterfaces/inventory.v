@@ -166,23 +166,35 @@ fn numeric_address(data []u8, ipv4 bool) !string {
 }
 
 fn decode_inventory(links [][]u8, addresses [][]u8) !Inventory {
+	return decode_named_inventory(links, addresses, '')
+}
+
+fn decode_named_inventory(links [][]u8, addresses [][]u8, name string) !Inventory {
 	mut interfaces := []Interface{cap: links.len}
 	mut indices := map[u32]int{}
+	mut selected := u32(0)
 	for message in links {
 		link := decode_link(message)!
 		if link.index in indices { return error('duplicate network interface index') }
+		if link.name == name {
+			if selected != 0 { return error('requested interface name is ambiguous') }
+			selected = link.index
+		}
 		indices[link.index] = interfaces.len
 		interfaces << link
 	}
+	if name != '' && selected == 0 { return error('requested interface is missing during the snapshot') }
 	for message in addresses {
 		if message.len < 8 { return error('short address message') }
 		if message[0] !in [u8(2), 10]! { continue } // IPv4 and IPv6
 		id, address := decode_address(message)!
+		if selected != 0 && id != selected { continue }
 		slot := indices[id] or {
 			return error('the network interfaces changed during the dump. Run the command again.')
 		}
 		interfaces[slot].addresses << address
 	}
+	if selected != 0 { return Inventory{interfaces: [interfaces[indices[selected]]]} }
 	interfaces.sort(a.index < b.index)
 	return Inventory{ interfaces: interfaces }
 }

@@ -102,6 +102,18 @@ snapshots disagree or an address or route refers to an unknown interface,
 the command returns an error before writing JSON. These are sequential
 observations. Traffic counters can advance as the command runs.
 
+Run `vinix-admin network interface-snapshot-json NAME` to read the combined
+snapshot for one named link. The same version 1 `interfaces` array contains
+exactly one entry. The command verifies the target's index, name, link type,
+and available hardware address before and after the reads. Addresses and
+routes are associated by index, and the counter row is selected by name.
+
+Other links can change between complete dumps. Only the target's identity
+must agree across them. An interrupted or malformed dump, a missing or
+ambiguous target, a changed target identity, or missing target counters
+causes an error before any JSON is written. The command uses the caller's
+credentials and network namespace, just as the full snapshot does.
+
 ## Verification
 
 The production CLI fixture exercises both loopback addresses, an attached
@@ -110,8 +122,9 @@ address. It checks empty route arrays for loopback and unconfigured links,
 and validates the default and connected routes on configured Ethernet.
 Every scenario invokes the installed `vinix-admin` and `vinix-system` entry
 points as UID 1000. The combined snapshot is checked against the separate
-link and route reports and against real traffic changes. Native fixtures
-also check IPv6 route decoding and refusal of malformed attributes,
+link and route reports and against real traffic changes. The selected
+snapshot from each entry point is checked against surrounding link and
+counter reads. Native fixtures cover IPv6 route decoding, malformed attributes,
 mismatched link identities and orphaned rows.
 
 ```sh

@@ -89,7 +89,7 @@ fn test_snapshot_matches_addresses_routes_and_traffic_in_interface_index_order()
 		receive: ReceiveCounters{bytes: 0xffffffffffffffff, packets: 21}
 		transmit: TransmitCounters{bytes: 18, carrier: 1}
 	}, TrafficInterface{name: 'lo'}]}
-	result := decode_snapshot([eth, lo], [address], [route], traffic, [lo, eth])!
+	result := decode_snapshot([eth, lo], [address], [route], traffic, [lo, eth], '')!
 	assert result.version == 1
 	assert result.interfaces[0] == SnapshotInterface{link: decode_link(lo)!}
 	assert result.interfaces[1].link.addresses == [Address{'ipv4', '192.0.2.7', 24, 0, 128}]
@@ -109,19 +109,78 @@ fn test_snapshot_refuses_changing_links_and_orphans_in_each_inventory() ! {
 	put_attribute(mut route, rta_oif, [u8(3), 0, 0, 0])
 	mut address := [u8(2), 24, 128, 0, 3, 0, 0, 0]
 	put_attribute(mut address, 2, [u8(192), 0, 2, 7])
-	if _ := decode_snapshot(links, [address], [], good, links) {
+	if _ := decode_snapshot(links, [address], [], good, links, '') {
 		assert false, 'accepted an address for an absent interface'
 	}
-	if _ := decode_snapshot(links, [], [route], good, links) {
+	if _ := decode_snapshot(links, [], [route], good, links, '') {
 		assert false, 'accepted a route for an absent interface'
 	}
-	if _ := decode_snapshot(links, [], [], good, [lo, link_message(2, 'renamed')]) {
+	if _ := decode_snapshot(links, [], [], good, [lo, link_message(2, 'renamed')], '') {
 		assert false, 'accepted a changed interface identity'
 	}
 	for traffic in [[lo_counters], [lo_counters, lo_counters], [lo_counters, TrafficInterface{name: 'stale'}],
 		[lo_counters, eth_counters, TrafficInterface{name: 'extra'}]] {
-		if _ := decode_snapshot(links, [], [], TrafficInventory{interfaces: traffic}, links) {
+		if _ := decode_snapshot(links, [], [], TrafficInventory{interfaces: traffic}, links, '') {
 			assert false, 'accepted a mismatched traffic snapshot'
 		}
+	}
+}
+
+fn test_selected_snapshot_ignores_other_link_identity_changes_and_orphans() ! {
+	eth := link_message(2, 'eth0')
+	mut address := [u8(2), 24, 128, 0, 2, 0, 0, 0]
+	put_attribute(mut address, 2, [u8(192), 0, 2, 7])
+	mut orphan_address := address.clone()
+	binary.little_endian_put_u32_at(mut orphan_address, 7, 4)
+	mut route := [u8(2), 0, 0, 0, 254, 4, 0, 1, 0, 0, 0, 0]
+	put_attribute(mut route, rta_oif, [u8(2), 0, 0, 0])
+	put_attribute(mut route, rta_gateway, [u8(192), 0, 2, 1])
+	mut orphan_route := route.clone()
+	binary.little_endian_put_u32_at(mut orphan_route, 7, 16)
+	counters := TrafficInterface{
+		name:     'eth0'
+		receive:  ReceiveCounters{bytes: 0xffffffffffffffff}
+		transmit: TransmitCounters{packets: 18}
+	}
+	result := decode_snapshot([link_message(3, 'previous'), eth], [orphan_address, address],
+		[orphan_route, route], TrafficInventory{interfaces: [TrafficInterface{name: 'temporary'}, counters]},
+		[eth, link_message(4, 'current')], 'eth0')!
+	assert result.version == 1 && result.interfaces.len == 1
+	row := result.interfaces[0]
+	assert row.link.name == 'eth0' && row.link.index == 2
+	assert row.link.addresses == [Address{'ipv4', '192.0.2.7', 24, 0, 128}]
+	assert row.routes == [Route{'ipv4', '0.0.0.0', 0, '192.0.2.1', '', 254, 4, 0, 0}]
+	assert row.receive == counters.receive && row.transmit == counters.transmit
+}
+
+fn test_selected_snapshot_refuses_target_changes_or_incomplete_counters() ! {
+	mut eth := link_message(2, 'eth0')
+	binary.little_endian_put_u16_at(mut eth, 1, 2)
+	put_attribute(mut eth, 1, [u8(0x52), 0x54, 0, 0x18, 0x14, 0x26])
+	mut changed_mac := link_message(2, 'eth0')
+	binary.little_endian_put_u16_at(mut changed_mac, 1, 2)
+	put_attribute(mut changed_mac, 1, [u8(0x52), 0x54, 0, 0x18, 0x14, 0x27])
+	mut changed_type := eth.clone()
+	binary.little_endian_put_u16_at(mut changed_type, 772, 2)
+	counters := TrafficInterface{name: 'eth0'}
+	good := TrafficInventory{interfaces: [counters]}
+	for after in [[][]u8{}, [link_message(2, 'renamed')], [link_message(3, 'eth0')],
+		[changed_mac], [changed_type], [eth, link_message(3, 'eth0')], [eth, link_message(2, 'other')]] {
+		if _ := decode_snapshot([eth], [], [], good, after, 'eth0') {
+			assert false, 'accepted an unavailable, replaced or ambiguous target'
+		}
+	}
+	for traffic in [TrafficInventory{}, TrafficInventory{interfaces: [TrafficInterface{name: 'other'}]},
+		TrafficInventory{interfaces: [counters, counters]}] {
+		if _ := decode_snapshot([eth], [], [], traffic, [eth], 'eth0') {
+			assert false, 'accepted an unavailable or ambiguous target counter row'
+		}
+	}
+	for name in ['', '../eth0', '/proc/net/dev', 'eth0:1', 'ethernet01234567'] {
+		read_interface_snapshot(name) or {
+			assert err.msg() == 'invalid interface name for a network snapshot'
+			continue
+		}
+		assert false, 'accepted an invalid interface name'
 	}
 }

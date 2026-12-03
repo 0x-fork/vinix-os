@@ -70,13 +70,13 @@ pub fn read_routes() !RouteInventory {
 	return decode_routes(before, routes, after)
 }
 
-pub fn read_snapshot() !NetworkSnapshot {
+fn read_link_snapshot(name string) !NetworkSnapshot {
 	before := read_dump(rtm_newlink, 32)!
 	addresses := read_dump(rtm_newaddr, 24)!
 	routes := read_dump(rtm_newroute, 28)!
 	traffic := read_traffic()!
 	after := read_dump(rtm_newlink, 32)!
-	return decode_snapshot(before, addresses, routes, traffic, after)
+	return decode_snapshot(before, addresses, routes, traffic, after, name)
 }
 
 fn read_traffic_sample(name string) !TrafficSample {

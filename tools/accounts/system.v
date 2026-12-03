@@ -16,6 +16,7 @@
 //	vinix-system network-traffic-delta-json SECONDS
 //	vinix-system network-interface-traffic-delta-json NAME SECONDS
 //	vinix-system network-snapshot-json
+//	vinix-system network-interface-snapshot-json NAME
 //	vinix-system mounts-json
 //	vinix-system mounts-capacity-json
 //	vinix-system filesystem-capacity-json PATH
@@ -201,6 +202,15 @@ fn main() {
 		println(json2.encode(snapshot))
 		return
 	}
+	if args.len > 0 && args[0] == 'network-interface-snapshot-json' {
+		if args.len != 2 { fail('usage: vinix-system network-interface-snapshot-json NAME') }
+		snapshot := networkinterfaces.read_interface_snapshot(args[1]) or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(snapshot))
+		return
+	}
 	if args.len > 0 && args[0] == 'mounts-json' {
 		if args.len != 1 { fail('usage: vinix-system mounts-json') }
 		inventory := mountinventory.read() or {
@@ -301,6 +311,6 @@ fn main() {
 		C.sync()
 		return
 	}
-	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-interface-traffic-delta-json NAME SECONDS | network-snapshot-json | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | filesystem-capacity-interval-json PATH SECONDS | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
+	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-interface-traffic-delta-json NAME SECONDS | network-snapshot-json | network-interface-snapshot-json NAME | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | filesystem-capacity-interval-json PATH SECONDS | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
 	exit(2)
 }
