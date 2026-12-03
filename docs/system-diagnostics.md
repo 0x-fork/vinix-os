@@ -459,6 +459,27 @@ An exit, a changed identity, revoked read access at the second sample, or a
 counter going backwards makes the command fail with empty standard output.
 The samples stay out of the journal.
 
+### Inspect a process resource group
+
+```sh
+vinix-admin diagnostics process-group-json PID
+vinix-diagnostics process-group-json PID
+```
+
+The version 1 report gives the process's cgroup path relative to the
+caller's cgroup namespace, with its direct and subtree process counts.
+Where available it also gives hierarchical CPU usage and quota, task usage
+and limits, current and peak memory charges, and completed disk I/O.
+An unlimited `cpu_limit` has a `period_us` and omits `quota_us`. A task
+limit of `-1` means unlimited. Absent controller values are unavailable.
+
+The command uses the caller's process-inspection permissions. It verifies the
+group's count-file device and inode against the process's kernel identity,
+then reads authorized controls from the same open cgroup directory. It checks
+the process and group identity again before printing output. Individual
+controllers can reflect different instants within the sample.
+[Resource group controls](resource-groups.md)
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

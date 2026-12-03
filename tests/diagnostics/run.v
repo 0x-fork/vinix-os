@@ -104,6 +104,14 @@ fn main() {
 			ending:   .poweroff
 			timeout:  45
 		}, hwhost.Scenario{
+			name:     'process-group-report'
+			about:    'live cgroup counters bound to a caller-inspectable process'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START process-group-report', 'HWTEST PROCESS GROUP PASS',
+				'HWTEST PASS process-group-report']
+			ending:   .poweroff
+			timeout:  45
+		}, hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

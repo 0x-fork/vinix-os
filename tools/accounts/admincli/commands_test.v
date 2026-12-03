@@ -27,6 +27,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'review-remove-json', '/dev/mapper/vinix0', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
+		['diagnostics', 'process-group-json'], ['diagnostics', 'process-group-json', '1', '/tmp/cgroup'],
 		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'export-process-exits', '--system'],
 		['diagnostics', 'export-process-exits', '--uptime-from-ms', '1'],
@@ -91,6 +92,14 @@ fn test_process_exit_metrics_uses_the_callers_permissions() ! {
 	assert export.program == command.program
 	assert !export.approves
 	assert export.argv([], false) == ['export-process-exits']
+}
+
+fn test_process_group_uses_the_callers_permissions() ! {
+	command := find(['diagnostics', 'process-group-json', '42'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert !command.approves
+	assert command.argv(['42'], false) == ['process-group-json', '42']
+	assert command.argv(['42'], true) == ['process-group-json', '42']
 }
 
 fn test_service_detailed_status_uses_the_callers_session() ! {
