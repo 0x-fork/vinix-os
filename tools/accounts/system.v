@@ -13,12 +13,14 @@
 //	vinix-system interfaces
 //	vinix-system routes
 //	vinix-system network-status-json
+//	vinix-system mounts-json
 //	vinix-system auth-audit-export
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
 module main
 
 import json2
 import authcore
+import mountinventory
 import networkdns
 import networkhosts
 import networkinterfaces
@@ -160,6 +162,15 @@ fn main() {
 	if args.len > 0 && args[0] == 'network-status-json' {
 		if args.len != 1 { fail('usage: vinix-system network-status-json') }
 		inventory := networkinterfaces.read_traffic() or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(inventory))
+		return
+	}
+	if args.len > 0 && args[0] == 'mounts-json' {
+		if args.len != 1 { fail('usage: vinix-system mounts-json') }
+		inventory := mountinventory.read() or {
 			fail(err.msg())
 			return
 		}

@@ -44,6 +44,7 @@ pub const commands = [
 	Command{'users', 'rename', ['NAME', 'FULL-NAME'], auth, ['run', 'account-rename'], false},
 	Command{'users', 'admin', ['NAME', 'on|off'], auth, ['run', 'account-admin'], false},
 	Command{'storage', 'mounts', [], '', ['/proc/mounts'], false},
+	Command{'storage', 'mounts-json', [], '/usr/sbin/vinix-system', ['mounts-json'], false},
 	Command{'storage', 'status', ['DEVICE'], '/usr/sbin/vinix-volume', ['status'], false},
 	Command{'storage', 'health', ['DEVICE'], '/usr/sbin/vinix-volume', ['health'], false},
 	Command{'storage', 'review-map', ['DEVICE', 'SLOT', 'OFFSET_BYTES', 'LENGTH_BYTES', 'ro|rw'],

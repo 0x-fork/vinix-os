@@ -12,7 +12,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
 | `users` | `list`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
-| `storage` | `mounts`, `status DEVICE`, `health DEVICE`, and reviewed mapping creation, growth and removal | Read access follows the device permissions. Applying a reviewed change requires an administrator password or root |
+| `storage` | `mounts`, `mounts-json`, `status DEVICE`, `health DEVICE`, and reviewed mapping creation, growth and removal | Mount views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
 | `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
 | `updates` | `list`, `review-upgrade`, `apply-upgrade FINGERPRINT` manage application updates | Package service read permissions. Applying a reviewed change requires an administrator password or root |
@@ -125,6 +125,20 @@ for a live `/dev/mapper/vinixN` mapping. Follow the matching `storage apply-grow
 or `storage apply-remove` arguments with the review fingerprint. These named
 actions also record the calling account and outcome.
 [Reviewed logical volume growth and removal](storage-volumes.md#reviewed-logical-volume-growth-and-removal)
+
+### Inspect the caller's mount namespace
+
+`vinix-admin storage mounts-json` returns a version 1 JSON object with a
+`mounts` array from `/proc/self/mountinfo`. Each mount reports its ID,
+parent ID, device numbers, root, mount point, filesystem, source, and
+per-mount options. `read_only` reflects the per-mount read-only flag.
+
+The root, mount point, and source keep mountinfo's octal escapes. Bytes
+that would otherwise make the JSON string invalid UTF-8 also use octal
+escapes. Mount IDs describe the caller's current mount namespace. Use
+`vinix-admin storage mounts` for the text view.
+
+### Inspect and configure the network
 
 `vinix-admin network interfaces` reports the current links and addresses
 as JSON, including links that have yet to acquire an IPv4 address.
