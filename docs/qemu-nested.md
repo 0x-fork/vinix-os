@@ -103,3 +103,23 @@ runner takes `bin/vinix` from `VINIX_KERNEL_DIR` when set.
 Set `VINIX_QEMU_NESTED_LOG` to save the shared serial trace. To keep the boot
 images and QMP log as well, set `VINIX_QEMU_NESTED_STATE_DIR` to a new
 directory with a short path.
+
+### Nested boot qualification
+
+Revision `5cef7f143` completed the full nested boot with the retained signed
+and legacy Alpine QEMU stages. Both used the original pre-gzip kernel,
+unpacked 1,197 entries in the outer guest, reached the inner PID 1, and
+powered off through a guest-initiated QMP shutdown. A newer kernel with gzip
+support also passed, with automatic scratch cleanup. All 14 native
+hardware-host test files passed.
+
+The earlier controller used a gzip initramfs from an AArch64 release ISO.
+The retained kernel expected USTAR at the first module header. Replacing
+only that module in a copy of the working FAT disk with a gzip stream of the
+same tar reproduced zero unpacked entries and `Could not start init process`
+before the outer init's marker.
+
+The 53-entry archive at
+`~/.local/state/vinix/section18-qemu-nested.jEw2Dx/nested-boot-qualification.tar.gz`
+verified against the retained evidence. Its SHA-256 is
+`e3350b1d39a86aad39639705336e2a9d09d79118cd7ea75f1d235d4201891faf`.
