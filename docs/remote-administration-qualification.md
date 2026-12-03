@@ -337,6 +337,12 @@ verified a worker pinned to CPU 0 and matched the reported CPU IDs to
 the kernel's inventory.
 [Live CPU utilization qualification](system-diagnostics.md#live-cpu-utilization-qualification)
 
+`vinix-admin diagnostics system-io-json SECONDS` reports system-wide disk
+and INET payload changes over a bounded interval. Both QEMU architectures
+accounted for completed scratch-disk reads and writes and loopback payloads.
+The physical M1's ordinary-account sample fit the raw procfs bounds.
+[System I/O interval qualification](system-diagnostics.md#system-io-interval-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1357,6 +1363,12 @@ native interruption test preserved a confirmed first host and an
 unconfirmed second host.
 [Saved rollout result qualification](fleet-deployment.md#saved-rollout-result-qualification)
 
+`vinix-fleet inspect-result` verifies a checkpoint file against its approved
+review and validates each complete transition. All 14 retained native and
+packaged OpenSSH guest results replayed offline and matched their latest
+complete checkpoint. Invalid histories returned no report.
+[Offline rollout result inspection qualification](fleet-deployment.md#offline-rollout-result-inspection-qualification)
+
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
 OpenSSH guest pairs verified the counts and exit statuses for readiness,
@@ -1619,6 +1631,13 @@ retained 55-package selection and preserved the previous stage after a wrong
 key pin or altered index. The unbooted ISO replay matched packaged gcompat
 and Mesa files and kept the OpenJDK provenance separate.
 [Signed Minecraft build qualification](alpine-userland-provenance.md#signed-minecraft-build-qualification)
+
+The AArch64 Minecraft builder authenticates every selected APK before
+replacing the stage. The production replay checked the signed-index
+identity, RSA signature and payload hash for all 55 retained APKs.
+The fixtures rejected a substituted APK, an altered payload and a forged
+signature. The unbooted ISO manifest replay passed.
+[Minecraft APK authentication qualification](alpine-userland-provenance.md#minecraft-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
