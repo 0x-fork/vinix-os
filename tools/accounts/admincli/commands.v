@@ -153,6 +153,10 @@ pub const commands = [
 	Command{'diagnostics', 'process-group-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-group-json'], false},
 	Command{'diagnostics', 'process-group-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [
 		'process-group-delta-json'], false},
+	Command{'diagnostics', 'wait-process-group-pressure', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics',
+		['wait-process-group-pressure'], false},
+	Command{'diagnostics', 'observe-process-group-pressure', ['PID', 'SECONDS', 'MAX_UPDATES'],
+		'/usr/bin/vinix-diagnostics', ['observe-process-group-pressure'], false},
 	Command{'diagnostics', 'process-exits-json', [], '/usr/bin/vinix-diagnostics', ['process-exits-json'], false},
 	Command{'diagnostics', 'export-process-exits', [], '/usr/bin/vinix-diagnostics', ['export-process-exits'], false},
 	Command{'diagnostics', 'process-io-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [

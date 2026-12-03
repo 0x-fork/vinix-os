@@ -29,6 +29,10 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
 		['diagnostics', 'process-group-json'], ['diagnostics', 'process-group-json', '1', '/tmp/cgroup'],
 		['diagnostics', 'process-group-delta-json', '1'], ['diagnostics', 'process-group-delta-json', '1', '1', '/tmp'],
+		['diagnostics', 'wait-process-group-pressure', '1'],
+		['diagnostics', 'wait-process-group-pressure', '1', '1', '--system'],
+		['diagnostics', 'observe-process-group-pressure', '1', '1'],
+		['diagnostics', 'observe-process-group-pressure', '1', '1', '2', '/tmp'],
 		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'export-process-exits', '--system'],
 		['diagnostics', 'export-process-exits', '--uptime-from-ms', '1'],
@@ -112,6 +116,13 @@ fn test_process_group_uses_the_callers_permissions() ! {
 	assert interval.program == command.program
 	assert !interval.approves
 	assert interval.argv(['42', '2'], false) == ['process-group-delta-json', '42', '2']
+	for verb in ['wait-process-group-pressure', 'observe-process-group-pressure'] {
+		args := if verb == 'wait-process-group-pressure' { ['42', '2'] } else { ['42', '2', '3'] }
+		pressure := find(['diagnostics', verb, ...args])!
+		assert pressure.program == command.program && !pressure.approves
+		assert pressure.argv(args, false) == [verb, ...args]
+		assert pressure.argv(args, true) == [verb, ...args]
+	}
 }
 
 fn test_service_detailed_status_uses_the_callers_session() ! {

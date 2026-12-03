@@ -13,16 +13,29 @@ fn test_group_pressure_poll_verifies_readiness_and_respects_deadline() ! {
 	mut writer := fds[1]
 	defer { if writer >= 0 { C.close(writer) } }
 	started := time.sys_mono_now()
-	assert !poll_group_pressure(fds[0], started, 1)!
+	assert !poll_group_pressure(fds[0], started, started + u64(time.second))!
 	assert time.sys_mono_now() - started >= 900 * u64(time.millisecond)
 	assert C.write(writer, c'X', 1) == 1
-	assert poll_group_pressure(fds[0], time.sys_mono_now(), 1)!
+	now := time.sys_mono_now()
+	assert poll_group_pressure(fds[0], now, now + u64(time.second))!
+	assert !poll_group_pressure(fds[0], started, started + u64(time.second))!
 	mut byte := u8(0)
 	assert C.read(fds[0], &byte, 1) == 1 && byte == `X`
 	C.close(writer)
 	writer = -1
-	if _ := poll_group_pressure(fds[0], time.sys_mono_now(), 1) {
+	if _ := poll_group_pressure(fds[0], now, time.sys_mono_now() + u64(time.second)) {
 		assert false, 'accepted a closed event source'
+	}
+}
+
+fn test_group_pressure_observation_limits_updates_and_duration() ! {
+	pid, seconds, limit := parse_group_pressure_observation_args(['5', '30', '32'])!
+	assert pid == 5 && seconds == 30 && limit == max_group_pressure_updates
+	for invalid in [['5', '1'], ['5', '0', '1'], ['5', '31', '1'], ['5', '1', '-1'],
+		['5', '1', '0'], ['5', '1', '33'], ['5', '1', '--system'], ['5', '1', '1', '/tmp']] {
+		if _, _, _ := parse_group_pressure_observation_args(invalid) {
+			assert false, 'accepted ${invalid}'
+		}
 	}
 }
 

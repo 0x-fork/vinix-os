@@ -16,6 +16,8 @@ mut:
 fn C.poll(&C.pollfd, uint, int) int
 
 const group_pressure_syntax = 'wait-process-group-pressure PID SECONDS'
+const group_pressure_observe_syntax = 'observe-process-group-pressure PID SECONDS MAX_UPDATES'
+const max_group_pressure_updates = 32
 
 struct GroupPressureReport {
 	version   int = 1
@@ -27,12 +29,44 @@ struct GroupPressureReport {
 	update    ?activitygroupio.PressureNotice
 }
 
+struct GroupPressureUpdate {
+	elapsed_ms u64
+	snapshot   activitygroupio.PressureNotice
+}
+
+struct GroupPressureObservation {
+	version    int = 1
+	pid        int
+	cgroup     string
+	status     string
+	elapsed_ms u64
+	initial    activitygroupio.PressureNotice
+	updates    []GroupPressureUpdate
+}
+
+fn (observation &GroupPressureObservation) release() {
+	release_task_bytes(observation.cgroup.str, u32(observation.cgroup.len))
+	unsafe { observation.updates.free() }
+}
+
 fn parse_group_pressure_args(args []string) !(int, int) {
 	if args.len != 2 { return error('usage: vinix-diagnostics ${group_pressure_syntax}') }
 	pid := positive_id(args[0])!
 	seconds := decimal(args[1]) or { return error('group pressure wait must be 1 to 30 seconds') }
 	if seconds < 1 || seconds > 30 { return error('group pressure wait must be 1 to 30 seconds') }
 	return pid, seconds
+}
+
+fn parse_group_pressure_observation_args(args []string) !(int, int, int) {
+	if args.len != 3 { return error('usage: vinix-diagnostics ${group_pressure_observe_syntax}') }
+	pid, seconds := parse_group_pressure_args(args[..2])!
+	updates := decimal(args[2]) or {
+		return error('group pressure update limit must be 1 to ${max_group_pressure_updates}')
+	}
+	if updates < 1 || updates > max_group_pressure_updates {
+		return error('group pressure update limit must be 1 to ${max_group_pressure_updates}')
+	}
+	return pid, seconds, updates
 }
 
 fn read_group_pressure(fd int) !activitygroupio.PressureNotice {
@@ -46,9 +80,7 @@ fn read_group_pressure(fd int) !activitygroupio.PressureNotice {
 	}
 }
 
-fn poll_group_pressure(fd int, started u64, seconds int) !bool {
-	deadline := started + u64(seconds) * u64(time.second)
-	if deadline <= started { return error('process group pressure wait overflowed') }
+fn poll_group_pressure(fd int, started u64, deadline u64) !bool {
 	pressure_events := i16(C.POLLIN | C.POLLPRI)
 	mut pending := C.pollfd{ fd: fd, events: pressure_events }
 	for {
@@ -68,8 +100,16 @@ fn poll_group_pressure(fd int, started u64, seconds int) !bool {
 	return false
 }
 
-fn wait_process_group_pressure(args []string) !GroupPressureReport {
-	pid, seconds := parse_group_pressure_args(args)!
+fn verify_group_pressure_target(pid int, identity u64, binding ProcessGroupBinding) ! {
+	ending := read_group_binding(pid, identity)!
+	defer { release_task_bytes(ending.path.str, u32(ending.path.len)) }
+	after := capture_process_io(pid)!
+	if binding != ending || identity != after.identity {
+		return error('process changed cgroup while waiting for pressure')
+	}
+}
+
+fn collect_group_pressure(pid int, seconds int, limit int) !GroupPressureObservation {
 	process := capture_process_io(pid)!
 	binding := read_group_binding(pid, process.identity)!
 	defer { release_task_bytes(binding.path.str, u32(binding.path.len)) }
@@ -81,30 +121,59 @@ fn wait_process_group_pressure(args []string) !GroupPressureReport {
 	defer { C.close(fd) }
 	initial := read_group_pressure(fd)!
 	started := time.sys_mono_now()
-	ready := poll_group_pressure(fd, started, seconds)!
-	update := if ready {
+	deadline := started + u64(seconds) * u64(time.second)
+	if deadline <= started { return error('process group pressure wait overflowed') }
+	mut updates := []GroupPressureUpdate{cap: limit}
+	mut complete := false
+	defer { if !complete { unsafe { updates.free() } } }
+	mut generation := initial.generation
+	mut previous_time := started
+	for updates.len < limit {
+		if !poll_group_pressure(fd, started, deadline)! { break }
 		notice := read_group_pressure(fd)!
-		if notice.generation <= initial.generation {
+		if notice.generation <= generation {
 			return error('process group pressure generation did not advance')
 		}
-		?activitygroupio.PressureNotice(notice)
-	} else {
-		none
+		now := time.sys_mono_now()
+		if now < previous_time { return error('process group pressure clock went backwards') }
+		updates << GroupPressureUpdate{
+			elapsed_ms: (now - started) / u64(time.millisecond)
+			snapshot:   notice
+		}
+		generation = notice.generation
+		previous_time = now
+		if updates.len < limit { verify_group_pressure_target(pid, process.identity, binding)! }
 	}
 	finished := time.sys_mono_now()
-	if finished < started { return error('process group pressure clock went backwards') }
-	ending := read_group_binding(pid, process.identity)!
-	defer { release_task_bytes(ending.path.str, u32(ending.path.len)) }
-	after := capture_process_io(pid)!
-	if binding != ending || process.identity != after.identity {
-		return error('process changed cgroup while waiting for pressure')
+	if finished < previous_time { return error('process group pressure clock went backwards') }
+	verify_group_pressure_target(pid, process.identity, binding)!
+	complete = true
+	return GroupPressureObservation{
+		pid:        pid
+		cgroup:     binding.path.clone()
+		status:     if updates.len == limit { 'limit' } else { 'timeout' }
+		elapsed_ms: (finished - started) / u64(time.millisecond)
+		initial:    initial
+		updates:    updates
 	}
+}
+
+fn wait_process_group_pressure(args []string) !GroupPressureReport {
+	pid, seconds := parse_group_pressure_args(args)!
+	observation := collect_group_pressure(pid, seconds, 1)!
+	defer { unsafe { observation.updates.free() } }
+	ready := observation.updates.len != 0
 	return GroupPressureReport{
 		pid:       pid
-		cgroup:    binding.path.clone()
+		cgroup:    observation.cgroup
 		status:    if ready { 'changed' } else { 'timeout' }
-		waited_ms: (finished - started) / u64(time.millisecond)
-		initial:   initial
-		update:    update
+		waited_ms: observation.elapsed_ms
+		initial:   observation.initial
+		update:    if ready { ?activitygroupio.PressureNotice(observation.updates[0].snapshot) } else { none }
 	}
+}
+
+fn observe_process_group_pressure(args []string) !GroupPressureObservation {
+	pid, seconds, limit := parse_group_pressure_observation_args(args)!
+	return collect_group_pressure(pid, seconds, limit)
 }

@@ -544,6 +544,27 @@ including on timeout. The watched group needs a visible `resource.pressure`
 control, which is available for groups below the global cgroup root.
 [Resource pressure notifications](resource-groups.md)
 
+### Observe process group pressure changes
+
+```sh
+vinix-diagnostics observe-process-group-pressure PID SECONDS MAX_UPDATES
+vinix-admin diagnostics observe-process-group-pressure PID SECONDS MAX_UPDATES
+```
+
+Observe one verified cgroup for 1 to 30 seconds and request up to 32 updates.
+One version 1 JSON report contains `pid`, `cgroup`, the total `elapsed_ms`,
+the `initial` controller snapshot, and an ordered `updates` array. Each
+update pairs a controller `snapshot` with its `elapsed_ms` since observation
+started. `limit` means the requested number of updates arrived. `timeout`
+means the observation reached its deadline and can still include updates.
+
+The command polls and acknowledges generations through one open pressure
+file. Generation gaps can occur when the kernel coalesces changes. The
+caller must retain permission to inspect the selected process, and its
+verified cgroup must match at each check. Failed verification produces an
+error before the JSON report. Both pressure commands use the caller's
+credentials when invoked through `vinix-admin`.
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

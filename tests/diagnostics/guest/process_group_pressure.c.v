@@ -18,6 +18,21 @@ struct ObservedGroupPressure {
 	update    ?activitygroupio.PressureNotice
 }
 
+struct GroupPressureUpdate {
+	elapsed_ms u64 @[required]
+	snapshot   activitygroupio.PressureNotice @[required]
+}
+
+struct GroupPressureObservation {
+	version    int @[required]
+	pid        int @[required]
+	cgroup     string @[required]
+	status     string @[required]
+	elapsed_ms u64 @[required]
+	initial    activitygroupio.PressureNotice @[required]
+	updates    []GroupPressureUpdate @[required]
+}
+
 fn wait_for_group_poll(mut observer os.Process) ! {
 	path := '/proc/${observer.pid}/syscall'
 	for _ in 0 .. 500 {
@@ -71,6 +86,77 @@ fn check_group_pressure_move(target int) ! {
 	group_control(report_batch + '/cgroup.procs', target.str())!
 }
 
+fn require_pressure_observation(result os.Result, target int, initial_limit u64) !GroupPressureObservation {
+	if result.exit_code != 0 { return error('group pressure observation failed: ${result.output}') }
+	view := json2.decode[GroupPressureObservation](result.output, strict: true)!
+	if view.version != 1 || view.pid != target || view.cgroup != '/batch'
+		|| view.initial.task_limit != ?u64(initial_limit) || view.initial.generation == 0 {
+		return error('group pressure observation did not identify the original group')
+	}
+	mut generation := view.initial.generation
+	mut elapsed_ms := u64(0)
+	for update in view.updates {
+		if update.snapshot.generation <= generation || update.elapsed_ms < elapsed_ms
+			|| update.elapsed_ms > view.elapsed_ms {
+			return error('group pressure observation contained an out-of-order update')
+		}
+		generation = update.snapshot.generation
+		elapsed_ms = update.elapsed_ms
+	}
+	return view
+}
+
+fn check_group_pressure_observation(target int) ! {
+	mut observer := start_observer(['observe-process-group-pressure', target.str(), '12', '2'])
+	defer { close_observer(mut observer) }
+	wait_for_group_poll(mut observer)!
+	for limit in [31, 32, 33, 34] {
+		if !observer.is_alive() { break }
+		group_control(report_batch + '/pids.max', limit.str())!
+		C.usleep(1_250_000)
+	}
+	observer.wait()
+	view := require_pressure_observation(os.Result{exit_code: observer.code,
+		output: observer.stdout_slurp() + observer.stderr_slurp()}, target, 30)!
+	if view.status != 'limit' || view.updates.len != 2 || view.elapsed_ms >= 12_000 {
+		return error('group pressure observation did not stop at the update limit')
+	}
+	first := view.updates[0].snapshot.task_limit or { return error('first update lacked its task limit') }
+	last := view.updates[1].snapshot.task_limit or { return error('second update lacked its task limit') }
+	if first < 31 || last <= first || last > 34 {
+		return error('group pressure observation lost the two controller changes')
+	}
+	group_control(report_batch + '/pids.max', '30')!
+
+	mut quiet := start_observer(['observe-process-group-pressure', target.str(), '4', '2'])
+	defer { close_observer(mut quiet) }
+	wait_for_group_poll(mut quiet)!
+	group_control(report_batch + '/pids.max', '29')!
+	quiet.wait()
+	timed := require_pressure_observation(os.Result{exit_code: quiet.code,
+		output: quiet.stdout_slurp() + quiet.stderr_slurp()}, target, 30)!
+	if timed.status != 'timeout' || timed.elapsed_ms < 3900 || timed.updates.len != 1
+		|| timed.updates[0].snapshot.task_limit != ?u64(29) {
+		return error('group pressure observation lost its update while waiting for the deadline')
+	}
+	group_control(report_batch + '/pids.max', '30')!
+}
+
+fn check_group_pressure_observation_move(target int) ! {
+	mut observer := start_observer(['observe-process-group-pressure', target.str(), '6', '2'])
+	defer { close_observer(mut observer) }
+	wait_for_group_poll(mut observer)!
+	group_control(report_batch + '/pids.max', '29')!
+	C.usleep(1_250_000)
+	group_control(report_batch + '/nested/cgroup.procs', target.str())!
+	group_control(report_batch + '/pids.max', '30')!
+	observer.wait()
+	if observer.code == 0 || observer.stdout_slurp() != '' || !observer.stderr_slurp().contains('changed cgroup') {
+		return error('group pressure observation published a partial report after the target moved')
+	}
+	group_control(report_batch + '/cgroup.procs', target.str())!
+}
+
 fn check_group_pressure_ordinary(target int) ! {
 	if !ordinary_group_credentials() { return error('cannot switch to the ordinary pressure observer') }
 	view := require_group_pressure(run(program, ['wait-process-group-pressure', target.str(), '1']), target, 30)!
@@ -80,6 +166,15 @@ fn check_group_pressure_ordinary(target int) ! {
 	foreign := run(program, ['wait-process-group-pressure', '1', '1'])
 	if foreign.exit_code == 0 || foreign.output.contains('"initial"') {
 		return error('group pressure wait exposed an uninspectable process')
+	}
+	admin := require_pressure_observation(run(admin_program, ['diagnostics', 'observe-process-group-pressure',
+		target.str(), '1', '2']), target, 30)!
+	if admin.status != 'timeout' || admin.updates.len != 0 || admin.elapsed_ms < 900 {
+		return error('idle administrator observation did not keep the caller\'s verified group')
+	}
+	blocked := run(admin_program, ['diagnostics', 'observe-process-group-pressure', '1', '1', '2'])
+	if blocked.exit_code == 0 || blocked.output.contains('"initial"') {
+		return error('administrator pressure observation exposed an uninspectable process')
 	}
 }
 
@@ -95,6 +190,11 @@ fn check_group_pressure_bind(target int) ! {
 		|| !result.output.contains('pressure control is unavailable') {
 		return error('group pressure wait accepted a substituted control')
 	}
+	observed := run(program, ['observe-process-group-pressure', target.str(), '1', '2'])
+	if observed.exit_code == 0 || observed.output.contains('"initial"')
+		|| !observed.output.contains('pressure control is unavailable') {
+		return error('group pressure observation accepted a substituted control')
+	}
 }
 
 fn test_process_group_pressure_guest() ! {
@@ -104,6 +204,8 @@ fn test_process_group_pressure_guest() ! {
 	defer { stop_group_worker(target) }
 	check_group_pressure_notification(target)!
 	check_group_pressure_move(target)!
+	check_group_pressure_observation(target)!
+	check_group_pressure_observation_move(target)!
 	check_group_pressure_bind(target)!
 	observer := C.fork()
 	if observer == 0 {
@@ -126,4 +228,5 @@ fn test_process_group_pressure_guest() ! {
 		}
 	}
 	report('HWTEST PROCESS GROUP PRESSURE PASS notification, timeout, move, and same-device bind refusal')
+	report('HWTEST PROCESS GROUP PRESSURE OBSERVATION PASS ordered updates, limit, deadline and caller scope')
 }
