@@ -141,6 +141,13 @@ its viewer used packaged OpenSSH, and verified continued frames on the
 same connection. The private journal recorded the deadline decision.
 [Active viewing limit qualification](remote-screen-sharing.md#active-viewing-limit-qualification)
 
+The local panel can cancel pending clipboard, file and audio transfers in
+one action. Both guest transports closed the transfer sockets and kept the
+same timed viewer receiving frames. Canceling a partly written clipboard
+message disconnects the viewer. The headless compositor verified one private
+journal record for the bulk action.
+[Bulk transfer cancellation qualification](remote-screen-sharing.md#bulk-transfer-cancellation-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -589,6 +596,13 @@ The Activity Monitor history changes passed 74 integrated host checks and
 the AArch64 build published to the local guest-sync store. The tests cover
 the history window, permission checks, clear and disable, and a second app
 instance. [Activity Monitor verification](../tests/activity-monitor/README.md)
+
+Activity Monitor History reports event wakeups and dispatches from idle
+per second using adjacent verified samples of the same process. Native
+checks covered idle zeroes and unavailable readings. Both guest
+architectures verified the scheduler counters and caller permissions. An
+isolated AArch64 desktop installed and verified the published app.
+[Wakeup and idle dispatch rate qualification](../tests/activity-monitor/README.md#wakeup-and-idle-dispatch-rate-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1661,6 +1675,12 @@ with reviewed LDAP absences in an approved fleet receipt. It validates the
 entire pinned scope offline. Both retained OpenSSH and TLS LDAP captures
 passed the replay and preserved the separate withdrawal selector results.
 [Fleet absence list qualification](fleet-directory-comparison.md#fleet-absence-list-qualification)
+
+`vinix-ssh-directory --list-fleet-repeated-absences` identifies unchanged
+enrollments marked absent in both approved snapshots under the same pinned
+host, SSH authority, and LDAP scope. Retained OpenSSH and TLS LDAP receipts
+from both guest architectures passed the offline replay.
+[Repeated fleet absence qualification](fleet-directory-comparison.md#repeated-fleet-absence-qualification)
 
 `vinix-ssh-directory --list-fleet-drift` lists the reviewed host and account
 with its enrolled principal and the principal returned by LDAP. It verifies
