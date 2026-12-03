@@ -70,3 +70,32 @@ AGX.
 Evidence is retained at
 `~/.local/state/vinix/m1-window-drag.dLpDFj/m1-gpu-window-drag-evidence.tar.gz`
 with SHA-256 `4d3f17174dcead7a9bfc2a1fa7e28744fd894f44b4990edb647429a0d194f56a`.
+
+## Live AGX CPU use after installing both fixes
+
+The M1 later ran the AGX renderer with a compositor built before the clipping
+and staging fixes. It used 92.98% of one core over 20 seconds, including
+75.31% in the kernel, and recorded about 22,550 minor faults per second.
+
+The replacement used the live build covered by `c55ea7878` as its base and
+included `8322ebbc1` and `cae096c80`. All three gfx host suites passed.
+The installed and running executable matched SHA-256
+`30cafb1f00f88c2a287c7fa49e3e712d2c0345913f84e3298a8f599d19c7f6db`.
+After reload the compositor was ready and renderer status reported Apple G13G.
+
+| Sample | Duration | Desktop CPU | System CPU | Minor faults/s |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 20.09 s | 92.98% | 75.31% | 22,549 |
+| Reloaded | 30.04 s | 37.85% | 23.40% | 10,905 |
+| Settled | 20.03 s | 46.53% | 29.11% | 13,862 |
+| Later | 10.02 s | 44.81% | 28.14% | 13,384 |
+
+CPU percentages are per core, computed from `/proc/PID/stat` and `/proc/uptime`.
+The reload restored two overlapping Vox windows, Witty, Settings and Activity
+Monitor. The app processes restarted, so the live samples compare the same
+window layout with new browser and terminal sessions. The two Vox processes
+used about 57% of a core each in the later samples.
+
+The live evidence archive is at
+`~/.local/state/vinix/m1-desktop-cpu.y6Ni8r/m1-agx-live-cpu-evidence.tar.gz`.
+Its SHA-256 is `cd9321856adfc47daba67c249cb23e4fa0dec75bbe3052c0487a4b109cafb00d`.
