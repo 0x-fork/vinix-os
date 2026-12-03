@@ -12,6 +12,7 @@
 //	vinix-system dns status|status-json|review-static|review-static-json|review-dhcp|review-dhcp-json|apply-static|apply-dhcp
 //	vinix-system interfaces
 //	vinix-system routes
+//	vinix-system network-status-json
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
 module main
 
@@ -148,6 +149,15 @@ fn main() {
 	if args.len > 0 && args[0] == 'routes' {
 		if args.len != 1 { fail('usage: vinix-system routes') }
 		inventory := networkinterfaces.read_routes() or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(inventory))
+		return
+	}
+	if args.len > 0 && args[0] == 'network-status-json' {
+		if args.len != 1 { fail('usage: vinix-system network-status-json') }
+		inventory := networkinterfaces.read_traffic() or {
 			fail(err.msg())
 			return
 		}

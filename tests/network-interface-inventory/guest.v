@@ -2,6 +2,7 @@
 module main
 
 import json2
+import net
 import networkinterfaces
 import os
 import time
@@ -58,7 +59,60 @@ fn verify_routes(name string, interfaces networkinterfaces.Inventory) !string {
 	return result.output.trim_space()
 }
 
-fn ordinary(name string) !(string, string) {
+fn read_traffic_report(interfaces networkinterfaces.Inventory) !networkinterfaces.TrafficInventory {
+	result := run('/usr/bin/vinix-admin', ['network', 'status-json'])
+	if result.exit_code != 0 { return error('traffic inventory failed. ${result.output}') }
+	report := json2.decode[networkinterfaces.TrafficInventory](result.output)!
+	if report.version != 1 || report.interfaces.len != interfaces.interfaces.len
+		|| result.output != json2.encode(report) + '\n' {
+		return error('unexpected traffic inventory. ${result.output}')
+	}
+	for i, row in report.interfaces {
+		if row.name != interfaces.interfaces[i].name {
+			return error('traffic inventory changed the interface name. ${result.output}')
+		}
+	}
+	if report.interfaces[0] != (networkinterfaces.TrafficInterface{name: 'lo'}) {
+		return error('traffic inventory did not preserve the kernel loopback fields. ${result.output}')
+	}
+	return report
+}
+
+fn transfer_counter_probe() ! {
+	mut socket := net.listen_udp('10.0.2.6:0')!
+	defer { socket.close() or {} }
+	socket.set_read_timeout(2 * time.second)
+	peers := net.resolve_addrs('10.0.2.2:69', .ip, .udp)!
+	request := '\x00\x01counter-probe\x00octet\x00'
+	if socket.write_to_string(peers[0], request)! != request.len { return error('short TFTP request') }
+	mut data := []u8{len: 64}
+	count, peer := socket.read(mut data)!
+	if data[..count].bytestr() != '\x00\x03\x00\x01vinix-counter-probe' {
+		return error('unexpected counter probe response')
+	}
+	socket.write_to_string(peer, '\x00\x04\x00\x01')!
+}
+
+fn verify_traffic(name string, interfaces networkinterfaces.Inventory) !string {
+	before := read_traffic_report(interfaces)!
+	raw := run('/usr/bin/vinix-admin', ['network', 'status'])
+	if raw.exit_code != 0 || !raw.output.contains('Inter-|') || !raw.output.contains('lo:')
+		|| raw.output.contains('eth0:') != (name != 'loopback') {
+		return error('text traffic view failed. ${raw.output}')
+	}
+	if name != 'configured' { return json2.encode(before) }
+	transfer_counter_probe()!
+	after := read_traffic_report(interfaces)!
+	original := before.interfaces[1]
+	current := after.interfaces[1]
+	if current.receive.bytes <= original.receive.bytes || current.receive.packets <= original.receive.packets
+		|| current.transmit.bytes <= original.transmit.bytes || current.transmit.packets <= original.transmit.packets {
+		return error('the TFTP exchange did not advance the Ethernet receive and transmit counters')
+	}
+	return json2.encode(after)
+}
+
+fn ordinary(name string) !(string, string, string) {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not switch to the ordinary caller')
 	}
@@ -95,23 +149,25 @@ fn ordinary(name string) !(string, string) {
 		}
 	}
 	routes := verify_routes(name, inventory)!
-	for verb in ['interfaces', 'routes'] {
+	traffic := verify_traffic(name, inventory)!
+	for verb in ['interfaces', 'routes', 'status-json'] {
 		invalid := run('/usr/bin/vinix-admin', ['network', verb, 'unexpected'])
 		if invalid.exit_code == 0 || !invalid.output.contains('vinix-admin network ${verb}') {
 			return error('vinix-admin accepted an extra argument. ${invalid.output}')
 		}
 	}
-	return result.output.trim_space(), routes
+	return result.output.trim_space(), routes, traffic
 }
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == '--ordinary' {
-		links, routes := ordinary(os.args[2]) or {
+		links, routes, traffic := ordinary(os.args[2]) or {
 			eprintln(err)
 			exit(1)
 		}
 		println(links)
 		println(routes)
+		println(traffic)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -120,11 +176,12 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 2 {
+	if result.exit_code != 0 || lines.len != 3 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
 		report(serial, 'HWTEST ROUTES uid=1000 ${lines[1]}')
+		report(serial, 'HWTEST TRAFFIC uid=1000 ${lines[2]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

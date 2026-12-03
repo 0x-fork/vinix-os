@@ -132,6 +132,10 @@ Use `vinix-admin network routes` to see the published routes and gateways
 grouped by interface.
 [Network interface inventory](network-interface-inventory.md)
 
+`vinix-admin network status-json` reports cumulative receive and transmit
+counters by interface.
+[Traffic counter schema](network-interface-inventory.md#traffic-counters-by-interface)
+
 `vinix-admin network ipv4-profile-json` reports the live static profile.
 Use `ipv4-profile-review-json ADDRESS/PREFIX,GATEWAY` to obtain the current
 and proposed profiles and the fingerprint for authorized application.

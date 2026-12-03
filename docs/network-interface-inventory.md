@@ -23,7 +23,22 @@ rerun the command after an interrupted dump or a change in interface identity.
 
 Vinix currently exposes `lo` and, with a supported attached network driver,
 `eth0`. The [static IPv4 workflow](managed-ipv4.md) covers configuration on
-static `eth0`. Use `vinix-admin network status` for packet and byte counters.
+static `eth0`.
+
+## Traffic counters by interface
+
+Use `vinix-admin network status-json` to read one version 1 JSON object
+from `/proc/net/dev` under the caller's credentials. The `interfaces`
+array lists each interface by `name`, including loopback and attached
+Ethernet before it has an IP address. The text view is available through
+`vinix-admin network status`.
+
+Each entry contains `receive` and `transmit` objects. Both include
+`bytes`, `packets`, `errors`, `dropped`, `fifo` and `compressed`.
+Receive also includes `frame` and `multicast`. Transmit also includes
+`collisions` and `carrier`. These are cumulative unsigned 64-bit
+numbers from the kernel snapshot. Current Vinix reports Ethernet traffic
+counts and zero-valued loopback fields.
 
 ## Routes by interface
 

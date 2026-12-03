@@ -24,6 +24,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
 		['network', 'routes', 'eth0'],
+		['network', 'status-json', '/proc/net/dev'],
 		['network', 'dns-json', '/etc/resolv.conf'], ['network', 'dns-review-static-json'],
 		['network', 'dns-review-static-json', '127.0.0.1', '::1'],
 		['network', 'dns-review-dhcp-json', '127.0.0.1'],
@@ -125,6 +126,10 @@ fn test_network_inventory_runs_with_the_callers_credentials() ! {
 		assert command.program == '/usr/sbin/vinix-system'
 		assert command.argv([], false) == [verb]
 	}
+	traffic := find(['network', 'status-json'])!
+	assert traffic.program == '/usr/sbin/vinix-system'
+	assert traffic.argv([], false) == ['network-status-json']
+	assert traffic.argv([], true) == ['network-status-json']
 }
 
 fn test_managed_dns_json_reports_run_with_the_callers_credentials() ! {

@@ -9,21 +9,26 @@ const mac = '52:54:00:18:14:26'
 fn scenario(name string, cmdline string, attached bool) hwhost.Scenario {
 	return hwhost.Scenario{
 		name:         name
-		about:        'read ${name} network interface and route inventory as UID 1000'
+		about:        'read ${name} network interface, route and traffic inventory as UID 1000'
 		arches:       ['aarch64', 'x86_64']
 		cmdline:      cmdline
 		qemu_aarch64: if attached {
-			['-netdev', 'user,id=inventory,restrict=on', '-device',
+			['-netdev', 'user,id=inventory,restrict=on,tftp={state}/tftp', '-device',
 				'virtio-net-device,netdev=inventory,mac=${mac}']
 		} else {
 			['-nic', 'none']
 		}
 		qemu_x86_64:  if attached {
-			['-nic', 'user,restrict=on,model=e1000,mac=${mac}']
+			['-nic', 'user,restrict=on,model=e1000,mac=${mac},tftp={state}/tftp']
 		} else {
 			['-nic', 'none']
 		}
-		required:     ['HWTEST START ${name}', 'HWTEST NETWORK uid=1000', 'HWTEST ROUTES uid=1000',
+		files: if name == 'configured' {
+			[hwhost.StateFile{path: 'tftp/counter-probe', text: 'vinix-counter-probe'}]
+		} else {
+			[]
+		}
+		required:     ['HWTEST START ${name}', 'HWTEST NETWORK uid=1000', 'HWTEST ROUTES uid=1000', 'HWTEST TRAFFIC uid=1000',
 			'HWTEST PASS ${name}']
 		ending:       .poweroff
 		timeout:      60
