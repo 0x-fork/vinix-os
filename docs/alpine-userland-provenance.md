@@ -1145,3 +1145,32 @@ The streaming checker refused archive hard links. A full restore matched
 26,995 paths and all four hard-link groups to the retained proof. The
 sibling `original-inventory.json` has SHA-256
 `77103b7b8c1b5f8645df4c7d4ad154c8cb07b45c4b672081a897f58e0b6fc4fa`.
+
+### Ruby APK authentication qualification
+
+Revision `aeb559e49` verified the Alpine 3.21 `main` and `community` indexes
+and all 17 curated AArch64 Ruby APKs. The previous Ruby evidence retained
+an unpacked index, so this test pinned a fresh signed Alpine 3.21 snapshot.
+The curated names and order matched the historical selection, with seven
+maintained package versions newer in the signed snapshot. [Alpine 3.21 AArch64 packages](https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/)
+
+The cold signed build matched the legacy builder's package list, provenance
+receipt and staged runtime from the same APKs. Extracting only authenticated
+payloads omitted the two maintenance scripts `.post-deinstall` and
+`.post-upgrade` that the legacy extraction had copied into the stage root.
+The offline replay reproduced the signed stage. A corrupt cached index, a
+substituted final APK and an altered final payload each preserved the prior
+stage and receipt. A forced macOS stage exchange failure preserved the
+stage and restored the previous package list.
+
+Both AArch64 Vinix guests passed the full Ruby smoke, with Ruby 3.3.10 from
+the historical stage and Ruby 3.3.14 from the signed snapshot. The unbooted
+ISO fixture verified the 17-package receipt, attributed Ruby and excluded
+the deliberately replaced Rake. All six native test files and the Go shared
+fixture replay passed. The publisher linked as a static Linux/musl ELF on
+both architectures, and publication ran on macOS.
+
+The verified 12,224-entry archive is
+`~/.local/state/vinix/section18-ruby-apk-integrity.59eNPo/ruby-apk-integrity.tar.gz`.
+Its SHA-256 is
+`efba0714dc0d7034f2766c96cc471d0622a4a0f13fb9bd72402990b2bc405f5a`.
