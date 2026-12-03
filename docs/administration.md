@@ -257,6 +257,22 @@ device numbers on the open descriptor before using it to read capacity.
 An unmeasured row omits `capacity`. If the mount table itself cannot be read,
 the command exits with an error and leaves standard output empty.
 
+#### Mount capacity inventory qualification
+
+Revision `76567e2c3` passed five native test files. The three mount-inventory
+test files also passed under AddressSanitizer and UndefinedBehaviorSanitizer.
+The `mounts-json` fixture passed in 6.2 seconds on AArch64 and 40.9 seconds on
+x86-64 using the pinned `14021c7db` kernels. UID 1000 matched the JSON responses
+from both packaged commands to the caller's mount inventory. The test kept the
+writable tmpfs and read-only bind distinct, preserved procfs zero totals, and
+omitted capacity for the covered tmpfs and the mount behind a restricted path.
+The physical M1's pinned SSH endpoint timed out before login.
+
+The complete guest workspaces, native logs and source patch were checked
+against `~/.local/state/vinix/section18-mount-capacity.WHD27K/mount-capacity.tar.gz`.
+Its SHA-256 is
+`1640cd73c70b390b0ea85193ce2e483f7cf03f83e56406906f592b0d15b43911`.
+
 ### Read the local account inventory
 
 `vinix-admin users list-json` returns a version 1 JSON object on standard
