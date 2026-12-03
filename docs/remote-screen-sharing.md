@@ -1390,3 +1390,37 @@ The archive SHA-256 is
 `97fe807ef45afeb9fdf3342109acb27e3cf874e4292fc81aa9831c2cef5cfa06`.
 A fresh restoration matched all 124 typed inventory entries and verified
 the fixture binaries and received payloads.
+
+### Graphical OpenSSH lock with an open picker qualification
+
+Fixture revision `8e5d9337e` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the pinned `2618a06c5` compositor. After one
+confirmed download and one confirmed offer cancelled locally, both guests
+reopened the outgoing file picker and selected a file. The same RFB viewer
+received zero bytes on a pending full-frame request before the local user
+pressed Super+L. It then received EOF, the share and active seat retired,
+and all three SSH tunnels remained connected. The outgoing SSH forward
+returned zero download bytes before and after lock.
+
+The guest inotify watch recorded each confirmed offer's socket creation and
+zero creations while the third selection remained unconfirmed through lock.
+The private journal contained the two earlier approvals, one completion,
+one cancellation and the session-switch stop. Both guests also passed the
+exact 307,200-pixel confirmation/resume comparison, and all 38 native
+RFB cases and 15 headless compositor cases passed.
+
+Earlier x86-64 replays differed at 22 and 23 pixels within the viewer's
+taskbar clock seconds at x627–630 and y467–472. The final x86-64 fixture
+hides seconds for its disposable desktop account. Earlier AArch64 replays
+with seconds hidden reached the guest pass marker and timed out waiting
+for host EOF. The successful AArch64 replay uses default clock preferences.
+Both final replays keep the OpenSSH listener live through host assertions
+and require actual EOF within the bounded receive window.
+[Graphical outgoing file fixture](../tests/remote-screen-sharing/ssh/README.md#one-shot-outgoing-file)
+
+The full frames, retry evidence, logs, fixture binaries and input pins are in
+`~/.local/state/vinix/section18-graphical-picker-lock.8e5d9337e/graphical-picker-lock.tar.gz`.
+The archive SHA-256 is
+`d03877085f183e5c1706d5a4572229e5a4bd6bbc3982f70e42960cc2cc4238d1`.
+A fresh restoration matched all 165 typed entries and reverified the fixture
+binaries and received payloads.
