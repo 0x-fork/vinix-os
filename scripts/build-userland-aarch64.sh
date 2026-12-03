@@ -208,6 +208,7 @@ fi
 echo "==> Staging Zsh, Vim, btop, and Oh My Zsh..."
 stage_alpine_packages "$STAGING" utilities zsh vim btop
 "$SCRIPT_DIR/build-support/stage-oh-my-zsh.sh" "$STAGING" "$DOWNLOADS"
+install -m644 "$SCRIPT_DIR/build-support/zshrc.d/vinix-process-monitors.zsh" "$STAGING/etc/zsh/zshrc.d/"
 
 # Vinix starts /sbin/init directly. Keep the base userland entirely Alpine:
 # this shell script is interpreted by Alpine's stock /bin/busybox.
