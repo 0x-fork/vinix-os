@@ -17,6 +17,35 @@ pub:
 	critical_options bool
 }
 
+pub struct SshCertificateRenewal {
+pub:
+	version           int = 1
+	state             string
+	serial            u64
+	checked_at        u64
+	valid_after       u64
+	valid_before      u64
+	horizon_seconds   u32
+	remaining_seconds u64
+	renewal_due       bool
+}
+
+enum SshCertificateTimeState {
+	valid
+	not_yet_valid
+	expired
+}
+
+fn certificate_time_state(valid_after u64, valid_before u64, now u64) SshCertificateTimeState {
+	if now < valid_after {
+		return .not_yet_valid
+	}
+	if now >= valid_before {
+		return .expired
+	}
+	return .valid
+}
+
 pub struct SshCertificateIssuance {
 pub:
 	subject      string
@@ -56,13 +85,30 @@ pub fn (identity SshOrganizationIdentity) check_certificate(input string, now u6
 	return identity.read_certificate(input, now, none)
 }
 
+pub fn (identity SshOrganizationIdentity) check_certificate_renewal(input string, now u64,
+	horizon_seconds u32) !SshCertificateRenewal {
+	certificate := identity.read_certificate(input, none, none)!
+	state := certificate_time_state(certificate.valid_after, certificate.valid_before, now)
+	remaining := if state == .valid { certificate.valid_before - now } else { u64(0) }
+	return SshCertificateRenewal{
+		state:             state.str()
+		serial:            certificate.serial
+		checked_at:        now
+		valid_after:       certificate.valid_after
+		valid_before:      certificate.valid_before
+		horizon_seconds:   horizon_seconds
+		remaining_seconds: remaining
+		renewal_due:       state == .expired || (state == .valid && remaining <= u64(horizon_seconds))
+	}
+}
+
 // The workstation issuer checks that the signed bytes reproduce the request
 // and carry only the PTY extension before publishing the certificate.
 pub fn (identity SshOrganizationIdentity) check_issued_certificate(input string, now u64, issuance SshCertificateIssuance) !SshCertificateValidity {
 	return identity.read_certificate(input, now, issuance)
 }
 
-fn (identity SshOrganizationIdentity) read_certificate(input string, now u64, expected ?SshCertificateIssuance) !SshCertificateValidity {
+fn (identity SshOrganizationIdentity) read_certificate(input string, now ?u64, expected ?SshCertificateIssuance) !SshCertificateValidity {
 	if input.len > max_ssh_certificate_input {
 		return error('SSH user certificate is too large')
 	}
@@ -130,11 +176,12 @@ fn (identity SshOrganizationIdentity) read_certificate(input string, now u64, ex
 	if valid_before == max_u64 || valid_after >= valid_before {
 		return error('SSH certificate needs a finite validity interval')
 	}
-	if now < valid_after {
-		return error('SSH certificate is not yet valid')
-	}
-	if now >= valid_before {
-		return error('SSH certificate has expired')
+	if checked_at := now {
+		match certificate_time_state(valid_after, valid_before, checked_at) {
+			.not_yet_valid { return error('SSH certificate is not yet valid') }
+			.expired { return error('SSH certificate has expired') }
+			.valid {}
+		}
 	}
 	if issuance := expected {
 		canonical, _ := ssh_ed25519_public_key(issuance.subject)!

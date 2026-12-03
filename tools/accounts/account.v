@@ -24,6 +24,7 @@
 //	vinix-account ssh-snapshot-batch NAME [NAME ...]
 //	vinix-account ssh-snapshot-inventory SHA256:FINGERPRINT
 //	vinix-account ssh-check-certificate NAME < USER-cert.pub
+//	vinix-account ssh-renewal-status-json NAME HORIZON_SECONDS < USER-cert.pub
 //	vinix-account ssh-revoke NAME
 //	vinix-account ssh-revoke-reviewed NAME < DIRECTORY-ABSENCE.tsv
 //	vinix-account list
@@ -56,6 +57,7 @@ const home_folders = ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 
 // Where the desktop kept the one registered person's record and folders.
 const registration_record = '/root/.vinix-user'
 const legacy_homes = '/root/home'
+const max_ssh_renewal_horizon_seconds = u64(7 * 24 * 60 * 60)
 
 struct Tool {
 	root  string
@@ -77,6 +79,7 @@ fn usage() {
 	eprintln('       vinix-account [--root DIR] ssh-snapshot-inventory SHA256:FINGERPRINT')
 	eprintln('       vinix-account [--root DIR] ssh-revoke-reviewed NAME < DIRECTORY-ABSENCE.tsv')
 	eprintln('       vinix-account [--root DIR] ssh-check-certificate NAME < USER-cert.pub')
+	eprintln('       vinix-account [--root DIR] ssh-renewal-status-json NAME HORIZON_SECONDS < USER-cert.pub')
 	exit(2)
 }
 
@@ -406,13 +409,31 @@ fn (t Tool) organization_ssh_inventory(fingerprint string) !string {
 	return t.store.organization_ssh_inventory(&db, fingerprint)
 }
 
+fn ssh_renewal_horizon(value string) !u32 {
+	message := 'SSH renewal horizon must be a whole number from 0 to ${max_ssh_renewal_horizon_seconds} seconds'
+	if value.len == 0 || !value.bytes().all(it >= `0` && it <= `9`) {
+		return error(message)
+	}
+	seconds := strconv.parse_uint(value, 10, 32) or { return error(message) }
+	if seconds > max_ssh_renewal_horizon_seconds {
+		return error(message)
+	}
+	return u32(seconds)
+}
+
 fn (t Tool) organization_ssh(command string, args []string) ! {
-	if args.len != (if command == 'ssh-enroll' { 3 } else { 1 }) {
+	expected := match command {
+		'ssh-enroll' { 3 }
+		'ssh-renewal-status-json' { 2 }
+		else { 1 }
+	}
+	if args.len != expected {
 		usage()
 	}
+	horizon := if command == 'ssh-renewal-status-json' { ssh_renewal_horizon(args[1])! } else { u32(0) }
 	public_input := match command {
 		'ssh-enroll' { accountcore.read_ssh_ca_fd(0)! }
-		'ssh-check-certificate' { accountcore.read_ssh_certificate_fd(0)! }
+		'ssh-check-certificate', 'ssh-renewal-status-json' { accountcore.read_ssh_certificate_fd(0)! }
 		'ssh-revoke-reviewed' { accountcore.read_ssh_reconciliation_fd(0)! }
 		else { '' }
 	}
@@ -441,15 +462,19 @@ fn (t Tool) organization_ssh(command string, args []string) ! {
 			t.store.clear_organization_ssh(user)!
 			println('revoked reviewed organization SSH access for ${user.name} (${user.uid})')
 		}
-		'ssh-check-certificate' {
+		'ssh-check-certificate', 'ssh-renewal-status-json' {
 			enrolled, identity := t.store.organization_ssh_identity(user)!
 			if !enrolled {
 				return error('account has no organization SSH enrollment')
 			}
 			now := time.utc().unix()
 			if now < 0 { return error('system clock is before the certificate epoch') }
-			certificate := identity.check_certificate(public_input, u64(now))!
-			println('${user.name}\t${user.uid}\t${identity.principal}\t${identity.fingerprint}\tserial=${certificate.serial}\tvalid-after=${certificate.valid_after}\tvalid-before=${certificate.valid_before}\tcritical-options=${certificate.critical_options}')
+			if command == 'ssh-renewal-status-json' {
+				println(json2.encode(identity.check_certificate_renewal(public_input, u64(now), horizon)!))
+			} else {
+				certificate := identity.check_certificate(public_input, u64(now))!
+				println('${user.name}\t${user.uid}\t${identity.principal}\t${identity.fingerprint}\tserial=${certificate.serial}\tvalid-after=${certificate.valid_after}\tvalid-before=${certificate.valid_before}\tcritical-options=${certificate.critical_options}')
+			}
 		}
 		else {
 			enrolled, identity := t.store.organization_ssh_identity(user)!
@@ -571,7 +596,8 @@ fn main() {
 			}
 			print(output)
 		}
-		'ssh-enroll', 'ssh-status', 'ssh-revoke', 'ssh-snapshot', 'ssh-revoke-reviewed', 'ssh-check-certificate' {
+		'ssh-enroll', 'ssh-status', 'ssh-revoke', 'ssh-snapshot', 'ssh-revoke-reviewed', 'ssh-check-certificate',
+		'ssh-renewal-status-json' {
 			tool.organization_ssh(command, rest) or { fail(err.msg()) }
 		}
 		else {

@@ -11,7 +11,7 @@ fn build(host hwhost.Host, source string, output string, modules []string, log s
 	c_source := output + '.c'
 	lookup := ['@vlib', '@vmodules', ...modules].join('|')
 	hwhost.run_tool([host.v, '-os', 'linux', '-arch', arch, '-gc', 'none', '-manualfree',
-		'-enable-globals', '-d', 'glibc', '-d', 'no_backtrace', '-d', 'no_segfault_handler', '-path',
+		'-enable-globals', '-d', 'musl', '-d', 'no_backtrace', '-d', 'no_segfault_handler', '-path',
 		lookup, '-o', c_source, source], map[string]string{}, log, 120)!
 	runtime := os.dir(os.real_path(host.v)) + '/vlib/os/execute_capture_nix.c'
 	mut inputs := [c_source]
@@ -82,6 +82,11 @@ fn run() ! {
 		'COPYFILE_DISABLE': '1'
 	},
 		state + '/prepare.log', 120)!
+	// The network layer replaces Alpine's absolute BusyBox link with a regular ping.
+	if os.is_link(stage + '/bin/ping') && os.is_file(network + '/bin/ping')
+		&& !os.is_link(network + '/bin/ping') {
+		os.rm(stage + '/bin/ping')!
+	}
 	hwhost.run_tool(['cp', '-Rp', network + '/.', stage], map[string]string{}, state +
 		'/prepare.log', 120)!
 	// hwhost installs the test at /sbin/init. Alpine provides a BusyBox
@@ -92,7 +97,8 @@ fn run() ! {
 		stage + '/etc/ssh/sshd_config.d/90-vinix.conf')!
 	os.cp(repository + '/build-support/sshd/vinix-sshd.pam', stage + '/etc/pam.d/vinix-sshd')!
 	mut required := ['VINIX ORGANIZATION SSH: PASS', 'VINIX REVIEWED SSH RECONCILIATION: PASS',
-		'VINIX HOST SSH BATCH SNAPSHOT: PASS', 'VINIX HOST SSH AUTHORITY INVENTORY: PASS']
+		'VINIX HOST SSH BATCH SNAPSHOT: PASS', 'VINIX HOST SSH AUTHORITY INVENTORY: PASS',
+		'VINIX SSH CERTIFICATE RENEWAL STATUS: PASS']
 	if os.args.len == 7 {
 		issuer := os.abs_path(os.args[6])
 		if !os.is_executable(issuer) { return error('supply the compiled vinix-ssh-issue command') }

@@ -241,6 +241,31 @@ The live SSH handshake still checks private-key possession, server policy,
 certificate options such as source address, and local account admission.
 [OpenSSH certificate format](https://github.com/openssh/openssh-portable/blob/V_9_9_P2/PROTOCOL.certkeys)
 
+### Check the renewal window
+
+To ask whether a known certificate needs renewal within the next hour, run
+the renewal status command as root on the enrolled host.
+
+```sh
+sudo /usr/sbin/vinix-account ssh-renewal-status-json alice 3600 < work-cert.pub
+```
+
+The horizon is a whole number from 0 to 604800 seconds. The command validates
+the signature against the pinned enrolled CA and requires the exact enrolled
+principal. It returns one version 1 JSON object for an authenticated
+certificate, including `serial`, `checked_at`, `valid_after`, `valid_before`,
+`horizon_seconds`, `remaining_seconds`, `renewal_due` and `state`. The three
+timestamps use Unix seconds. The command samples `checked_at` once from
+the host clock.
+
+An active certificate has state `valid` and becomes due when its remaining
+time is at or below the horizon. An authenticated `expired` certificate has
+zero remaining seconds and is due even with a zero horizon. A certificate
+with state `not_yet_valid` has zero currently valid seconds and is pending.
+Malformed or untrusted certificates and accounts without enrollment exit
+with an error. The command leaves enrollment intact and emits no certificate
+or public-key bytes.
+
 ### Issue and renew on a workstation
 
 Build the workstation command from this checkout. It uses the local

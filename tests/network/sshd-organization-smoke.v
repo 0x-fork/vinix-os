@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Run as init with the OpenSSH and native account tools installed.
+import json2
 import os
 
 fn C.usleep(u32) int
@@ -56,6 +57,51 @@ fn enrollment_snapshot(status string) !string {
 		return error('the snapshot omitted the installed SSH account, authority or revision')
 	}
 	return snapshot
+}
+
+struct CertificateRenewalOutput {
+	version           int
+	state             string
+	checked_at        u64
+	valid_after       u64
+	valid_before      u64
+	horizon_seconds   u32
+	remaining_seconds u64
+	renewal_due       bool
+}
+
+fn certificate_renewal_smoke(valid string, expired string, future string, refusals []string,
+	status string) ! {
+	snapshot := enrollment_snapshot(status)!
+	renewal := ['ssh-renewal-status-json', 'org-test']
+	for horizon in [u32(0), 604800]! {
+		report := json2.decode[CertificateRenewalOutput](account_with_input([...renewal, horizon.str()], valid)!)!
+		if report.version != 1 || report.state != 'valid' || report.horizon_seconds != horizon
+			|| report.checked_at < report.valid_after || report.checked_at >= report.valid_before
+			|| report.remaining_seconds != report.valid_before - report.checked_at
+			|| report.renewal_due != (horizon != 0) {
+			return error('unexpected active certificate renewal status')
+		}
+	}
+	old := json2.decode[CertificateRenewalOutput](account_with_input([...renewal, '0'], expired)!)!
+	if old.state != 'expired' || old.checked_at < old.valid_before || old.remaining_seconds != 0 || !old.renewal_due {
+		return error('expired certificate did not report renewal due')
+	}
+	pending := json2.decode[CertificateRenewalOutput](account_with_input([...renewal, '604800'], future)!)!
+	if pending.state != 'not_yet_valid' || pending.checked_at >= pending.valid_after || pending.remaining_seconds != 0 || pending.renewal_due {
+		return error('future certificate did not report pending validity')
+	}
+	for path in refusals {
+		refused := account_input([...renewal, '60'], path)
+		if refused.exit_code != 1 || refused.output.contains('"state"') {
+			return error('unverified certificate returned a renewal status')
+		}
+	}
+	invalid := account_input([...renewal, '604801'], valid)
+	if invalid.exit_code != 1 || !invalid.output.contains('horizon must be a whole number')
+		|| invalid.output.contains('"state"') || enrollment_snapshot(status)! != snapshot {
+		return error('renewal preflight accepted an invalid horizon or changed the enrollment')
+	}
 }
 
 fn organization_snapshot_batch(authority string, pin string, status string, options []string,
@@ -194,6 +240,7 @@ fn organization_smoke(work string, common []string) ! {
 		'-5m:+1h')!
 	wrong_ca := organization_certificate(work, 'untrusted', other_ca, principal, '-5m:+1h')!
 	expired := organization_certificate(work, 'expired', authority, principal, '-2h:-1h')!
+	future := organization_certificate(work, 'future', authority, principal, '+1h:+2h')!
 	ca_report := checked(['/usr/bin/ssh-keygen', '-lf', authority + '.pub'])!.fields()
 	if ca_report.len < 2 || !ca_report[1].starts_with('SHA256:') {
 		return error('fixture CA fingerprint is missing')
@@ -244,10 +291,18 @@ fn organization_smoke(work string, common []string) ! {
 			return error('unexpected certificate preflight result: ${refused.output}')
 		}
 	}
+	certificate_renewal_smoke(identity + '-cert.pub', expired + '-cert.pub', future + '-cert.pub',
+		[unmapped + '-cert.pub', wrong_ca + '-cert.pub', identity + '.pub'], status)!
 	result = os.exec(login)
 	if result.exit_code != 0 || result.output.trim_space().all_after_last('\n') != 'org-test' {
 		return error('certificate did not receive its local account: ${result.output}')
 	}
+	ordinary := os.exec(['/usr/bin/ssh', ...options, '-n', '-i', identity, 'org-test@127.0.0.1',
+		'/usr/sbin/vinix-account ssh-renewal-status-json org-test 60'])
+	if ordinary.exit_code != 1 || !ordinary.output.contains('only root may') || ordinary.output.contains('"state"') {
+		return error('an ordinary SSH login bypassed the renewal status privilege boundary')
+	}
+	println('VINIX SSH CERTIFICATE RENEWAL STATUS: PASS')
 	// The CA certificate must permit an ordinary terminal but cannot enable
 	// SSH forwarding even when the issuer's certificate requests it.
 	checked(['/usr/bin/ssh', ...options, '-n', '-tt', '-i', identity, 'org-test@127.0.0.1', 'test -t 0'])!

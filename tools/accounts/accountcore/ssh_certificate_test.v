@@ -3,6 +3,7 @@ module accountcore
 
 import encoding.base64
 import io.util
+import json2
 import os
 import time
 
@@ -52,6 +53,7 @@ fn check_certificate_cli(work string, authority string, certificate string, fing
 	os.write_file(root + '/etc/passwd', 'root:x:0:0:root:/root:/bin/sh\nalice:x:1000:1000:Alice:/home/alice:/bin/sh\n')!
 	os.write_file(root + '/etc/group', 'root:x:0:\nalice:x:1000:\n')!
 	check := ['ssh-check-certificate', 'alice']
+	renewal := ['ssh-renewal-status-json', 'alice']
 	unmanaged := certificate_account_command(binary, root, check, certificate)
 	assert unmanaged.exit_code == 1 && unmanaged.output.contains('no organization SSH enrollment')
 	enrolled := certificate_account_command(binary, root, ['ssh-enroll', 'alice', 'alice@example.org',
@@ -61,10 +63,44 @@ fn check_certificate_cli(work string, authority string, certificate string, fing
 	assert checked.exit_code == 0, checked.output
 	assert checked.output.starts_with('alice\t1000\talice@example.org\t${fingerprint}\tserial=42\tvalid-after=')
 	assert checked.output.ends_with('\tcritical-options=true\n')
+	for horizon in [u32(0), 604800]! {
+		result := certificate_account_command(binary, root, [...renewal, horizon.str()], certificate)
+		assert result.exit_code == 0, result.output
+		report := json2.decode[SshCertificateRenewal](result.output)!
+		assert report.version == 1 && report.state == 'valid' && report.serial == 42
+		assert report.horizon_seconds == horizon && report.valid_after <= report.checked_at
+		assert report.remaining_seconds == report.valid_before - report.checked_at
+		assert report.remaining_seconds > 0 && report.renewal_due == (horizon != 0)
+		assert result.output == json2.encode(report) + '\n'
+	}
+	for input in ['', '-1', '+1', '604801', '1.5', '1e2', ' 1', '18446744073709551616'] {
+		refused := certificate_account_command(binary, root, [...renewal, input], certificate)
+		assert refused.exit_code == 1 && refused.output.contains('horizon must be a whole number')
+	}
+	required := certificate_account_command(binary, root, renewal, certificate)
+	assert required.exit_code == 2 && required.output.contains('HORIZON_SECONDS')
 	revoked := certificate_account_command(binary, root, ['ssh-revoke', 'alice'], '/dev/null')
 	assert revoked.exit_code == 0, revoked.output
 	after_revocation := certificate_account_command(binary, root, check, certificate)
 	assert after_revocation.exit_code == 1 && after_revocation.output.contains('no organization SSH enrollment')
+	refused := certificate_account_command(binary, root, [...renewal, '60'], certificate)
+	assert refused.exit_code == 1 && refused.output.contains('no organization SSH enrollment')
+}
+
+fn check_renewal_boundaries(identity SshOrganizationIdentity, certificate string, valid SshCertificateValidity) ! {
+	future := identity.check_certificate_renewal(certificate, valid.valid_after - 1, 604800)!
+	assert future.state == 'not_yet_valid' && !future.renewal_due && future.remaining_seconds == 0
+	start := identity.check_certificate_renewal(certificate, valid.valid_after, 0)!
+	assert start.state == 'valid' && !start.renewal_due
+	assert start.remaining_seconds == valid.valid_before - valid.valid_after
+	outside := identity.check_certificate_renewal(certificate, valid.valid_before - 61, 60)!
+	assert outside.state == 'valid' && !outside.renewal_due && outside.remaining_seconds == 61
+	threshold := identity.check_certificate_renewal(certificate, valid.valid_before - 60, 60)!
+	assert threshold.state == 'valid' && threshold.renewal_due && threshold.remaining_seconds == 60
+	end := identity.check_certificate_renewal(certificate, valid.valid_before - 1, 0)!
+	assert end.state == 'valid' && !end.renewal_due && end.remaining_seconds == 1
+	expired := identity.check_certificate_renewal(certificate, valid.valid_before, 0)!
+	assert expired.state == 'expired' && expired.renewal_due && expired.remaining_seconds == 0
 }
 
 fn test_organization_certificate_check_uses_ssh_keygen_wire_format() ! {
@@ -92,6 +128,7 @@ fn test_organization_certificate_check_uses_ssh_keygen_wire_format() ! {
 	assert identity.check_certificate(certificate, valid.valid_after)! == valid
 	expect_certificate_error(identity, certificate, valid.valid_after - 1, 'not yet valid')
 	expect_certificate_error(identity, certificate, valid.valid_before, 'expired')
+	check_renewal_boundaries(identity, certificate, valid)!
 	check_certificate_cli(work, ca + '.pub', key + '-cert.pub', fingerprint)!
 	loose := issue_certificate(ca, key, ['-n', identity.principal, '-V', '-5m:+1h', '-O', 'clear',
 		'-O', 'permit-pty', '-O', 'permit-agent-forwarding'])!
