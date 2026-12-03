@@ -1216,6 +1216,41 @@ The stage, source archives, compiler logs and ISO evidence are retained in
 sibling `.inventory.json` has SHA-256
 `b2114f13f580805aa601c60efec53034cf5b1fb44974b2e60ea6f41941cccbe9`.
 
+### Hyprland APK authentication qualification
+
+Revision `811c4ad27` verified both signed Alpine edge indexes and all 198
+distinct original APKs before extracting either closure. The signed
+snapshots retain the selected control identities from the original unpacked
+indexes. The production replay reproduced both ordered package lists and
+the runtime receipt byte for byte, covering 147 runtime and 87 build
+packages with 36 in both lists. Alpine's previous AArch64 key verified
+`capitaine-cursors-4-r1.apk`. The current pinned key verified the other
+197 APKs and both indexes.
+
+All six native test files passed. The production builder completed a cold
+run using the original APKs from a local mirror and reproduced the stage
+with that mirror offline. The fixture refused a cache without a signed
+index, a changed legacy control identity, a damaged signed index, a
+substituted runtime APK and a corrupted build-only payload before any
+extraction. Forced publication failure restored the previous stage and
+both selection files and left the newly downloaded APK unpublished.
+
+The original package control scripts are omitted from the stage. The
+rebuilt Aquamarine library retained SONAME `libaquamarine.so.11` and used
+the stable `/usr/src/vinix/hyprland` source prefix. The unbooted AArch64
+ISO from the detached revision verified the Alpine Hyprland and foot
+bytes, the full runtime receipt and the separate Aquamarine digest.
+Terminfo names in the comparison reflect the case-sensitive test volume
+and the original case-insensitive build volume.
+
+The compact archive contains the signed indexes, public keys, selection
+and receipt evidence, qualification logs, and unbooted ISO. The archive
+passed a fresh restoration and the restored ISO verified. It is
+`~/.local/state/vinix/section18-hyprland-authentication.NbsWRi/hyprland-authentication.tar.gz`
+with SHA-256 `12e8058d235e6767d72679a1b3f9de1ac2e26789662092cb0c24bacae94dd96a`.
+The complete original APKs and Aquamarine source remain in the historical
+workspace above.
+
 ### Docker runtime verification
 
 The AArch64 production builder at `3735133d5` staged 14 Alpine v3.21
