@@ -61,6 +61,7 @@ const session_routes = [
 	SessionRoute{.desktop_health, session_handle_desktop_health, false},
 	SessionRoute{.service_logs, session_handle_service_logs, false},
 	SessionRoute{.shutdown, session_handle_shutdown, false},
+	SessionRoute{.service_dependencies, session_handle_service_dependencies, false},
 ]!
 
 fn session_handle_invalid(mut _ SessionDaemon, mut _ SessionRequest) !string {
@@ -231,7 +232,6 @@ fn session_handle_service_status(mut daemon SessionDaemon, mut request SessionRe
 		return error('invalid service status format')
 	}
 	now := if detailed { sessionipc.monotonic_millis() } else { i64(0) }
-	states := ['stopped', 'starting', 'running', 'stopping', 'backoff', 'failed']!
 	mut w := &sessioncore.Writer{}
 	defer { unsafe { free(w) } }
 	w.add(if detailed { sessioncore.service_status_detail_header } else { sessioncore.service_status_header })
@@ -239,7 +239,7 @@ fn session_handle_service_status(mut daemon SessionDaemon, mut request SessionRe
 		v := unsafe { &daemon.supervisor.services[i] }
 		w.add(v.name.str())
 		w.add('\t')
-		w.add(states[int(v.state)])
+		w.add(sessioncore.service_state_names[int(v.state)])
 		for n in [int(v.enabled), int(v.requested()), v.pid]! {
 			w.add('\t')
 			w.number(n)

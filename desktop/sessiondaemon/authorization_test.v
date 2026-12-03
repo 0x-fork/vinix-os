@@ -21,7 +21,7 @@ fn test_notification_cancellation_uses_kernel_peer_identity() {
 }
 
 fn test_every_authorized_operation_has_one_direct_handler() {
-	assert session_routes.len == int(sessioncore.SessionOperation.shutdown) + 1
+	assert session_routes.len == int(sessioncore.SessionOperation.service_dependencies) + 1
 	for i, route in session_routes {
 		assert int(route.operation) == i
 		assert route.raw_payload == (route.operation == .clipboard_offer)
@@ -174,4 +174,49 @@ fn test_detailed_service_status_uses_the_same_account_and_a_read_only_backoff_sa
 	assert reply.starts_with(prefix) && reply.ends_with('\n')
 	assert sessioncore.number(reply[prefix.len..reply.len - 1], 0, 10_000)! > 0
 	assert daemon.supervisor.services[0].deadline == deadline && !daemon.changed
+}
+
+fn test_service_dependencies_are_same_account_and_report_transitive_readiness() ! {
+	mut daemon := &SessionDaemon{}
+	defer { unsafe { free(daemon) } }
+	mut supervisor := unsafe { &daemon.supervisor }
+	supervisor.count = 3
+	supervisor.services[0] = sessioncore.Service{
+		name: sessioncore.text('consumer')!
+		executable: sessioncore.text('/bin/service')!
+		dependencies: 2
+	}
+	supervisor.services[1] = sessioncore.Service{
+		name: sessioncore.text('bridge')!
+		executable: sessioncore.text('/bin/service')!
+		dependencies: 4
+		state: .running
+	}
+	supervisor.services[2] = sessioncore.Service{
+		name: sessioncore.text('provider')!
+		executable: sessioncore.text('/bin/service')!
+		enabled: false
+	}
+	supervisor.validate()!
+	uid := C.getuid()
+	owner := sessionipc.SessionCredentials{pid: C.getpid(), uid: uid}
+	other := sessionipc.SessionCredentials{pid: C.getpid(), uid: uid + 1}
+	request := 'service.dependencies\t636f6e73756d6572'
+	if _ := daemon.handle(other, request, false) {
+		assert false, 'another account received service dependency data'
+	}
+	for malformed in ['service.dependencies', 'service.dependencies\t3a', 'service.dependencies\t6d697373696e67',
+		request + '\t31'] {
+		if _ := daemon.handle(owner, malformed, false) { assert false, malformed }
+	}
+	blocked := daemon.handle(owner, request, false)!
+	defer { unsafe { blocked.free() } }
+	prefix := sessioncore.service_dependencies_header + 'consumer\tstopped\t1\t1\nbridge\trunning\t1\t'
+	assert blocked == prefix + '0\n'
+	supervisor.services[2].run_request = .start
+	supervisor.services[2].state = .running
+	ready := daemon.handle(owner, request, false)!
+	defer { unsafe { ready.free() } }
+	assert ready == prefix + '1\n'
+	assert !daemon.changed && supervisor.services[0].state == .stopped
 }

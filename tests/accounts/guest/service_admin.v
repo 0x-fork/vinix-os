@@ -37,6 +37,12 @@ fn scenario_service_admin(mut t Test) {
 		t.check(root_detail.status == 1 && other_detail.status == 1
 			&& !root_detail.output.contains('"services"') && !other_detail.output.contains('"services"'),
 			'root and another UID receive no detailed status from the ordinary broker')
+		dependency_command := [admin_program, 'services', 'dependencies-json', 'fixture.service']
+		root_dependencies := run(dependency_command, '', none, none)
+		other_dependencies := run(dependency_command, '', db, other)
+		t.check(root_dependencies.status == 1 && other_dependencies.status == 1
+			&& !root_dependencies.output.contains('"dependencies"') && !other_dependencies.output.contains('"dependencies"'),
+			'root and another UID receive no service dependencies from the ordinary broker')
 		log_command := [admin_program, 'services', 'logs-json', 'fixture.service', '2']
 		root_log := run(log_command, '', none, none)
 		other_log := run(log_command, '', db, other)
@@ -60,6 +66,9 @@ fn scenario_service_admin(mut t Test) {
 	}
 	if result.output.contains('service restart status checked wait status, retry budget and live backoff') {
 		t.info('Service restart status checked wait status, retry budget, live backoff and caller isolation')
+	}
+	if result.output.contains('service dependencies checked a stopped transitive provider, recovery, and subsequent stop') {
+		t.info('Service dependencies checked a transitive provider stop, recovery and caller isolation')
 	}
 	log := read_text('/var/log/vinix/auth.log')
 	for operation in ['start', 'stop', 'enable', 'disable'] {

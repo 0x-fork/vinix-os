@@ -12,7 +12,7 @@ fn selector_test_compositor() SessionCaller {
 fn test_session_registry_has_unique_complete_locked_definitions() {
 	// Every enum value except invalid must have exactly one definition. The
 	// constant table has no runtime registration or handler retrieval API.
-	assert session_rules.len == int(SessionOperation.shutdown)
+	assert session_rules.len == int(SessionOperation.service_dependencies)
 	for name, rule in session_rules {
 		assert name == rule.command
 		assert rule.operation != .invalid
@@ -38,7 +38,7 @@ fn test_application_selectors_keep_existing_protocol_and_reject_wrong_arity() {
 	policy := Policy{}
 	for command in ['ping', 'clipboard.offer', 'clipboard.read', 'clipboard.request', 'exchange.take',
 		'policy', 'time.offset', 'settings.status', 'dialog.open', 'dialog.take', 'services', 'service.status', 'notify',
-		'alarm', 'alarm.cancel', 'action', 'desktop.health', 'service.logs'] {
+		'alarm', 'alarm.cancel', 'action', 'desktop.health', 'service.logs', 'service.dependencies'] {
 		mut found := false
 		for _, rule in session_rules {
 			if rule.command != command { continue }

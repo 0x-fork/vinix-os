@@ -59,6 +59,24 @@ fn test_provider_crash_stops_consumer_and_bounds_restarts() {
 	assert s.services[0].failures == 0 && s.services[0].state == .stopped
 }
 
+fn test_ready_service_mask_follows_dependencies_even_in_reverse_registry_order() ! {
+	mut s := services_fixture()
+	s.services[0].dependencies = 2
+	s.services[1].dependencies = 4
+	s.services[2].dependencies = 0
+	for i in 0 .. s.count { s.services[i].state = .running }
+	s.validate()!
+	assert s.ready_service_mask() == 7
+	s.services[2].run_request = .stop
+	assert s.ready_service_mask() == 0
+	assert !s.dependencies_running(0)
+	s.services[2].run_request = .start
+	s.services[1].state = .backoff
+	assert s.ready_service_mask() == 4
+	assert !s.dependencies_running(0)
+	assert s.dependencies_running(1)
+}
+
 fn test_failed_spawns_after_uptime_threshold_exhaust_restart_limit() {
 	mut s := services_fixture()
 	s.services[0].restart_limit = 2

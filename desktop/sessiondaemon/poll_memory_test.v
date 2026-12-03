@@ -96,7 +96,7 @@ fn test_broker_idle_replies_keep_no_request_allocations() {
 	for _ in 0 .. 100 {
 		assert !daemon.notifications.tick(100, 0)
 		for command in ['ping', 'policy', 'history', 'take', 'desktop.health', 'services',
-			'service.status', 'service.status\t64657461696c']! {
+			'service.status', 'service.status\t64657461696c', 'service.dependencies\t746573742e73657276696365']! {
 			reply := daemon.handle(peer, command, true) or { panic(err) }
 			if reply != 'ok' && reply != 'empty' { unsafe { reply.free() } }
 		}

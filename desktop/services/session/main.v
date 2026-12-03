@@ -30,6 +30,17 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len >= 2 && os.args[1] == '--service-dependencies-json' {
+		if os.args.len != 3 {
+			eprintln('usage: vinix-session --service-dependencies-json NAME')
+			exit(2)
+		}
+		print_service_dependencies(os.args[2]) or {
+			eprintln('vinix-session: ${err}')
+			exit(1)
+		}
+		return
+	}
 	if os.args.len >= 2 && os.args[1] in ['--service-logs', '--service-logs-json']! {
 		structured := os.args[1] == '--service-logs-json'
 		if os.args.len != 4 {

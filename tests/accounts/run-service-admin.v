@@ -58,6 +58,7 @@ fn main() {
 				required: ['HWTEST START service-admin',
 					'HWTEST INFO Service log JSON checked the private tail, byte limit and caller isolation',
 					'HWTEST INFO Service restart status checked wait status, retry budget, live backoff and caller isolation',
+					'HWTEST INFO Service dependencies checked a transitive provider stop, recovery and caller isolation',
 					'HWTEST PASS service-admin']
 				ending:   .poweroff
 			},

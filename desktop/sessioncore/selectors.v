@@ -43,6 +43,7 @@ pub enum SessionOperation {
 	desktop_health
 	service_logs
 	shutdown
+	service_dependencies
 }
 
 enum SessionDomain {
@@ -117,6 +118,7 @@ const session_rules = {
 	'desktop.health':     &SessionRule{.desktop_health, 'desktop.health', 'application/desktop/health', .application, 1, 1}
 	'service.logs':       &SessionRule{.service_logs, 'service.logs', 'application/services/logs', .application, 3, 4}
 	'shutdown':           &SessionRule{.shutdown, 'shutdown', 'compositor/session/shutdown', .compositor, 1, 1}
+	'service.dependencies': &SessionRule{.service_dependencies, 'service.dependencies', 'application/services/dependencies', .application, 2, 2}
 }
 
 // Supplied by the broker from kernel peer credentials and its own session state,

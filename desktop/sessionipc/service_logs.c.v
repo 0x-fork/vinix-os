@@ -41,6 +41,15 @@ pub fn service_status_detail() !string {
 	return request_service_status(request)
 }
 
+pub fn service_dependencies(name string) !string {
+	if !sessioncore.identifier(name) { return error('expected a service name') }
+	args := [name]
+	defer { unsafe { (&array(&args)).free() } }
+	request := session_command('service.dependencies', args)
+	defer { unsafe { request.free() } }
+	return request_service_status(request)
+}
+
 fn request_service_log(name string, lines int, report bool) !string {
 	if !sessioncore.identifier(name) || lines < 1 || lines > sessioncore.service_log_lines {
 		return error('expected a service name and 1 to 200 lines')

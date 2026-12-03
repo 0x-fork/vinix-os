@@ -5,6 +5,9 @@ pub const max_services = 32
 pub const service_status_header = 'NAME\tSTATE\tENABLED\tREQUESTED\tPID\n'
 pub const service_status_detail_mode = 'detail'
 pub const service_status_detail_header = 'NAME\tSTATE\tENABLED\tREQUESTED\tPID\tLAST_OUTCOME\tLAST_WAIT_STATUS\tRESTART_BUDGET_USED\tRESTART_LIMIT\tBACKOFF_REMAINING_MS\n'
+pub const service_dependencies_header = 'vinix-service-dependencies 1\n'
+pub const service_dependencies_reply_limit = 8 * 1024
+pub const service_state_names = ['stopped', 'starting', 'running', 'stopping', 'backoff', 'failed']!
 pub const max_service_restart_limit = 100
 pub const max_service_backoff_ms = i64(60000)
 
@@ -127,14 +130,23 @@ pub fn (mut s Supervisor) validate() ! {
 	}
 }
 
-fn (s &Supervisor) dependencies_running(index int) bool {
-	for i in 0 .. s.count {
-		if s.services[index].dependencies & (u32(1) << i) != 0
-			&& (!s.services[i].requested() || s.services[i].state != .running || !s.dependencies_running(i)) {
-			return false
+// In validated start order, each provider's prerequisites have already been
+// considered. A running service can be unready when its own provider goes down.
+pub fn (s &Supervisor) ready_service_mask() u32 {
+	mut ready := u32(0)
+	for rank in 0 .. s.count {
+		i := s.order[rank]
+		service := unsafe { &s.services[i] }
+		if service.state == .running && service.requested() && service.dependencies & ~ready == 0 {
+			ready |= u32(1) << i
 		}
 	}
-	return true
+	return ready
+}
+
+fn (s &Supervisor) dependencies_running(index int) bool {
+	dependencies := s.services[index].dependencies
+	return dependencies == 0 || dependencies & ~s.ready_service_mask() == 0
 }
 
 fn (s &Supervisor) dependent_alive(index int) bool {

@@ -14,6 +14,8 @@ fn C.waitpid(i32, &i32, i32) i32
 const admin_program = '/usr/bin/vinix-admin'
 const service_cli_broker = '/usr/bin/vinix-session'
 const service_cli_name = 'fixture.service'
+const provider_name = 'fixture.provider'
+const bridge_name = 'fixture.bridge'
 const service_cli_worker_record = '/home/sam/service-admin-worker-owner'
 const service_cli_restart_delay = 60_000
 
@@ -53,6 +55,22 @@ struct ServiceDetailReport {
 	services []ServiceDetailRow
 }
 
+struct ServiceDependencyRow {
+	name      string @[required]
+	state     string @[required]
+	requested bool   @[required]
+	ready     bool   @[required]
+}
+
+struct ServiceDependenciesReport {
+	version            int                    @[required]
+	service            string                 @[required]
+	state              string                 @[required]
+	requested          bool                   @[required]
+	dependencies_ready bool                   @[required]
+	dependencies       []ServiceDependencyRow @[required]
+}
+
 fn run(argv []string, input string) os.Result {
 	mut child := os.new_process(argv[0])
 	defer { child.close() }
@@ -78,11 +96,15 @@ fn service_admin_wait(state string, configured bool, requested bool) ! {
 	return error('service did not enter ${state} with enabled=${configured} and requested=${requested}')
 }
 
-fn service_admin_cli(verb string, password string) ! {
-	result := run([admin_program, 'services', verb, service_cli_name], password + '\n')
+fn service_admin_change(verb string, name string, password string) ! {
+	result := run([admin_program, 'services', verb, name], password + '\n')
 	if result.exit_code != 0 || !result.output.starts_with('ok\n') {
 		return error('service ${verb} failed (${result.exit_code}): ${result.output}')
 	}
+}
+
+fn service_admin_cli(verb string, password string) ! {
+	service_admin_change(verb, service_cli_name, password)!
 }
 
 fn service_admin_status_json(state string, configured bool, requested bool) ! {
@@ -186,6 +208,66 @@ fn service_admin_stop_broker(pid int) ! {
 	}
 }
 
+fn service_admin_wait_dependencies(ready bool) ! {
+	command := [admin_program, 'services', 'dependencies-json', service_cli_name]
+	state := if ready { 'running' } else { 'stopped' }
+	for _ in 0 .. 150 {
+		result := run(command, '')
+		if result.exit_code == 0 {
+			report := json2.decode[ServiceDependenciesReport](result.output, strict: true)!
+			expected := ServiceDependenciesReport{1, service_cli_name, state, true, ready,
+				[ServiceDependencyRow{bridge_name, state, true, ready}]}
+			if report == expected {
+				direct := run([service_cli_broker, '--service-dependencies-json', service_cli_name], '')
+				if direct.exit_code != 0 || direct.output != result.output {
+					return error('dependency alias differs from the direct command: ${direct.output}')
+				}
+				return
+			}
+		}
+		time.sleep(20 * time.millisecond)
+	}
+	return error('consumer and direct dependency did not become ${state} with readiness ${ready}')
+}
+
+fn service_admin_dependency_status(home string, password string) ! {
+	os.rm(home + '/.service-admin-exit')!
+	mut graph := desktopcore.Supervisor{count: 3}
+	for i, name in [service_cli_name, bridge_name, provider_name] {
+		mut service := desktopcore.Service{
+			name: desktopcore.text(name)!
+			executable: desktopcore.text('/sbin/init')!
+			argument_count: 1
+			dependencies: if i == 2 { u32(0) } else { u32(1) << (i + 1) }
+			enabled: i != 2
+		}
+		service.arguments[0].set('service-admin-worker')!
+		graph.services[i] = service
+	}
+	graph.validate()!
+	desktopcore.save(home + '/.vinix-services', graph.encode())!
+	broker := sessionipc.session_start_broker_at(home, service_cli_broker) or {
+		return error('could not start dependency fixture broker')
+	}
+	service_admin_wait_dependencies(false)!
+	for name in ['unknown.service', '../unsafe'] {
+		invalid := run([admin_program, 'services', 'dependencies-json', name], '')
+		if invalid.exit_code != 1 || invalid.output.contains('"dependencies"') {
+			return error('invalid dependency request returned data: ${invalid.output}')
+		}
+	}
+	help := run([admin_program, 'help', 'services'], '')
+	if help.exit_code != 0 || !help.output.contains('services dependencies-json NAME') {
+		return error('service dependencies command missing from help')
+	}
+	service_admin_change('start', provider_name, password)!
+	service_admin_wait_dependencies(true)!
+	service_admin_change('stop', provider_name, password)!
+	service_admin_wait_dependencies(false)!
+	service_admin_stop_broker(broker)!
+	println('service dependencies checked a stopped transitive provider, recovery, and subsequent stop')
+}
+
 fn service_admin_as_owner(home string, uid u32, password string) ! {
 	mut service := desktopcore.Service{
 		name:           desktopcore.text(service_cli_name)!
@@ -271,6 +353,7 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	service_admin_wait('stopped', false, false)!
 	service_admin_restart_status(home, password)!
 	service_admin_stop_broker(broker)!
+	service_admin_dependency_status(home, password)!
 }
 
 fn main() {

@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `status-detail-json`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `status-detail-json`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -44,6 +44,16 @@ current retry accounting and can reach `restart_limit + 1` when the budget is
 exhausted. An `always` restart policy counts successful exits too.
 `backoff_remaining_ms` appears during backoff and measures the time until the
 retry deadline. Starting still depends on the current request and dependencies.
+
+`vinix-admin services dependencies-json NAME` shows one service's `state`,
+current `requested` flag, and `dependencies_ready` from the caller's broker.
+The version 1 JSON lists direct dependencies in registry order with their
+`name`, `state`, `requested` and `ready`. A dependency is ready when it is
+requested, running, and every service it depends on is ready. A running
+provider can therefore be unready while a transitive prerequisite is down.
+With no dependencies, `dependencies_ready` is true. This flag covers
+dependencies only. The selected service's request, state and retry deadline
+still govern when it can start. An unknown service returns an error.
 
 Lifecycle commands authenticate through `vinix-authd`, which records the
 operation, calling account, and result in its audit log. The broker receives only
