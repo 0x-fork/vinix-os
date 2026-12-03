@@ -1109,3 +1109,23 @@ The source patch, native logs, guest workspaces, and kernel pins are in
 The archive and a fresh restoration matched the complete byte and metadata
 inventory. Archive SHA-256 is
 `dde19563025a91eb49ad1ab4c518aba961f418f490a8edaa40747e5a16577728`.
+
+### File transfer picker privacy qualification
+
+Revision `346eb5121` passed 37 native transport cases, the same suite with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 14 headless
+compositor cases. A real RFB peer received no new video while the offer
+picker was open or after a cursor-only or partial repaint when it closed.
+The first complete redraw satisfied the pending viewer request with clean
+pixels. A separate case required manual resume even after that redraw.
+The receive picker also kept the canvas private through a successful save.
+
+The full guest transport suite passed on AArch64 HVF in 6.3 seconds and
+x86-64 TCG in 37.7 seconds with kernels pinned to `14021c7db`. Each guest
+checked that the same RFB connection received the first public frame and
+preserved its timed viewing grant and manual pause state.
+
+The source patch, native logs, guest workspaces and kernel pins are in
+`~/.local/state/vinix/section18-share-picker-privacy.H5fAWI/picker-privacy.tar.gz`.
+The archive and a fresh restoration matched all 48 inventory entries. Its
+SHA-256 is `f7690e0467c3dd6e70e9f386bb4929f5a5b289d249b9791121174e496dbf568d`.
