@@ -147,7 +147,8 @@ fn fake_ssh(args []string) !int {
 		digest] {
 		check(options.contains('-t') && !options.contains('-n') && C.isatty(0) == 1 && C.isatty(1) == 1,
 			'administrator action did not inherit its terminal')!
-		return if mode == 'failed-apply' || mode == 'failed-${name}' { 255 } else { 0 }
+		return if mode == 'failed-apply' || mode == 'failed-${name}'
+			|| mode == 'preflight-failed-${name}' { 255 } else { 0 }
 	}
 	return error('unexpected package command')
 }
@@ -964,6 +965,72 @@ fn qualify_review_all(fleet string, work string, inventory string, log string, m
 		'selective review from a larger inventory lost its explicit target: ${selective.stderr}')!
 }
 
+struct CheckedRolloutCase {
+	exit_status int
+	preflight   string
+	summary     string
+	connections int
+}
+
+fn qualify_checked_rollout(fleet string, work string, inventory string, log string, mut env map[string]string) ! {
+	config := work + '/inventory.tsv'
+	receipt := work + '/rollout'
+	approved := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
+	deployment := work + '/lock.json'
+	args := ['apply-all', config, receipt, approved, '--preflight', deployment]
+	start := calls(log)!
+	check(capture(fleet, args, env)!.stderr.contains('requires an interactive terminal'),
+		'checked rollout accepted a noninteractive call')!
+	check(capture_terminal(fleet, args[..5], env, work)!.stdout.contains('Usage'),
+		'checked rollout accepted a missing lock operand')!
+	check(capture_terminal(fleet, [...args, 'first'], env, work)!.stdout.contains('Usage'),
+		'checked rollout accepted an alias override')!
+	wrong_digest := ['apply-all', config, receipt, '0'.repeat(64), '--preflight', deployment]
+	check(capture_terminal(fleet, wrong_digest, env, work)!.stdout.contains('approved SHA-256'),
+		'checked rollout accepted the wrong receipt approval')!
+	os.write_file(deployment, fixture_lock + ' ')!
+	check(capture_terminal(fleet, args, env, work)!.stdout.contains('local deployment lock differs'),
+		'checked rollout accepted the wrong local lock')!
+	os.write_file(deployment, fixture_lock)!
+	os.write_file(config, inventory.replace(public_key(`b`), public_key(`c`)))!
+	check(capture_terminal(fleet, args, env, work)!.stdout.contains('second differs'),
+		'checked rollout accepted a changed later host pin')!
+	check(calls(log)! == start, 'a locally invalid checked rollout reached SSH')!
+	os.write_file(config, inventory.split_into_lines().reverse().join('\n') + '\n')!
+
+	for mode, expected in {
+		'preflight-fingerprint':   CheckedRolloutCase{3, 'second changed', 'first skipped\nsecond skipped', 2}
+		'preflight-insufficient':  CheckedRolloutCase{3, 'second match, space insufficient', 'first skipped\nsecond skipped', 2}
+		'preflight-incomplete':    CheckedRolloutCase{1, 'second unavailable', 'first skipped\nsecond skipped', 2}
+		'preflight-mixed':         CheckedRolloutCase{1, 'first unavailable\nsecond changed', 'first skipped\nsecond skipped', 2}
+		'preflight-fit':           CheckedRolloutCase{0, 'second match, space sufficient', 'first confirmed\nsecond confirmed', 4}
+		'preflight-failed-first':  CheckedRolloutCase{1, 'second match, space sufficient', 'first unconfirmed\nsecond skipped', 3}
+		'preflight-failed-second': CheckedRolloutCase{1, 'second match, space sufficient', 'first confirmed\nsecond unconfirmed', 4}
+	} {
+		env['VINIX_FLEET_FIXTURE_MODE'] = mode
+		previous_calls := calls(log)!
+		result := capture_terminal(fleet, args, env, work)!
+		output := result.stdout.replace('\r', '')
+		report := output.all_after('Fleet apply summary\n').trim_space()
+		applied := expected.connections > 2
+		check(result.status == expected.exit_status && output.contains(expected.preflight) && report == expected.summary
+			&& output.contains('Applying approved fleet receipt') == applied
+			&& output.contains('fleet preflight withheld the rollout') == !applied,
+			'checked rollout returned the wrong host outcomes for ${mode}: ${output}')!
+		attempted := os.read_lines(log)![previous_calls..]
+		check(attempted.len == expected.connections, 'checked rollout tried unexpected host actions for ${mode}')!
+		for index, call in attempted {
+			alias := ['first', 'second'][index % 2]
+			operation := if index < 2 { 'deployment-add-review' } else { 'deployment-add-apply' }
+			check(call.contains('HostKeyAlias=vinix-fleet-${alias}') && call.contains('"${operation}"'),
+				'checked rollout used an unexpected host or phase order for ${mode}')!
+		}
+		os.write_file(work + '/checked-rollout-${mode}.log', 'exit ${result.status}\n${output}')!
+	}
+	os.write_file(config, inventory)!
+	env['VINIX_FLEET_FIXTURE_MODE'] = ''
+}
+
 fn qualify(fleet string, work string) ! {
 	os.mkdir(work, mode: 0o700)!
 	bin := work + '/bin'
@@ -1058,9 +1125,10 @@ fn qualify(fleet string, work string) ! {
 	qualify_audit_all(fleet, work, inventory, log, mut env)!
 	qualify_check_review(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
+	qualify_checked_rollout(fleet, work, inventory, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review and read-only live preflight')
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review and checked rollout')
 }
 
 fn retained_audit(directory string) ![]string {

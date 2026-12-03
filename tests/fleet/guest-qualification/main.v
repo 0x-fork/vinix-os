@@ -269,6 +269,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	saved_audit := [inventory, receipt, digest, deployment_path]
 	apply_first := ['apply', inventory, receipt, digest, first.name]
 	rollout := ['apply-all', inventory, receipt, digest]
+	checked_rollout := [...rollout, '--preflight', deployment_path]
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['match', 'match'])!
 	fixture.audit(audit, lock_digest, [false, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'drift'])!
@@ -284,6 +285,8 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 		deployment_path, incomplete])!, 1, ['second returned status', 'SHA-256 differs'])!
 	if os.exists(incomplete) { return error('second host failure published a partial review') }
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['match', 'unavailable'])!
+	require_status(fixture.apply(checked_rollout, [])!, 1, ['first match, space sufficient',
+		'second unavailable', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
 	require_status(fixture.command('refuse partial coverage', ['audit-save-all', ...saved_audit, partial])!,
@@ -299,6 +302,8 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 		'second unconfirmed', 'SHA-256 differs'])!
 	second.stage_lock(work, env, deployment_path)!
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['changed', 'match'])!
+	require_status(fixture.apply(checked_rollout, [])!, 3, ['first changed, space sufficient',
+		'second match, space sufficient', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
 	fixture.audit(audit, lock_digest, [true, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'drift'])!
 	fixture.saved_audit(saved_audit, 'first', lock_digest, [true, false])!
@@ -306,8 +311,9 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.command('review after interrupted rollout', ['review', inventory,
 		deployment_path, retry, second.name, first.name])!, 0, ['Captured 2 host reviews.'])!
 	retry_digest := sha256.hexhash(os.read_file(retry + '/review.tsv')!)
-	require_status(fixture.apply(['apply-all', inventory, retry, retry_digest],
-		[test_password, test_password])!, 0, ['first confirmed', 'second confirmed'])!
+	require_status(fixture.apply(['apply-all', inventory, retry, retry_digest, '--preflight', deployment_path],
+		[test_password, test_password])!, 0, ['first match, space sufficient', 'second match, space sufficient',
+		'first confirmed', 'second confirmed'])!
 	fixture.audit(audit, lock_digest, [true, true])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'match'])!
 	fixture.saved_audit(saved_audit, 'after', lock_digest, [true, true])!

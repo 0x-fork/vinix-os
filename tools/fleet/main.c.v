@@ -16,7 +16,7 @@ fn C.isatty(int) int
 const remote_tool = '/usr/bin/vinix-package'
 const ssh_report_limit = 512 * 1024
 const receipt_limit = 8 * 1024 * 1024
-const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256\n'
+const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 [--preflight LOCK]\n'
 
 fn read_ssh(args []string) !sourcecommand.Output {
 	return sourcecommand.capture(args, os.environ(), 120, ssh_report_limit, unsafe { nil })
@@ -169,10 +169,16 @@ fn approved_hosts(inventory string, directory string, approved string, selection
 	return receipt, hosts
 }
 
-fn apply_summary(hosts []fleetcore.Host, confirmed int) {
+fn apply_summary(hosts []fleetcore.Host, confirmed int, unconfirmed bool) {
 	println('Fleet apply summary')
 	for index, host in hosts {
-		status := if index < confirmed { 'confirmed' } else if index == confirmed { 'unconfirmed' } else { 'skipped' }
+		status := if index < confirmed {
+			'confirmed'
+		} else if unconfirmed && index == confirmed {
+			'unconfirmed'
+		} else {
+			'skipped'
+		}
 		println('${host.name} ${status}')
 	}
 }
@@ -182,19 +188,23 @@ fn apply_all(ssh string, pins string, receipt Receipt, hosts []fleetcore.Host, a
 	for index, host in hosts {
 		apply_host(ssh, pins, receipt, host) or {
 			eprintln('vinix-fleet: ${err}')
-			apply_summary(hosts, index)
+			apply_summary(hosts, index, true)
 			return 1
 		}
 	}
-	apply_summary(hosts, hosts.len)
+	apply_summary(hosts, hosts.len, false)
 	return 0
+}
+
+fn require_apply_terminal(operation string) ! {
+	if C.isatty(0) != 1 || C.isatty(1) != 1 {
+		return error('${operation} requires an interactive terminal for Vinix administrator approval')
+	}
 }
 
 fn read_operation(operation string, args []string) !int {
 	receipt, hosts := approved_hosts(args[0], args[1], args[2], args[3..])!
-	if operation != 'audit' && (C.isatty(0) != 1 || C.isatty(1) != 1) {
-		return error('${operation} requires an interactive terminal for Vinix administrator approval')
-	}
+	if operation != 'audit' { require_apply_terminal(operation)! }
 	ssh := os.find_abs_path_of_executable('ssh')!
 	work := sourcecommand.temporary('vinix-fleet')!
 	defer { os.rmdir_all(work) or {} }
@@ -233,13 +243,16 @@ fn run(args []string) !int {
 		}
 		'check-review' {
 			if args.len != 5 { return error(usage) }
-			return check_live_review(args[1..])
+			return live_review_operation(args[1..], false)
 		}
 		'audit', 'apply' {
 			if args.len < 5 || (args[0] == 'apply' && args.len != 5) { return error(usage) }
 			return read_operation(args[0], args[1..])
 		}
 		'apply-all' {
+			if args.len == 6 && args[4] == '--preflight' {
+				return live_review_operation([args[1], args[2], args[3], args[5]], true)
+			}
 			if args.len != 4 { return error(usage) }
 			return read_operation(args[0], args[1..])
 		}

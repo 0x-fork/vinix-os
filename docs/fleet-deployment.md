@@ -169,9 +169,26 @@ asks for its own Vinix administrator approval in the terminal.
 The rollout stops when a host's apply result cannot be confirmed. The summary
 lists every reviewed alias as `confirmed`, `unconfirmed`, or `skipped`.
 Exit status 0 means every host confirmed. Exit status 1 indicates a failed
-preflight check or an unconfirmed apply. Confirmed hosts keep their additions
-if a later host fails. Audit the attempted hosts after an interruption and
-review the current state before issuing another rollout.
+local validation check or an unconfirmed apply. Confirmed hosts keep their
+additions if a later host fails. Audit the attempted hosts after an
+interruption and review the current state before issuing another rollout.
+
+Use `--preflight LOCK` to check all hosts in the same interactive command
+before starting a rollout.
+
+```sh
+/tmp/vinix-fleet apply-all inventory.tsv nightly-review "$approved_receipt_sha256" \
+    --preflight editor-lock.json
+```
+
+The command verifies the approved receipt, deployment lock and pinned host
+rows before connecting. It prints every host's live proposal and disk-budget
+result in alias order. An unavailable host returns status 1. A changed
+proposal or insufficient disk space returns status 3 when all hosts could
+be checked. Either result withholds the rollout and lists every reviewed
+host as skipped. Successful checks lead to the usual interactive approvals
+and per-host fingerprint revalidation. If a later apply fails, the existing
+rollout summary identifies confirmed, unconfirmed and skipped hosts.
 
 ### Check coverage
 
