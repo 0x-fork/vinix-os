@@ -36,6 +36,7 @@ enum ViewerCheck {
 	file_send
 	reinvite
 	pause
+	pause_clipboard
 	limit_view
 }
 
@@ -67,7 +68,7 @@ fn key(mut monitor qmpclient.Monitor, names []string) ! {
 	time.sleep(200 * time.millisecond)
 }
 
-fn click(mut monitor qmpclient.Monitor, x int, y int) ! {
+fn move_pointer(mut monitor qmpclient.Monitor, x int, y int) ! {
 	monitor.command('input-send-event', {
 		'events': json2.Any([
 			json2.Any({
@@ -87,18 +88,25 @@ fn click(mut monitor qmpclient.Monitor, x int, y int) ! {
 		])
 	})!
 	time.sleep(350 * time.millisecond)
-	for down in [true, false] {
-		monitor.command('input-send-event', {
-			'events': json2.Any([json2.Any({
-				'type': json2.Any('btn')
-				'data': json2.Any({
-					'down':   json2.Any(down)
-					'button': json2.Any('left')
-				})
-			})])
-		})!
-		time.sleep(350 * time.millisecond)
-	}
+}
+
+fn set_pointer_button(mut monitor qmpclient.Monitor, down bool) ! {
+	monitor.command('input-send-event', {
+		'events': json2.Any([json2.Any({
+			'type': json2.Any('btn')
+			'data': json2.Any({
+				'down':   json2.Any(down)
+				'button': json2.Any('left')
+			})
+		})])
+	})!
+	time.sleep(350 * time.millisecond)
+}
+
+fn click(mut monitor qmpclient.Monitor, x int, y int) ! {
+	move_pointer(mut monitor, x, y)!
+	set_pointer_button(mut monitor, true)!
+	set_pointer_button(mut monitor, false)!
 }
 
 fn shot(mut monitor qmpclient.Monitor, state string, name string) !hwhost.Picture {
@@ -712,6 +720,25 @@ fn count_pixel_changes(before hwhost.Picture, after hwhost.Picture) !int {
 	return changed
 }
 
+fn require_resumed_content(remote hwhost.Picture, local hwhost.Picture) !int {
+	matches := count_matching_pixels(remote, local)!
+	for y in 0 .. remote.height {
+		local_y := y * local.height / remote.height
+		for x in 0 .. remote.width {
+			local_x := x * local.width / remote.width
+			// The Resume/Pause button's hover repaint can straddle the
+			// captures. Every pixel outside that one control must match.
+			if local_x >= 664 && local_x < 780 && local_y >= 688 && local_y < 716 { continue }
+			local_at := (local_y * local.width + local_x) * 3
+			remote_at := (y * remote.width + x) * 3
+			if remote.pixels[remote_at..remote_at + 3] != local.pixels[local_at..local_at + 3] {
+				return error('resumed desktop differed outside the video button at ${local_x},${local_y}')
+			}
+		}
+	}
+	return matches
+}
+
 fn clipboard_packet(kind u8, flags u32, body []u8) []u8 {
 	mut wire := []u8{len: 12, cap: 12 + body.len}
 	wire[0] = kind
@@ -858,13 +885,13 @@ fn open_graphical_calculator(mut monitor qmpclient.Monitor, state string, name s
 	return error('native Calculator did not paint before the keyboard check')
 }
 
-fn copy_calculator_value(mut monitor qmpclient.Monitor, state string, before hwhost.Picture, text string) ! {
+fn copy_calculator_value(mut monitor qmpclient.Monitor, state string, before hwhost.Picture, text string) !hwhost.Picture {
 	open_graphical_calculator(mut monitor, state, 'clipboard-send', before)!
 	for digit in text.bytes() {
 		key(mut monitor, [[digit].bytestr()])!
 	}
 	key(mut monitor, ['ctrl', 'c'])!
-	shot(mut monitor, state, 'clipboard-send-local-copy')!
+	return shot(mut monitor, state, 'clipboard-send-local-copy')
 }
 
 fn calculator_display_changed(before hwhost.Picture, after hwhost.Picture) !bool {
@@ -1040,6 +1067,77 @@ fn drive_paused_video(mut monitor qmpclient.Monitor, mut child os.Process, mut v
 	].join('\n')
 }
 
+fn drive_paused_clipboard(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
+	text := '86429'
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/pause-clipboard-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, '04-live-sharing')!
+	count_matching_pixels(before, local_before)!
+	negotiate_clipboard(mut viewer)!
+
+	click(mut monitor, 792, 752)!
+	click(mut monitor, 730, 702)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local video pause recorded')!
+	shot(mut monitor, state, 'pause-clipboard-panel')!
+	request_desktop_picture(mut viewer)!
+	expect_quiet(mut viewer, 800 * time.millisecond, 'viewer received bytes during video pause')!
+
+	click(mut monitor, 792, 752)!
+	local_copy := copy_calculator_value(mut monitor, state, local_before, text)!
+	redrawn := count_pixel_changes(local_before, local_copy)!
+	if redrawn < 1024 { return error('only ${redrawn} local pixels changed after opening Calculator') }
+	request := clipboard_packet(6, 0x02000001, [])
+	viewer.write(request)!
+	expect_quiet(mut viewer, 800 * time.millisecond,
+		'viewer received text or pixels after the local redraw and before clipboard approval')!
+
+	click(mut monitor, 792, 752)!
+	click(mut monitor, 792, 422)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local clipboard send approved')!
+	viewer.set_read_deadline(time.now().add(5 * time.second))
+	expect_rfb(mut viewer, clipboard_packet(3, 0x08000001, []))!
+	expect_quiet(mut viewer, 400 * time.millisecond,
+		'viewer received text or pixels before requesting the approved clipboard')!
+	viewer.write(request)!
+	viewer.set_read_deadline(time.now().add(5 * time.second))
+	expect_clipboard_text(mut viewer, text)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local clipboard send completed')!
+	viewer.write(request)!
+	expect_quiet(mut viewer, 800 * time.millisecond,
+		'viewer received pixels or replayed clipboard text while video remained paused')!
+
+	move_pointer(mut monitor, 730, 702)!
+	expect_quiet(mut viewer, 400 * time.millisecond,
+		'viewer received bytes while the pointer hovered over Resume video')!
+	set_pointer_button(mut monitor, true)!
+	set_pointer_button(mut monitor, false)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local video resume recorded')!
+	// Read the pending request without sending another framebuffer request.
+	after := read_desktop_picture(mut viewer, state + '/pause-clipboard-rfb-resumed.ppm')!
+	local_after := shot(mut monitor, state, 'pause-clipboard-local-resumed')!
+	matches := require_resumed_content(after, local_after)!
+	changed := count_updated_pixels(before, local_before, after, local_after)
+	if changed < 256 { return error('resumed frame carried only ${changed} verified changed pixels') }
+
+	click(mut monitor, 792, 752)!
+	request_desktop_picture(mut viewer)!
+	stable := read_desktop_picture(mut viewer, state + '/pause-clipboard-rfb-panel-closed.ppm')!
+	local_stable := shot(mut monitor, state, 'pause-clipboard-local-panel-closed')!
+	pixels := count_matching_pixels(stable, local_stable)!
+	if pixels != stable.width * stable.height {
+		return error('stable resumed frame matched only ${pixels} pixels')
+	}
+	key(mut monitor, ['meta_l', 'l'])!
+	return [
+		'Outstanding framebuffer request received no bytes while paused, including after ${redrawn} local pixels changed',
+		'An explicit local Send and viewer request delivered one exact Calculator value while video stayed paused',
+		'Clipboard replay and the pending framebuffer request yielded no bytes before local Resume',
+		'Resume answered the original request with ${matches} matching pixels, including ${changed} verified changed pixels. Any mismatches were confined to the video button',
+		'After closing the local panel, the same viewer received a frame with all ${pixels} pixels matching',
+		'',
+	].join('\n')
+}
+
 fn drive_limited_view(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
 	request_desktop_picture(mut viewer)!
 	before := read_desktop_picture(mut viewer, state + '/limit-rfb-before.ppm')!
@@ -1157,13 +1255,15 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
 	approve_y := match check {
 		.control_takeback { 666 }
-		.limit_view, .audio_failure, .clipboard, .clipboard_send, .file_send { 594 }
+		.limit_view, .audio_failure, .clipboard, .clipboard_send, .file_send, .pause_clipboard { 594 }
 		else { 630 }
 	}
 	approve_graphical_viewer(mut monitor, mut viewer, state, '03-local-consent', approve_y)!
 	mut evidence := 'Viewer received a nonblank 16 × 16 region\n'
 	if check == .pause {
 		evidence = drive_paused_video(mut monitor, mut child, mut viewer, state)!
+	} else if check == .pause_clipboard {
+		evidence = drive_paused_clipboard(mut monitor, mut child, mut viewer, state)!
 	} else if check == .limit_view {
 		evidence = drive_limited_view(mut monitor, mut child, mut viewer, state)!
 	} else if check == .audio_failure {
@@ -1190,9 +1290,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		}
 	}
 	mut byte := []u8{len: 1}
-	// The file-send fixture leaves a frame pending through the seat switch and
-	// waits for the stream-local SSH channel to deliver its EOF.
-	eof_timeout := if check == .file_send { 10 * time.second } else { 3 * time.second }
+	// Give the stream-local SSH channel time to propagate EOF on both guests.
+	eof_timeout := if check in [.file_send, .pause_clipboard]! { 10 * time.second } else { 3 * time.second }
 	viewer.set_read_deadline(time.now().add(eof_timeout))
 	if _ := viewer.read(mut byte) {
 		return error('viewer received RFB data after local lock')
@@ -1260,7 +1359,7 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --control-takeback | --file | --file-send | --reinvite | --pause | --limit-view]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --control-takeback | --file | --file-send | --reinvite | --pause | --pause-clipboard | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
@@ -1275,6 +1374,7 @@ fn run() ! {
 		'--file-send' { ViewerCheck.file_send }
 		'--reinvite' { ViewerCheck.reinvite }
 		'--pause' { ViewerCheck.pause }
+		'--pause-clipboard' { ViewerCheck.pause_clipboard }
 		'--limit-view' { ViewerCheck.limit_view }
 		else { ViewerCheck.none_ }
 	}
@@ -1310,7 +1410,7 @@ fn run() ! {
 	}
 	os.cp(desktop, stage + '/usr/bin/vinix-desktop')!
 	os.chmod(stage + '/usr/bin/vinix-desktop', 0o755)!
-	if check in [.clipboard_send, .control_takeback]! {
+	if check in [.clipboard_send, .control_takeback, .pause_clipboard]! {
 		calculator := stage + '/usr/bin/vinix-calculator'
 		if os.is_link(calculator) || os.exists(calculator) { os.rm(calculator)! }
 		os.symlink('vinix-desktop', calculator)!
@@ -1337,6 +1437,7 @@ fn run() ! {
 	if check == .file_send { guest_flags << ['-d', 'graphical_ssh_file_send'] }
 	if check == .reinvite { guest_flags << ['-d', 'graphical_ssh_reinvite'] }
 	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
+	if check == .pause_clipboard { guest_flags << ['-d', 'graphical_ssh_pause_clipboard'] }
 	if check == .limit_view { guest_flags << ['-d', 'graphical_ssh_limit_view'] }
 	if check == .audio_failure { guest_flags << ['-d', 'graphical_ssh_audio_failure'] }
 	if check == .clipboard { guest_flags << ['-d', 'graphical_ssh_clipboard'] }

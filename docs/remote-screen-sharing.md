@@ -1455,3 +1455,32 @@ The archive SHA-256 is
 A fresh restoration matched all 95 typed entries and reverified the
 fixture binaries, frame pairs, both SSH refusals and all eight private
 journal records on each architecture.
+
+### Graphical OpenSSH clipboard during video pause qualification
+
+Fixture revision `af2587bff` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the pinned `2618a06c5` compositor. The
+ordinary desktop account kept one RFB viewer connected through pinned SSH.
+With video paused and a full framebuffer request pending, a local Calculator
+redraw changed 198,842 pixels. The viewer received zero bytes before local
+clipboard approval and one exact Calculator value after approval and a
+viewer request. Replay and hovering over **Resume video** yielded zero bytes.
+
+Local resume answered the pending request, including 122,065 verified
+changed pixels. The first frame matched all pixels outside the video
+button's hover repaint. After closing the local sharing panel, the next
+frame matched all 307,200 local pixels on both architectures. Local lock
+closed the viewer while SSH stayed connected. The owner-only journal
+recorded one clipboard approval and completion between pause and resume,
+followed by the session-switch stop. All 38 native RFB cases passed in
+standard and AddressSanitizer and UndefinedBehaviorSanitizer builds.
+[Graphical clipboard pause fixture](../tests/remote-screen-sharing/ssh/README.md#outgoing-clipboard-during-video-pause)
+
+The complete frame captures, logs, fixture binaries, source patch and
+input pins are archived on RAM-backed storage at
+`/Volumes/V18Fifth/sharing/archives/pause-clipboard.tar.gz`.
+Its SHA-256 is
+`17a5cf976b2e94915b2ee80f3ebc8db9315b946550b9a98b6678ce96f4211b12`.
+A fresh restoration verified all 94 typed entries and all three fixture
+binary checksums. Host storage returned `ENOSPC` when publishing the
+archive to durable local storage.
