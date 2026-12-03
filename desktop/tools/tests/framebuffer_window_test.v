@@ -94,6 +94,30 @@ fn test_render_live_surface_repeatedly_without_retaining_paths() {
 	assert kept == 0, 'Drawing a live surface retained ${kept} bytes'
 }
 
+fn test_window_contents_releases_the_remote_root_metadata() {
+	root := ui2.view('vox-native', ui2.rect(0, 0, 64, 64), ui2.BoxStyle{ bg: 0xaabbcc }, [
+		ui2.label('document', 'Page title', ui2.rect(0, 0, 64, 20), ui2.TextStyle{}),
+	])
+	mut encoded := []u8{}
+	encode_app_element(root, mut encoded)!
+	free_tree(root)
+	mut app := &RemoteApp{ tree: encoded, tree_width: 64, tree_height: 64, tree_stale: false }
+	mut desktop := Desktop{ paint_full: false }
+	desktop.apps << app
+	desktop.windows << Window{ app_index: 0 }
+	defer { app.drop_tree(); unsafe { free(app) } }
+	C.vinix_heap_begin()
+	for _ in 0 .. 100 {
+		background, contents := desktop.window_contents(0, 64, 64)
+		assert background == 0xaabbcc
+		assert contents.len == 1 && contents[0].text == 'Page title'
+		free_tree(contents[0])
+		unsafe { contents.free() }
+	}
+	kept := C.vinix_heap_end()
+	assert kept == 0, 'Building a remote window retained ${kept} bytes'
+}
+
 fn test_resize_handoff_with_pending_frame_coalescing_and_title() {
 	directory := os.join_path(os.temp_dir(), 'vinix-fb-resize-${os.getpid()}')
 	mut server := fb_test_server(directory)!

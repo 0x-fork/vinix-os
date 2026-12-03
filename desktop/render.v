@@ -225,6 +225,14 @@ fn free_tree(el ui2.Element) {
 	for child in el.children {
 		free_tree(child)
 	}
+	free_frame_element_metadata(el)
+	if el.children.cap > 0 {
+		unsafe { el.children.free() }
+	}
+}
+
+// Release fields owned by this node when its child array is kept separately.
+fn free_frame_element_metadata(el &ui2.Element) {
 	if el.key == remote_owned_element_key {
 		unsafe {
 			if el.id.len > 0 { el.id.free() }
@@ -253,9 +261,6 @@ fn free_tree(el ui2.Element) {
 			if el.key in [workflow_owned_text_key, workflow_owned_id_text_key]! { el.text.free() }
 			if el.key == workflow_owned_image_key { el.image_path.free() }
 		}
-	}
-	if el.children.cap > 0 {
-		unsafe { el.children.free() }
 	}
 	free_frame_stylesheet(el)
 }

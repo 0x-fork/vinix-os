@@ -919,7 +919,7 @@ fn (mut d Desktop) window_contents(window_index int, body_width int, body_height
 	}
 	// Only the children enter the frame tree; release the discarded wrapper's
 	// metadata here. Calculator's cached root remains borrowed.
-	free_frame_stylesheet(root)
+	free_frame_element_metadata(root)
 	return root.box.bg, root.children
 }
 

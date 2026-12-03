@@ -57,9 +57,9 @@ suffix from the element. The Quick Look cache continues to own its copy.
 
 The framebuffer test checked the rendered pixels and measured 4,800 bytes
 retained over 100 redraws with the old renderer and zero with the fix. The
-ARM64 build used the deployed `a486039a5140` source base with the earlier
-`3f57ed19a` changes and this renderer patch. Its installed and running
-executable SHA-256 was
+first ARM64 rebuild used the deployed `a486039a5140` source base and the
+renderer patch, but its staging picked up the old framebuffer server. Its
+installed and running executable SHA-256 was
 `da24eb4894807ac49dd202281010fb66ef482ebeac68bc51a826c2acf4f0bc6c`.
 
 The standard live reload restored the four applications with the software
@@ -70,3 +70,26 @@ mapping class found zero retained untagged Vox paths after reload.
 The evidence is archived at
 `~/.local/state/vinix/m1-desktop-memory.J4BrP6/surface-redraw-evidence.tar.gz`.
 Its SHA-256 is `04fdad1b4b246cde8156eca959a7444bdfc5bfe81b1ca8cf5a010cc96c4bb3be`.
+
+## Hosted window root cleanup and final reload
+
+The compositor transferred each hosted root's children into the window and
+kept the root's copied strings behind. A heap sample found repeated
+`vox-native` root IDs. The fix releases the discarded root's metadata while
+leaving its child array owned by the window. The hosted-window regression
+measured 1,100 retained bytes across 100 builds with the old cleanup and
+zero with the fix.
+
+The final ARM64 build restored the framebuffer server from `3f57ed19a`.
+The generated poll loop borrows its application wrapper and reuses the receive
+buffer. All eight framebuffer-window tests passed. The installed executable
+and the running compositor matched SHA-256
+`029875bf7690cf11059156d372cb56ce2cbc2dc60ae130e191dfed20215abc27`.
+
+With Vox, Witty, Settings and Activity Monitor reopened, the seven samples
+over 90 seconds measured 74.53 to 74.72 MiB RSS. The separate mapping snapshot
+after the series showed 75.30 MiB RSS.
+
+The evidence is archived at
+`~/.local/state/vinix/m1-desktop-memory.J4BrP6/hosted-window-memory-evidence.tar.gz`.
+Its SHA-256 is `3f582c83a385574b54454f54dd84df0f4f5f76c710abb9e5a859f3a19d8946d0`.
