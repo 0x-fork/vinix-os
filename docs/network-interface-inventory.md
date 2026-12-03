@@ -380,3 +380,25 @@ The adjacent `RESTORE.md` pins the selected-interface archive used as the
 Zstandard delta base. Decoding the durable copy reproduced the complete
 original archive and its byte and metadata inventory. Restored archive
 SHA-256 is `94ff40fc30d4a97bc2c0866df7eefd4ffced740b71b2c6bb8c9bbf097f3ef093`.
+
+### Detailed TCP listener inventory qualification
+
+Revision `c2b556455` passed nine native network and administrative CLI test
+files. Seven also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+The native tests verified canonical IPv4 and IPv6 addresses, mapped loopback,
+ordering by port and address, duplicate bindings, and rejection of malformed
+or oversized input. The count-only export used the same parsed endpoints.
+
+The loopback, unconfigured Ethernet, and static Ethernet scenarios passed
+on AArch64 HVF and x86-64 TCG with the pinned `14021c7db` kernels. UID 1000
+ran both installed commands while the test held wildcard and loopback
+listeners, an established connection, and a specific IPv4 binding in the
+static Ethernet scenario. It compared the complete sorted inventory to the
+actual bound addresses and ports. Both detail and count reports returned
+to baseline after socket closure. Extra operands produced no JSON.
+
+The source patch, native logs, staged programs, and guest workspaces are in
+`~/.local/state/vinix/section18-tcp-listener-inventory.3CCyy3/tcp-listener-inventory.tar.gz`.
+The durable archive and a fresh restoration matched the full byte and
+metadata inventory. Archive SHA-256 is
+`0e046a49c0ac527aded4bc4456988296137947604911927db1d9bd19973224b7`.
