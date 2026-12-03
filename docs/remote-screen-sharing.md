@@ -1037,3 +1037,34 @@ are in
 `~/.local/state/vinix/section18-video-pause-journal.hQtskJ/video-pause-journal.tar.gz`.
 Complete byte and metadata comparison passed. The archive SHA-256 is
 `56f75fef48d729ccf03e9aa2d07931f8bdebc6f501fc654053c5230c1e02a53e`.
+
+### Active viewing limit qualification
+
+Revision `49066b5f7` passed three native test files, two files with
+AddressSanitizer and UndefinedBehaviorSanitizer and all 12 headless sharing
+cases. Tests covered refusal during consent or remote control, an observed
+peer disconnect, and preservation of a paused view and independently
+approved clipboard send. The new label fit at 1x and 2x in all six languages.
+Rendering 100 countdown frames retained zero heap bytes.
+
+The ordinary-account RFB transport passed on AArch64 HVF in 6.2 seconds and
+x86-64 TCG in 27.0 seconds with kernel revision `14021c7db`. Both guests
+imposed a deadline on the existing connection, refused a second limit, sent
+a frame one millisecond before expiry and closed the viewer and pending
+transfers at expiry.
+
+The AArch64 graphical replay used packaged OpenSSH and the retained kernel
+from `c69c7fb04`. The final run selected untimed consent, then clicked the
+control in the active panel. All 307,200 sampled viewer pixels matched the
+local desktop before and after the click on the same RFB connection. The
+owner-only journal recorded one limit decision. Lock produced viewer EOF
+while SSH stayed connected. The same desktop passed the existing `--pause`
+fixture. The host and guests ran on one physical machine.
+
+The archive includes the source patch, test logs, exact executables and
+graphical captures. It contains disposable SSH public keys and excludes
+private keys and key-bearing boot images. The archive and a fresh restore
+matched the complete byte and metadata inventory. Its path is
+`~/.local/state/vinix/section18-active-view-limit.Fq6MPe/active-view-limit.tar.gz`.
+The archive SHA-256 is
+`59a5977b90757356cbbb8f423215266558bac88410eab813b06275c8a95a9c3c`.
