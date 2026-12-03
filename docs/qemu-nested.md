@@ -139,3 +139,28 @@ The 53-entry archive at
 `~/.local/state/vinix/section18-qemu-nested.jEw2Dx/nested-boot-qualification.tar.gz`
 verified against the retained evidence. Its SHA-256 is
 `e3350b1d39a86aad39639705336e2a9d09d79118cd7ea75f1d235d4201891faf`.
+
+### Firmware receipt runtime qualification
+
+The production builder reused the signed Alpine package cache to rebuild the
+stock and explicit firmware override stages with firmware staging from
+`50065d9f7`. Both rebuilt receipts matched the earlier ISO qualification.
+Each stage booted the inner Vinix guest under TCG inside an AArch64 HVF
+guest. The stock run took 49.2 seconds and the override took 49.6 seconds.
+Both reached the inner success marker and reported guest-initiated shutdown
+over QMP.
+
+The checker in `8d905ea56` verified the exact outer initramfs read back from
+each boot disk. It rejected the override receipt on the stock disk, duplicate
+and missing receipts, and a one-byte change to the stock EDK II notice. All
+15 focused V test files passed after a retry following a host disk write
+failure.
+
+The [earlier pinned kernel and build inputs](#nested-boot-qualification)
+remain available. Boot media digests, receipts, QMP and serial logs, replay
+steps, and the restored verifier are in
+`~/.local/state/vinix/section18-nested-firmware-boot.xIXd8R/nested-firmware-boot.tar.gz`.
+The complete evidence inventory matched a fresh extraction, and the restored
+checker verified the assembled modules again after their byte comparison with
+the readbacks. The archive SHA-256 is
+`13d9ae31c2fe26d2cf9246e31e1b631a532aa4212627c4d209fd92d5ed612c95`.
