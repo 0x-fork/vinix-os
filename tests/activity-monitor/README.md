@@ -279,6 +279,37 @@ require protected process access and a matching positive accounting ID on
 both sides of the read. The rows disappear when the process exits or the
 PID is reused.
 
+### Process page-fault qualification
+
+Revision `afedf9cca` passed all 98 native integration cases and 16 heap and
+lifetime cases. Tests covered nonzero major counts, zero and unavailable
+values, `u64` overflow, malformed rows, PID reuse, and label rendering in all
+six desktop languages. One hundred inspector rebuilds and frames retained
+zero bytes.
+
+The [process limits fixture](#open-file-limits-qualification) passed with
+the pinned `14021c7db` kernels in 5.8 seconds on AArch64 HVF and 33.8 seconds
+on x86-64 TCG. A UID 1000 worker touched 32 demand-paged anonymous pages
+from a sibling thread. The process had 32 more minor faults than its
+leader on each guest. A reaped child produced another 35 faults on AArch64
+and 37 on x86-64. The worker checked its sample against `getrusage` and
+verified refusal of protected access to the root process. Root compared
+the blocked worker's process, leader, and reaped-child fields in procfs.
+Both guests observed zero major faults in this workload.
+
+The standard hook published AArch64 Activity Monitor version
+`2082979365 18519584`. The isolated desktop guest installed the executable
+with SHA-256 `1de5e5cba2c7c4011be62217a1378af913697dfbebe2352126bebd8276fb07b1`.
+It checked the installed version, owner and mode, and the packaged
+desktop's checksum. QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The archive contains the source patch, native logs, both process-limit guest
+workspaces and the publication and installation evidence. The typed archive
+comparison verified the complete retained inventory in
+`~/.local/state/vinix/section18-activity-page-faults.8lNGYR/activity-page-faults.tar.gz`.
+Its SHA-256 is `fc97e9c4b92fdcfe7b8885bb737022080113caca97d916c3abd016e646cde934`.
+
 ## Inspector capability masks
 
 The **Overview** tab shows the live process leader's inheritable, permitted,
