@@ -1502,6 +1502,29 @@ runner discarded successful boot images. The archive at
 passed complete byte and metadata verification. Its SHA-256 is
 `7ab14c1993164b5dd3e658ee57fbfd8baf74b12d66c9e30859a8c0cca0017f22`.
 
+### Boot probe history qualification
+
+Revision `6df683711` passed 17 native test files, three focused files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 32 journal cases
+in the manual-free heap run. One hundred history reads retained no more
+memory than the equivalent journal scans. The snapshot fixture checked
+append and rotation, untagged and incomplete records, boot order and a
+boot without any retained probe events.
+
+The `boot-status` fixture with kernel revision `14021c7db` passed on
+AArch64 HVF in 5.8 seconds and x86-64 TCG in 37.0 seconds. It seeded retained
+probe events, checked an empty journal and result bounds, compared direct
+and administrative JSON, and denied access to an ordinary account.
+
+The archive contains the source patch, native and guest logs, staged programs
+and pinned kernels. It is stored at
+`~/.local/state/vinix/section18-boot-status-history.NZcCtJ/boot-status-history.tar.gz`.
+The restored archive matched every path, byte, type, mode and link target
+when extraction preserved permissions with `tar -p`. A default extraction
+lost the sticky bits on both guest `/tmp` staging directories, which the
+restoration checker rejected. The archive SHA-256 is
+`a8729a4e1cc329c9331ee42984a3c6662a12eaa2438b4c612903551522d3372a`.
+
 ### Count-only task observation qualification
 
 Revision `fc1b87cb9` passed all four native diagnostics test files.
