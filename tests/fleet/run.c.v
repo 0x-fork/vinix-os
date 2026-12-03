@@ -1655,6 +1655,17 @@ fn expect_recovery_refusal(fleet string, args []string, reason string, env map[s
 	reply := capture(fleet, ['verify-recovery-review', ...args], env)!
 	check(reply.status == 1 && reply.stdout == '' && reply.stderr.contains(reason),
 		'recovery verification did not refuse ${reason}: ${reply.stdout}${reply.stderr}')!
+	export := capture(fleet, ['export-recovery-review', ...args], env)!
+	check(export.status == 1 && export.stdout == ''
+		&& export.stderr == 'vinix-fleet: recovery review verification failed\n',
+		'recovery count export did not privately refuse ${reason}')!
+}
+
+fn expect_recovery_export(fleet string, args []string, expected string, env map[string]string) !string {
+	reply := capture(fleet, ['export-recovery-review', ...args], env)!
+	check(reply.status == 0 && reply.stderr == '' && reply.stdout == expected + '\n',
+		'wrong recovery count export: ${reply.stdout}${reply.stderr}')!
+	return reply.stdout
 }
 
 fn qualify_recovery_verification(fleet string, work string, log string, env map[string]string) ! {
@@ -1662,8 +1673,11 @@ fn qualify_recovery_verification(fleet string, work string, log string, env map[
 	mut offline := env.clone()
 	offline['PATH'] = root + '/no-ssh'
 	before := calls(log)!
-	check(capture(fleet, ['--help'], offline)!.stdout.contains('verify-recovery-review RESULT_FILE REVIEW_DIR REVIEW_SHA256 RECOVERY_DIR RECOVERY_SHA256 LOCK'),
+	help := capture(fleet, ['--help'], offline)!.stdout
+	check(help.contains('verify-recovery-review RESULT_FILE REVIEW_DIR REVIEW_SHA256 RECOVERY_DIR RECOVERY_SHA256 LOCK'),
 		'recovery review verification is absent from help')!
+	export_usage := 'export-recovery-review RESULT_FILE REVIEW_DIR REVIEW_SHA256 RECOVERY_DIR RECOVERY_SHA256 LOCK'
+	check(help.contains(export_usage), 'recovery count export is absent from help')!
 	original, lock_file := work + '/rollout', work + '/lock.json'
 	original_text := os.read_file(original + '/review.tsv')!
 	approved := sha256.hexhash(original_text)
@@ -1676,8 +1690,18 @@ fn qualify_recovery_verification(fleet string, work string, log string, env map[
 	args := [checkpoint, original, approved, recovery, recovery_pin, lock_file]
 	report := expect_recovery_verification(fleet, args, second, offline)!
 	os.write_file(root + '/verified-recovery.json', report)!
+	partial_counts := '{"format":1,"rollout_outcome":"failed","confirmed":1,"remaining":1,"unconfirmed":1,"skipped":0,"packages_per_host":2}'
+	exported := expect_recovery_export(fleet, args, partial_counts, offline)!
+	os.write_file(root + '/exported-recovery.json', exported)!
 	check(expect_recovery_verification(fleet, [root + '/interrupted.jsonl', ...args[1..]], second,
 		offline)! == report, 'incomplete trailing record changed the verified recovery scope')!
+	expect_recovery_export(fleet, [root + '/interrupted.jsonl', ...args[1..]],
+		partial_counts.replace('failed', 'unfinished'), offline)!
+	for wrong_arity in [args[..5], [...args, 'private-extra-operand']] {
+		invalid := capture(fleet, ['export-recovery-review', ...wrong_arity], offline)!
+		check(invalid.status == 1 && invalid.stdout == '' && invalid.stderr.contains(export_usage)
+			&& !invalid.stderr.contains('private-extra-operand'), 'recovery export accepted invalid operands')!
+	}
 
 	changed := root + '/modified-recovery'
 	os.mkdir(changed, mode: 0o700)!
@@ -1693,10 +1717,20 @@ fn qualify_recovery_verification(fleet string, work string, log string, env map[
 	all_remaining := work + '/saved-rollout-failed-first.jsonl'
 	expect_recovery_verification(fleet, [all_remaining, original, approved, changed,
 		sha256.hexhash(reordered), lock_file], [SavedApplyHost{'first', 'unconfirmed'}, SavedApplyHost{'second', 'skipped'}], offline)!
+	expect_recovery_export(fleet, [all_remaining, original, approved, changed,
+		sha256.hexhash(reordered), lock_file],
+		'{"format":1,"rollout_outcome":"failed","confirmed":0,"remaining":2,"unconfirmed":1,"skipped":1,"packages_per_host":2}', offline)!
+	checking := root + '/receipt-3'
+	checking_pin := sha256.hexhash(os.read_file(checking + '/review.tsv')!)
+	expect_recovery_export(fleet, [work + '/saved-rollout-preflight-incomplete.jsonl', original,
+		approved, checking, checking_pin, lock_file],
+		'{"format":1,"rollout_outcome":"failed","confirmed":0,"remaining":2,"unconfirmed":0,"skipped":2,"packages_per_host":2}', offline)!
 	new_text := prefix + new_row + '\n'
 	os.write_file(changed_file, new_text)!
 	expect_recovery_verification(fleet, [checkpoint, original, approved, changed,
 		sha256.hexhash(new_text), lock_file], second, offline)!
+	expect_recovery_export(fleet, [checkpoint, original, approved, changed,
+		sha256.hexhash(new_text), lock_file], partial_counts, offline)!
 
 	expect_recovery_refusal(fleet, [...args[..4], '0'.repeat(64), lock_file], 'approved SHA-256', offline)!
 	expect_recovery_refusal(fleet, [...args[..2], '0'.repeat(64), ...args[3..]], 'approved SHA-256', offline)!
@@ -1726,6 +1760,7 @@ fn qualify_recovery_verification(fleet string, work string, log string, env map[
 		&& os.read_file(recovery + '/review.tsv')! == recovery_text
 		&& os.read_file(lock_file)! == fixture_lock, 'offline recovery verification reached SSH or changed its inputs')!
 	println('FLEET RECOVERY REVIEW PASS exact unfinished scope, unchanged inputs, and offline refusal controls')
+	println('FLEET RECOVERY REVIEW EXPORT PASS exact counts and generic refusals')
 }
 
 fn qualify(fleet string, work string) ! {
@@ -2020,6 +2055,9 @@ fn qualify_retained_recovery_reviews(fleet string, work string, captures string)
 		args := [dir + '/rollout-partial.jsonl', original, approved, recovery, recovery_pin, lock_file]
 		saved := expect_recovery_verification(fleet, args, [SavedApplyHost{'second', 'unconfirmed'}], offline)!
 		os.write_file(work + '/${arch}-verified.json', saved)!
+		counts := expect_recovery_export(fleet, args,
+			'{"format":1,"rollout_outcome":"failed","confirmed":1,"remaining":1,"unconfirmed":1,"skipped":0,"packages_per_host":2}', offline)!
+		os.write_file(work + '/${arch}-exported.json', counts)!
 		expect_recovery_refusal(fleet, [...args[..3], original, approved, lock_file],
 			'exactly the unfinished hosts', offline)!
 		expect_recovery_refusal(fleet, [dir + '/rollout-denied.jsonl', ...args[1..]],
@@ -2027,6 +2065,7 @@ fn qualify_retained_recovery_reviews(fleet string, work string, captures string)
 		expect_recovery_refusal(fleet, [dir + '/rollout-success.jsonl', recovery, recovery_pin,
 			recovery, recovery_pin, lock_file], 'no hosts remain', offline)!
 		println('FLEET RECOVERY REVIEW PASS ${arch} retained packaged OpenSSH reviews and checkpoints without SSH')
+		println('FLEET RECOVERY REVIEW EXPORT PASS ${arch} counts from retained packaged OpenSSH review without SSH')
 	}
 }
 

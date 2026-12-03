@@ -425,6 +425,26 @@ A completed rollout or rejected input exits 1 with empty standard output.
 Verification runs entirely offline. Use `check-review` or
 `apply-all --preflight LOCK` to compare the recovery proposal with live state.
 
+#### Export recovery review counts offline
+
+```sh
+/tmp/vinix-fleet export-recovery-review nightly-rollout.jsonl nightly-review \
+    "$approved_receipt_sha256" recovery-review "$recovery_receipt_sha256" editor-lock.json
+```
+
+The export verifies the same two approvals, private checkpoint history,
+host pins and deployment lock as `verify-recovery-review`. It prints one
+format-1 JSON object with `rollout_outcome` (`failed` or `unfinished`),
+`confirmed`, `remaining`, `unconfirmed`, `skipped`, and `packages_per_host`.
+`confirmed` counts hosts already confirmed in the original checkpoint.
+`remaining` is the sum of `unconfirmed` and `skipped`, and `packages_per_host`
+counts the locked package versions verified in each remaining host's review.
+The JSON contains no host or package identities, paths, or digests.
+
+A valid recovery review exits 0. A completed rollout or rejected input exits
+1 with empty standard output and a generic diagnostic. Use the detailed
+verifier to investigate a refusal locally.
+
 ### Check coverage
 
 ```sh

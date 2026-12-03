@@ -265,8 +265,24 @@ struct RecoveryReviewVerification {
 	hosts                  []FleetApplyHost
 }
 
+struct VerifiedRecoveryReview {
+	checkpoint        FleetApplyResult
+	hosts             []FleetApplyHost
+	packages_per_host int
+}
+
+struct RecoveryReviewCounts {
+	format            int = 1
+	rollout_outcome    string
+	confirmed          int
+	remaining          int
+	unconfirmed        int
+	skipped            int
+	packages_per_host int
+}
+
 fn verify_recovery_review(result_path string, directory string, approved string,
-	recovery_directory string, recovery_pin string, lock_path string) ! {
+	recovery_directory string, recovery_pin string, lock_path string) !VerifiedRecoveryReview {
 	receipt := load_approved_receipt(directory, approved)!
 	checkpoint := load_apply_checkpoint(result_path, approved, receipt)!
 	remaining := checkpoint.remaining_hosts()
@@ -291,9 +307,29 @@ fn verify_recovery_review(result_path string, directory string, approved string,
 		mut proposal := checked_locked_review(entry, versions)!
 		proposal.close()
 	}
+	return VerifiedRecoveryReview{checkpoint, remaining, versions.len}
+}
+
+fn report_recovery_review(args []string, counts_only bool) ! {
+	verified := verify_recovery_review(args[0], args[1], args[2], args[3], args[4], args[5]) or {
+		if counts_only { return error('recovery review verification failed') }
+		return err
+	}
+	if counts_only {
+		rollout := summarize_apply_result(verified.checkpoint)
+		println(json2.encode(RecoveryReviewCounts{
+			rollout_outcome:   rollout.outcome
+			confirmed:         rollout.confirmed
+			remaining:         verified.hosts.len
+			unconfirmed:       rollout.unconfirmed
+			skipped:           rollout.skipped
+			packages_per_host: verified.packages_per_host
+		}))
+		return
+	}
 	println(json2.encode(RecoveryReviewVerification{
-		original_review_sha256: approved
-		recovery_review_sha256: recovery_pin
-		hosts: remaining
+		original_review_sha256: args[2]
+		recovery_review_sha256: args[4]
+		hosts:                  verified.hosts
 	}))
 }
