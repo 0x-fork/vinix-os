@@ -991,3 +991,27 @@ original inputs, logs, manifests, and refusal outputs. The archive is
 `~/.local/state/vinix/section18-alpine-verified-resolver.qNw2Mq/alpine-verified-resolver.tar.gz`
 with SHA-256
 `515f71574369b0bdc3666d2bd8f68faf255b88aff3a627b24265ea14715ef1df`.
+
+### Signed Minecraft build qualification
+
+Revision `d81cfdc45` verified the retained Alpine 3.21 AArch64 `main` and
+`community` indexes before staging all 55 support APKs. The package list
+matched the original byte for byte. The package provenance matched after
+excluding the original mirror URL because the replay used local files.
+The bundled PEM matched the key in the previously qualified Alpine keyring
+and the public aports source. The two indexes downloaded from the official
+mirror on December 3, 2026 verified with that key.
+[Official Alpine 3.21 keyring recipe](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/APKBUILD)
+
+A missing override pin, wrong pin, and tampering with the second repository
+each stopped the build before it replaced the verified selection, stage, or
+retained signed indexes. The fixture had the earlier unpacked indexes in its
+cache. All four native resolver, receipt, and archive test files passed.
+The unbooted ISO fixture verified the image manifest, matched gcompat and
+the Mesa software renderer, and verified the separate OpenJDK attribution.
+
+The full replay, source patch, failure results, and official index receipts
+matched the complete retained inventory in
+`~/.local/state/vinix/section18-minecraft-signed-index.GzMdZx/minecraft-signed-index.tar.gz`.
+Its SHA-256 is
+`859bdf935e0f35e8e3063474e911cebe9a274742c7184d725ceb8b7217c63e3d`.
