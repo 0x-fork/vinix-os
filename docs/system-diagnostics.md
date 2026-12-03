@@ -1220,3 +1220,23 @@ process and denial for a foreign process. The verified replay archive is
 `~/.local/state/vinix/section18-observe-summary.337jAw/admin-alias.tar.gz`.
 Its SHA-256 is
 `a2bb2baa8a0a884dff3b51a6e27bf2276b52167bdc5ee72905716216ae5a6d67`.
+
+### Live memory report qualification
+
+Revision `2594fe630` passed all seven native diagnostics and administrative
+CLI test files. All three focused memory cases passed with AddressSanitizer
+and UndefinedBehaviorSanitizer under manual allocation. The native executable
+also returned status 1 with empty standard output when procfs was unavailable.
+
+The `memory-report` scenario passed with the pinned `14021c7db` kernels on
+AArch64 HVF in 6.3 seconds and x86-64 TCG in 45.8 seconds. Both guests ran the
+packaged commands as root and UID 1000, compared the report with live
+`/proc/meminfo`, and checked help and refusal of an alternate path. Guest
+swap counters were zero. The native fixture checked nonzero swap and
+compression counters, event counts, and malformed snapshots.
+
+The complete guest workspaces and native logs were checked against the
+durable archive at
+`~/.local/state/vinix/section18-memory-report.hIDo7t/memory-report.tar.gz`.
+Its SHA-256 is
+`6d78aa033972da0ed2aab1f4627285a9de6850c7447efc28530d02c4357d86cb`.
