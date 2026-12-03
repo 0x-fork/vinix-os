@@ -1383,3 +1383,29 @@ checked against
 `~/.local/state/vinix/section18-process-io.NnNhaI/process-io.tar.gz`.
 Its SHA-256 is
 `3abad1322e9c1b386cef30c4dd2b03703eecdc2bbaeeda031859c1a4013ee61d`.
+
+### Per-process I/O interval qualification
+
+Revision `8cae9b70c` passed all nine native diagnostics and administrative
+CLI test files. The six focused process I/O cases also passed under
+AddressSanitizer and UndefinedBehaviorSanitizer with manual allocation.
+They cover exact integer deltas, optional counters, backwards counters,
+changed process identity and invalid intervals.
+
+The `process-diagnostics` scenario passed on AArch64 HVF in 20.2 seconds
+and x86-64 TCG in 74.4 seconds using the pinned `14021c7db` kernels. A
+blocked UID 1000 worker read and wrote a regular file after the first
+sample. The fixture matched all eight changes to procfs, then sampled the
+idle worker through `vinix-admin`. Dropping dumpability between
+samples produced an error with empty standard output.
+
+The physical M1 ran the same AArch64 diagnostics binary over pinned SSH
+as UID 1000. Its four-second sample matched all eight procfs differences,
+including 21 logical read and write bytes. Inspecting PID 1 left standard
+output empty and returned an error. The private test directory was removed.
+
+The source patch, native logs and complete guest and physical proof matched
+the retained inventory in
+`~/.local/state/vinix/section18-process-io-interval.U1EgQP/process-io-interval.tar.gz`.
+Its SHA-256 is
+`ddff34894f7e08d3a50f3f3dc9bab03fe7521eed6b37e4c375ae3ebe7885e2ec`.
