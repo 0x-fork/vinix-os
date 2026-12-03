@@ -65,6 +65,89 @@ fn test_torn_and_invalid_rows_do_not_appear_in_snapshot() {
 	assert journal.summary()!.events == [Count{.boot_started, 1}, Count{.desktop_ready, 1}]
 }
 
+fn test_retention_counts_private_rows_and_distinguishes_absent_empty_and_torn_files() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	assert journal.retention()! == RetentionReport{}
+	entry := Event{...event(.process_failed, 'retention-private-name', 18241, 87),
+		boot_id: '00112233-4455-4677-8899-aabbccddeeff'}
+	journal.append(entry)!
+	previous := os.join_path(home, '.vinix-diagnostics', previous_file)
+	active := os.join_path(home, '.vinix-diagnostics', active_file)
+	os.write_file(previous, '')!
+	os.chmod(previous, 0o600)!
+	assert journal.retention()!.previous == RetentionFile{present: true}
+	line := json_line(entry)
+	old := '${line}\n${line}\n'
+	captured := '${line}\n\n{"component":"rejected"}\n${'x'.repeat(record_limit)}\n${line}'
+	os.write_file(previous, old)!
+	os.write_file(active, captured)!
+	report := journal.retention()!
+	assert report.version == 1 && report.max_file_bytes == journal_limit
+	assert report.previous == RetentionFile{present: true, bytes: old.len, records: 2}
+	assert report.active == RetentionFile{present: true, bytes: captured.len, records: 1,
+		ignored_lines: 3, incomplete_bytes: line.len}
+	public := json2.encode(report)
+	for private in [entry.component, entry.boot_id, entry.kind.str(), '18241', 'component', 'pid', 'uptime', 'time_unix'] {
+		assert !public.contains(private)
+	}
+	os.chmod(active, 0o644)!
+	if _ := journal.retention() {
+		assert false, 'accepted an exposed journal file'
+	}
+}
+
+fn test_retention_scan_uses_the_original_byte_bounds_through_append_and_rotation() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	entry := event(.boot_started, 'init', 0, 0)
+	journal.append(entry)!
+	files := journal.files()!
+	defer {
+		files[0].close()
+		files[1].close()
+	}
+	journal.append(entry)!
+	active := os.join_path(home, '.vinix-diagnostics', active_file)
+	previous := os.join_path(home, '.vinix-diagnostics', previous_file)
+	os.mv(active, previous)!
+	journal.append(entry)!
+	assert retention_for_file(files[0])! == RetentionFile{}
+	assert retention_for_file(files[1])! == RetentionFile{present: true, bytes: files[1].size, records: 1}
+	report := journal.retention()!
+	assert report.previous.records == 2 && report.active.records == 1
+}
+
+fn test_repeated_retention_reports_release_record_buffers() {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		entry := event(.service_started, 'private-retained', 1122, 0)
+		journal.append(entry)!
+		line := json_line(entry)
+		previous := os.join_path(home, '.vinix-diagnostics', previous_file)
+		os.write_file(previous, '${line}\n{malformed}\n')!
+		os.chmod(previous, 0o600)!
+		ignore := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore)!
+		}
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			report := journal.retention()!
+			assert report.previous.records == 1 && report.previous.ignored_lines == 1
+			assert report.active.records == 1
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'retention report retained ${retained} bytes, scan retained ${parser_bytes}'
+	}
+}
+
 fn test_boot_filter_keeps_legacy_rows_available_and_export_private() {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }

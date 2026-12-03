@@ -24,6 +24,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
 		['diagnostics', 'export-auth-audit', '/var/log/vinix/auth.log'],
 		['diagnostics', 'boots', '--system'], ['diagnostics', 'boots', '--kind', 'boot_started'],
+		['diagnostics', 'retention', '--system'], ['diagnostics', 'retention', '--session'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
@@ -126,6 +127,10 @@ fn test_journal_readers_run_with_the_callers_credentials() ! {
 	assert boots.program == '/usr/bin/vinix-diagnostics'
 	assert boots.argv([], false) == ['boots']
 	assert boots.argv([], true) == ['boots']
+	retention := find(['diagnostics', 'retention'])!
+	assert retention.program == '/usr/bin/vinix-diagnostics'
+	assert retention.argv([], false) == ['retention']
+	assert retention.argv([], true) == ['retention']
 	ids := ['00112233-4455-4677-8899-aabbccddeeff', 'fedcba98-7654-4321-a234-56789abcdef0']
 	compare := find(['diagnostics', 'compare-boots', ...ids])!
 	assert compare.program == '/usr/bin/vinix-diagnostics'

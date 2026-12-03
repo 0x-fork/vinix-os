@@ -4,6 +4,20 @@ module main
 const sample_boot = '00112233-4455-4677-8899-aabbccddeeff'
 const second_boot = 'fedcba98-7654-4321-a234-56789abcdef0'
 
+fn test_retention_only_accepts_one_scope() {
+	assert help.contains('vinix-diagnostics ${retention_usage}')
+	for args in [['retention', '--system', '--session'], ['retention', '--session', '--session'],
+		['retention', '--current-boot'], ['retention', '--boot-id', sample_boot],
+		['retention', '--uptime-from-ms', '0'], ['retention', '--kind', 'boot_started'],
+		['retention', '--component', 'init'], ['retention', '/tmp/journal']] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${retention_usage}'
+			continue
+		}
+		assert false, 'accepted unsupported retention arguments ${args}'
+	}
+}
+
 fn test_boot_comparison_requires_two_distinct_uuids_and_one_scope() {
 	assert help.contains('vinix-diagnostics ${compare_boots_usage}')
 	prefix := ['compare-boots', sample_boot, second_boot]

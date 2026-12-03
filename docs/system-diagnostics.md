@@ -201,6 +201,27 @@ vinix-diagnostics export --current-boot --component sshd --last 20
 vinix-admin diagnostics export-last 20
 ```
 
+## Check journal retention
+
+```sh
+vinix-admin diagnostics retention
+vinix-diagnostics retention --session
+```
+
+`retention` reports the configured per-file capacity and the state of the
+current and rotated journal files from one bounded snapshot. The version 1
+JSON object contains `max_file_bytes`, `active`, and `previous`. Each file
+entry has `present`, `bytes`, `records`, `ignored_lines`, and
+`incomplete_bytes`. The report distinguishes an empty file from an absent
+file. `records` counts valid events. `ignored_lines` counts complete lines
+the reader cannot use. `incomplete_bytes` counts bytes after the last newline.
+
+The report contains only capacity, file presence and counts. The admin
+command uses the caller's default journal, which is the system journal for
+root and the session journal for other accounts. The direct command also
+accepts one explicit `--system` or `--session` scope. Selecting the system
+journal requires root.
+
 ## Filter by boot and uptime
 
 Run `vinix-diagnostics boots` to find the boot UUIDs in the caller's retained

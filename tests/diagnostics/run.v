@@ -44,6 +44,13 @@ fn main() {
 			ending:   .poweroff
 			timeout:  if binaries.len == 0 { 35 } else { 90 }
 		}, hwhost.Scenario{
+			name:     'journal-retention'
+			about:    'count-only diagnostics file capacity and caller journal permissions'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START journal-retention', 'HWTEST JOURNAL RETENTION PASS', 'HWTEST PASS journal-retention']
+			ending:   .poweroff
+			timeout:  40
+		}, hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']
