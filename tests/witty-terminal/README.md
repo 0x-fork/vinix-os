@@ -86,3 +86,13 @@ The serial logs, screenshots, and checksums are retained outside Git.
 `SHA256SUMS` has SHA-256
 `914c587f8026239ec75f4d240aa287df9cc6abe031df134a1445e943c1cac69e`.
 [Artifacts](/Users/alex/.local/state/vinix/witty-idle.Ib2NL6)
+
+The physical M1 reproduced both PTY failures on the same boot that received
+the staged `7461999fe` kernel. The fixture matched the QEMU test executable
+byte-for-byte. The running kernel exposed the EFI system partition
+(`/dev/ans0n1p4`) as read-only. Hardware validation of the fix requires booting
+the replacement kernel after installation from macOS.
+
+`M1-SHA256SUMS` has SHA-256
+`640c74cb71a48c325ab2be861f2f4eaf3a315f0f395fb8d82388989b178e9be4`.
+[Hardware logs](/Users/alex/.local/state/vinix/witty-idle.Ib2NL6)
