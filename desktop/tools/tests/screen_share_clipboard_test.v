@@ -487,6 +487,90 @@ fn test_file_offer_requires_local_selection_and_stops_with_the_share() ! {
 	require_screen_share_records(desktop.home, .screen_share_file_send_expired, 0, private_values)!
 }
 
+fn assert_screen_share_video_waiting(fd int) {
+	mut byte := u8(0)
+	sessionipc.session_read_exact(fd, &byte, 1, 20) or {
+		assert err.msg() == 'session request timed out'
+		unsafe { err.free() }
+		return
+	}
+	assert false, 'viewer received a withheld framebuffer'
+}
+
+fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
+	was_managed := desktop_managed_session
+	desktop_managed_session = true
+	defer { desktop_managed_session = was_managed }
+	base := os.join_path(screen_share_test_root(), 'vix-private-picker-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	mut desktop := Desktop{
+		running: true
+		next_id: 1
+		home: base
+		canvas: new_canvas(80, 60)
+		pointer_x: 30
+		pointer_y: 20
+	}
+	desktop.settings.wallpaper_image = -1
+	now := monotonic_millis()
+	mut peer := share_clipboard_test_peer(mut desktop, now)!
+	defer {
+		desktop.stop_screen_share()
+		peer.close()
+		desktop.free_wallpaper()
+		unsafe {
+			free(desktop.canvas.pixels)
+			desktop.cursor_backing.pixels.free()
+		}
+		os.rmdir_all(base) or { panic(err) }
+	}
+	private_scene := ui2.screen(0xabcdef, []ui2.Element{})
+	clean_scene := ui2.screen(0x123456, []ui2.Element{})
+	defer { free_tree(private_scene) free_tree(clean_scene) }
+	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]!
+	for i, manually_paused in [false, true] {
+		tick := now + i64(i) * 4000
+		desktop.tray.flyout = .share
+		if manually_paused {
+			desktop.handle_screen_share_action_at(action_screen_share_pause_video, tick)
+			assert desktop.screen_share.video_paused()
+		}
+		desktop.open_screen_share_file_dialog(.offer)
+		assert desktop.hub.dialog.transfer == .offer && desktop.screen_share_frame().withheld
+		desktop.render_desktop_frame(private_scene, desktop.canvas_damage())
+		assert unsafe { desktop.canvas.pixels[0] } == 0xabcdef
+		assert desktop_write_all(peer.fd, &request[0], u64(request.len))
+		desktop.tick_screen_share_at(true, tick + 300)
+		assert_screen_share_video_waiting(peer.fd)
+		assert desktop.handle_shell_dialog_at('dialog.cancel', tick + 400)
+		assert desktop.hub.dialog.transfer == .none_ && desktop.screen_share_frame().withheld
+		desktop.tick_screen_share_at(false, tick + 500)
+		assert_screen_share_video_waiting(peer.fd)
+		desktop.pointer_x = 37
+		_, _ = desktop.move_cursor()
+		desktop.tick_screen_share_at(true, tick + 600)
+		assert_screen_share_video_waiting(peer.fd)
+		desktop.render_desktop_frame(clean_scene, DamageRect{x: 20, y: 0, w: 10, h: 10, valid: true})
+		assert unsafe { desktop.canvas.pixels[0] } == 0xabcdef
+		desktop.tick_screen_share_at(true, tick + 700)
+		assert_screen_share_video_waiting(peer.fd)
+		desktop.render_desktop_frame(clean_scene, desktop.canvas_damage())
+		assert !desktop.screen_share_frame().withheld
+		desktop.tick_screen_share_at(true, tick + 800)
+		if manually_paused {
+			assert desktop.screen_share.video_paused()
+			assert_screen_share_video_waiting(peer.fd)
+			desktop.tray.flyout = .share
+			desktop.handle_screen_share_action_at(action_screen_share_resume_video, tick + 900)
+			desktop.tick_screen_share_at(false, tick + 900)
+		}
+		mut response := [20]u8{}
+		sessionipc.session_read_exact(peer.fd, &response[0], response.len, 100)!
+		assert response[..4] == [u8(0), 0, 0, 1]
+		assert response[16..] == [u8(0x56), 0x34, 0x12, 0]
+	}
+}
+
 fn test_screen_share_records_transfer_deadline_expiry_once() ! {
 	was_managed := desktop_managed_session
 	desktop_managed_session = true
@@ -693,6 +777,7 @@ fn test_incoming_file_needs_local_receive_and_save_actions() ! {
 	assert desktop.windows.len == 0
 	desktop.screen_share_upload_action(action_screen_share_save_upload, monotonic_millis())
 	assert desktop.hub.dialog.transfer == .receive
+	assert desktop.screen_share_frame().withheld
 	assert desktop.hub.dialog.filename.len == 0
 	assert desktop.windows.len == 1
 	assert desktop.shell_dialog_keys('local.bin')
@@ -708,6 +793,7 @@ fn test_incoming_file_needs_local_receive_and_save_actions() ! {
 	assert os.read_file(base + '/saved.bin')! == payload
 	assert desktop.screen_share.upload_phase() == .saved
 	assert desktop.hub.dialog.transfer == .none_
+	assert desktop.screen_share_frame().withheld
 	desktop.tick_screen_share(false)
 	assert desktop.handle_shell_dialog('dialog.accept')
 	desktop.handle_tray_action(action_screen_share_cancel_upload)

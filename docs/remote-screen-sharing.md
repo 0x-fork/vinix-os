@@ -61,6 +61,12 @@ The original viewing deadline, session lock and display privacy controls
 still apply while paused. Clipboard, file and audio transfers retain their
 independent local consent controls.
 
+The viewer sees the last shared picture while you choose a file to offer or
+pick a destination for a received file. An update prepared before the picker
+opened can finish. The compositor holds back new video until it has redrawn the
+whole desktop after the picker closes. A locally paused video stays paused until
+you choose **Resume video**.
+
 Choose **Cancel all transfers** in the local sharing panel to revoke every
 pending clipboard, file and audio transfer in one action. This discards
 unsaved incoming content and stops viewer audio. The same view and its

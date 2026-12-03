@@ -117,10 +117,11 @@ fn screen_share_available() bool {
 
 fn (d &Desktop) screen_share_frame() remoteshare.Frame {
 	return remoteshare.Frame{
-		pixels: d.canvas.pixels
-		width:  d.canvas.physical_width
-		height: d.canvas.physical_height
-		stride: d.canvas.stride
+		pixels:   d.canvas.pixels
+		width:    d.canvas.physical_width
+		height:   d.canvas.physical_height
+		stride:   d.canvas.stride
+		withheld: d.screen_share_private_frame
 	}
 }
 

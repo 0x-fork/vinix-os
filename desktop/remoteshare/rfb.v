@@ -37,10 +37,11 @@ struct Rect {
 
 pub struct Frame {
 pub:
-	pixels &u32 = unsafe { nil }
-	width  int
-	height int
-	stride int
+	pixels   &u32 = unsafe { nil }
+	width    int
+	height   int
+	stride   int
+	withheld bool
 }
 
 fn (frame Frame) valid() bool {

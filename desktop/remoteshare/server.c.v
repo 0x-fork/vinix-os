@@ -746,7 +746,7 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 		return
 	}
 	if s.write_clipboard(now) { return }
-	if !s.pending_frame() || now < s.next_frame { return }
+	if frame.withheld || !s.pending_frame() || now < s.next_frame { return }
 	s.queue_frame(frame, now)
 	if !s.flush(now) { s.stop() }
 }

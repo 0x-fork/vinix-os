@@ -197,6 +197,7 @@ mut:
 	capture CaptureService
 	screen_share remoteshare.Server
 	screen_share_failed bool
+	screen_share_private_frame bool
 	screen_share_seconds int
 	screen_share_input ScreenShareInput
 	screen_share_log_state ScreenShareLogState

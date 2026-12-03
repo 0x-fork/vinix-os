@@ -586,6 +586,44 @@ fn video_pause_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 	expect_eof(peer.fd)!
 }
 
+fn private_picker_frame_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	now := i64(62_000)
+	mut peer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
+	defer {
+		peer.close()
+		server.stop()
+	}
+	private_pixels := [u32(0xabcdef), 0, 0, 0]!
+	private_frame := remoteshare.Frame{...frame, pixels: unsafe { &private_pixels[0] }, withheld: true}
+	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]
+	send_bytes(peer.fd, request)!
+	server.tick(private_frame, true, now + 300)
+	server.tick(private_frame, false, now + 600)
+	if readable(peer.fd, 0) {
+		return error('the transport disclosed pixels from a private frame')
+	}
+	server.tick(frame, true, now + 900)
+	if read_bytes(peer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('the first public frame did not satisfy the pending viewer request')
+	}
+	if !server.set_video_paused(true, now + 910) {
+		return error('could not pause video for the private-frame test')
+	}
+	send_bytes(peer.fd, request)!
+	server.tick(private_frame, true, now + 1200)
+	server.tick(frame, true, now + 1500)
+	if readable(peer.fd, 0) || !server.video_paused() || !server.timed_viewing() {
+		return error('ending frame privacy changed manual video pause or the viewing grant')
+	}
+	if !server.set_video_paused(false, now + 1600) {
+		return error('could not resume manually paused video')
+	}
+	server.tick(frame, false, now + 1601)
+	if read_bytes(peer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('manual resume did not deliver only the public frame')
+	}
+}
+
 fn cancel_all_transfers_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 	now := i64(63_000)
 	mut viewer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
@@ -829,6 +867,7 @@ fn session_test(ready_pipe int) ! {
 	timed_view_expiry_test(mut server, frame, true)!
 	invitation_countdown_test(mut server, frame)!
 	video_pause_test(mut server, frame)!
+	private_picker_frame_test(mut server, frame)!
 	cancel_all_transfers_test(mut server, frame)!
 	partial_video_pause_test(mut server)!
 }
@@ -881,6 +920,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
 	report('HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame')
+	report('HWTEST STEP screen-sharing withheld private pixels and preserved manual video pause')
 	report('HWTEST STEP screen-sharing canceled all transfers and kept the timed viewer')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')

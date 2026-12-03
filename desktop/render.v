@@ -304,6 +304,10 @@ fn (mut d Desktop) render(root ui2.Element) {
 // damage leaves every other pixel as the previous frame left it.
 fn (mut d Desktop) render_desktop_frame(root ui2.Element, damage DamageRect) {
 	d.render_clipped(root, d.damage_clip(damage), true)
+	// A cursor move or a partial redraw can leave pixels from a closed picker.
+	if d.hub.dialog.transfer == .none_ && damage == d.canvas_damage() {
+		d.screen_share_private_frame = false
+	}
 }
 
 fn (mut d Desktop) render_clipped(root ui2.Element, clip Clip, desktop_overlays bool) {
