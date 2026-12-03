@@ -103,6 +103,12 @@ and socket closure checks. The headless compositor also refused a save
 dialog submitted at the deadline before the next frame.
 [Timed viewing qualification](remote-screen-sharing.md#timed-viewing-qualification)
 
+The local status panel shows the time remaining on a timed view. The
+taskbar badge shows the time remaining on an active control grant, which
+would end if the local user opened the panel. Both guest transports
+checked the countdown against the actual deadlines.
+[Sharing deadline display qualification](remote-screen-sharing.md#sharing-deadline-display-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -386,6 +392,13 @@ boundaries and session-journal permissions. The report omits boot and
 component identifiers, individual event times, process IDs, and numeric
 event details.
 [Count-only timeline qualification](system-diagnostics.md#count-only-timeline-qualification)
+
+`vinix-diagnostics compare-timelines` reports event counts and signed changes
+in corresponding uptime intervals for two retained boots. The administrator
+CLI can compare or export timelines using the caller's journal. Both guest
+architectures checked exact bucket counts, journal permissions, and refusal
+of a missing boot. Native tests also checked rotation during a comparison.
+[Timeline comparison qualification](system-diagnostics.md#timeline-comparison-qualification)
 
 Both architectures passed optional user-stack observations for a blocked
 process and thread. The sampled frames matched the pinned procfs reader,
@@ -1665,6 +1678,15 @@ for `qemu-x86_64` and `qemu-i386`. An ISO fixture matched both executables
 to their APKs. A separate overlay case kept the substituted executable in
 the image inventory while omitting its APK byte match.
 [QEMU user-mode translator verification](alpine-userland-provenance.md#qemu-user-translator-verification)
+
+The AArch64 QEMU user-mode builder authenticates every selected Alpine APK
+before extraction. The translator-only build reproduced the 35 retained
+package selections and the provenance receipt. The default build staged 238
+authenticated APKs across AArch64, x86-64, and x86. The qualification also
+checked that a failed publish restored the previous stage and cache. The
+AArch64 guest ran dynamic BusyBox through both shipped translators and ran
+the static x86-64 syscall fixture.
+[QEMU user-mode APK authentication qualification](alpine-userland-provenance.md#qemu-user-mode-apk-authentication-qualification)
 
 The AArch64 nested desktop disk records the pinned Alpine minirootfs in its
 initramfs. Readback matched all 88 regular files in the 15-package receipt,
