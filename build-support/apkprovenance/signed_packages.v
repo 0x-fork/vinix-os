@@ -119,12 +119,18 @@ fn verify_package(package SignedPackage, architecture string, archive_path strin
 	os.write_file_array(payload_path, payload)!
 }
 
+@[params]
+pub struct VerifyPackageOptions {
+pub:
+	arch_prefixed_cache bool
+}
+
 // selection is the private TSV emitted by alpine-resolve --with-apk-identities
 // after authenticating the repository indexes. Only use the payload directory
 // after success, when every selected archive has passed both trust checks.
 pub fn verify_packages(architecture string, selection string, archives string, payloads string,
-	key_path string, key_sha256 string) !int {
-	if architecture !in ['aarch64', 'x86_64'] { return error('unsupported Alpine architecture') }
+	key_path string, key_sha256 string, options VerifyPackageOptions) !int {
+	if architecture !in ['aarch64', 'x86_64', 'x86'] { return error('unsupported Alpine architecture') }
 	if payloads == '' { return error('missing new Alpine payload directory') }
 	packages := signed_selection(selection)!
 	key_name, key := pinned_alpine_key(key_path, key_sha256)!
@@ -136,7 +142,8 @@ pub fn verify_packages(architecture string, selection string, archives string, p
 	mut complete := false
 	defer { if !complete { os.rmdir_all(payload_directory) or {} } }
 	for package in packages {
-		verify_package(package, architecture, os.join_path(archives, package.filename),
+		cache_name := if options.arch_prefixed_cache { '${architecture}_${package.filename}' } else { package.filename }
+		verify_package(package, architecture, os.join_path(archives, cache_name),
 			os.join_path(payload_directory, package.filename + '.tar.gz'), work, key_name) or {
 			return error('${package.filename}: ${err}')
 		}

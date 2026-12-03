@@ -20,6 +20,18 @@ struct OutputPath {
 	source       string
 	destination  string
 	had_previous bool
+	remove       bool
+}
+
+fn existing_output(destination string, expected os.FileType) !bool {
+	info := os.lstat(destination) or {
+		if err.code() == C.ENOENT { return false }
+		return err
+	}
+	if info.get_filetype() !in [expected, .symbolic_link] {
+		return error('unexpected existing output type: ${destination}')
+	}
+	return true
 }
 
 fn output_path(build string, work string, name string, expected os.FileType) !OutputPath {
@@ -28,14 +40,11 @@ fn output_path(build string, work string, name string, expected os.FileType) !Ou
 	if os.lstat(source)!.get_filetype() != expected {
 		return error('unexpected staged output type: ${source}')
 	}
-	info := os.lstat(destination) or {
-		if err.code() == C.ENOENT { return OutputPath{source, destination, false} }
-		return err
+	return OutputPath{
+		source: source
+		destination: destination
+		had_previous: existing_output(destination, expected)!
 	}
-	if info.get_filetype() !in [expected, .symbolic_link] {
-		return error('unexpected existing output type: ${destination}')
-	}
-	return OutputPath{source, destination, true}
 }
 
 fn exchange(source string, destination string) ! {
@@ -56,7 +65,15 @@ fn exchange(source string, destination string) ! {
 }
 
 fn (output OutputPath) transfer(restore bool) ! {
-	if output.had_previous {
+	if output.remove {
+		// Keep the previous optional output in the private workspace until the
+		// stage exchange succeeds. A failed exchange restores it via rename.
+		if restore {
+			cachecli.replace_file(output.source, output.destination)!
+		} else {
+			cachecli.replace_file(output.destination, output.source)!
+		}
+	} else if output.had_previous {
 		exchange(output.source, output.destination)!
 	} else if restore {
 		cachecli.replace_file(output.destination, output.source)!
@@ -69,7 +86,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 	downloads := os.join_path(build, 'downloads')
 	archives := os.join_path(work, 'archives')
 	mut sources := os.ls(archives)!.map(os.join_path(archives, it))
-	if layer == 'firefox' {
+	if layer in ['firefox', 'qemu-user'] {
 		indexes := os.join_path(work, 'indexes')
 		sources << os.ls(indexes)!.map(os.join_path(indexes, it))
 	} else {
@@ -79,7 +96,16 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 	mut outputs := []OutputPath{}
 	for source in sources {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
-		if !output.had_previous { outputs << output }
+		if !output.had_previous {
+			outputs << output
+		} else if layer == 'qemu-user' {
+			// A concurrent build may have published a different signed snapshot.
+			// Only publish a stage replayable from the surviving cache.
+			if !os.is_file(output.destination)
+				|| os.exec(['cmp', '-s', source, output.destination]).exit_code != 0 {
+				return error('cached Alpine input changed before publication: ${output.destination}')
+			}
+		}
 	}
 	return outputs
 }
@@ -95,9 +121,30 @@ fn publish(layer string, build string, work string) ! {
 		if C.errno != C.EINTR { return os.error_posix() }
 	}
 
-	selection := if layer == 'firefox' { 'resolved-packages.txt' } else { 'packages' }
 	mut outputs := download_outputs(layer, build, work)!
-	outputs << output_path(build, work, selection, .regular)!
+	if layer == 'qemu-user' {
+		for name in ['native-packages', 'translator-packages', 'guest-packages', 'x86-translation-smoke.o'] {
+			outputs << output_path(build, work, name, .regular)!
+		}
+		with_wine := os.is_file(os.join_path(work, 'guest32-packages'))
+		for name, expected in {'guest32-packages': os.FileType.regular, 'office-generated': os.FileType.directory} {
+			if with_wine {
+				outputs << output_path(build, work, name, expected)!
+			} else {
+				destination := os.join_path(build, name)
+				if existing_output(destination, expected)! {
+					outputs << OutputPath{
+						source: os.join_path(work, name)
+						destination: destination
+						remove: true
+					}
+				}
+			}
+		}
+	} else {
+		selection := if layer == 'firefox' { 'resolved-packages.txt' } else { 'packages' }
+		outputs << output_path(build, work, selection, .regular)!
+	}
 	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
 	if layer == 'qemu-system' { outputs << output_path(build, work, 'vinix-vnc-window.c', .regular)! }
 	outputs << output_path(build, work, 'staging', .directory)!
@@ -118,8 +165,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'qemu-system', 'ruby'] {
-		return error('usage: publish-alpine-layer firefox|go|java|network|qemu-system|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer firefox|go|java|network|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }
