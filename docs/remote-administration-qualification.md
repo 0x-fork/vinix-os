@@ -425,6 +425,12 @@ The guest fixture ran a CPU and block workload in a descendant group and
 verified that moving the target during measurement withheld the report.
 [Process resource group interval qualification](system-diagnostics.md#process-resource-group-interval-qualification)
 
+The single-snapshot and interval cgroup reports also include verified
+memory threshold, swap limit, and CPU and I/O throttle event counts. Both
+guest architectures checked that a descendant workload's memory pressure
+matches the interval count and that a substituted pressure control is omitted.
+[Process group pressure event qualification](system-diagnostics.md#process-group-pressure-event-qualification)
+
 `vinix-diagnostics wait-process-group-pressure PID SECONDS` waits on one
 verified cgroup pressure descriptor and returns a changed snapshot or a
 timeout. Both QEMU architectures checked a real task quota notification,
@@ -879,6 +885,12 @@ x86-64 guests checked completed operations in a measured interval and zero
 on the following idle interval. An isolated AArch64 desktop installed the
 exact build from the stock package sync server and verified its checksum.
 [Activity Monitor disk operation rate qualification](../tests/activity-monitor/README.md#group-disk-operation-rate-qualification)
+
+The Groups view shows the device with the most cumulative read bytes and
+the one with the most cumulative written bytes. Both guests verified
+distinct devices and retained the counters after a worker exited. An
+isolated AArch64 desktop installed and verified the published app.
+[Activity Monitor top disk device qualification](../tests/activity-monitor/README.md#group-top-disk-device-qualification)
 
 The Groups view counts devices with finite local I/O limits from verified
 `io.max`. Both guest architectures checked multiple limits on a device,
@@ -1574,6 +1586,12 @@ request fresh proposals for skipped and unconfirmed hosts. It checks the
 approved lock and selected host pins before connecting and publishes one new
 receipt after all selected proposals cover the locked package set.
 [Remaining host review qualification](fleet-deployment.md#remaining-host-review-qualification)
+
+`vinix-fleet verify-recovery-review` checks a fresh recovery review offline
+against the original review, the saved rollout, and the approved package
+lock. The replay verified the exact unfinished hosts and their SSH pins
+from retained AArch64 and x86-64 OpenSSH rollout records.
+[Offline recovery review qualification](fleet-deployment.md#offline-recovery-review-qualification)
 
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
