@@ -576,3 +576,31 @@ The private archive `~/.local/state/vinix/section18-fleet-audit-changes.1GhxG2.t
 contains the tested source patch, binaries, restored audit inputs and
 results. Its complete inventory verified. Its SHA-256 is
 `3864d317d8e61479a2c79a90c3844f96bb1418e06bff9c3d1b2ead65d6f1ec2f`.
+
+### Full inventory review qualification
+
+Revision `1bb28e71c` passed the native fleet and deployment audit protocol
+fixtures. The native fleet fixture supplied the same proposals to both
+commands and verified byte-identical receipts for `review-all` and explicit
+alias-ordered `review`. It also checked read-only SSH arguments, refusal of
+nine hosts before SSH, receipt publication after both replies, and selective
+review of one alias from the larger inventory.
+
+Two packaged OpenSSH guests passed on each of AArch64 HVF and x86-64 TCG
+under QEMU 11.1.3. The complete runs took 110 and 249 seconds, respectively,
+including guest tool builds and boot media assembly. The all-host and
+explicit ordered reviews agreed on the receipt fields while the live
+`disk_available` measurement could change between connections. Changing the
+second guest's staged lock returned status 1 and left the receipt directory
+absent. The existing selective review, rollout and package audit cases also
+passed. The x86-64 boot build used APFS scratch for its sparse disk template.
+
+The verified compact archive
+`~/.local/state/vinix/section18-fleet-review-all.y2awP7TX.tar.gz` retains the
+source patch, executable identities, inputs, logs and receipts. Its SHA-256
+is `a2ef3d4290a797bf2e089a8462c184243bb7a03690b97d5123631c4c071e5857`.
+The complete guest archives passed byte and metadata verification and are
+retained on private RAM volumes at
+`/Volumes/V18FleetReviewAll/qualified/aarch64.tar.gz` and
+`/Volumes/V18FleetReviewX/qualified/x86_64.tar.gz`. The compact archive
+includes their checksums, inventories and verification results.
