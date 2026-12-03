@@ -137,7 +137,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
 		if !output.had_previous {
 			outputs << output
-		} else if layer in ['chromium', 'libreoffice', 'python', 'qemu-user'] {
+		} else if layer in ['chromium', 'developer-tools', 'libreoffice', 'python', 'qemu-user'] {
 			// A concurrent build may have published a different signed snapshot.
 			// Only publish a stage replayable from the surviving cache.
 			if !os.is_file(output.destination)
@@ -189,9 +189,9 @@ fn publish(layer string, build string, work string) ! {
 	outputs << output_path(build, work, 'staging', .directory)!
 	// The old stage stays in place until the last rename. Roll back any
 	// newly cached inputs and earlier outputs if that rename fails.
-	// LibreOffice traditionally supports build directories on filesystems
-	// without exchange; retain rollback there by moving each prior entry aside.
-	allow_backup := layer == 'libreoffice'
+	// These layers support build directories on filesystems without exchange.
+	// Retain rollback there by moving each prior entry aside.
+	allow_backup := layer in ['developer-tools', 'libreoffice']
 	for index in 0 .. outputs.len {
 		outputs[index].transfer(false, allow_backup) or {
 			mut failures := [err.msg()]
@@ -208,8 +208,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['chromium', 'firefox', 'go', 'java', 'libreoffice', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
-		return error('usage: publish-alpine-layer chromium|firefox|go|java|libreoffice|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['chromium', 'developer-tools', 'firefox', 'go', 'java', 'libreoffice', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer chromium|developer-tools|firefox|go|java|libreoffice|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

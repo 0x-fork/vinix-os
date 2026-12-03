@@ -152,6 +152,20 @@ native development tools with their resolved dependencies. Rebuild the
 overlay and then the full userland to carry its receipt into a full AArch64
 desktop ISO. Compact toolchain provenance continues to use `alpine_toolchain`.
 
+The builder verifies the Alpine `main` and `community` indexes with the
+pinned AArch64 key. Each selected APK must match its signed index identity,
+pass control-signature verification, and match the authenticated payload
+digest. Verification completes for the entire closure before extraction.
+The previous stage and package list stay in place on verification failure.
+
+A complete `downloads` cache, including both signed `APKINDEX.tar.gz`
+archives, supports offline builds. If an older cache contains an unpacked
+index, its contents must match the corresponding authenticated snapshot.
+To refresh the indexes, remove both the signed archives and their older
+unpacked counterparts from the cache. Filesystems without atomic rename
+exchange can briefly have an absent stage path during publication. The
+builder retains the previous outputs for rollback during that operation.
+
 `alpine_developer_tools` identifies original APK paths that still match the
 final image. It records the selected archive, recipe and declared license
 even when a path has moved. For example, staging moves GNU `grep` from
