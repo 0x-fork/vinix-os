@@ -146,6 +146,27 @@ The durable archive was compared with the complete retained workspace.
 Its SHA-256 is
 `dcd849881beb64824f4a5903f3bf6bb4e2f8d909c0b1a0e8cac9a5eceafce443`.
 
+### Detailed service status qualification
+
+Revision `1c050d09e` passed all six focused native test files, including the
+legacy JSON schema and detailed-report validation. The parser and broker
+authorization tests passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+All six heap-tracked broker tests passed. The repeated idle poll included
+100 detailed requests with zero retained allocations.
+
+The staged `service-admin` scenario passed on AArch64 in 6.8 seconds and
+x86-64 in 42.3 seconds with pinned `14021c7db` kernels. The ordinary account
+received matching detailed reports from the direct command and the
+administrator alias before the service ran. The fixture then exited with code
+23 and the alias reported its raw wait status, one restart counted against a
+limit of one, and a positive remaining backoff. Both guests refused the
+detailed report to root and a second ordinary account.
+
+The complete workspaces, native logs and input pins are in
+`~/.local/state/vinix/section18-service-status-detail.YEw0wJ/service-status-detail.tar.gz`.
+The durable archive matched every entry in the retained workspace. Its SHA-256
+is `490a22b7ba6dad6ebd0895f682fd84af1e3b32634577a62b9ed301d16e1c1d9c`.
+
 ## Account inventory qualification
 
 Revision `1619ade8d` passed all 11 native account, administrator CLI and
