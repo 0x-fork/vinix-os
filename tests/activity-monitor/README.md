@@ -280,6 +280,35 @@ The formatted rows require protected process inspection and the same
 positive accounting ID before and after the read. They disappear when the
 inspected process exits or its PID is reused.
 
+### Process capability qualification
+
+Revision `aa87f51f8` passed all 96 native integration and 16 heap and
+lifetime cases. The tests checked independent missing and malformed masks,
+hexadecimal formatting, PID reuse, and label glyphs in all six desktop
+languages. The manual-free inspector retained zero bytes across 100 cached
+line rebuilds and frames after the formatter switched to a fixed-size stack
+buffer.
+
+The [process limits fixture](#open-file-limits-qualification) passed with
+the pinned `14021c7db` kernels in 6.5 seconds on AArch64 HVF and 54.8 seconds
+on x86-64 TCG. An isolated root child dropped `CAP_CHOWN` from its
+effective, permitted, and bounding sets. Both guests matched all five
+reported masks to `capget` and `prctl`, checked zero masks under UID 1000,
+and verified that protected capability inspection denied the ordinary
+reader access to the foreign process.
+
+The standard hook published AArch64 Activity Monitor version
+`4049411364 18515152`. The isolated guest installed the executable with
+SHA-256 `18ae5d0fbf3ed8894c9184601d05274978eeac14e96e2604be9e168e30a5cfc5`.
+It verified the installed version, owner and mode and the packaged desktop's
+checksum. QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The typed archive comparison matched the retained guest workspaces, native
+logs, source patch, and publication proof. The archive is
+`~/.local/state/vinix/section18-activity-capabilities.Gmip8H/activity-capabilities.tar.gz`
+with SHA-256 `82059c9373423df43177d4cebbd245a7aaf6b19a767962195254012408a26cbc`.
+
 ## Inspector leader CPU affinity
 
 The **Overview** tab shows the live process leader's CPU affinity as a
