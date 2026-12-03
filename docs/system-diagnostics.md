@@ -1518,3 +1518,24 @@ The source patch, native logs, pinned kernels and full guest workspaces
 are in `~/.local/state/vinix/section18-process-exit-counters.YWg2S1/process-exit-counters.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `f0c1b80418808be7028167f8a6a564ca1bb9ddf7198309807b8585b3c12b71a3`.
+
+### Aggregate process exit qualification
+
+Revision `1351d8488` passed all 12 native diagnostics and administrative
+CLI test files. The three new cases passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation. The cases covered
+inclusive bounds, invalid records and arguments, empty results, GPU
+coverage and 64-bit counter overflow.
+
+With the pinned `14021c7db` kernels, the `process-exit-report` scenario
+passed on AArch64 HVF in 5.8 seconds and x86-64 TCG in 26.6 seconds. The
+direct root command and the UID 1000 administrative CLI matched the
+aggregate counts and resource totals from the caller's retained records.
+An inclusive one-millisecond window isolated a successful worker with
+256 loopback bytes sent and received. Both guests rejected path and scope
+overrides and passed the existing `process-diagnostics` scenario.
+
+The source patch, native logs, pinned kernels and full guest workspaces
+are in `~/.local/state/vinix/section18-process-exit-totals.29S4Ge/process-exit-totals.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`f557e1b8566083d71b1f72068b7a85719136edec49d19cb1537168cb998370b6`.
