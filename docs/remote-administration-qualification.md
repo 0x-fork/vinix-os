@@ -83,6 +83,12 @@ and the headless compositor verified one fixed-field event with no viewer
 bytes. The same preapproval input left the journal unchanged.
 [Approved protocol rejection qualification](remote-screen-sharing.md#approved-protocol-rejection-qualification)
 
+The private session journal distinguishes desktop teardown from an exclusive
+display handoff. The headless compositor verified that a client which
+refuses to close leaves the share active and that an accepted close or
+handoff disconnects the viewer without recording an application path.
+[Approved desktop teardown qualification](remote-screen-sharing.md#approved-desktop-teardown-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -297,6 +303,12 @@ architectures verified process and thread sampling, empty standard output
 when access was revoked during collection, and caller-scoped access through
 `vinix-admin diagnostics observe-summary`.
 [Count-only task observation qualification](system-diagnostics.md#count-only-task-observation-qualification)
+
+`vinix-admin diagnostics memory-json` reads live RAM, swap, and kernel
+pressure counters under the caller's credentials. Both QEMU architectures
+checked the report against `/proc/meminfo` as root and an ordinary user.
+The output omits unavailable fields and preserves reported zeroes.
+[Live memory report qualification](system-diagnostics.md#live-memory-report-qualification)
 
 Both architectures passed optional user-stack observations for a blocked
 process and thread. The sampled frames matched the pinned procfs reader,
@@ -1266,6 +1278,13 @@ Both OpenSSH guest pairs verified that a changed lock on the second host
 prevented changes to either host. A fresh review still required each host's
 administrator approval.
 [Checked rollout qualification](fleet-deployment.md#checked-rollout-qualification)
+
+`vinix-fleet export-review-check` counts ready, changed, insufficient-space,
+and unavailable hosts from the approved live preflight. Both packaged
+OpenSSH guest pairs verified the counts and exit statuses for readiness,
+one unavailable host, and a changed proposal. The result omits host
+identities, proposal details, and disk byte counts.
+[Count-only live preflight qualification](fleet-deployment.md#count-only-live-preflight-qualification)
 
 `vinix-fleet compare-audit` verifies both audit digests and the common
 deployment lock before comparing package coverage on the same pinned hosts.
