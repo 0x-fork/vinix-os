@@ -44,6 +44,13 @@ fn main() {
 			ending:   .poweroff
 			timeout:  if binaries.len == 0 { 35 } else { 90 }
 		}, hwhost.Scenario{
+			name:     'boot-status'
+			about:    'structured outcomes from current and retained system boot probes'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START boot-status', 'HWTEST BOOT STATUS PASS', 'HWTEST PASS boot-status']
+			ending:   .poweroff
+			timeout:  40
+		}, hwhost.Scenario{
 			name:     'journal-retention'
 			about:    'count-only diagnostics file capacity and caller journal permissions'
 			arches:   ['aarch64', 'x86_64']

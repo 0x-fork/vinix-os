@@ -29,6 +29,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'export-auth-audit', '/var/log/vinix/auth.log'],
 		['diagnostics', 'boots', '--system'], ['diagnostics', 'boots', '--kind', 'boot_started'],
 		['diagnostics', 'retention', '--system'], ['diagnostics', 'retention', '--session'],
+		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
@@ -58,6 +59,13 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 	for command in commands {
 		assert find([command.group, command.verb, ...command.parameters])! == command
 	}
+}
+
+fn test_current_boot_status_uses_the_callers_credentials() ! {
+	command := find(['diagnostics', 'boot-status'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert command.argv([], false) == ['boot-status']
+	assert command.argv([], true) == ['boot-status']
 }
 
 fn test_account_inventory_uses_the_fixed_administrator_action() ! {

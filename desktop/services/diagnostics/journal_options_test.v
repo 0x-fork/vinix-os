@@ -4,6 +4,24 @@ module main
 const sample_boot = '00112233-4455-4677-8899-aabbccddeeff'
 const second_boot = 'fedcba98-7654-4321-a234-56789abcdef0'
 
+fn test_boot_status_only_accepts_one_boot_selector() {
+	assert help.contains('vinix-diagnostics ${boot_status_usage}')
+	for args in [['boot-status', '--system'], ['boot-status', '--session'], ['boot-status', '--boot-id'],
+		['boot-status', '--current-boot', '--previous-boot'],
+		['boot-status', '--boot-id', sample_boot, '--previous-boot'], ['boot-status', '--kind', 'boot_started']] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${boot_status_usage}'
+			continue
+		}
+		assert false, 'accepted unsupported boot status arguments ${args}'
+	}
+	view_journal(['boot-status', '--boot-id', sample_boot.to_upper()]) or {
+		assert err.msg() == 'diagnostics --boot-id requires a canonical lowercase boot UUID'
+		return
+	}
+	assert false, 'accepted an invalid boot status selector'
+}
+
 fn test_retention_only_accepts_one_scope() {
 	assert help.contains('vinix-diagnostics ${retention_usage}')
 	for args in [['retention', '--system', '--session'], ['retention', '--session', '--session'],

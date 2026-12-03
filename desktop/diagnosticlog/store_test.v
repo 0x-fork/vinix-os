@@ -178,6 +178,88 @@ fn test_boot_filter_keeps_legacy_rows_available_and_export_private() {
 	assert json_line(Event{ ...live, boot_id: 'forged' }) == ''
 }
 
+fn append_boot_status_fixture(path string, entry Event) ! {
+	mut file := os.open_append(path)!
+	defer { file.close() }
+	file.write_string(json_line(entry) + '\n')!
+}
+
+fn test_boot_status_uses_one_boot_and_the_latest_retained_probe_attempt() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	live := '00112233-4455-4677-8899-aabbccddeeff'
+	earlier := 'fedcba98-7654-4321-a234-56789abcdef0'
+	assert journal.boot_status(live, false)! == BootStatus{}
+	if _ := journal.boot_status(live.to_upper(), false) {
+		assert false, 'accepted a non-canonical boot identifier'
+	}
+	start := Event{...event(.boot_started, 'init', 0, 0), boot_id: live}
+	missed := Event{...event(.desktop_timeout, 'desktop', 0, 45), boot_id: live}
+	unknown := Event{...event(.desktop_probe_unavailable, 'desktop', 0, 45), boot_id: earlier}
+	ready := Event{...event(.desktop_ready, 'desktop', 0, 52), boot_id: live}
+	journal.append(event(.service_started, 'other', 0, 0))!
+	active_path := os.join_path(home, '.vinix-diagnostics', active_file)
+	for entry in [unknown, start, missed] {
+		append_boot_status_fixture(active_path, entry)!
+	}
+	old_path := os.join_path(home, '.vinix-diagnostics', previous_file)
+	os.mv(active_path, old_path)!
+	journal.append(event(.service_started, 'other', 0, 0))!
+	append_boot_status_fixture(active_path, Event{...ready, component: 'fake-probe'})!
+	append_boot_status_fixture(active_path, Event{...ready, pid: 2391})!
+	after_rotation := journal.boot_status(live, false)!
+	assert after_rotation == BootStatus{
+		state: .deadline_exceeded
+		start_retained: true
+		elapsed_seconds: 45
+		deadline_misses: 1
+	}, '${after_rotation}'
+	assert journal.boot_status(live, true)! == BootStatus{
+		state: .probe_unavailable
+		elapsed_seconds: 45
+		unavailable_checks: 1
+	}
+	append_boot_status_fixture(active_path, ready)!
+	append_boot_status_fixture(active_path, Event{...missed, value: 90})!
+	assert journal.boot_status(live, false)! == BootStatus{
+		state: .ready
+		start_retained: true
+		elapsed_seconds: 52
+		deadline_misses: 1
+	}
+	append_boot_status_fixture(active_path, start)!
+	assert journal.boot_status(live, false)! == BootStatus{
+		state: .started
+		start_retained: true
+	}
+}
+
+fn test_boot_status_releases_the_retained_snapshot_on_repeated_reads() ! {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		boot_id := '00112233-4455-4677-8899-aabbccddeeff'
+		journal.append(event(.service_started, 'other', 0, 0))!
+		active_path := os.join_path(home, '.vinix-diagnostics', active_file)
+		append_boot_status_fixture(active_path, Event{...event(.desktop_ready, 'desktop', 0, 2), boot_id: boot_id})!
+		ignore := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore, boot_id: boot_id)!
+		}
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			report := journal.boot_status(boot_id, false)!
+			assert report.state == .ready && (report.elapsed_seconds or { -1 }) == 2
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'boot status retained ${retained} bytes, scan retained ${parser_bytes}'
+	}
+}
+
 fn test_boot_inventory_groups_retained_records_and_counts_untagged_rows() ! {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }

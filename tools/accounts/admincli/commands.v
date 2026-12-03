@@ -124,6 +124,7 @@ pub const commands = [
 	Command{'diagnostics', 'tail', ['N'], '/usr/bin/vinix-diagnostics', ['tail'], false},
 	Command{'diagnostics', 'boots', [], '/usr/bin/vinix-diagnostics', ['boots'], false},
 	Command{'diagnostics', 'retention', [], '/usr/bin/vinix-diagnostics', ['retention'], false},
+	Command{'diagnostics', 'boot-status', [], '/usr/bin/vinix-diagnostics', ['boot-status'], false},
 	Command{'diagnostics', 'compare-boots', ['BEFORE_UUID', 'AFTER_UUID'], '/usr/bin/vinix-diagnostics',
 		['compare-boots'], false},
 	Command{'diagnostics', 'export', [], '/usr/bin/vinix-diagnostics', ['export'], false},

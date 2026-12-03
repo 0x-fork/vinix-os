@@ -2,6 +2,7 @@
 module main
 
 import desktop.diagnosticlog
+import json2
 import os
 
 #include <fcntl.h>
@@ -519,6 +520,12 @@ fn test_guest() ! {
 		|| os.read_file(first_frame_stamp)! != boot_id + '\n' {
 		return error('the root boot probe did not publish the current first frame')
 	}
+	status_output := run(program, ['boot-status'])
+	boot_outcome := json2.decode[diagnosticlog.BootStatus](status_output.output)!
+	if status_output.exit_code != 0 || boot_outcome.state != .ready || !boot_outcome.start_retained
+		|| boot_outcome.elapsed_seconds == none || boot_outcome.deadline_misses != 0 || boot_outcome.unavailable_checks != 0 {
+		return error('boot status did not report the observed first frame: ${status_output.output}')
+	}
 	// A live filesystem must remain ineligible even after observing graphics.
 	not_installed := run(program, ['installed-ready', 'a'.repeat(64)])
 	if not_installed.exit_code != 1 || !not_installed.output.contains('disk-only boot') {
@@ -677,6 +684,7 @@ fn main() {
 fn test_scenario(name string) ! {
 	match name {
 		'diagnostics' { test_guest()! }
+		'boot-status' { test_boot_status_guest()! }
 		'journal-retention' { test_retention_guest()! }
 		'process-diagnostics' { test_process_guest()! }
 		'syscall-policy-crash' { test_syscall_policy_crash()! }

@@ -69,6 +69,27 @@ The compositor also records approved screen shares and changes in viewer
 control with component `screen-share`.
 [Sharing activity](remote-screen-sharing.md#review-sharing-activity)
 
+### Read a recorded boot probe outcome
+
+Run `vinix-diagnostics boot-status` as root for the current boot. Use
+`--previous-boot` for the most recently retained earlier boot, or
+`--boot-id UUID` to select one known boot. The report uses one snapshot of
+the retained and active system journal files. The current-boot report is
+also available through `vinix-admin diagnostics boot-status`.
+
+The version 1 JSON object reports `state` as `no_probe_records`, `started`,
+`deadline_exceeded`, `probe_unavailable`, or `ready`. Its
+`elapsed_seconds` is the latest outcome's whole-second reading from the start
+of the probe. The field is omitted when no outcome is retained.
+`deadline_misses` and `unavailable_checks` count the recorded checks, including
+checks that preceded a late first frame. `start_retained` is false if the
+start record is absent. A new start resets the attempt. A recorded first
+frame is the final outcome for that attempt.
+
+The report describes retained evidence. A recorded start alone gives no
+current liveness information. The JSON omits the boot UUID, component
+names, process identifiers and absolute timestamps.
+
 ### Collect installed desktop readiness
 
 After the root boot probe observes the first frame, it publishes the current
