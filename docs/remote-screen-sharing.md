@@ -754,6 +754,7 @@ The compact verified evidence contains the source and kernel pins, host
 test logs, guest serial and QMP traces, and the complete guest inventory.
 It is `~/.local/state/vinix/section18-screen-share-resize.0d2c7906d.tar.gz`
 with SHA-256 `36247273c52df87908310d22a85ebc02d9763a14f05d6c4a982974fdaf9665f0`.
-The complete verified guest archive is
-`/Volumes/V18Cgroup/sr.ey76/guest-workspaces.tar.gz` on RAM-backed storage
+The complete guest archive is
+`~/.local/state/vinix/section18-screen-share-resize-full.W0720K/guest-workspaces.tar.gz`
 with SHA-256 `c40613ed870a39b55ac4814397f0668dd043e00534dd43f6031d1e1f4cd78d8a`.
+The durable copy passed a complete comparison against the retained workspaces.
