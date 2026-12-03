@@ -117,6 +117,30 @@ comparisons. Its SHA-256 is
 `466cbe529b732560ada9ee4bec08e60f17577c1d919b7708309ec09e7368f01e`.
 The archive check compared every decoded entry against the retained workspace.
 
+## Account inventory qualification
+
+Revision `1619ade8d` passed all 11 native account, administrator CLI and
+authorization test files. The focused QEMU scenario passed on AArch64 in
+6.6 seconds and on x86-64 in 43.8 seconds using pinned kernels from
+`14021c7db`. Both guests exercised the installed CLI, authentication daemon,
+and account tool as root, an authenticated administrator, and an ordinary
+account. The scenario checked UID pagination from a reversed account file,
+Unicode and escaped display names, exact public JSON fields, rejection of an
+overflowed cursor, the legacy text format, and audit attribution.
+
+Run the focused fixture with a matching kernel for either architecture.
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/accounts/run-account-inventory.v \
+  --arch aarch64 --kernel /path/to/vinix --state-dir /path/to/new-state
+```
+
+The complete guest workspaces, native results and input pins are in
+`~/.local/state/vinix/section18-account-inventory.qGg0ZN/section18-account-inventory.tar.gz`.
+The durable archive was checked against the complete retained workspace.
+Its SHA-256 is
+`d254caf9330cf9a6bc0060b242cfb0b58dc712050eee16e427723ce144f63e2c`.
+
 ## What this does not cover
 
 No desktop and no login screen: the scenarios test the tools and the kernel
