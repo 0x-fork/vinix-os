@@ -313,6 +313,19 @@ verifies an ISO carrying the old inventory format.
 
 ## Firefox ESR runtime
 
+Both staging entry points use the checked-in Alpine RSA key for their
+architecture to verify the compressed `main` and `community` indexes. Each
+selected APK must match the control digest in the signed index, pass its
+control signature check and match its declared payload SHA-256. The complete
+selection is verified before any package files are extracted.
+
+Warm and offline builds reverify the signed index archives and APKs in
+`downloads/` and rebuild from those inputs. Extracted legacy indexes and the
+old staging cache key are ignored. A failed build preserves the prior stage,
+package list and download cache. The default branch remains `v3.22` for its
+musl Firefox build. `ALPINE_BRANCH` can select another branch with packages
+compatible with Vinix and signatures from the pinned keys.
+
 The Firefox staging scripts for AArch64 and x86-64 record the selected browser,
 GTK, font, TLS and other dependency APKs in
 `/usr/share/vinix/provenance/alpine-firefox.json`. The receipt includes each
@@ -1260,3 +1273,38 @@ The complete 3,075-entry archive verified against the retained workspace at
 `~/.local/state/vinix/section18-qemu-system-apk-integrity.i1adup/qemu-system-apk-integrity.tar.gz`.
 Its SHA-256 is
 `2131c4077952eec8afdfce84072857218953421a4f12b4e0607b2a5ac3a05450`.
+
+### Firefox ESR APK authentication qualification
+
+Revision `cea078a6e` authenticated four signed Alpine 3.22 indexes and the
+original 124 AArch64 and 125 x86-64 APKs for Firefox ESR 140.11.0-r0. The
+older workspace held unpacked indexes. The newly downloaded official
+`main` indexes unpacked to the historical bytes. The official `community`
+snapshot had changed, and its selected APK lists and retained APK bytes
+matched on both architectures. The stage and provenance receipt reproduced
+the historical files, permissions and link groups. Extraction from the
+verified payload omitted six APK signatures and maintenance files that the
+previous extraction had left at the stage root. [Alpine 3.22 AArch64 packages](https://dl-cdn.alpinelinux.org/alpine/v3.22/community/aarch64/) · [Alpine 3.22 x86-64 packages](https://dl-cdn.alpinelinux.org/alpine/v3.22/community/x86_64/)
+
+Cold builds with a configured branch and warm builds with the mirror offline
+passed on both architectures. The builders refused an unsigned legacy cache,
+a changed signed index, a substituted final APK and a modified final payload
+before extraction. Forcing the final stage exchange to fail restored the
+previous package list and removed newly retained downloads. Seven native
+test files passed, and the publisher statically linked for Linux AArch64 and
+x86-64. The publication controls ran on macOS.
+
+Both unbooted ISO fixtures attributed the Firefox executable to its APK,
+excluded the deliberately replaced `application.ini` and produced identical
+manifests on repeat capture. The normal AArch64 Vinix QEMU browser runner drew
+the offline smoke page through the private X11 bridge and reported PASS.
+The x86-64 checks covered staging, cache failures and ISO attribution.
+
+The stage, signed APK inputs, fixture ISOs and logs are in
+`~/.local/state/vinix/section18-firefox-apk-integrity.JmjFsK/firefox-apk-evidence.tar.gz`.
+A full restore matched all paths, modes, bytes and 439 hard-link groups.
+The archive SHA-256 is
+`1aa99215dbf0b513e580463e9649e328a7fbf1c858d933db244059807e0e4793`.
+The separate `guest-aarch64/guest.tar.gz` restored to the exact booted archive
+and has SHA-256
+`48a95d2f1459f6ae1827eb0da36393f890b79291d071f31659eec455e52bf4fd`.
