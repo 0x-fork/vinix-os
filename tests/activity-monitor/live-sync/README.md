@@ -53,3 +53,17 @@ guest-initiated shutdown.
 The baseline, published bytes, source patch and guest workspace matched
 `~/.local/state/vinix/section18-activity-population-install.19rV3w.tar.gz`.
 Its SHA-256 is `47158ae9df7dd52556945bc15f70576d343c2e95b7a860277f1070fe8731f287`.
+
+### Group controller lists build
+
+An isolated AArch64 HVF guest installed the Activity Monitor build from
+`33a4405c7` with version `2084082637 18468208`. The replay verified and
+reused the live-sync runner, desktop baseline archive and kernel from the
+group population installation. The observer checked the packaged baseline,
+then verified the installed binary's checksum, version, ownership and mode
+and checked the packaged desktop's checksum. QMP recorded a guest-initiated
+shutdown.
+
+The published bytes, retained input pins, source patch and guest workspace
+matched `~/.local/state/vinix/section18-activity-controllers-install.t096VW.tar.gz`.
+Its SHA-256 is `cd10fa6ff1a0d648950884a43db2690bad9973769a9fb297142bb71f0358d3e6`.

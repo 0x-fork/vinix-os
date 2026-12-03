@@ -979,6 +979,10 @@ The normal post-commit hook published AArch64 version
 `ee463cd71d13baa6707310e3ba41b143a020fa0136073b0079a6f7b94b763800`.
 The retained executable and version matched the standard host store.
 
+The [live installation replay](live-sync/README.md#group-controller-lists-build)
+verified the same executable and version in an isolated AArch64 desktop
+guest.
+
 The source patch, build pins, native and guest logs, and published files
 matched `~/.local/state/vinix/section18-activity-controllers.RXtIuF.tar.gz`.
 Its SHA-256 is `29b273fdc3a30988e68e6eb25be7cc006769439cc7da33fd46e30cbcc671930e`.
