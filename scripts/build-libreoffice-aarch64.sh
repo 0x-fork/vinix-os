@@ -14,18 +14,20 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${VINIX_LIBREOFFICE_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-libreoffice}"
 DOWNLOADS="$BUILD_DIR/downloads"
-STAGING="$BUILD_DIR/staging"
-CACHE_STATE="$BUILD_DIR/.staging-cache-key"
+PUBLISHED_STAGING="$BUILD_DIR/staging"
 
 # v3.22 is the branch the Firefox layer is on, and LibreOffice 25.2 wants the
 # same ICU 76 and GTK 3 those packages carry. Mixing it with the v3.21 base
 # userland is what the Firefox layer already does.
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.22}"
-ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}/$ALPINE_BRANCH"
+ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}"
+ALPINE_REPOSITORY="${ALPINE_MIRROR%/}/$ALPINE_BRANCH"
 ALPINE_ARCH=aarch64
+ALPINE_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
+ALPINE_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
 BRANCH_KEY="$(printf '%s' "$ALPINE_BRANCH" | tr '/:' '__')"
 
-for tool in curl tar; do
+for tool in curl openssl tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool" >&2
         exit 1
@@ -33,42 +35,47 @@ for tool in curl tar; do
 done
 
 mkdir -p "$DOWNLOADS"
-CACHE_ARGS=(
-    --state "$CACHE_STATE" --staging "$STAGING"
-    --value "$ALPINE_BRANCH" --value "$ALPINE_MIRROR" --value "$ALPINE_ARCH"
-    --metadata "$DOWNLOADS"
-    --source "$SCRIPT_DIR/scripts/build-libreoffice-aarch64.sh"
-    --source "$SCRIPT_DIR/build-support/staging-cache"
-    --source "$SCRIPT_DIR/build-support/alpine-resolve.v"
-    --source "$SCRIPT_DIR/build-support/alpinecore/main.v"
-    --source "$SCRIPT_DIR/build-support/alpinecore/parse.v"
-    --source "$SCRIPT_DIR/build-support/alpine-provenance.v"
-    --source "$SCRIPT_DIR/build-support/apkprovenance"
-    --source "$SCRIPT_DIR/build-support/tarstream"
-    --source "$SCRIPT_DIR/build-support/libreoffice"
-    --executable usr/lib/libreoffice/program/soffice.bin
-    --executable usr/bin/run-libreoffice
-    --required usr/lib/libreoffice/program/libvclplug_gtk3lo.so
-    --required usr/lib/libreoffice/program/libswlo.so
-    --required usr/share/vinix/provenance/alpine-libreoffice.json
-)
-if "$SCRIPT_DIR/build-support/staging-cache" check "${CACHE_ARGS[@]}"; then
-    echo "==> Reusing cached LibreOffice staging"
-    exit 0
-fi
-rm -f "$CACHE_STATE"
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
+work=$(mktemp -d "$BUILD_DIR/.alpine-libreoffice.XXXXXX")
+published=false
+retain_work=false
+cleanup() {
+    if [[ $retain_work == true || ( $published == false && (
+        -e "$work/staging.previous" || -L "$work/staging.previous" ||
+        -e "$work/packages.previous" || -L "$work/packages.previous"
+    ) ) ]]; then
+        echo "LibreOffice workspace retained at $work" >&2
+    else
+        rm -rf "$work"
+    fi
+}
+trap cleanup EXIT
+mkdir "$work/indexes" "$work/archives"
+STAGING="$work/staging"
+
+snapshot_download() {
+    local cached="$1" destination="$2" url="$3" message="$4"
+    if [ -e "$cached" ] || [ -L "$cached" ]; then
+        if [ ! -f "$cached" ] || [ -L "$cached" ]; then
+            echo "ERROR: cached LibreOffice input is not a regular file: $cached" >&2
+            return 1
+        fi
+        cp "$cached" "$destination"
+    else
+        echo "  $message"
+        curl -fsSL --retry 3 -o "$destination" "$url"
+    fi
+}
 
 for repository in main community; do
-    index="$DOWNLOADS/${BRANCH_KEY}_${repository}_APKINDEX"
-    if [ ! -s "$index" ]; then
-        echo "  fetching ${repository} index"
-        archive="$DOWNLOADS/${repository}_APKINDEX.tar.gz"
-        curl -fL --retry 3 -o "$archive" \
-            "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz"
-        tar xOf "$archive" APKINDEX > "$index"
+    index="${BRANCH_KEY}_${repository}_APKINDEX.tar.gz"
+    cached="$DOWNLOADS/$index"
+    # Earlier builds used branch-specific unpacked indexes and shared signed
+    # archives. The authenticated content must agree with the old branch below.
+    if [ ! -e "$cached" ] && [ ! -L "$cached" ] && [ -f "$DOWNLOADS/${index%.tar.gz}" ]; then
+        cached="$DOWNLOADS/${repository}_APKINDEX.tar.gz"
     fi
+    snapshot_download "$cached" "$work/indexes/$index" \
+        "$ALPINE_REPOSITORY/$repository/$ALPINE_ARCH/APKINDEX.tar.gz" "fetching signed $repository index"
 done
 
 # Writer and Calc are the two document types the desktop opens; both sit on
@@ -88,26 +95,37 @@ ROOT_PACKAGES=(
 
 echo "=== resolving LibreOffice for Vinix/$ALPINE_ARCH ($ALPINE_BRANCH) ==="
 "$SCRIPT_DIR/build-support/alpine-resolve" \
-    --index main "$DOWNLOADS/${BRANCH_KEY}_main_APKINDEX" \
-    --index community "$DOWNLOADS/${BRANCH_KEY}_community_APKINDEX" \
-    "${ROOT_PACKAGES[@]}" > "$BUILD_DIR/packages"
+    --with-apk-identities \
+    --signed-index main "$work/indexes/${BRANCH_KEY}_main_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    --signed-index community "$work/indexes/${BRANCH_KEY}_community_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    "${ROOT_PACKAGES[@]}" > "$work/packages-with-identities"
+cut -f1,2 "$work/packages-with-identities" > "$work/packages"
+
+# A migration cannot silently replace an older package selection. Only the
+# signed snapshots above determine what to download and extract.
+for repository in main community; do
+    name="${BRANCH_KEY}_${repository}_APKINDEX"
+    legacy="$DOWNLOADS/$name"
+    if [ -f "$legacy" ] && ! tar xOf "$work/indexes/$name.tar.gz" APKINDEX | cmp -s "$legacy" -; then
+        echo "ERROR: signed LibreOffice index differs from the prior $ALPINE_BRANCH/$repository selection" >&2
+        exit 1
+    fi
+done
 
 while IFS=$'\t' read -r repository filename; do
-    [ -n "$filename" ] || continue
-    archive="$DOWNLOADS/$filename"
-    if [ ! -s "$archive" ]; then
-        echo "  downloading $filename"
-        curl -fL --retry 3 -o "$archive.partial" \
-            "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
-        mv "$archive.partial" "$archive"
-    fi
+    snapshot_download "$DOWNLOADS/$filename" "$work/archives/$filename" \
+        "$ALPINE_REPOSITORY/$repository/$ALPINE_ARCH/$filename" "downloading $filename"
+done < "$work/packages"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$work/packages-with-identities" "$work/archives" "$work/payloads" \
+    "$ALPINE_KEY" "$ALPINE_KEY_SHA256"
+
+mkdir "$STAGING"
+while IFS=$'\t' read -r _ filename; do
     echo "  extracting $filename"
-    # APK signature, metadata and payload are concatenated tar streams. The
-    # host tar can report the trailing stream even after extracting correctly.
-    tar xzf "$archive" -C "$STAGING" 2>/dev/null || true
-    rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"* "$STAGING/.trigger"* \
-        "$STAGING/.pre-"* "$STAGING/.post-"*
-done < "$BUILD_DIR/packages"
+    tar xzf "$work/payloads/$filename.tar.gz" -C "$STAGING"
+done < "$work/packages"
 
 # Absolute library links from an APK would otherwise point into the build host,
 # and Vinix's musl loader opens shared objects with O_NOFOLLOW. Materialise file
@@ -154,11 +172,24 @@ if [ ! -e "$STAGING/usr/lib/libreoffice/program/libswlo.so" ]; then
 fi
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage libreoffice "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$BUILD_DIR/packages" "$DOWNLOADS"
+    stage libreoffice "$STAGING" "$ALPINE_ARCH" "$ALPINE_REPOSITORY" "$work/packages" "$work/archives"
+
+# Keep the workspace if the shell or publisher is interrupted during a rename.
+retain_work=true
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-alpine-layer.v" \
+    libreoffice "$BUILD_DIR" "$work"; then
+    published=true
+    retain_work=false
+else
+    status=$?
+    if [ "$status" -ne 75 ] && [ "$status" -lt 128 ]; then
+        retain_work=false
+    fi
+    exit "$status"
+fi
 
 echo
 echo "staged packages: $(wc -l < "$BUILD_DIR/packages" | tr -d ' ')"
-echo "staged size: $(du -sh "$STAGING" | cut -f1)"
+echo "staged size: $(du -sh "$PUBLISHED_STAGING" | cut -f1)"
 echo "manifest: $BUILD_DIR/packages"
 echo "launcher: /usr/bin/run-libreoffice"
-"$SCRIPT_DIR/build-support/staging-cache" record "${CACHE_ARGS[@]}"

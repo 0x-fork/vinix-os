@@ -21,6 +21,8 @@ struct OutputPath {
 	destination  string
 	had_previous bool
 	remove       bool
+mut:
+	used_backup bool
 }
 
 fn existing_output(destination string, expected os.FileType) !bool {
@@ -61,10 +63,40 @@ fn exchange(source string, destination string) ! {
 	} $else {
 		return error('atomic stage replacement requires macOS or Linux')
 	}
-	if result != 0 { return error('could not exchange ${destination}: ${os.last_error()}') }
+	if result != 0 {
+		unsupported := C.errno == C.ENOTSUP
+		message := 'could not exchange ${destination}: ${os.last_error()}'
+		return if unsupported { error_with_code(message, C.ENOTSUP) } else { error(message) }
+	}
 }
 
-fn (output OutputPath) transfer(restore bool) ! {
+// Keep the original in the private workspace on filesystems such as HFS+
+// that support rename but cannot atomically exchange two existing paths.
+fn (mut output OutputPath) transfer_with_backup(restore bool) ! {
+	backup := output.source + '.previous'
+	if restore {
+		cachecli.replace_file(output.destination, output.source) or {
+			return error('could not set aside the failed publication at ${output.destination}: ${err}')
+		}
+		cachecli.replace_file(backup, output.destination) or {
+			return error('could not restore ${output.destination}: ${err}')
+		}
+		return
+	}
+	cachecli.replace_file(output.destination, backup) or {
+		return error('could not preserve ${output.destination}: ${err}')
+	}
+	cachecli.replace_file(output.source, output.destination) or {
+		failure := err.msg()
+		cachecli.replace_file(backup, output.destination) or {
+			return error_with_code('${failure}\nrestoring ${output.destination}: ${err}', rollback_failure)
+		}
+		return error(failure)
+	}
+	output.used_backup = true
+}
+
+fn (mut output OutputPath) transfer(restore bool, allow_backup bool) ! {
 	if output.remove {
 		// Keep the previous optional output in the private workspace until the
 		// stage exchange succeeds. A failed exchange restores it via rename.
@@ -74,7 +106,14 @@ fn (output OutputPath) transfer(restore bool) ! {
 			cachecli.replace_file(output.destination, output.source)!
 		}
 	} else if output.had_previous {
-		exchange(output.source, output.destination)!
+		if output.used_backup {
+			output.transfer_with_backup(restore)!
+		} else {
+			exchange(output.source, output.destination) or {
+				if restore || !allow_backup || err.code() != C.ENOTSUP { return err }
+				output.transfer_with_backup(false)!
+			}
+		}
 	} else if restore {
 		cachecli.replace_file(output.destination, output.source)!
 	} else {
@@ -86,7 +125,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 	downloads := os.join_path(build, 'downloads')
 	archives := os.join_path(work, 'archives')
 	mut sources := os.ls(archives)!.map(os.join_path(archives, it))
-	if layer in ['chromium', 'firefox', 'qemu-user'] {
+	if layer in ['chromium', 'firefox', 'libreoffice', 'qemu-user'] {
 		indexes := os.join_path(work, 'indexes')
 		sources << os.ls(indexes)!.map(os.join_path(indexes, it))
 	} else {
@@ -98,7 +137,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
 		if !output.had_previous {
 			outputs << output
-		} else if layer in ['chromium', 'python', 'qemu-user'] {
+		} else if layer in ['chromium', 'libreoffice', 'python', 'qemu-user'] {
 			// A concurrent build may have published a different signed snapshot.
 			// Only publish a stage replayable from the surviving cache.
 			if !os.is_file(output.destination)
@@ -150,13 +189,17 @@ fn publish(layer string, build string, work string) ! {
 	outputs << output_path(build, work, 'staging', .directory)!
 	// The old stage stays in place until the last rename. Roll back any
 	// newly cached inputs and earlier outputs if that rename fails.
-	for index, output in outputs {
-		output.transfer(false) or {
+	// LibreOffice traditionally supports build directories on filesystems
+	// without exchange; retain rollback there by moving each prior entry aside.
+	allow_backup := layer == 'libreoffice'
+	for index in 0 .. outputs.len {
+		outputs[index].transfer(false, allow_backup) or {
 			mut failures := [err.msg()]
+			rollback_incomplete := err.code() == rollback_failure
 			for previous := index - 1; previous >= 0; previous-- {
-				outputs[previous].transfer(true) or { failures << err.msg() }
+				outputs[previous].transfer(true, allow_backup) or { failures << err.msg() }
 			}
-			if failures.len > 1 {
+			if failures.len > 1 || rollback_incomplete {
 				return error_with_code('publication rollback incomplete. Previous files retained in ${work}\n${failures.join('\n')}', rollback_failure)
 			}
 			return error(failures[0])
@@ -165,8 +208,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['chromium', 'firefox', 'go', 'java', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
-		return error('usage: publish-alpine-layer chromium|firefox|go|java|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['chromium', 'firefox', 'go', 'java', 'libreoffice', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer chromium|firefox|go|java|libreoffice|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

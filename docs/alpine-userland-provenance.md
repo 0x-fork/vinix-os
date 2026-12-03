@@ -474,6 +474,27 @@ bytes. The desktop merges LibreOffice before the shared X11 and Firefox layers,
 so a later package can replace a shared dependency. The manifest inventories
 the final file and omits the old package's match for that path.
 
+The builder authenticates the Alpine `main` and `community` indexes with
+the pinned AArch64 key. Each selected APK must match its signed index
+identity, pass RSA control-signature verification, and match the payload
+digest in the authenticated control metadata. The builder verifies the
+complete selection before extraction and retains the previous stage and
+package list if verification fails.
+
+On filesystems without atomic rename exchange, such as HFS+, LibreOffice
+moves the previous paths into its private build directory before publishing
+their replacements. Those paths can be briefly absent during publication.
+The builder restores the prior paths on a publication failure and retains
+the private build directory for recovery if it cannot finish that rollback.
+
+A complete signed cache rebuilds offline. The signed indexes use
+`downloads/<branch>_main_APKINDEX.tar.gz` and
+`downloads/<branch>_community_APKINDEX.tar.gz`, with `/` and `:` in the branch
+name written as underscores. Older builds used shared signed archives and
+unpacked indexes named for the branch. The builder checks that the signed
+content matches the unpacked index when migrating an older cache. To refresh
+the indexes, remove the branch's cached signed and unpacked indexes together.
+
 Rebuild the runtime with `./scripts/build-libreoffice-aarch64.sh` and pass
 `--with-libreoffice` to the AArch64 desktop builder to include the receipt.
 
