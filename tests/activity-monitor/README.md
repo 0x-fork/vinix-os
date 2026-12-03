@@ -748,6 +748,35 @@ The archive SHA-256 is
 The decoded archive matched every path, byte, type, mode and link target in
 the evidence directory.
 
+### Group CPU utilization qualification
+
+Revision `50dbb95b4` passed all four native control reader test files,
+100 Activity Monitor integration cases, and 16 lifetime and heap cases.
+The Groups test verified a displayed 200% interval, zero on idle, and
+fresh baselines after counter rollback, lost controller access, group
+replacement and view changes. Twenty-four live Groups refreshes and
+draws retained zero heap bytes.
+
+The `cpu-utilization` fixture passed on AArch64 HVF in 6.3 seconds and
+x86-64 TCG in 31.0 seconds with the retained `14021c7db` kernels.
+Both guests reported positive use for the leaf and ancestor after the
+worker exited, measured zero for the next idle leaf interval, and
+refused a same-device bind over `cpu.stat`.
+
+The standard post-commit hook published AArch64 version
+`2965468121 18538128`. The stock host package server returned the exact
+published bytes and version. A separate AArch64 HVF desktop guest
+installed that version in 12.3 seconds using the normal sync helper.
+It verified the installed SHA-256, mode and ownership, and preserved
+the original packaged desktop executable. QMP recorded guest shutdown.
+
+The archive, including the linked fixtures, source patch and logs, is
+`~/.local/state/vinix/section18-activity-cpu-utilization.9ED6wR/group-cpu-utilization.tar.gz`.
+Its SHA-256 is `79afa3d95935415c65aa3a8dba0f77344d622687a5f8536a89c5f43bb71952ef`.
+The inventory SHA-256 is
+`655d463a1767856b23e91a67a09714bd092760eb727bbe52476dac4655cdc240`.
+The archive and a fresh RAM restoration matched the complete inventory.
+
 ### Group user and system CPU time qualification
 
 Revision `1602fe4b0` passed the `process-counts` fixture on AArch64 HVF and
