@@ -1220,3 +1220,39 @@ The full evidence bundle is in
 `~/.local/state/vinix/section18-openjdk-apk-integrity.ylu3FG/openjdk-apk-integrity.tar.gz`.
 Its complete named-root comparison passed. The archive SHA-256 is
 `3be5f03dc5bb504375732c24849ff243ce0fcce3ee4a34a3113a68f883290b15`.
+
+### Nested QEMU system APK authentication qualification
+
+Revision `0d1ae65c0` authenticated the retained Alpine 3.21 `main` and
+`community` indexes and all 56 selected AArch64 APKs. The signed rebuild
+with the default mirror URL matched the previous stage's paths, modes, links
+and bytes, including its provenance receipt, package list and generated VNC
+source. These outputs produced the content key
+`4c577cc9d0440beaab7cb964057bdbde82414c43d02d863974c96d04890cfb86`.
+
+A cold local-mirror build reproduced the same-input legacy stage. A damaged
+cached index, a substituted final APK and an altered final payload each
+failed before any APK extraction. An immutable stage on macOS forced the
+final exchange to fail. The prior stage remained accessible and both the
+package list and generated VNC source reverted to their previous contents.
+A warm build authenticated the cached inputs and reproduced the stage with
+the mirror offline.
+
+The AArch64 unbooted ISO fixture attributed both `qemu-system-aarch64` and
+`qemu-img` to their APKs and excluded a deliberately replaced X11 library
+from the package matches. Both host-supplied UEFI images and the locally
+compiled VNC helper appeared in the image inventory as separate files. The
+six native Alpine and image-manifest test files passed, as did 34 RFB
+protocol, pixel, Xlib and ownership traces with ASan and UBSan. The publisher
+linked as a static Linux/musl ELF for AArch64 and x86-64. The publication
+controls ran on macOS.
+
+The disposable AArch64 Vinix guest ran both staged QEMU 9.1.2 binaries and
+created and checked a 2 MiB QCOW2 image. The older full nested runner stopped
+with the same outer Vinix panic, `Could not start init process`, on both the
+authenticated and legacy stages before it reached the packaged QEMU launch.
+
+The complete 3,075-entry archive verified against the retained workspace at
+`~/.local/state/vinix/section18-qemu-system-apk-integrity.i1adup/qemu-system-apk-integrity.tar.gz`.
+Its SHA-256 is
+`2131c4077952eec8afdfce84072857218953421a4f12b4e0607b2a5ac3a05450`.
