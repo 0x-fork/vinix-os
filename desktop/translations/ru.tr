@@ -5455,6 +5455,9 @@ tray.share.approve_timed
 tray.share.timed_active
 Показ по таймеру. Без управления.
 -----
+tray.share.timed_remaining
+Только просмотр. Осталось {0}.
+-----
 tray.share.deny
 Отклонить
 -----
@@ -5477,7 +5480,7 @@ tray.share.control_revoked
 Управление у вас. Показ идёт.
 -----
 tray.share.control_short
-Управление
+Контроль
 -----
 tray.share.text.send
 Отправить текст из буфера

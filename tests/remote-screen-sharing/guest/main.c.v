@@ -440,6 +440,10 @@ fn control_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) !
 	now := i64(40_000)
 	mut peer := finish_test_handshake(mut server, frame, now, .control)!
 	defer { peer.close() }
+	if server.remaining_ms(now) != 300_000 || server.remaining_ms(now + 299_999) != 1
+		|| server.remaining_ms(now + 300_000) != 0 {
+		return error('control countdown did not reflect the active local grant')
+	}
 	key := [u8(4), 1, 0, 0, 0, 0, 0, 98]
 	send_bytes(peer.fd, key)!
 	server.tick(frame, false, now + 299_999)
@@ -464,6 +468,10 @@ fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame
 	mut peer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
 	defer { peer.close() }
 	deadline := now + 900_000
+	if server.remaining_ms(now) != 900_000 || server.remaining_ms(deadline - 1) != 1
+		|| server.remaining_ms(deadline) != 0 {
+		return error('view countdown did not reflect the active local grant')
+	}
 	if !server.arm_audio(deadline - 2) || !server.arm_upload(deadline - 2) {
 		return error('timed view-only session did not arm local transfers')
 	}
@@ -705,6 +713,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing retained approved session end and display handoff stops')
 	report('HWTEST STEP screen-sharing control expired with video still active')
 	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
+	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

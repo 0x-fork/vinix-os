@@ -7,6 +7,12 @@ import desktop.windowfb
 import os
 import ui2
 
+$if track_heap ? {
+	#include "@VMODROOT/heap_tracker.h"
+	fn C.vinix_heap_begin()
+	fn C.vinix_heap_end() u64
+}
+
 fn C.setsockopt(int, int, int, voidptr, u32) int
 
 fn invite_screen_share_test_peer(mut desktop Desktop) !&windowfb.Connection {
@@ -58,6 +64,26 @@ fn finish_screen_share_test_handshake(mut desktop Desktop, fd int, now i64) ! {
 		sessionipc.session_read_exact(fd, &response[0], size, 100)!
 		if size < response.len { assert desktop_write_all(fd, &choice, 1) }
 	}
+}
+
+fn check_screen_share_countdown_frames(desktop &Desktop) {
+	$if track_heap ? {
+		begin_frame_elements()
+		free_tree(desktop.tray_element_fragment_for_share_test())
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			begin_frame_elements()
+			free_tree(desktop.tray_element_fragment_for_share_test())
+		}
+		assert C.vinix_heap_end() == 0
+	}
+}
+
+fn (d &Desktop) tray_element_fragment_for_share_test() ui2.Element {
+	mut children := frame_elements(13)
+	children << d.screen_share_badge(306, 228, 30)
+	_ = d.screen_share_controls(mut children, 14, 236)
+	return ui2.screen(0, children)
 }
 
 fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
@@ -147,7 +173,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 
 	mut controller := invite_screen_share_test_peer(mut desktop)!
 	defer { controller.close() }
-	desktop.handle_screen_share_action(action_screen_share_control)
+	controller_now := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_control, controller_now)
 	assert desktop.screen_share.controlling()
 	assert journal.summary(component: 'screen-share')!.events == [
 		diagnosticlog.Count{.screen_share_started, 1},
@@ -180,7 +207,11 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	]
 	// The viewer's pointer lands on the real sharing badge but does not
 	// dispatch its local action, even while the viewer controls app windows.
+	desktop.update_screen_share_countdown(controller_now)
 	badge := desktop.screen_share_badge(306, 228, 30)
+	defer { free_tree(badge) }
+	assert badge.text.ends_with(' 5:00')
+	check_screen_share_countdown_frames(&desktop)
 	desktop.record_target(&badge, int(badge.frame.x), int(badge.frame.y), int(badge.frame.width),
 		int(badge.frame.height))
 	assert desktop.hit_action(320, 240) == action_screen_share
@@ -207,6 +238,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .sharing && !desktop.screen_share.controlling()
 	assert desktop.screen_share.control_revoked() && !desktop.screen_share.input_pending()
 	assert desktop.screen_share_input.buttons == 0 && desktop.buttons == 0
+	desktop.update_screen_share_countdown(controller_now + 2000)
+	assert desktop.screen_share_seconds == 0
 	desktop.on_pointer_down(320, 240)
 	assert desktop.tray.flyout == .share
 	assert desktop.screen_share.control_revoked()
@@ -247,6 +280,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.handle_screen_share_action(action_screen_share_approve)
 	assert desktop.screen_share.phase() == .sharing && !desktop.screen_share.controlling()
 	assert !desktop.screen_share.control_revoked()
+	desktop.update_screen_share_countdown(monotonic_millis())
+	assert desktop.screen_share_seconds == 0
 	viewer.close()
 	desktop.tick_screen_share(false)
 	desktop.tick_screen_share(false)
@@ -263,8 +298,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 
 	mut expiring := invite_screen_share_test_peer(mut desktop)!
 	defer { expiring.close() }
-	desktop.handle_screen_share_action(action_screen_share_control)
 	grant_now := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_control, grant_now)
 	finish_screen_share_test_handshake(mut desktop, expiring.fd, grant_now)!
 	control_key := [u8(4), 1, 0, 0, 0, 0, 0xff, 0xe3]!
 	assert desktop_write_all(expiring.fd, &control_key[0], u64(control_key.len))
@@ -272,10 +307,18 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.tick_screen_share_at(false, grant_now + 1)
 	desktop.tick_screen_share_at(false, grant_now + 2)
 	assert desktop.screen_share_input.modifiers != 0 && desktop.screen_share_input.buttons == 1
+	desktop.dirty = false
+	desktop.frame_damage = FrameDamage{}
+	desktop.update_screen_share_countdown(grant_now + 299_999)
+	assert desktop.screen_share_seconds == 1
+	assert !desktop.dirty && desktop.frame_damage.valid()
+	assert desktop.screen_share_countdown_wait(5000, grant_now + 299_999) == 1
 	assert desktop_write_all(expiring.fd, &queued_key[0], u64(queued_key.len))
 	assert desktop_write_all(expiring.fd, &update[0], u64(update.len))
 	desktop.tick_screen_share_at(true, grant_now + 300_000)
 	assert desktop.running && desktop.screen_share.control_revoked()
+	desktop.update_screen_share_countdown(grant_now + 300_000)
+	assert desktop.screen_share_seconds == 0
 	assert desktop.screen_share_input.modifiers == 0 && desktop.screen_share_input.buttons == 0
 	assert desktop.buttons == 0 && !desktop.screen_share.input_pending()
 	sessionipc.session_read_exact(expiring.fd, &response[0], 32, 100)!
@@ -429,15 +472,33 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.handle_screen_share_action_at(action_screen_share_approve_timed, timed_now)
 	assert desktop.screen_share.timed_viewing() && !desktop.screen_share.controlling()
 	finish_screen_share_test_handshake(mut desktop, timed.fd, timed_now)!
+	desktop.update_screen_share_countdown(timed_now)
+	assert desktop.screen_share_seconds == 0
+	assert desktop.screen_share_countdown_wait(5000, timed_now) == 5000
 	desktop.tray.flyout = .share
+	desktop.dirty = false
+	desktop.update_screen_share_countdown(timed_now)
+	assert desktop.dirty && desktop.screen_share_seconds == 900
 	mut timed_controls := []ui2.Element{}
 	_ = desktop.screen_share_controls(mut timed_controls, 14, 236)
-	assert timed_controls.any(it.text == tr('tray.share.timed_active'))
+	assert timed_controls.any(it.id == frame_owned_text_id && it.text.contains('15:00'))
+	free_tree(ui2.screen(0, timed_controls))
+	check_screen_share_countdown_frames(&desktop)
+	desktop.dirty = false
+	desktop.update_screen_share_countdown(timed_now + 1)
+	assert !desktop.dirty && desktop.screen_share_seconds == 900
+	assert desktop.screen_share_countdown_wait(5000, timed_now + 1) == 999
+	desktop.update_screen_share_countdown(timed_now + 1000)
+	assert desktop.dirty && desktop.screen_share_seconds == 899
+	desktop.update_screen_share_countdown(timed_now + 899_999)
+	assert desktop.screen_share_seconds == 1
 	desktop.tick_screen_share_at(false, timed_now + 899_999)
 	assert desktop.screen_share.phase() == .sharing
 	// A late local transfer action can be dispatched before the next server tick.
 	desktop.handle_screen_share_action_at(action_screen_share_allow_audio, timed_now + 900_000)
 	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	desktop.update_screen_share_countdown(timed_now + 900_000)
+	assert desktop.screen_share_seconds == 0
 	assert desktop.screen_share.audio_phase() == .idle
 	assert_screen_share_peer_closed(timed.fd)
 	desktop.tick_screen_share_at(false, timed_now + 900_001)

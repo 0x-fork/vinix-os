@@ -395,14 +395,56 @@ fn (mut d Desktop) screen_share_clipboard_action(action string, now i64) bool {
 	return true
 }
 
+fn (d &Desktop) visible_screen_share_time(now i64) i64 {
+	// Taking the local input needed to open the panel returns control, so
+	// the current control grant is visible directly on the taskbar badge.
+	if d.screen_share.controlling() || d.tray.flyout == .share {
+		return d.screen_share.remaining_ms(now)
+	}
+	return 0
+}
+
+fn (mut d Desktop) update_screen_share_countdown(now i64) {
+	remaining := d.visible_screen_share_time(now)
+	seconds := int((remaining + 999) / 1000)
+	if seconds == d.screen_share_seconds { return }
+	d.screen_share_seconds = seconds
+	if d.tray.flyout == .share {
+		d.dirty = true
+	} else {
+		d.damage_taskbar()
+	}
+}
+
+fn (d &Desktop) screen_share_countdown_wait(wait i64, now i64) i64 {
+	remaining := d.visible_screen_share_time(now)
+	if remaining == 0 { return wait }
+	until_next_second := (remaining - 1) % 1000 + 1
+	return if until_next_second < wait { until_next_second } else { wait }
+}
+
+fn screen_share_duration(seconds int) string {
+	return '${seconds / 60}:${(seconds % 60):02}'
+}
+
 fn (d &Desktop) screen_share_badge(x int, y int, height int) ui2.Element {
 	sharing := d.screen_share.phase() == .sharing
-	return ui2.button(action_screen_share,
-		if d.screen_share.controlling() { tr('tray.share.control_short') }
-		else if sharing { tr('tray.share.active_short') } else { tr('tray.share.title') },
-		ui2.rect(f64(x + 1), f64(y + 2), f64(screen_share_badge_width - 2), f64(height - 4)),
-		ui2.BoxStyle{ bg: if sharing { u32(0xa62636) } else { u32(0x254978) }, radius: 4 },
-		ui2.TextStyle{ color: 0xffffff, size: 11, bold: true, align: .center })
+	controlling := d.screen_share.controlling()
+	mut title := if controlling { tr('tray.share.control_short') }
+	else if sharing { tr('tray.share.active_short') } else { tr('tray.share.title') }
+	timed := controlling && d.screen_share_seconds > 0
+	if timed {
+		duration := screen_share_duration(d.screen_share_seconds)
+		title = '${title} ${duration}'
+		unsafe { duration.free() }
+	}
+	return ui2.Element{
+		...ui2.button(action_screen_share, title,
+			ui2.rect(f64(x + 1), f64(y + 2), f64(screen_share_badge_width - 2), f64(height - 4)),
+			ui2.BoxStyle{ bg: if sharing { u32(0xa62636) } else { u32(0x254978) }, radius: 4 },
+			ui2.TextStyle{ color: 0xffffff, size: 11, bold: true, align: .center })
+		key: if timed { workflow_owned_text_key } else { '' }
+	}
 }
 
 fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width int) int {
@@ -438,16 +480,25 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			return 234
 		}
 		.sharing {
+			timed := d.screen_share.timed_viewing() && d.screen_share_seconds > 0
 			status := if d.screen_share.controlling() {
 				tr('tray.share.control_active')
 			} else if d.screen_share.control_revoked() {
 				tr('tray.share.control_revoked')
+			} else if timed {
+				duration := screen_share_duration(d.screen_share_seconds)
+				text := tr_fill('tray.share.timed_remaining', duration)
+				unsafe { duration.free() }
+				text
 			} else if d.screen_share.timed_viewing() {
 				tr('tray.share.timed_active')
 			} else {
 				tr('tray.share.active')
 			}
-			children << tray_flyout_line(status, pad, 40, width, false)
+			children << ui2.Element{
+				...tray_flyout_line(status, pad, 40, width, false)
+				id: if timed { frame_owned_text_id } else { '' }
+			}
 			mut y := if d.screen_share_clipboard_allowed() {
 				d.screen_share_clipboard_controls(mut children, pad, width)
 			} else { 66 }

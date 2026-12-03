@@ -27,8 +27,9 @@ login and encrypts the connection to the machine.
    Once a viewer connects, the approval prompt expires after 30 seconds. The
    prompt closes if the viewer disconnects or sends data before approval.
    Use a fresh invitation to reconnect.
-4. Move the local pointer or press a local key to take control back before
-   the five minutes end. The viewer stays connected in view-only mode after
+4. The red taskbar badge counts down the current control grant. Move the
+   local pointer or press a local key to take control back before the five
+   minutes end. The viewer stays connected in view-only mode after
    either the local takeover or the deadline. Input from the viewer leaves
    the deadline fixed. Select the red taskbar badge to see **Control returned.
    Still sharing.** The panel keeps this status visible during audio transfers.
@@ -40,7 +41,9 @@ login and encrypts the connection to the machine.
 Timed viewing ends 15 minutes after local approval, even while the viewer
 is receiving frames. The deadline closes the viewer connection, revokes
 clipboard and file transfers, closes their local dialogs, and stops viewer
-audio. Select the taskbar badge to see the timed view-only status.
+audio. Select the taskbar badge to see how much viewing time is left. Both
+countdowns show minutes and seconds and keep one second visible until the
+grant reaches its deadline.
 
 The share closes when the display blanks, its dimensions change, an application
 takes over the physical display, or the desktop exits. It streams the composed

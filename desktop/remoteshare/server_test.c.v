@@ -413,6 +413,9 @@ fn test_control_expiry_clears_queued_input_and_keeps_video_on_the_same_socket() 
 	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
 	finish_handshake(mut server, peer.fd, frame, 200, .control)!
 	deadline := i64(300_200)
+	assert server.remaining_ms(200) == 300_000
+	assert server.remaining_ms(deadline - 1) == 1
+	assert server.remaining_ms(deadline) == 0
 	key := [u8(4), 1, 0, 0, 0, 0, 0, 97]
 	send_bytes(peer.fd, key)
 	server.tick(frame, false, deadline - 2)
@@ -438,6 +441,7 @@ fn test_control_expiry_clears_queued_input_and_keeps_video_on_the_same_socket() 
 	server.tick(frame, false, deadline + 300_002)
 	assert server.controlling() && !server.take_control_expired()
 	server.revoke_control()
+	assert server.remaining_ms(deadline + 300_002) == 0
 	server.tick(frame, false, deadline + 300_003)
 	assert server.control_revoked() && !server.take_control_expired()
 }
@@ -465,6 +469,9 @@ fn test_timed_view_expires_despite_viewer_activity_and_revokes_pending_transfers
 	finish_handshake(mut server, peer.fd, frame, 200, .timed_view_only)!
 	assert server.timed_viewing() && !server.controlling()
 	deadline := i64(900_200)
+	assert server.remaining_ms(200) == 900_000
+	assert server.remaining_ms(deadline - 1) == 1
+	assert server.remaining_ms(deadline) == 0
 	send_bytes(peer.fd, [u8(4), 1, 0, 0, 0, 0, 0, 97])
 	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])
 	server.tick(frame, true, deadline - 1)
@@ -490,6 +497,7 @@ fn test_timed_view_expires_despite_viewer_activity_and_revokes_pending_transfers
 	mut fresh := connect_test_peer(mut server, deadline + 2)!
 	defer { fresh.close() }
 	finish_handshake(mut server, fresh.fd, frame, deadline + 3, .view_only)!
+	assert server.remaining_ms(deadline + 3) == 0
 	server.tick(frame, false, deadline + 900_003)
 	assert server.phase() == .sharing && !server.timed_viewing()
 }

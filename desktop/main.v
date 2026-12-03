@@ -453,6 +453,7 @@ fn main() {
 		desktop.poll_version_check()
 		desktop.poll_taskbar_status()
 		desktop.tick_taskbar_marquee()
+		desktop.update_screen_share_countdown(monotonic_millis())
 		// After this pass's input: how long nobody has touched the machine, and
 		// whether that turns the display off or asks for sleep.
 		desktop.idle_tick()
@@ -521,14 +522,15 @@ fn main() {
 		if !desktop.dirty && !damage.valid() {
 			desktop.tick_screen_share(false)
 			if desktop.dirty { continue }
-			elapsed := monotonic_millis() - frame_started
+			now := monotonic_millis()
+			elapsed := now - frame_started
 			app_interval := desktop.idle_wait_interval(options.idle_interval, options.frame_interval)
 			capture_interval := desktop.capture_idle_interval(app_interval, options.frame_interval)
 			hover_interval := desktop.taskbar_hover_idle_interval(capture_interval)
 			status_interval := desktop.taskbar_status_idle_interval(hover_interval)
 			clock_interval := desktop.taskbar_clock_idle_interval(status_interval)
 			interval := desktop.idle_wait(clock_interval)
-			wait := desktop_frame_wait_ms(elapsed, interval)
+			wait := desktop.screen_share_countdown_wait(desktop_frame_wait_ms(elapsed, interval), now)
 			desktop.wait_framebuffer_input(&framebuffer_server, pointer.fd, keyboard.fd, wait)
 			continue
 		}

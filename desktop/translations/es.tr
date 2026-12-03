@@ -5455,6 +5455,9 @@ Compartir pantalla (15 min)
 tray.share.timed_active
 Vista temporal sin control.
 -----
+tray.share.timed_remaining
+Solo lectura. Quedan {0}.
+-----
 tray.share.deny
 Rechazar
 -----
@@ -5477,7 +5480,7 @@ tray.share.control_revoked
 Control local. Pantalla compartida.
 -----
 tray.share.control_short
-Control remoto
+Control
 -----
 tray.share.text.send
 Enviar texto copiado

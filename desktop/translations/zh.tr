@@ -5454,6 +5454,9 @@ tray.share.approve_timed
 tray.share.timed_active
 限时查看模式。
 -----
+tray.share.timed_remaining
+仅限查看。剩余 {0}
+-----
 tray.share.deny
 拒绝
 -----

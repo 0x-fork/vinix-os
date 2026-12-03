@@ -138,6 +138,13 @@ pub fn (s &Server) controlling() bool { return s.state == .sharing && s.access =
 
 pub fn (s &Server) timed_viewing() bool { return s.state == .sharing && s.view_deadline != 0 }
 
+// A read-only countdown for the locally approved grant, in monotonic milliseconds.
+pub fn (s &Server) remaining_ms(now i64) i64 {
+	deadline := if s.controlling() { s.control_deadline }
+	else if s.timed_viewing() { s.view_deadline } else { return 0 }
+	return if now < deadline { deadline - now } else { 0 }
+}
+
 pub fn (s &Server) control_revoked() bool {
 	return s.state == .sharing && s.control_granted && s.access == .view_only
 }

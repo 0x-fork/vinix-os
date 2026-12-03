@@ -5454,6 +5454,9 @@ tray.share.approve_timed
 tray.share.timed_active
 時間制限付きの閲覧のみ。
 -----
+tray.share.timed_remaining
+閲覧のみ。残り{0}
+-----
 tray.share.deny
 拒否
 -----
@@ -5476,7 +5479,7 @@ tray.share.control_revoked
 操作権を戻しました。画面は共有中。
 -----
 tray.share.control_short
-操作共有中
+操作中
 -----
 tray.share.text.send
 コピーしたテキストを送信

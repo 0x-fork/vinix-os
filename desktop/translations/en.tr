@@ -5464,6 +5464,9 @@ Share screen (15 min)
 tray.share.timed_active
 Timed sharing. View only.
 -----
+tray.share.timed_remaining
+View only. {0} remaining.
+-----
 tray.share.deny
 Deny
 -----
@@ -5486,7 +5489,7 @@ tray.share.control_revoked
 Control returned. Still sharing.
 -----
 tray.share.control_short
-Remote control
+Control
 -----
 tray.share.text.send
 Send clipboard text
