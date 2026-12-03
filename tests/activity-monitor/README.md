@@ -294,6 +294,35 @@ The archive and a fresh restoration matched all 65 recorded inventory
 entries. The archive SHA-256 is
 `9440ca9e5bd22f94dc5ffefdc5d9e9f39ac3a6fcff1d5c98dff749202716c0b0`.
 
+### Process CPU time split qualification
+
+Revision `1149f455f` passed 107 native integration checks and 16 heap and
+lifetime checks. The fixtures checked tick conversion, zero, missing or
+overflowing fields, identity and exit handling, and all six localized labels.
+One hundred History rebuilds and frames retained zero bytes. The diagnostics
+page-fault and thread tests also passed with address and undefined-behavior
+sanitizers.
+
+The process limits fixture passed in 7.3 seconds on AArch64 HVF and 44.9
+seconds on x86-64 TCG with kernels from `14021c7db`. A UID 1000 process
+compared its split to `getrusage` around a sample with a stable accounting ID.
+Root independently compared process and leader stat after a sibling thread
+had joined. The process retained the sibling's user and system CPU time on
+both guests. The ordinary process was denied access to the root sample.
+
+The normal hook published version `228679240 18555272` from the pinned
+commit. An isolated AArch64 desktop installed it in 13.9 seconds and verified
+SHA-256 `042458cd5f710caa2f8a6f3d4c69d43ac1377860805a5fc9953907b35956b166`,
+root ownership, executable mode, and the version. The packaged desktop
+checksum matched and QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, input pins, native and guest logs, and published app are
+in `~/.local/state/vinix/section18-activity-cpu-split.5rTJTs/cpu-time-split.tar.gz`.
+The archive and a fresh restoration matched all 68 inventory entries.
+The archive SHA-256 is
+`3b0de0ae39c655ffdf163fac2db85afe947e064186ca4b31d746901f667a0b77`.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
