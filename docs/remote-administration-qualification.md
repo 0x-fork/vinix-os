@@ -292,6 +292,12 @@ viewer. After confirmation, the same request returned a clean frame that
 matched the local display pixel for pixel.
 [Graphical picker privacy qualification](remote-screen-sharing.md#graphical-openssh-picker-privacy-qualification)
 
+Graphical guests also locked the desktop with a file selected in the outgoing
+picker and still awaiting local confirmation. Lock closed the pending viewer
+request without sending pixels or opening a transfer socket. The pinned
+OpenSSH tunnels stayed connected.
+[Graphical open-picker lock qualification](remote-screen-sharing.md#graphical-openssh-lock-with-an-open-picker-qualification)
+
 One-shot audio playback reached the emulated active-seat output on both
 architectures, using VirtIO sound on AArch64 and Intel HDA on x86-64. The
 guest checks rejected another UID and captured both a completed tone and
@@ -528,6 +534,13 @@ counts and resource controls for a caller-inspectable process. Both QEMU
 architectures checked direct and subtree process counts, a real CPU quota,
 ordinary-user scope and refusal of substituted cgroup files.
 [Process resource group qualification](system-diagnostics.md#process-resource-group-qualification)
+
+`vinix-admin diagnostics process-group-placement-json PID` reports the
+group's configured and effective CPU and memory-node lists and its
+available and enabled controllers. Both guest architectures checked
+inherited placement, controller changes and omission of individually
+substituted controls while other verified fields stayed readable.
+[Process group placement qualification](system-diagnostics.md#process-group-placement-qualification)
 
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 CPU, task quota denials and completed disk changes for a verified cgroup.
@@ -773,6 +786,13 @@ Native tests checked measured zeroes, gaps after missed observations, and
 completed intervals after process exit. The report uses the same rate
 formatting as the inspector.
 [History rate report qualification](../tests/activity-monitor/README.md#history-rate-report-qualification)
+
+Activity Monitor History shows signed resident-memory changes between adjacent
+verified samples of the same process. It leaves gaps across missed or paused
+observations and preserves completed changes after exit. The private process
+report includes the changes. The shareable rates report keeps its original
+fields.
+[Resident memory change qualification](../tests/activity-monitor/README.md#resident-memory-change-qualification)
 
 History also offers **Save rates**. The mode-0600 report keeps relative
 sample times and verified rates and omits process identities and raw
