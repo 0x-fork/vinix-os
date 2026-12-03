@@ -5,13 +5,14 @@ import apkprovenance
 import crypto.sha256
 import json2
 import os
+import qemufirmware
 import tarcore
 
 const emulator = '/usr/bin/qemu-system-aarch64'
 const image_tool = '/usr/bin/qemu-img'
 const x11_library = '/usr/lib/libX11.so.6.4.0'
-const firmware_code = '/usr/share/qemu/edk2-aarch64-code.fd'
-const firmware_vars = '/usr/share/qemu/edk2-arm-vars.fd'
+const firmware_code = qemufirmware.code_path
+const firmware_vars = qemufirmware.variables_path
 const vnc_window = '/usr/bin/vinix-vnc-window'
 
 struct ManifestMember {
@@ -21,6 +22,8 @@ struct ManifestMember {
 
 struct Image {
 	alpine_qemu_system ?apkprovenance.Layer
+	qemu_firmware      ?qemufirmware.Layer
+	license_notices    []string
 	members            []ManifestMember
 }
 
@@ -67,6 +70,21 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 		payloads[path] = bytes
 		digests[path] = sha256.sum(bytes).hex()
 	}
+	mut firmware := ?qemufirmware.Layer(none)
+	if os.exists(staging + qemufirmware.receipt_path) {
+		firmware_text := os.read_file(staging + qemufirmware.receipt_path)!
+		payloads[qemufirmware.receipt_path] = firmware_text.bytes()
+		mut firmware_files := map[string]qemufirmware.File{}
+		for path in [firmware_code, firmware_vars, qemufirmware.notice_path] {
+			if path == qemufirmware.notice_path {
+				if !os.exists(staging + path) { continue }
+				payloads[path] = os.read_bytes(staging + path)!
+			}
+			bytes := payloads[path]
+			firmware_files[path] = qemufirmware.File{u64(bytes.len), sha256.sum(bytes).hex()}
+		}
+		firmware = qemufirmware.match_image(firmware_text, 'aarch64', firmware_files)!
+	}
 	staged := apkprovenance.match_image(receipt, 'aarch64', digests)!
 	for package, path in {'qemu-system-aarch64': emulator, 'qemu-img': image_tool, 'libx11': x11_library} {
 		if !staged.packages.any(it.package.name == package && it.package.license != ''
@@ -96,6 +114,12 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 	content := command(args)!
 	if content != command(args)! { return error('image inventory changed on repeat capture') }
 	image := json2.decode[Manifest](content)!.image
+	if image.qemu_firmware != firmware { return error('wrong firmware provenance in the image manifest') }
+	if firmware_layer := firmware {
+		if firmware_layer.inputs.notice != none && qemufirmware.notice_path !in image.license_notices {
+			return error('EDK II notice is missing from the license inventory')
+		}
+	}
 	layer := image.alpine_qemu_system or { return error('missing QEMU system receipt in the image manifest') }
 	expected := staged.packages.map(apkprovenance.Match{
 		package:        it.package
@@ -113,6 +137,30 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 	os.write_file(manifest, content)!
 	print(command([manifest_tool, 'verify', iso, manifest])!)
 	println('AArch64 QEMU matched both executables across ${layer.packages.len} APKs, omitted the replaced X11 library and inventoried both firmware images and the VNC helper separately')
+	if firmware_layer := firmware {
+		for path in [firmware_code, firmware_vars, qemufirmware.notice_path] {
+			if path !in payloads { continue }
+			original := payloads[path]
+			mut altered := original.clone()
+			altered[0] ^= 1
+			payloads[path] = altered
+			fixture_archive(os.join_path(root, 'boot', 'initramfs.tar.gz'), payloads, receipt)!
+			payloads[path] = original
+			changed := os.join_path(state, 'changed-' + os.file_name(path) + '.iso')
+			command([xorriso, '-as', 'mkisofs', '-o', changed, root])!
+			mut changed_args := args.clone()
+			changed_args[2] = changed
+			result := os.exec(changed_args)
+			if result.exit_code == 0 || !result.output.contains('differ') {
+				return error('accepted a changed firmware input: ${path}')
+			}
+			os.write_file(changed + '.log', result.output)!
+		}
+		source := if firmware_layer.inputs.upstream == none { 'local inputs' } else { 'pinned upstream source' }
+		println('Firmware receipt verified for ${source}. Changed firmware and notice controls refused.')
+		// Restore the archive corresponding to the successful fixture.
+		fixture_archive(os.join_path(root, 'boot', 'initramfs.tar.gz'), payloads, receipt)!
+	}
 }
 
 fn main() {

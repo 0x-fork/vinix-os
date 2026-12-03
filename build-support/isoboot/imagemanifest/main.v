@@ -9,6 +9,7 @@ import muslnative.muslprovenance
 import nativedesktopprovenance
 import ohmyzshprovenance
 import os
+import qemufirmware
 import tarstream
 import tools.packages.pkgcore
 
@@ -88,6 +89,7 @@ struct Image {
 	native_desktop         ?nativedesktopprovenance.Layer @[omitempty]
 	musl                   ?muslprovenance.Layer          @[omitempty]
 	oh_my_zsh              ?ohmyzshprovenance.Layer       @[omitempty]
+	qemu_firmware          ?qemufirmware.Layer            @[omitempty]
 	members                []Member
 }
 
@@ -208,6 +210,8 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 	mut musl_receipt := ''
 	mut oh_my_zsh_receipt := ''
 	mut oh_my_zsh_files := map[string]string{}
+	mut qemu_firmware_receipt := ''
+	mut qemu_firmware_files := map[string]qemufirmware.File{}
 	mut buffer := []u8{len: 64 * 1024}
 	for {
 		item := reader.next() or {
@@ -229,6 +233,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		is_native_receipt := name == nativedesktopprovenance.receipt_path
 		is_musl_receipt := name == muslprovenance.receipt_path
 		is_oh_my_zsh_receipt := name == ohmyzshprovenance.receipt_path
+		is_qemu_firmware_receipt := name == qemufirmware.receipt_path
 		if is_alpine_receipt && (!item.regular() || item.size == 0 || item.size > apkprovenance.max_receipt_bytes) {
 			return error('invalid Alpine provenance member: ${name}')
 		}
@@ -240,6 +245,9 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		}
 		if is_oh_my_zsh_receipt && (!item.regular() || item.size == 0 || item.size > ohmyzshprovenance.max_receipt_bytes) {
 			return error('invalid Oh My Zsh provenance member: ${name}')
+		}
+		if is_qemu_firmware_receipt && (!item.regular() || item.size == 0 || item.size > qemufirmware.max_receipt_bytes) {
+			return error('invalid QEMU firmware provenance member: ${name}')
 		}
 		if item.regular() {
 			mut receipt_bytes := []u8{}
@@ -254,7 +262,8 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 					break
 				}
 				hash.write(buffer[..n])!
-				if is_alpine_receipt || is_native_receipt || is_musl_receipt || is_oh_my_zsh_receipt {
+				if is_alpine_receipt || is_native_receipt || is_musl_receipt || is_oh_my_zsh_receipt
+					|| is_qemu_firmware_receipt {
 					receipt_bytes << buffer[..n]
 				}
 				if is_marker {
@@ -277,6 +286,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 				musl_receipt = receipt_bytes.bytestr()
 			}
 			if is_oh_my_zsh_receipt { oh_my_zsh_receipt = receipt_bytes.bytestr() }
+			if is_qemu_firmware_receipt { qemu_firmware_receipt = receipt_bytes.bytestr() }
 			if name in [ohmyzshprovenance.entrypoint_path, ohmyzshprovenance.notice_path,
 				ohmyzshprovenance.source_notice_path]! {
 				oh_my_zsh_files[name] = digest
@@ -284,6 +294,9 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 			if name.starts_with('/usr/share/licenses/') {
 				notice_paths << name
 			}
+		}
+		if qemufirmware.member_path(name) {
+			qemu_firmware_files[name] = qemufirmware.File{u64(item.size), digest}
 		}
 		members << Member{
 			path:   name
@@ -354,6 +367,10 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 	if oh_my_zsh_receipt != '' {
 		oh_my_zsh = ohmyzshprovenance.match_image(oh_my_zsh_receipt, oh_my_zsh_files)!
 	}
+	mut qemu_firmware := ?qemufirmware.Layer(none)
+	if qemu_firmware_receipt != '' {
+		qemu_firmware = qemufirmware.match_image(qemu_firmware_receipt, architecture, qemu_firmware_files)!
+	}
 	return Image{
 		iso:                    iso
 		initramfs:              initramfs
@@ -384,6 +401,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		native_desktop:         native_desktop
 		musl:                   musl
 		oh_my_zsh:              oh_my_zsh
+		qemu_firmware:          qemu_firmware
 		members:                members
 	}
 }

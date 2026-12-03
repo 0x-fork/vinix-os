@@ -109,8 +109,12 @@ if [ ! -f "$FIRMWARE_CODE" ] || [ ! -f "$FIRMWARE_VARS" ]; then
     echo "VINIX_QEMU_FIRMWARE_CODE and VINIX_QEMU_FIRMWARE_VARS." >&2
     exit 1
 fi
-install -m644 "$FIRMWARE_CODE" "$STAGING/usr/share/qemu/edk2-aarch64-code.fd"
-install -m644 "$FIRMWARE_VARS" "$STAGING/usr/share/qemu/edk2-arm-vars.fd"
+firmware_mode=bundled
+if [ -n "${VINIX_QEMU_FIRMWARE_CODE:-}" ] || [ -n "${VINIX_QEMU_FIRMWARE_VARS:-}" ]; then
+    firmware_mode=explicit
+fi
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-qemu-firmware.v" \
+    "$STAGING" "$FIRMWARE_CODE" "$FIRMWARE_VARS" "$firmware_mode"
 install -m755 "$SCRIPT_DIR/build-support/qemu-system/vinix-qemu" \
     "$STAGING/usr/bin/vinix-qemu"
 install -m755 "$SCRIPT_DIR/build-support/qemu-system/vinix-qemu-desktop" \

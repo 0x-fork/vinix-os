@@ -610,9 +610,24 @@ bytes. The build copies UEFI firmware from the host and builds the Vinix
 VNC client separately. The regular image inventory records the digests of
 these separately supplied inputs.
 
+The firmware receipt at `/usr/share/vinix/provenance/qemu-firmware.json`
+records the size and SHA-256 of the firmware code, the variables template,
+and any accompanying notice. Builds using both files automatically from
+one QEMU directory keep its `edk2-licenses.txt` if present. If either
+firmware path is supplied explicitly, set `VINIX_QEMU_FIRMWARE_LICENSE`
+to provide the matching notice. The optional `*_SHA256` settings allow a
+build to require specific code, template, or notice bytes before it
+publishes the layer. An explicit license pin requires a notice.
+
+When all three files match the published QEMU v11.1.3 distribution, the
+receipt records its exact commit and the EDK II source tag documented by
+that release. For other inputs it records the files and any supplied
+notice. The optional `qemu_firmware` field binds this receipt to the final
+regular files. Earlier images and manifests verify with the field absent.
+[QEMU firmware sources and notices](https://github.com/qemu/qemu/blob/005c61c0ef6f6ae615283440b4bb7be51b2c6ddd/pc-bios/README)
+
 Rebuild with `./scripts/build-qemu-system-aarch64.sh` and pass
-`--with-qemu-system` to the AArch64 desktop builder to include the receipt.
-Earlier images and manifests continue to verify with this field absent.
+`--with-qemu-system` to the AArch64 desktop builder to include both receipts.
 
 ```sh
 v -cc clang -path '@vlib|@vmodules|.|build-support|tools/accounts' \
@@ -624,7 +639,9 @@ v -cc clang -path '@vlib|@vmodules|.|build-support' \
 
 The ISO fixture checks both AArch64 executables and the original X11 library
 against their APKs. It replaces the shared library to exercise the final
-match list and checks the copied firmware's image digest.
+match list and checks both firmware images and the bundled notice against
+their receipt. Separate controls change a byte in each input to check that
+manifest capture refuses mismatched firmware or notice bytes.
 
 ## QEMU user-mode translators
 

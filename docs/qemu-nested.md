@@ -19,7 +19,10 @@ On the build host, stage QEMU and build a desktop image containing it:
 The builder uses Alpine 3.21's native AArch64 QEMU package and copies the
 AArch64 UEFI firmware from the host QEMU installation. Set
 `VINIX_QEMU_FIRMWARE_CODE` and `VINIX_QEMU_FIRMWARE_VARS` if the firmware is
-installed elsewhere.
+installed elsewhere. When overriding either path, set
+`VINIX_QEMU_FIRMWARE_LICENSE` to include the corresponding notice.
+Add `_SHA256` to any of these three environment variable names to check
+its exact bytes during staging. [Firmware provenance](alpine-userland-provenance.md#nested-qemu-system-emulator)
 
 Build a bootable raw image for the inner VM from the current kernel and base
 userland initramfs:
