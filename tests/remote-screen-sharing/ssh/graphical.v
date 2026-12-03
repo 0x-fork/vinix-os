@@ -26,6 +26,7 @@ enum ViewerCheck {
 	audio
 	file
 	pause
+	limit_view
 }
 
 fn wait_marker(mut child os.Process, state string, marker string) ! {
@@ -573,6 +574,24 @@ fn drive_paused_video(mut monitor qmpclient.Monitor, mut child os.Process, mut v
 	].join('\n')
 }
 
+fn drive_limited_view(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string) !string {
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/limit-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, '04-live-sharing')!
+	first_matches := count_matching_pixels(before, local_before)!
+	click(mut monitor, 792, 752)!
+	shot(mut monitor, state, 'limit-local-panel-before')!
+	// The one-time limit sits just above Pause video and Stop sharing.
+	click(mut monitor, 792, 666)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local viewing deadline recorded')!
+	request_desktop_picture(mut viewer)!
+	after := read_desktop_picture(mut viewer, state + '/limit-rfb-after.ppm')!
+	local_after := shot(mut monitor, state, 'limit-local-panel-after')!
+	last_matches := count_matching_pixels(after, local_after)!
+	key(mut monitor, ['meta_l', 'l'])!
+	return 'Before the limit ${first_matches} viewer pixels matched the local desktop\nAfter the limit ${last_matches} pixels matched on the same RFB connection\n'
+}
+
 // Keep one real RFB session throughout consent, the local action and revocation.
 // The upstream ppmtest example exits after about five seconds on its own.
 fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state string, ssh_port u16, rfb_port u16, remote_socket string, check ViewerCheck) ! {
@@ -581,7 +600,7 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
 	expect_quiet(mut viewer, 300 * time.millisecond, 'RFB started before the local approval click')!
 	shot(mut monitor, state, '03-local-consent')!
-	click(mut monitor, 792, 630)!
+	click(mut monitor, 792, if check == .limit_view { 594 } else { 630 })!
 	viewer.set_read_deadline(time.now().add(5 * time.second))
 	version := 'RFB 003.008\n'
 	expect_rfb(mut viewer, version.bytes())!
@@ -596,6 +615,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	mut evidence := 'Viewer received a nonblank 16 × 16 region\n'
 	if check == .pause {
 		evidence = drive_paused_video(mut monitor, mut child, mut viewer, state)!
+	} else if check == .limit_view {
+		evidence = drive_limited_view(mut monitor, mut child, mut viewer, state)!
 	} else {
 		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
 		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
@@ -672,7 +693,7 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --file | --pause]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --file | --pause | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
@@ -681,6 +702,7 @@ fn run() ! {
 		'--audio' { ViewerCheck.audio }
 		'--file' { ViewerCheck.file }
 		'--pause' { ViewerCheck.pause }
+		'--limit-view' { ViewerCheck.limit_view }
 		else { ViewerCheck.none_ }
 	}
 	viewer := if args.len == 6 && check == .none_ { os.abs_path(args[5]) } else { '' }
@@ -735,6 +757,7 @@ fn run() ! {
 	if transfer { guest_flags << ['-d', 'graphical_ssh_transfer'] }
 	if check == .file { guest_flags << ['-d', 'graphical_ssh_file'] }
 	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
+	if check == .limit_view { guest_flags << ['-d', 'graphical_ssh_limit_view'] }
 	mut sound := []string{}
 	if check == .audio {
 		guest_flags << ['-d', 'graphical_ssh_audio']

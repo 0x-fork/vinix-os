@@ -126,7 +126,7 @@ fn graphical_file(path string, active string, uid u32) ! {
 	report('GRAPHICAL SSH lock retired the share with the second upload unsaved')
 }
 
-fn pause_records(journal string) ![]string {
+fn sharing_records(journal string) ![]string {
 	contents := os.read_file(journal)!
 	// Ignore a line that was still being appended when the polling read ran.
 	mut records := []string{}
@@ -137,10 +137,10 @@ fn pause_records(journal string) ![]string {
 	return records
 }
 
-fn wait_pause_record(journal string, kind string, count int) ! {
+fn wait_sharing_record(journal string, kind string, count int) ! {
 	deadline := sessionipc.monotonic_millis() + 20000
 	for sessionipc.monotonic_millis() < deadline {
-		if records := pause_records(journal) {
+		if records := sharing_records(journal) {
 			mut matches := 0
 			for line in records {
 				record := json2.decode[json2.Any](line)!.as_map()
@@ -153,25 +153,17 @@ fn wait_pause_record(journal string, kind string, count int) ! {
 	return error('expected ${count} records for ${kind}')
 }
 
-fn graphical_pause(active string, uid u32) ! {
-	directory := '/home/${owner}/.vinix-diagnostics'
-	journal := directory + '/events.jsonl'
-	wait_pause_record(journal, 'screen_share_video_paused', 1)!
-	report('GRAPHICAL SSH local video pause recorded')
-	wait_pause_record(journal, 'screen_share_video_resumed', 1)!
-	report('GRAPHICAL SSH local video resume recorded')
-	wait_pause_record(journal, 'screen_share_video_paused', 2)!
-	report('GRAPHICAL SSH second local video pause recorded')
+fn check_sharing_journal(active string, uid u32, journal string, expected []string) ! {
 	wait_path(active, false, sessionipc.monotonic_millis() + 15000)!
-	wait_pause_record(journal, 'screen_share_stopped_session_switch', 1)!
-	dir_info := os.lstat(directory)!
+	wait_sharing_record(journal, 'screen_share_stopped_session_switch', 1)!
+	dir_info := os.lstat(os.dir(journal))!
 	info := os.lstat(journal)!
 	if dir_info.uid != uid || dir_info.mode & 0o777 != 0o700
 		|| info.uid != uid || info.mode & 0o777 != 0o600 {
-		return error('pause and resume journal is not owner-only')
+		return error('screen sharing journal is not owner-only')
 	}
 	mut kinds := []string{}
-	for line in pause_records(journal)! {
+	for line in sharing_records(journal)! {
 		record := json2.decode[json2.Any](line)!.as_map()
 		for field in record.keys() {
 			if field !in ['version', 'time_unix', 'uptime_ms', 'kind', 'component', 'pid', 'value', 'boot_id']! {
@@ -185,12 +177,32 @@ fn graphical_pause(active string, uid u32) ! {
 		kinds << record['kind']!.str()
 		report('GRAPHICAL SSH private journal ${line}')
 	}
-	if kinds != ['screen_share_started', 'screen_share_handshake_completed',
-		'screen_share_video_paused', 'screen_share_video_resumed', 'screen_share_video_paused',
-		'screen_share_stopped', 'screen_share_stopped_session_switch'] {
+	if kinds != expected {
 		return error('unexpected screen sharing journal sequence ${kinds}')
 	}
+}
+
+fn graphical_pause(active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_video_paused', 1)!
+	report('GRAPHICAL SSH local video pause recorded')
+	wait_sharing_record(journal, 'screen_share_video_resumed', 1)!
+	report('GRAPHICAL SSH local video resume recorded')
+	wait_sharing_record(journal, 'screen_share_video_paused', 2)!
+	report('GRAPHICAL SSH second local video pause recorded')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_video_paused', 'screen_share_video_resumed', 'screen_share_video_paused',
+		'screen_share_stopped', 'screen_share_stopped_session_switch'])!
 	report('GRAPHICAL SSH owner-only journal contains two pauses, one resume and one lock stop')
+}
+
+fn graphical_limit_view(active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_view_limited', 1)!
+	report('GRAPHICAL SSH local viewing deadline recorded')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_view_limited', 'screen_share_stopped', 'screen_share_stopped_session_switch'])!
+	report('GRAPHICAL SSH owner-only journal contains one viewing deadline and one lock stop')
 }
 
 fn graphical_share(uid u32) ! {
@@ -219,6 +231,8 @@ fn graphical_share(uid u32) ! {
 			graphical_file(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {
 			graphical_pause(active, uid)!
+		} $else $if graphical_ssh_limit_view ? {
+			graphical_limit_view(active, uid)!
 		} $else {
 			wait_path(active, false, sessionipc.monotonic_millis() + 15000)!
 		}

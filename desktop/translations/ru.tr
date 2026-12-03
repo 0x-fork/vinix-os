@@ -5479,6 +5479,9 @@ tray.share.approve
 tray.share.approve_timed
 Показать экран на 15 мин
 -----
+tray.share.limit_view
+Завершить через 15 мин
+-----
 tray.share.timed_active
 Показ по таймеру. Без управления.
 -----

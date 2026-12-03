@@ -11,6 +11,7 @@ const action_screen_share_open = 'tray.share.open'
 const action_screen_share_invite = 'tray.share.invite'
 const action_screen_share_approve = 'tray.share.approve'
 const action_screen_share_approve_timed = 'tray.share.approve_timed'
+const action_screen_share_limit_view = 'tray.share.limit_view'
 const action_screen_share_control = 'tray.share.control'
 const action_screen_share_stop = 'tray.share.stop'
 const action_screen_share_pause_video = 'tray.share.video.pause'
@@ -278,6 +279,14 @@ fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 			}
 		}
 		action_screen_share_stop { d.stop_screen_share_for(.local_request) }
+		action_screen_share_limit_view {
+			if d.screen_share.limit_view(now) {
+				d.update_screen_share_countdown(now)
+				d.report_screen_share_transfer(.screen_share_view_limited)
+			} else if state == .sharing && d.screen_share.phase() == .off {
+				d.close_screen_share_ui()
+			}
+		}
 		action_screen_share_pause_video, action_screen_share_resume_video {
 			if state != .sharing { return }
 			paused := action == action_screen_share_pause_video
@@ -529,6 +538,11 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 				y = d.screen_share_file_controls(mut children, pad, width, y)
 				y = d.screen_share_upload_controls(mut children, pad, width, y)
 				y = d.screen_share_audio_controls(mut children, pad, width, y)
+			}
+			if d.screen_share.can_limit_view() {
+				children << d.tray_flyout_button(action_screen_share_limit_view,
+					tr(action_screen_share_limit_view), pad, y, width)
+				y += 36
 			}
 			if d.screen_share.controlling() {
 				children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.stop'), pad,

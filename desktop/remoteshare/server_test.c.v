@@ -633,6 +633,46 @@ fn test_timed_view_expires_despite_viewer_activity_and_revokes_pending_transfers
 	assert server.phase() == .sharing && !server.timed_viewing()
 }
 
+fn test_an_approved_view_can_be_limited_once_while_paused() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	assert !server.limit_view(100)
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	assert !server.limit_view(101)
+	pixels := [u32(0x123456)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 110, .view_only)!
+	assert server.can_limit_view() && server.remaining_ms(120) == 0
+	assert server.set_video_paused(true, 130)
+	assert server.send_clipboard('approved locally', 131)
+	assert server.limit_view(140)
+	assert server.video_paused() && server.clipboard_send_pending()
+	assert !server.can_limit_view() && server.remaining_ms(140) == 900_000
+	assert !server.limit_view(150) && server.remaining_ms(150) == 899_990
+	assert server.remaining_ms(900_139) == 1
+	assert !server.limit_view(900_140)
+	assert server.phase() == .off && server.take_stop_reason() == .view_expired
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_limiting_view_refuses_control_and_an_observably_closed_viewer() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 110, .control)!
+	assert !server.can_limit_view() && !server.limit_view(120)
+	assert server.controlling() && server.remaining_ms(120) == 299_990
+	server.revoke_control()
+	assert server.can_limit_view()
+	peer.close()
+	assert !server.limit_view(130)
+	assert server.phase() == .off && server.take_stop_reason() == .viewer_disconnected
+}
+
 fn test_timed_view_preserves_an_observable_peer_disconnect_at_the_deadline() ! {
 	mut server := Server{}
 	defer { server.stop() }

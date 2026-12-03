@@ -638,6 +638,37 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert_screen_share_peer_closed(timed_picker.fd)
 	desktop.tick_screen_share_at(false, picker_now + 900_001)
 
+	mut limited := invite_screen_share_test_peer(mut desktop)!
+	defer { limited.close() }
+	approved := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_approve, approved)
+	finish_screen_share_test_handshake(mut desktop, limited.fd, approved)!
+	desktop.handle_tray_action(action_screen_share_limit_view)
+	assert desktop.screen_share.can_limit_view() && desktop.tray.flyout != .share
+	desktop.handle_tray_action(action_screen_share)
+	begin_frame_elements()
+	untimed_panel := desktop.tray_element_fragment_for_share_test()
+	assert untimed_panel.children.any(it.id == action_screen_share_limit_view)
+	free_tree(untimed_panel)
+	desktop.handle_tray_action(action_screen_share_pause_video)
+	assert desktop.screen_share.video_paused()
+	desktop.handle_tray_action(action_screen_share_limit_view)
+	assert desktop.screen_share.timed_viewing() && desktop.screen_share.video_paused()
+	assert desktop.screen_share_seconds == 900
+	begin_frame_elements()
+	limited_panel := desktop.tray_element_fragment_for_share_test()
+	assert limited_panel.children.all(it.id != action_screen_share_limit_view)
+	assert limited_panel.children.any(it.id == frame_owned_text_id && it.text.contains('15:00'))
+	free_tree(limited_panel)
+	check_screen_share_countdown_frames(&desktop)
+	sampled := monotonic_millis()
+	deadline := sampled + desktop.screen_share.remaining_ms(sampled)
+	desktop.handle_screen_share_action_at(action_screen_share_limit_view, deadline - 1)
+	assert desktop.screen_share.remaining_ms(deadline - 1) == 1
+	desktop.handle_screen_share_action_at(action_screen_share_limit_view, deadline)
+	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	assert_screen_share_peer_closed(limited.fd)
+
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
 		assert event.component == 'screen-share'
@@ -667,11 +698,15 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_video_resumed, .screen_share_video_paused, .screen_share_stopped,
 		.screen_share_view_expired, .screen_share_started, .screen_share_handshake_completed,
 		.screen_share_file_receive_approved, .screen_share_stopped,
+		.screen_share_view_expired, .screen_share_started, .screen_share_handshake_completed,
+		.screen_share_video_paused, .screen_share_view_limited, .screen_share_stopped,
 		.screen_share_view_expired]
 	pauses := journal.summary(kind: .screen_share_video_paused, component: 'screen-share')!
 	resumes := journal.summary(kind: .screen_share_video_resumed, component: 'screen-share')!
-	assert json2.encode(pauses) == '{"version":1,"events":[{"kind":"screen_share_video_paused","count":3}]}'
+	limits := journal.summary(kind: .screen_share_view_limited, component: 'screen-share')!
+	assert json2.encode(pauses) == '{"version":1,"events":[{"kind":"screen_share_video_paused","count":4}]}'
 	assert json2.encode(resumes) == '{"version":1,"events":[{"kind":"screen_share_video_resumed","count":1}]}'
+	assert json2.encode(limits) == '{"version":1,"events":[{"kind":"screen_share_view_limited","count":1}]}'
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	contents := os.read_file(path)!

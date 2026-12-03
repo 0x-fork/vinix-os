@@ -140,6 +140,10 @@ pub fn (s &Server) controlling() bool { return s.state == .sharing && s.access =
 
 pub fn (s &Server) timed_viewing() bool { return s.state == .sharing && s.view_deadline != 0 }
 
+pub fn (s &Server) can_limit_view() bool {
+	return s.state == .sharing && s.access == .view_only && s.view_deadline == 0
+}
+
 // A read-only countdown for the current invitation, consent or grant deadline.
 pub fn (s &Server) remaining_ms(now i64) i64 {
 	deadline := if s.state in [.waiting, .consent]! { s.deadline }
@@ -593,6 +597,23 @@ fn (mut s Server) read_client(now i64) bool {
 		s.used = 0
 		if s.sent < s.length { return true }
 	}
+	return true
+}
+
+// A local decision can put a deadline on an existing view-only grant once.
+pub fn (mut s Server) limit_view(now i64) bool {
+	if s.expire_view(now) || !s.can_limit_view() || (s.deadline != 0 && now >= s.deadline) {
+		return false
+	}
+	match s.peek_peer_input() {
+		.closed {
+			s.stop_for(.viewer_disconnected)
+			return false
+		}
+		.failed { return false }
+		.quiet, .data {}
+	}
+	s.view_deadline = now + timed_view_ms
 	return true
 }
 

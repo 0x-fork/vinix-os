@@ -46,6 +46,12 @@ audio. Select the taskbar badge to see how much viewing time is left. Both
 countdowns show minutes and seconds and keep one second visible until the
 grant reaches its deadline.
 
+On an active untimed view-only share, choose **End in 15 min** in the local
+sharing panel. The countdown starts when you choose it and the current
+viewer stays connected. The option disappears after the deadline is set.
+A paused video stays paused while the countdown runs. When the countdown
+ends, the compositor closes the viewer and revokes any remaining transfers.
+
 During view-only sharing, open the red taskbar badge and choose **Pause
 video**. The viewer can keep the frames already delivered, and desktop
 changes stay local until you choose **Resume video**. If a framebuffer
@@ -71,6 +77,7 @@ vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_control_expired
 vinix-diagnostics export --session --current-boot --kind screen_share_view_expired
+vinix-diagnostics export --session --current-boot --kind screen_share_view_limited
 vinix-diagnostics export --session --current-boot --kind screen_share_video_paused
 vinix-diagnostics export --session --current-boot --kind screen_share_video_resumed
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
@@ -93,6 +100,8 @@ view-only access or the end of an approved share that still had control.
 `screen_share_control_expired` follows the revocation when the five-minute
 deadline returns a live share to view-only. It has the same zero PID and
 detail fields as the other sharing events.
+`screen_share_view_limited` records a local decision to set the first
+deadline on an already approved view-only share.
 `screen_share_video_paused` and `screen_share_video_resumed` record successful
 changes from the local sharing panel. Pausing during a partial frame records
 the local stop. Filter the export by either video event for a count.
@@ -112,7 +121,7 @@ attribute the stop.
 | `screen_share_protocol_rejected` | After approval, the RFB server closes the connection on incompatible negotiation or an invalid client message |
 | `screen_share_stopped_session_end` | The compositor ends the desktop session for logout, shutdown, restart, or compositor reload |
 | `screen_share_stopped_display_handoff` | The compositor releases the display to an exclusive application |
-| `screen_share_view_expired` | A timed view-only approval reaches its 15-minute deadline while the viewer is still connected |
+| `screen_share_view_expired` | Timed view-only sharing reaches its deadline while the viewer is still connected |
 
 Invalid local framebuffers and unattributed teardown use the generic stop
 record. An invitation that ends before approval creates no stop record.

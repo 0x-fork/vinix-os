@@ -5478,6 +5478,9 @@ Partager l’écran
 tray.share.approve_timed
 Partager l’écran (15 min)
 -----
+tray.share.limit_view
+Arrêter dans 15 min
+-----
 tray.share.timed_active
 Partage temporaire en lecture seule.
 -----

@@ -5478,6 +5478,9 @@ tray.share.approve
 tray.share.approve_timed
 允许查看15分钟
 -----
+tray.share.limit_view
+15 分钟后停止
+-----
 tray.share.timed_active
 限时查看模式。
 -----

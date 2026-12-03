@@ -693,7 +693,7 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			action_screen_share_cancel_audio, action_screen_share_cancel_send,
 			'tray.share.text.cancel_receive', 'tray.share.audio.waiting',
 			'tray.share.audio.playing', 'tray.share.control', 'tray.share.control_revoked',
-			action_screen_share_approve_timed, 'tray.share.timed_active',
+			action_screen_share_approve_timed, action_screen_share_limit_view, 'tray.share.timed_active',
 			'tray.share.control_short', 'tray.share.timed_remaining',
 			'tray.share.waiting_remaining', 'tray.share.confirm_remaining',
 			action_screen_share_pause_video, action_screen_share_resume_video, action_screen_share_stop,
@@ -702,6 +702,7 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			text := desktop_translations[language.code()][key]
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
 			if key in ['tray.share.control', 'tray.share.control_revoked', action_screen_share_approve_timed,
+				action_screen_share_limit_view,
 				'tray.share.timed_active']! {
 				for scale in [1, 2]! {
 					desktop := Desktop{fonts: fonts, canvas: Canvas{scale: scale}}

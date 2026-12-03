@@ -495,12 +495,20 @@ fn control_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) !
 	server.stop()
 }
 
-fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame, limit_active bool) ! {
 	now := i64(50_000)
-	mut peer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
+	access := if limit_active { remoteshare.Access.view_only } else { remoteshare.Access.timed_view_only }
+	mut peer := finish_test_handshake(mut server, frame, now, access)!
 	defer { peer.close() }
-	deadline := now + 900_000
-	if server.remaining_ms(now) != 900_000 || server.remaining_ms(deadline - 1) != 1
+	granted := if limit_active { now + 1000 } else { now }
+	if limit_active {
+		if server.timed_viewing() || server.remaining_ms(granted) != 0 || !server.limit_view(granted) {
+			return error('the active view-only share could not be limited')
+		}
+	}
+	deadline := granted + 900_000
+	if server.remaining_ms(granted) != 900_000 || server.limit_view(granted + 1)
+		|| server.remaining_ms(deadline - 1) != 1
 		|| server.remaining_ms(deadline) != 0 {
 		return error('view countdown did not reflect the active local grant')
 	}
@@ -769,7 +777,8 @@ fn session_test(ready_pipe int) ! {
 	desktop_stop_test(mut server, resized)!
 	write_stall_test(mut server)!
 	control_expiry_test(mut server, frame)!
-	timed_view_expiry_test(mut server, frame)!
+	timed_view_expiry_test(mut server, frame, false)!
+	timed_view_expiry_test(mut server, frame, true)!
 	invitation_countdown_test(mut server, frame)!
 	video_pause_test(mut server, frame)!
 	partial_video_pause_test(mut server)!
@@ -819,6 +828,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing retained approved session end and display handoff stops')
 	report('HWTEST STEP screen-sharing control expired with video still active')
 	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
+	report('HWTEST STEP screen-sharing limited an active view once and expired the same connection')
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
 	report('HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame')
