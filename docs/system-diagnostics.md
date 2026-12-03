@@ -796,6 +796,15 @@ entries. The archive is at
 Its SHA-256 is
 `ba78be96a5afeebaae90763b95426cc743af23597ace201b367327c97ecc91f9`.
 
+Fixture revision `d01ab3248` starts the memory-report workers in fresh
+address spaces. Vinix divides anonymous charges among the owners of shared
+copy-on-write pages, so a fork-only worker's charge could change when the
+test harness touched a shared page. The exact counter comparisons passed
+on AArch64 HVF and twice on x86-64 TCG with the revised workers.
+The restored 126-entry replay archive is at
+`~/.local/state/vinix/section18-group-io-limits.N407r4/group-memory-worker-replay.tar.gz`
+with SHA-256 `45cc1facc42e1e02108b6677eb84163d184559bd02de14cfb42d1872e825eaa8`.
+
 ### Read a process group's topology and freeze state
 
 ```sh
