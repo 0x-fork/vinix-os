@@ -1483,3 +1483,8 @@ Its SHA-256 is
 `17a5cf976b2e94915b2ee80f3ebc8db9315b946550b9a98b6678ce96f4211b12`.
 A fresh restoration verified all 94 typed entries and all three fixture
 binary checksums.
+
+The same fixture revision passed the existing `--clipboard-send` workflow
+on AArch64 QEMU HVF. Its restored 40-entry archive is at
+`~/.local/state/vinix/section18-graphical-pause-clipboard.0JM4KS/clipboard-send-regression.tar.gz`,
+with SHA-256 `ee4b9c42ced542ce7228c56654fca9eb285fe0502b1d49b2b58a1e81f7857c9c`.
