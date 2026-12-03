@@ -65,15 +65,23 @@ fn (output OutputPath) transfer(restore bool) ! {
 	}
 }
 
-fn retain_downloads(build string, work string) ! {
+fn download_outputs(layer string, build string, work string) ![]OutputPath {
 	downloads := os.join_path(build, 'downloads')
 	archives := os.join_path(work, 'archives')
-	for source in [os.join_path(work, 'main_APKINDEX.tar.gz'),
-		os.join_path(work, 'community_APKINDEX.tar.gz'),
-		...os.ls(archives)!.map(os.join_path(archives, it))] {
-		destination := os.join_path(downloads, os.file_name(source))
-		if !os.is_file(destination) { cachecli.replace_file(source, destination)! }
+	mut sources := os.ls(archives)!.map(os.join_path(archives, it))
+	if layer == 'firefox' {
+		indexes := os.join_path(work, 'indexes')
+		sources << os.ls(indexes)!.map(os.join_path(indexes, it))
+	} else {
+		sources << os.join_path(work, 'main_APKINDEX.tar.gz')
+		sources << os.join_path(work, 'community_APKINDEX.tar.gz')
 	}
+	mut outputs := []OutputPath{}
+	for source in sources {
+		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
+		if !output.had_previous { outputs << output }
+	}
+	return outputs
 }
 
 fn publish(layer string, build string, work string) ! {
@@ -87,13 +95,14 @@ fn publish(layer string, build string, work string) ! {
 		if C.errno != C.EINTR { return os.error_posix() }
 	}
 
-	mut outputs := [output_path(build, work, 'packages', .regular)!]
+	selection := if layer == 'firefox' { 'resolved-packages.txt' } else { 'packages' }
+	mut outputs := download_outputs(layer, build, work)!
+	outputs << output_path(build, work, selection, .regular)!
 	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
 	if layer == 'qemu-system' { outputs << output_path(build, work, 'vinix-vnc-window.c', .regular)! }
 	outputs << output_path(build, work, 'staging', .directory)!
-	retain_downloads(build, work)!
 	// The old stage stays in place until the last rename. Roll back any
-	// earlier outputs if that rename fails.
+	// newly cached inputs and earlier outputs if that rename fails.
 	for index, output in outputs {
 		output.transfer(false) or {
 			mut failures := [err.msg()]
@@ -109,8 +118,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['go', 'java', 'network', 'qemu-system', 'ruby'] {
-		return error('usage: publish-alpine-layer go|java|network|qemu-system|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'qemu-system', 'ruby'] {
+		return error('usage: publish-alpine-layer firefox|go|java|network|qemu-system|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

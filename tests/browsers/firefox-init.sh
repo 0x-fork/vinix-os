@@ -39,7 +39,10 @@ else
 fi
 
 display=:99
-surface=/tmp/vinix-firefox
+surface=/run/vinix-hosted-x11/firefox-$$
+# The bridge creates this surface and its X11 cookie. The independent window
+# probe must use the same authority to connect to the private display.
+export XAUTHORITY="$surface/Xauthority"
 # The bridge treats end of file on stdin as "the window closed", so its input
 # pipe has to stay open for as long as the test runs.
 sleep 3600 | /usr/bin/vinix-wine-host "$display" "$surface" 1280x900x24 \

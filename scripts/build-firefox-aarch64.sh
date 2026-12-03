@@ -5,106 +5,94 @@
 # We use Alpine's musl build and package GTK as an ordinary userspace library;
 # no GTK code or ABI is implemented in the Vinix kernel or native desktop.
 set -euo pipefail
-set -f
 
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # VINIX_ARCH=x86_64 stages the same layer for amd64; scripts/build-firefox-amd64.sh
 # does that.
 VINIX_ARCH="${VINIX_ARCH:-aarch64}"
 case "$VINIX_ARCH" in
-    aarch64) ARCH_DIR=aarch64 ;;
-    x86_64) ARCH_DIR=amd64 ;;
+    aarch64)
+        ARCH_DIR=aarch64
+        ALPINE_KEY_ID=616ae350
+        ALPINE_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
+        ;;
+    x86_64)
+        ARCH_DIR=amd64
+        ALPINE_KEY_ID=6165ee59
+        ALPINE_KEY_SHA256=207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f
+        ;;
     *) echo "ERROR: unsupported VINIX_ARCH: $VINIX_ARCH" >&2; exit 1 ;;
 esac
 BUILD_DIR="${VINIX_FIREFOX_BUILD_DIR:-$SCRIPT_DIR/build-$ARCH_DIR-firefox}"
 DOWNLOADS="$BUILD_DIR/downloads"
-STAGING="$BUILD_DIR/staging"
-CACHE_STATE="$BUILD_DIR/.staging-cache-key"
+PUBLISHED_STAGING="$BUILD_DIR/staging"
+ALPINE_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-$ALPINE_KEY_ID.rsa.pub"
 
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}"
 # Alpine 3.24 links Firefox against Scudo, whose allocator VM contract is not
 # implemented by Vinix yet. 3.22 carries the same Firefox 140 ESR generation
 # with the normal musl allocator, so keep the compatibility bundle on it.
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.22}"
+ALPINE_REPOSITORY="${ALPINE_MIRROR%/}/$ALPINE_BRANCH"
 ALPINE_ARCH="$VINIX_ARCH"
 FIREFOX_PACKAGE="${VINIX_FIREFOX_PACKAGE:-firefox-esr}"
 
 BRANCH_KEY="$(printf '%s' "$ALPINE_BRANCH" | tr '/:' '__')"
-RESOLVED="$BUILD_DIR/resolved-packages.txt"
 
-mkdir -p "$BUILD_DIR" "$DOWNLOADS"
-CACHE_ARGS=(
-    --state "$CACHE_STATE" --staging "$STAGING"
-    --value "$ALPINE_BRANCH" --value "$ALPINE_MIRROR"
-    --value "$ALPINE_ARCH" --value "$FIREFOX_PACKAGE"
-    --metadata "$DOWNLOADS"
-    --source "$SCRIPT_DIR/scripts/build-firefox-aarch64.sh"
-    --source "$SCRIPT_DIR/build-support/staging-cache"
-    --source "$SCRIPT_DIR/build-support/alpine-resolve.v"
-    --source "$SCRIPT_DIR/build-support/alpinecore/main.v"
-    --source "$SCRIPT_DIR/build-support/alpinecore/parse.v"
-    --source "$SCRIPT_DIR/build-support/alpine-provenance.v"
-    --source "$SCRIPT_DIR/build-support/apkprovenance"
-    --source "$SCRIPT_DIR/build-support/tarstream"
-    --source "$SCRIPT_DIR/build-support/firefox"
-    --source "$SCRIPT_DIR/tests/browsers/firefox-smoke.html"
-    --required usr/share/vinix/provenance/alpine-firefox.json
-    --executable usr/bin/run-firefox
-    --executable-any usr/bin/firefox-esr --executable-any usr/bin/firefox
-)
-if "$SCRIPT_DIR/build-support/staging-cache" check "${CACHE_ARGS[@]}"; then
-    echo "==> Reusing cached Firefox staging"
-    exit 0
-fi
-rm -f "$CACHE_STATE"
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
-: > "$RESOLVED"
+mkdir -p "$DOWNLOADS"
+work=$(mktemp -d "$BUILD_DIR/.alpine-firefox.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/indexes" "$work/archives"
+STAGING="$work/staging"
+RESOLVED="$work/resolved-packages.txt"
 
-fetch_index() {
-    local repo="$1"
-    local index_file="$DOWNLOADS/${BRANCH_KEY}_${repo}_APKINDEX"
-
-    if [ ! -s "$index_file" ]; then
-        echo "  fetching $ALPINE_BRANCH/$repo package index" >&2
-        curl -fsSL --retry 3 \
-            "$ALPINE_MIRROR/$ALPINE_BRANCH/$repo/$ALPINE_ARCH/APKINDEX.tar.gz" \
-            | tar xOz APKINDEX > "$index_file.tmp"
-        mv "$index_file.tmp" "$index_file"
-    fi
-}
-
-extract_package() {
-    local repo="$1" filename="$2"
-    local local_file="$DOWNLOADS/$filename"
-
-    if [ ! -s "$local_file" ]; then
-        echo "  downloading $filename"
-        curl -fL --retry 3 -o "$local_file" \
-            "$ALPINE_MIRROR/$ALPINE_BRANCH/$repo/$ALPINE_ARCH/$filename"
+snapshot_download() {
+    local destination="$1" url="$2" message="$3"
+    local cached="$DOWNLOADS/${destination##*/}"
+    if [ -e "$cached" ] || [ -L "$cached" ]; then
+        if [ ! -f "$cached" ]; then
+            echo "ERROR: cached Firefox input is not a regular file: $cached" >&2
+            return 1
+        fi
+        cp "$cached" "$destination"
     else
-        echo "  using cached $filename"
+        echo "  $message"
+        curl -fsSL --retry 3 -o "$destination" "$url"
     fi
-
-    tar xzf "$local_file" -C "$STAGING" 2>/dev/null || true
-    rm -f "$STAGING/.PKGINFO" "$STAGING/.INSTALL" "$STAGING/.trigger"* \
-        "$STAGING/.SIGN"* "$STAGING"/.pre-* "$STAGING"/.post-*
 }
 
+# Rebuild from authenticated inputs even when every download is cached. The
+# legacy staging key and unpacked indexes carry no authentication evidence.
 echo "=== staging $FIREFOX_PACKAGE for Vinix/$ALPINE_ARCH ==="
-fetch_index main
-fetch_index community
+for repository in main community; do
+    index="${BRANCH_KEY}_${repository}_APKINDEX.tar.gz"
+    snapshot_download "$work/indexes/$index" \
+        "$ALPINE_REPOSITORY/$repository/$ALPINE_ARCH/APKINDEX.tar.gz" \
+        "fetching $ALPINE_BRANCH/$repository package index"
+done
 
 # Firefox itself does not depend on a font package or the system TLS bundle,
 # although a useful browser needs both. The resolver follows the full runtime
 # closure, including GTK/X11, media codecs and their shared-library providers.
 "$SCRIPT_DIR/build-support/alpine-resolve" \
-    --index main "$DOWNLOADS/${BRANCH_KEY}_main_APKINDEX" \
-    --index community "$DOWNLOADS/${BRANCH_KEY}_community_APKINDEX" \
-    "$FIREFOX_PACKAGE" ca-certificates font-dejavu > "$RESOLVED"
-while IFS=$'\t' read -r repo filename; do
-    [ -n "$filename" ] || continue
-    extract_package "$repo" "$filename"
+    --with-apk-identities \
+    --signed-index main "$work/indexes/${BRANCH_KEY}_main_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    --signed-index community "$work/indexes/${BRANCH_KEY}_community_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    "$FIREFOX_PACKAGE" ca-certificates font-dejavu > "$work/packages-with-identities"
+cut -f1,2 "$work/packages-with-identities" > "$RESOLVED"
+while IFS=$'\t' read -r repository filename; do
+    snapshot_download "$work/archives/$filename" \
+        "$ALPINE_REPOSITORY/$repository/$ALPINE_ARCH/$filename" "downloading $filename"
+done < "$RESOLVED"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$work/packages-with-identities" "$work/archives" "$work/payloads" \
+    "$ALPINE_KEY" "$ALPINE_KEY_SHA256"
+
+mkdir "$STAGING"
+while IFS=$'\t' read -r _ filename; do
+    echo "  extracting $filename"
+    tar xzf "$work/payloads/$filename.tar.gz" -C "$STAGING"
 done < "$RESOLVED"
 
 # Absolute library links from an APK would otherwise point into the build host.
@@ -158,11 +146,23 @@ if [ ! -x "$STAGING/usr/bin/firefox-esr" ] && [ ! -x "$STAGING/usr/bin/firefox" 
 fi
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage firefox "$STAGING" "$ALPINE_ARCH" "${ALPINE_MIRROR%/}/$ALPINE_BRANCH" "$RESOLVED" "$DOWNLOADS"
+    stage firefox "$STAGING" "$ALPINE_ARCH" "$ALPINE_REPOSITORY" "$RESOLVED" "$work/archives"
 
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-alpine-layer.v" \
+    firefox "$BUILD_DIR" "$work"; then
+    :
+else
+    status=$?
+    if [ "$status" -eq 75 ]; then
+        # Publication could not restore a prior file. Retain its private copy.
+        trap - EXIT
+    fi
+    exit "$status"
+fi
+
+RESOLVED="$BUILD_DIR/resolved-packages.txt"
 echo
 echo "staged packages: $(wc -l < "$RESOLVED" | tr -d ' ')"
-echo "staged size: $(du -sh "$STAGING" | cut -f1)"
+echo "staged size: $(du -sh "$PUBLISHED_STAGING" | cut -f1)"
 echo "manifest: $RESOLVED"
 echo "launcher: /usr/bin/run-firefox"
-"$SCRIPT_DIR/build-support/staging-cache" record "${CACHE_ARGS[@]}"
