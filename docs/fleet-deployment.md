@@ -513,3 +513,24 @@ review both returned 1 with empty stdout on each architecture.
 The source patch, captured input bytes, binaries, and logs matched the private
 archive `~/.local/state/vinix/section18-fleet-export-audit.3HHF6d.tar.gz`, with
 SHA-256 `a689647f4946e696bef771f2d38906aa68b6f565a7785311bec16f1c75a24866`.
+
+### Offline count-only audit comparison qualification
+
+Revision `86156c717` passed the native fleet PTY and SSH stand-in fixture and
+the deployment audit protocol tests. The fixture verified introduced,
+resolved, changed and unchanged drift, and empty stdout on a bad pin,
+incomplete locked package or review coverage, or a changed host row.
+AArch64 and x86-64 Linux workstation builds linked statically.
+
+With an empty executable path, the native CLI verified and compared the
+archived OpenSSH audit series for both architectures. The first apply and
+the remaining apply each resolved two package rows. Comparing the completed
+rollout with the original audit introduced four rows. These runs returned
+3, 0 and 3 respectively. Each architecture's one-host capture failed on
+either side, and the separate retry review failed with the full captures.
+All those failures returned 1 with empty stdout.
+
+The private archive `~/.local/state/vinix/section18-fleet-audit-changes.1GhxG2.tar.gz`
+contains the tested source patch, binaries, restored audit inputs and
+results. Its complete inventory verified. Its SHA-256 is
+`3864d317d8e61479a2c79a90c3844f96bb1418e06bff9c3d1b2ead65d6f1ec2f`.
