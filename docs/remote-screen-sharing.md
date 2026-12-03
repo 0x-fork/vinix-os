@@ -944,3 +944,25 @@ The complete evidence archive matched its source, host logs, pinned kernels,
 ordinary-account QEMU workspaces and the production AArch64 binary. It is
 `~/.local/state/vinix/section18-share-deadline.eNkE7w/sharing-deadline.tar.gz`
 with SHA-256 `def056221993df9af4c4e652f22a3118be6b7d03ee315a40671d4ea398c9cad8`.
+
+### Invitation countdown qualification
+
+Revision `62e645c90` passed all 30 native transport cases in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds. Ordinary-account
+QEMU transport suites passed on AArch64 HVF in 6.0 seconds and x86-64 TCG in
+25.6 seconds. An invitation expired at its original deadline, and a viewer
+arriving at the last millisecond got a full 30-second approval window. A
+viewer still waiting at that deadline disconnected before any RFB handshake.
+
+All 12 headless compositor, clipboard and input cases passed. They verified
+second-boundary redraws, expiry of both prompts, reopening on viewer arrival,
+and the ordinary idle wait while the panel was closed. The approval prompt
+kept the account confirmation and all local approval choices. Both new labels
+fit at 1x and 2x in all six supported languages. The heap replay retained
+zero bytes from 100 frames per timer. The production AArch64 compositor
+built as a static executable.
+
+The archive matched the retained source patch, native logs, pinned kernels,
+both complete guest workspaces and the production AArch64 binary.
+`~/.local/state/vinix/section18-invitation-countdown.6L23se/invitation-countdown.tar.gz`
+has SHA-256 `334dc4b882a4bba33f8cb13de72124b5ee43f5c8b5b32e384fca9f0665bba68a`.
