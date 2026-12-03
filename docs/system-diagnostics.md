@@ -842,6 +842,27 @@ A separately restored source and log summary is stored at
 `~/.local/state/vinix/section18-group-topology.IC8viF/process-group-topology-summary.tar.gz`,
 with SHA-256 `ef788081172bd36222ebd3c039a4a00f4b40f009417965ee988f956427bf80f8`.
 
+### Read a process group's per-device I/O limits
+
+```sh
+vinix-admin diagnostics process-group-io-limits-json PID
+vinix-diagnostics process-group-io-limits-json PID
+```
+
+The version 1 report identifies the `pid` and the caller-relative `cgroup`
+path. `devices` lists up to 32 devices with local finite settings, sorted
+by numeric `major` and `minor`. Each device includes its finite
+`read_bytes_per_second`, `write_bytes_per_second`, `read_ops_per_second`,
+and `write_ops_per_second` settings. An omitted rate on an included row
+means that rate is unlimited in this group. An ancestor can impose its own
+limits.
+
+An empty `devices` array means the verified group has no local finite
+settings. The report omits `devices` if the control is absent, invalid, or
+substituted. The command rechecks the process and group identities and the
+caller's inspection access before printing. A failed identity or access
+check exits with empty standard output.
+
 ### Measure process group activity over an interval
 
 ```sh

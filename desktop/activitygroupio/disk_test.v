@@ -99,6 +99,11 @@ fn test_disk_io_checks_the_control_device_and_buffer_size() ! {
 	assert disk_io(directory, device, false, &buffer[0], buffer.len - 1) == none
 }
 
+fn parse_disk_limits(data string) ?DiskLimits {
+	table := parse_disk_limit_table(data)?
+	return table.summary()
+}
+
 fn test_disk_limits_count_each_device_once_and_track_rate_types() {
 	assert parse_disk_limits('')? == DiskLimits{}
 	assert parse_disk_limits('8:0 rbps=max wbps=max riops=max wiops=max\n')? == DiskLimits{}
@@ -115,6 +120,19 @@ fn test_disk_limits_count_each_device_once_and_track_rate_types() {
 	assert parse_disk_limits(full + '8:0 rbps=max wbps=max riops=max wiops=1\n') == none
 }
 
+fn test_disk_limit_table_retains_rates_for_each_device() ! {
+	table := parse_disk_limit_table('4095:1048575 rbps=18446744073709551615 wbps=max riops=22 wiops=max\n8:1 rbps=max wbps=33 riops=max wiops=44\n8:2 rbps=max wbps=max riops=max wiops=max\n')?
+	assert table.count == 3
+	assert table.rows[0].major() == 4095 && table.rows[0].minor() == 1048575
+	assert table.rows[0].read_bytes_per_second == max_u64
+	assert table.rows[0].read_ops_per_second == 22
+	assert table.rows[0].write_bytes_per_second == 0 && table.rows[0].write_ops_per_second == 0
+	assert table.rows[1].major() == 8 && table.rows[1].minor() == 1
+	assert table.rows[1].write_bytes_per_second == 33 && table.rows[1].write_ops_per_second == 44
+	assert table.rows[1].read_bytes_per_second == 0 && table.rows[1].read_ops_per_second == 0
+	assert !table.rows[2].limited()
+}
+
 fn test_disk_limits_refuse_ambiguous_or_incomplete_rows() {
 	for invalid in ['\n', '8:0 rbps=max wbps=max riops=max wiops=1',
 		'4096:0 rbps=1 wbps=max riops=max wiops=max\n',
@@ -127,7 +145,7 @@ fn test_disk_limits_refuse_ambiguous_or_incomplete_rows() {
 		'8:0 rbps=1 wbps=2 riops=max wiops=max unit=ms\n',
 		'8:0 rbps=maximum wbps=max riops=max wiops=1\n',
 		'8:0 rbps=1 wbps=max riops=max wiops=max\n08:00 rbps=max wbps=1 riops=max wiops=max\n'] {
-		assert parse_disk_limits(invalid) == none
+		assert parse_disk_limit_table(invalid) == none
 	}
 }
 

@@ -128,6 +128,14 @@ fn main() {
 			ending:   .poweroff
 			timeout:  45
 		}, hwhost.Scenario{
+			name:     'process-group-io-limits'
+			about:    'local cgroup disk rates bound to a caller-inspectable process'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START process-group-io-limits', 'HWTEST PROCESS GROUP IO LIMITS PASS',
+				'HWTEST PASS process-group-io-limits']
+			ending:   .poweroff
+			timeout:  45
+		}, hwhost.Scenario{
 			name:     'process-group-pressure'
 			about:    'bounded notifications from a verified process resource group'
 			arches:   ['aarch64', 'x86_64']

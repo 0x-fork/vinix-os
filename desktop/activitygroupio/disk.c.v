@@ -64,6 +64,35 @@ pub:
 	operation_rate bool
 }
 
+pub struct DiskDeviceLimits {
+	id u64
+pub:
+	// A zero rate represents the text value max.
+	read_bytes_per_second  u64
+	write_bytes_per_second u64
+	read_ops_per_second    u64
+	write_ops_per_second   u64
+}
+
+pub fn (device DiskDeviceLimits) major() u64 {
+	return device.id >> 20
+}
+
+pub fn (device DiskDeviceLimits) minor() u64 {
+	return device.id & 0xfffff
+}
+
+pub fn (device DiskDeviceLimits) limited() bool {
+	return device.read_bytes_per_second != 0 || device.write_bytes_per_second != 0
+		|| device.read_ops_per_second != 0 || device.write_ops_per_second != 0
+}
+
+pub struct DiskLimitTable {
+pub:
+	rows  [disk_controller_devices]DiskDeviceLimits
+	count int
+}
+
 fn disk_device_prefix(line string) ?(u64, int) {
 	colon := line.index_u8(`:`)
 	if colon < 1 || colon + 1 >= line.len || line[0] < `0` || line[0] > `9` || line[colon + 1] < `0`
@@ -162,11 +191,10 @@ pub fn disk_io(directory int, device u64, root_path bool, buffer &u8, capacity i
 	return snapshot.totals
 }
 
-fn disk_limit_row(line string) ?(u64, bool, bool) {
+fn disk_limit_row(line string) ?DiskDeviceLimits {
 	device, start := disk_device_prefix(line)?
 	mut at := start
-	mut byte_rate := false
-	mut operation_rate := false
+	mut rates := [4]u64{}
 	for index, field in [' rbps=', ' wbps=', ' riops=', ' wiops=']! {
 		begin := at + field.len
 		if begin >= line.len || unsafe { tos(line.str + at, field.len) } != field {
@@ -179,41 +207,63 @@ fn disk_limit_row(line string) ?(u64, bool, bool) {
 		if line[begin] < `0` || line[begin] > `9` { return none }
 		rate, next := activityhistory.number(line, begin)?
 		if rate == 0 { return none }
-		if index < 2 { byte_rate = true } else { operation_rate = true }
+		rates[index] = rate
 		at = next
 	}
 	if at != line.len { return none }
-	return device, byte_rate, operation_rate
+	return DiskDeviceLimits{
+		id:                     device
+		read_bytes_per_second:  rates[0]
+		write_bytes_per_second: rates[1]
+		read_ops_per_second:    rates[2]
+		write_ops_per_second:   rates[3]
+	}
 }
 
-fn parse_disk_limits(data string) ?DiskLimits {
-	mut devices := [disk_controller_devices]u64{}
+fn parse_disk_limit_table(data string) ?DiskLimitTable {
+	mut rows := [disk_controller_devices]DiskDeviceLimits{}
 	mut count := 0
-	mut limited_devices := 0
-	mut byte_rate := false
-	mut operation_rate := false
 	mut start := 0
 	for end, byte in data {
 		if byte != `\n` { continue }
-		if count == devices.len { return none }
-		device, row_bytes, row_ops := disk_limit_row(unsafe { tos(data.str + start, end - start) })?
+		if count == rows.len { return none }
+		row := disk_limit_row(unsafe { tos(data.str + start, end - start) })?
 		for index in 0 .. count {
-			if devices[index] == device { return none }
+			if rows[index].id == row.id { return none }
 		}
-		devices[count] = device
+		rows[count] = row
 		count++
-		if row_bytes || row_ops { limited_devices++ }
-		byte_rate = byte_rate || row_bytes
-		operation_rate = operation_rate || row_ops
 		start = end + 1
 	}
 	if start != data.len { return none }
+	return DiskLimitTable{rows, count}
+}
+
+// Keep the sampled table on the stack when Activity Monitor builds its summary.
+fn (table DiskLimitTable) summary() DiskLimits {
+	mut limited_devices := 0
+	mut byte_rate := false
+	mut operation_rate := false
+	for index in 0 .. table.count {
+		row := table.rows[index]
+		row_bytes := row.read_bytes_per_second != 0 || row.write_bytes_per_second != 0
+		row_ops := row.read_ops_per_second != 0 || row.write_ops_per_second != 0
+		if row_bytes || row_ops { limited_devices++ }
+		byte_rate = byte_rate || row_bytes
+		operation_rate = operation_rate || row_ops
+	}
 	return DiskLimits{limited_devices, byte_rate, operation_rate}
+}
+
+// Read every local device limit from one verified io.max control.
+pub fn disk_limit_table(directory int, device u64, buffer &u8, capacity int) ?DiskLimitTable {
+	if capacity < disk_stat_read_limit { return none }
+	data := verified_control_text(directory, c'io.max', device, buffer, disk_stat_read_limit)?
+	return parse_disk_limit_table(data)
 }
 
 // Report the local finite device count and rate types from one io.max read.
 pub fn disk_limits(directory int, device u64, buffer &u8, capacity int) ?DiskLimits {
-	if capacity < disk_stat_read_limit { return none }
-	data := verified_control_text(directory, c'io.max', device, buffer, disk_stat_read_limit)?
-	return parse_disk_limits(data)
+	table := disk_limit_table(directory, device, buffer, capacity)?
+	return table.summary()
 }

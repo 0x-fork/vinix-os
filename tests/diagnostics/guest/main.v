@@ -692,6 +692,7 @@ fn test_scenario(name string) ! {
 		'system-io-report-aarch64', 'system-io-report-x86-64' { test_system_io_report_guest()! }
 		'process-exit-report' { test_process_exit_report_guest()! }
 		'process-group-report' { test_process_group_guest()! }
+		'process-group-io-limits' { test_process_group_io_limits_guest()! }
 		'process-group-pressure' { test_process_group_pressure_guest()! }
 		'process-group-interval-aarch64', 'process-group-interval-x86-64' { test_process_group_interval_guest()! }
 		'process-diagnostics' { test_process_guest()! }
