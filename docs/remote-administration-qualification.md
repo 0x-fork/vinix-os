@@ -386,6 +386,14 @@ ordinary namespace access and refusal of a mounted substitute. An isolated
 AArch64 production desktop installed the exact published build.
 [Activity Monitor effective freeze qualification](../tests/activity-monitor/README.md#group-effective-freeze-qualification)
 
+Activity Monitor shows whether a verified group or its descendants contain
+tasks. Population and effective freeze share one verified
+`cgroup.events` snapshot. The guest fixtures checked population through a
+child's migration and an ordinary account's cgroup namespace root.
+An isolated AArch64 desktop guest installed the exact hook-published build
+through the normal sync helper.
+[Activity Monitor group population qualification](../tests/activity-monitor/README.md#group-population-qualification) · [Live installation qualification](../tests/activity-monitor/live-sync/README.md#group-population-build)
+
 Both guests verified hierarchical CPU time through the kernel cgroup
 controller, including CPU use retained after a descendant exited. The
 descriptor checks refused a mounted substitute for the statistic. The
@@ -740,6 +748,13 @@ static IPv4 as UID 1000. Native parser tests also exercised compatible
 IPv6 records.
 [Route inventory qualification](network-interface-inventory.md#route-inventory-qualification)
 
+`vinix-admin network status-json` reports cumulative receive and transmit
+counters by interface. Both guest architectures checked loopback,
+unconfigured Ethernet, and counter movement during a configured TFTP
+exchange. An ordinary account also read the physical M1 counters with the
+same AArch64 system binary used in QEMU.
+[Traffic counter qualification](network-interface-inventory.md#traffic-counter-qualification)
+
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected
 stale snapshots and unauthorized requests. Restoring a gateway required a
@@ -1014,6 +1029,12 @@ deployment lock before comparing package coverage on the same pinned hosts.
 The offline replays of both architecture captures report introduced,
 resolved and changed drift.
 [Offline audit comparison verification](fleet-deployment.md#offline-audit-comparison-verification)
+
+`vinix-fleet export-audit-changes` verifies both audits against the complete
+approved review and deployment lock, then reports counts of introduced,
+resolved and changed package drift. Retained OpenSSH captures from both
+architectures checked the counts and the refusal of partial coverage.
+[Offline count-only audit comparison qualification](fleet-deployment.md#offline-count-only-audit-comparison-qualification)
 
 `vinix-fleet compare-reviews` verifies two saved proposals against the same
 deployment lock and pinned hosts, then compares package actions, versions
