@@ -1252,6 +1252,10 @@ created and checked a 2 MiB QCOW2 image. The older full nested runner stopped
 with the same outer Vinix panic, `Could not start init process`, on both the
 authenticated and legacy stages before it reached the packaged QEMU launch.
 
+The retained kernel predates compressed initramfs support. The repaired
+runner boots a plain USTAR module and completed the full nested boot on both
+stages. [Nested boot qualification](qemu-nested.md#nested-boot-qualification)
+
 The complete 3,075-entry archive verified against the retained workspace at
 `~/.local/state/vinix/section18-qemu-system-apk-integrity.i1adup/qemu-system-apk-integrity.tar.gz`.
 Its SHA-256 is
