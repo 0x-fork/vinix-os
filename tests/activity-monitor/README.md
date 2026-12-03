@@ -967,6 +967,34 @@ The source patch, build pins, native logs, guest workspaces and published
 executable matched `~/.local/state/vinix/section18-activity-population.MmBton.tar.gz`.
 Its SHA-256 is `f647efc82da62559143abe91b126d90e3e5035ff1ecc4dc6f3f4ada273dd399a`.
 
+### Effective cpuset qualification
+
+Revision `403c62b7e` passed the complete `process-counts` fixture on AArch64
+HVF and x86-64 TCG with the retained `14021c7db` kernels. Both guests checked
+inherited CPU and memory-node lists, a local CPU override and independent
+same-device bind refusal. UID 1000 read both lists at its cgroup namespace
+root. Two consecutive batches of 1,000 reads including both files left the
+kernel slab classes flat.
+
+The first two x86-64 runs passed the new inheritance and bind checks, then
+hit the held memory workload's stability assertion. The successful replay
+waited for the worker to close its readiness pipe before comparing all 32
+memory samples.
+
+All 22 native reader tests, 83 integration tests and 16 lifetime and heap
+tests passed. They covered ID zero, empty and unavailable lists, independent
+visible-row sampling, tooltip text and all six desktop languages.
+
+The post-commit hook published AArch64 version `4276380059 18473208`.
+The stored executable matched SHA-256
+`91abeba30a2cf2e8354799dcbceecf8dd666da2628c7c6f886d2a548e5f598cf`.
+The [live installation replay](live-sync/README.md#effective-cpuset-build)
+verified the same executable and version in an isolated AArch64 desktop guest.
+
+The source patch, input pins, native logs, guest workspaces and published
+executable matched `~/.local/state/vinix/section18-activity-cpusets.jmrxXU.tar.gz`.
+Its SHA-256 is `c4b8fe51f89dba40704047dda6c9060fb616824eb23d357d5f98f864c74af0fe`.
+
 ### Group controller lists qualification
 
 Revision `33a4405c7` passed the full `process-counts` fixture on AArch64

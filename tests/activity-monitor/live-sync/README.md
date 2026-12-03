@@ -67,3 +67,15 @@ shutdown.
 The published bytes, retained input pins, source patch and guest workspace
 matched `~/.local/state/vinix/section18-activity-controllers-install.t096VW.tar.gz`.
 Its SHA-256 is `cd10fa6ff1a0d648950884a43db2690bad9973769a9fb297142bb71f0358d3e6`.
+
+### Effective cpuset build
+
+An isolated AArch64 HVF guest installed the Activity Monitor build from
+`403c62b7e` with version `4276380059 18473208`. The replay reused the
+verified kernel, desktop baseline and runner from the group population
+installation. The guest checked the installed executable, version,
+ownership and mode, and verified the packaged desktop's checksum. QMP
+recorded guest-initiated shutdown.
+
+The published executable and guest workspace are part of the
+[effective cpuset qualification archive](../README.md#effective-cpuset-qualification).
