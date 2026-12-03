@@ -7,6 +7,7 @@ import tools.sourcecommand
 
 const absence_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
 const drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
+const repeated_command = '--list-fleet-repeated-absences'
 
 fn capture(output string, label string, argv []string) !sourcecommand.Output {
 	result := sourcecommand.capture(argv, {'PATH': output + '/empty-path'}, 15, 32 * 1024, unsafe { nil })!
@@ -81,13 +82,74 @@ fn replay(binary string, retained string, output string, drift bool) ! {
 	}
 }
 
+fn replay_repeated_absences(binary string, retained string, output string) ! {
+	os.mkdir(output, mode: 0o700)!
+	os.mkdir(output + '/empty-path', mode: 0o700)!
+	help := capture(output, 'help', [binary, '--help'])!
+	if help.status != 0 || !help.stdout.contains('vinix-ssh-directory ${repeated_command} PREVIOUS_RECEIPT_DIR') {
+		return error('${repeated_command} is missing from help')
+	}
+	for arch in ['arm', 'x86'] {
+		source := retained + '/' + arch + '-input'
+		full := source + '/directory-review'
+		empty := source + '/emptied-last-host'
+		changed := source + '/changed-last-host'
+		truncated := source + '/truncated-receipt'
+		full_pin := receipt_digest(full)!
+		empty_pin := receipt_digest(empty)!
+		prefix := [binary, repeated_command]
+		for label, args in {
+			'full':     [full, full_pin, full, full_pin]
+			'forward':  [full, full_pin, empty, empty_pin]
+			'backward': [empty, empty_pin, full, full_pin]
+		} {
+			header := 'vinix-ssh-reconciliation-fleet-repeated-absences\t1\nprevious-sha256\t${args[1]}\ncurrent-sha256\t${args[3]}\nhost\taccount\n'
+			expected := header + 'first\tretired\n' + if label == 'full' { 'second\tretired\n' } else { '' }
+			result := capture(output, '${arch}-${label}', [...prefix, ...args])!
+			if result.status != 0 || result.stdout != expected || result.stderr != '' {
+				return error('${arch} ${label} did not produce the expected repeated absences')
+			}
+		}
+		for label, args in {
+			'wrong-previous-pin': [full, '0'.repeat(64), full, full_pin]
+			'wrong-current-pin':  [full, full_pin, full, '0'.repeat(64)]
+			'changed-host':       [full, full_pin, changed, receipt_digest(changed)!]
+			'truncated':          [full, full_pin, truncated, receipt_digest(truncated)!]
+		} {
+			result := capture(output, '${arch}-${label}', [...prefix, ...args])!
+			if result.status != 1 || result.stdout != '' || result.stderr == '' {
+				return error('${arch} ${label} failed to refuse with empty standard output')
+			}
+		}
+		for command in ['--compare-fleet', '--export-fleet-changes'] {
+			args := [command, full, full_pin, empty, empty_pin]
+			previous := capture(output, '${arch}${command}-previous', [retained + '/vinix-ssh-directory', ...args])!
+			current := capture(output, '${arch}${command}', [binary, ...args])!
+			if previous.status != 0 || current.status != 0 || current.stdout == ''
+				|| previous.stdout != current.stdout || previous.stderr != current.stderr {
+				return error('${arch} output changed for ${command}')
+			}
+		}
+		println('${arch} passed three repeated absence lists, four refusals, and both prior report comparisons')
+	}
+}
+
 fn main() {
 	drift := os.args.len == 5 && os.args[4] == '--drift'
-	if os.args.len != 4 && !drift {
-		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift]')
+	repeated := os.args.len == 5 && os.args[4] == '--repeated'
+	if os.args.len != 4 && !drift && !repeated {
+		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated]')
 		exit(2)
 	}
-	replay(os.abs_path(os.args[1]), os.abs_path(os.args[2]), os.abs_path(os.args[3]), drift) or {
+	binary, inputs, output := os.abs_path(os.args[1]), os.abs_path(os.args[2]), os.abs_path(os.args[3])
+	if repeated {
+		replay_repeated_absences(binary, inputs, output) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
+	}
+	replay(binary, inputs, output, drift) or {
 		eprintln(err.msg())
 		exit(1)
 	}

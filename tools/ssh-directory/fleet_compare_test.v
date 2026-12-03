@@ -69,7 +69,7 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 	fleetcore.write_receipt(previous_directory, previous_text)!
 	fleetcore.write_receipt(current_directory, current_text)!
 	args := [previous_directory, previous_digest, current_directory, current_digest]
-	changes := compare_fleet(args, false)!
+	changes := compare_fleet(args, .changes)!
 	assert changes == [
 		fleet_changes_header,
 		'previous-sha256\t${previous_digest}',
@@ -82,14 +82,60 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 		'zulu\tbob\tadded\t\tabsent\t\t-\tfalse',
 		'',
 	].join('\n')
-	assert compare_fleet(args, true)! == '{"format":1,"added":1,"removed":1,"changed":3,"enrollment_changed":1}\n'
+	assert compare_fleet(args, .change_counts)! == '{"format":1,"added":1,"removed":1,"changed":3,"enrollment_changed":1}\n'
+	assert compare_fleet(args, .repeated_absences)!.count('\n') == 4
 	unchanged := FleetReceipt{comparison_authority, comparison_source, [
 		FleetEntry{alpha, comparison_report([dan, eve, alice, bob, carol])},
 		FleetEntry{zulu, ''},
 	]}
-	unchanged_rows := fleet_change_rows(previous, unchanged)!
+	before, after := comparable_fleet_entries(previous, unchanged)!
+	unchanged_rows := fleet_change_rows(before, after)!
 	assert fleet_changes_text(unchanged_rows, previous_digest, sha256.hexhash(unchanged.encode())).count('\n') == 4
 	assert fleet_changes_json(unchanged_rows) == '{"format":1,"added":0,"removed":0,"changed":0,"enrollment_changed":0}\n'
+}
+
+fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() ! {
+	alpha := comparison_host('alpha', 2201, 0)
+	zulu := comparison_host('zulu', 2202, 1)
+	alice := comparison_review('alice', 1000, 'absent', '-', 'b')
+	bob := comparison_review('bob', 1001, 'absent', '-', 'b')
+	carol := comparison_review('carol', 1002, 'absent', '-', 'b')
+	dan := comparison_review('dan', 1003, 'absent', '-', 'b')
+	eve := comparison_review('eve', 1004, 'absent', '-', 'b')
+	previous := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{zulu, comparison_report([alice])},
+		FleetEntry{alpha, comparison_report([eve, dan, carol, bob, alice])},
+	]}
+	current := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{alpha, comparison_report([
+			comparison_review('eve', 1004, 'match', 'eve@example.test', 'b'),
+			comparison_review('dan', 1003, 'absent', '-', 'c'),
+			comparison_review('carol', 1005, 'absent', '-', 'b'),
+			bob,
+			alice,
+		])},
+		FleetEntry{zulu, comparison_report([dan, alice])},
+	]}
+	work := sourcecommand.temporary('vinix-fleet-repeated-absences-test')!
+	defer { os.rmdir_all(work) or {} }
+	previous_directory := os.join_path(work, 'previous')
+	current_directory := os.join_path(work, 'current')
+	previous_text := previous.encode()
+	current_text := current.encode()
+	previous_digest := sha256.hexhash(previous_text)
+	current_digest := sha256.hexhash(current_text)
+	fleetcore.write_receipt(previous_directory, previous_text)!
+	fleetcore.write_receipt(current_directory, current_text)!
+	assert compare_fleet([previous_directory, previous_digest, current_directory, current_digest], .repeated_absences)! == [
+		fleet_repeated_absences_header,
+		'previous-sha256\t${previous_digest}',
+		'current-sha256\t${current_digest}',
+		'host\taccount',
+		'alpha\talice',
+		'alpha\tbob',
+		'zulu\talice',
+		'',
+	].join('\n')
 }
 
 fn test_fleet_comparison_rejects_scope_changes() ! {
@@ -104,7 +150,7 @@ fn test_fleet_comparison_rejects_scope_changes() ! {
 		FleetReceipt{comparison_authority, accountcore.SshDirectorySource{source.server, 'd'.repeat(64), source.base}, entries}.encode(): 'different LDAP sources'
 	} {
 		current := parse_fleet_receipt(invalid)!
-		fleet_change_rows(previous, current) or {
+		comparable_fleet_entries(previous, current) or {
 			assert err.msg().contains(expected)
 			continue
 		}
@@ -124,7 +170,7 @@ fn test_fleet_comparison_requires_approved_receipt_digests() ! {
 	digest := sha256.hexhash(content)
 	fleetcore.write_receipt(directory, content)!
 	assert load_approved_fleet_receipt(directory, digest)!.encode() == content
-	for command in ['--compare-fleet', '--export-fleet-changes'] {
+	for command in ['--compare-fleet', '--export-fleet-changes', '--list-fleet-repeated-absences'] {
 		for bad_args, reason in {
 			[directory, 'a'.repeat(64), directory, digest].join('\t'): 'previous receipt: the fleet directory receipt differs'
 			[directory, digest, directory, 'a'.repeat(64)].join('\t'): 'current receipt: the fleet directory receipt differs'

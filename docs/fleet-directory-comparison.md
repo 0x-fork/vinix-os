@@ -101,6 +101,30 @@ review. The withdrawal requires separate authorization on the pinned host,
 which rechecks the enrolled account and its revision.
 [Review SSH enrollment across pinned hosts](remote-organization.md#review-ssh-enrollment-across-pinned-hosts)
 
+## List repeated absences across approved fleet reviews
+
+Compare two approved reviews to find host and account pairs that are absent
+from the directory in both reviews and still have the same local enrollment
+snapshot, including the UID, enrolled principal and revision.
+
+```sh
+vinix-ssh-directory --list-fleet-repeated-absences \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256"
+```
+
+The tab-separated report starts with `vinix-ssh-reconciliation-fleet-repeated-absences`
+and format version `1`. The next lines identify the two receipts by digest and
+name the `host` and `account` columns. Rows are sorted by host and account.
+When no pair qualifies, the report contains the four header lines. Both reviews
+must pass the same LDAP, SSH authority and host pin checks as `--compare-fleet`.
+Invalid input exits with status 1 and empty standard output.
+
+The saved receipts have no capture timestamps. Matching rows describe agreement
+between the supplied receipts, and byte-identical receipts can be compared.
+Use `--select-fleet-review` on the current approved receipt to prepare an
+individual withdrawal subject to separate host authorization.
+
 ## List principal drift in an approved fleet review
 
 List the host and account pairs whose recorded local SSH enrollment principal

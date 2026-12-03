@@ -6,6 +6,13 @@ import x.json2
 
 const fleet_changes_header = 'vinix-ssh-reconciliation-fleet-changes\t1'
 const fleet_changes_columns = 'host\taccount\tchange\tprevious-result\tcurrent-result\tprevious-directory-principal\tcurrent-directory-principal\tenrollment-changed'
+const fleet_repeated_absences_header = 'vinix-ssh-reconciliation-fleet-repeated-absences\t1'
+
+enum FleetComparison {
+	changes
+	change_counts
+	repeated_absences
+}
 
 enum FleetChangeKind {
 	added
@@ -80,7 +87,7 @@ fn append_host_changes(mut changes []FleetChange, previous FleetEntry, current F
 	}
 }
 
-fn fleet_change_rows(previous FleetReceipt, current FleetReceipt) ![]FleetChange {
+fn comparable_fleet_entries(previous FleetReceipt, current FleetReceipt) !([]FleetEntry, []FleetEntry) {
 	if previous.authority != current.authority {
 		return error('fleet directory receipts use different SSH user authorities')
 	}
@@ -94,13 +101,18 @@ fn fleet_change_rows(previous FleetReceipt, current FleetReceipt) ![]FleetChange
 	if before.map(it.host.name) != after.map(it.host.name) {
 		return error('fleet directory receipts cover different host aliases')
 	}
-	mut changes := []FleetChange{}
 	for index, entry in before {
-		other := after[index]
-		if entry.host != other.host {
+		if entry.host != after[index].host {
 			return error('${entry.host.name} differs between the pinned fleet inventory rows')
 		}
-		append_host_changes(mut changes, entry, other)!
+	}
+	return before, after
+}
+
+fn fleet_change_rows(before []FleetEntry, after []FleetEntry) ![]FleetChange {
+	mut changes := []FleetChange{}
+	for index, entry in before {
+		append_host_changes(mut changes, entry, after[index])!
 	}
 	return changes
 }
@@ -140,17 +152,36 @@ fn fleet_changes_json(changes []FleetChange) string {
 	return json2.encode(counts) + '\n'
 }
 
-fn compare_fleet(args []string, counts_only bool) !string {
+fn fleet_repeated_absences(before []FleetEntry, after []FleetEntry, previous_digest string,
+	current_digest string) !string {
+	mut rows := []string{}
+	for index, entry in after {
+		if entry.report == '' || before[index].report == '' { continue }
+		previous := fleet_reviews_by_account(before[index].report)!
+		for review in parse_review_batch(entry.report)! {
+			if review.result != 'absent' { continue }
+			account := review.snapshot.account
+			old := previous[account] or { continue }
+			if old.result == 'absent' && old.snapshot == review.snapshot {
+				rows << '${entry.host.name}\t${account}\n'
+			}
+		}
+	}
+	rows.sort()
+	return '${fleet_repeated_absences_header}\nprevious-sha256\t${previous_digest}\ncurrent-sha256\t${current_digest}\nhost\taccount\n' + rows.join('')
+}
+
+fn compare_fleet(args []string, report FleetComparison) !string {
 	previous := load_approved_fleet_receipt(args[0], args[1]) or {
 		return error('previous receipt: ${err.msg()}')
 	}
 	current := load_approved_fleet_receipt(args[2], args[3]) or {
 		return error('current receipt: ${err.msg()}')
 	}
-	changes := fleet_change_rows(previous, current)!
-	return if counts_only {
-		fleet_changes_json(changes)
-	} else {
-		fleet_changes_text(changes, args[1], args[3])
+	before, after := comparable_fleet_entries(previous, current)!
+	return match report {
+		.changes { fleet_changes_text(fleet_change_rows(before, after)!, args[1], args[3]) }
+		.change_counts { fleet_changes_json(fleet_change_rows(before, after)!) }
+		.repeated_absences { fleet_repeated_absences(before, after, args[1], args[3])! }
 	}
 }
