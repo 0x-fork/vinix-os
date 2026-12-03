@@ -58,6 +58,7 @@ fn decimal(text &char) ?u64 {
 fn usage() i32 {
 	C.printf(c'       vinix-volume review-map DEVICE SLOT OFFSET_BYTES LENGTH_BYTES ro|rw\n       vinix-volume apply-map DEVICE SLOT OFFSET_BYTES LENGTH_BYTES ro|rw FINGERPRINT\n')
 	C.printf(c'       vinix-volume review-grow DEVICE LENGTH_BYTES\n       vinix-volume apply-grow DEVICE LENGTH_BYTES FINGERPRINT\n       vinix-volume review-remove DEVICE\n       vinix-volume apply-remove DEVICE FINGERPRINT\n')
+	C.printf(c'       vinix-volume review-map-json DEVICE SLOT OFFSET_BYTES LENGTH_BYTES ro|rw\n       vinix-volume review-grow-json DEVICE LENGTH_BYTES\n       vinix-volume review-remove-json DEVICE\n')
 	C.printf(c'       vinix-volume backup-file SOURCE ARCHIVE\n       vinix-volume backup-file-delta BASE_ARCHIVE SOURCE ARCHIVE\n       vinix-volume restore-file ARCHIVE DESTINATION\n       vinix-volume restore-file-delta BASE_ARCHIVE DELTA_ARCHIVE DESTINATION\n')
 	C.printf(c'       vinix-volume verify-volume-monitor REFERENCE TRANSCRIPT\n')
 	C.printf(c'       vinix-volume verify-data-monitor MANIFEST TRANSCRIPT\n')
@@ -123,14 +124,16 @@ fn usage() i32 {
 
 pub fn run(argc i32, argv &&char) i32 {
 	unsafe {
-		if argc >= 2 && (C.strcmp(argv[1], c'review-map') == 0 || C.strcmp(argv[1], c'apply-map') == 0) {
-			return managed_map(argc, argv, C.strcmp(argv[1], c'apply-map') == 0)
-		}
-		if argc >= 2 && (C.strcmp(argv[1], c'review-grow') == 0 || C.strcmp(argv[1], c'apply-grow') == 0) {
-			return managed_change(argc, argv, C.strcmp(argv[1], c'apply-grow') == 0, true)
-		}
-		if argc >= 2 && (C.strcmp(argv[1], c'review-remove') == 0 || C.strcmp(argv[1], c'apply-remove') == 0) {
-			return managed_change(argc, argv, C.strcmp(argv[1], c'apply-remove') == 0, false)
+		if argc >= 2 {
+			if output := managed_review_output(argv[1], c'review-map', c'review-map-json', c'apply-map') {
+				return managed_map(argc, argv, output)
+			}
+			if output := managed_review_output(argv[1], c'review-grow', c'review-grow-json', c'apply-grow') {
+				return managed_change(argc, argv, output, true)
+			}
+			if output := managed_review_output(argv[1], c'review-remove', c'review-remove-json', c'apply-remove') {
+				return managed_change(argc, argv, output, false)
+			}
 		}
 		if argc >= 2 && (C.strcmp(argv[1], c'backup-file') == 0 || C.strcmp(argv[1], c'restore-file') == 0) {
 			if argc != 4 || argv[2][0] == 0 || argv[3][0] == 0 { return usage() }

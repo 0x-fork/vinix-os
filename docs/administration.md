@@ -132,6 +132,11 @@ or `storage apply-remove` arguments with the review fingerprint. These named
 actions also record the calling account and outcome.
 [Reviewed logical volume growth and removal](storage-volumes.md#reviewed-logical-volume-growth-and-removal)
 
+Use `storage review-map-json`, `storage review-grow-json`, or
+`storage review-remove-json` with the same arguments for a version 1 JSON
+review. The `fingerprint` field is accepted by the matching apply command.
+[Mapping review JSON fields](storage-volumes.md#json-mapping-reviews)
+
 `vinix-admin storage status-json DEVICE` returns one snapshot of a readable
 block device's geometry, state, and cumulative I/O and error counters.
 [Block status JSON fields](storage-volumes.md#block-status-json)

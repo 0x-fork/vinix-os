@@ -117,6 +117,9 @@ fn status_json_as_ordinary(disk string, hidden string) ! {
 	if result.exit_code != 1 || result.output.contains('{') || !result.output.contains('Permission denied') {
 		return error('device path permission did not control the JSON report: ${result.output}')
 	}
+	args := [disk, '3', '1048576', '4096', 'ro']
+	fingerprint := check_review('map', args, ['mode=ro'])!
+	check_map_review_json(args, fingerprint)!
 }
 
 fn check_status_json_permissions(disk string) ! {
@@ -155,8 +158,9 @@ fn check_record(device string, slot string, offset string, mode string) ! {
 	}
 	fingerprint := review.all_after('fingerprint=').trim_space()
 	if fingerprint.len != 64 { return error('missing review fingerprint') }
+	approved := check_map_review_json(args, fingerprint)!
 	path := '/dev/mapper/vinix' + slot
-	apply := [admin, 'storage', 'apply-map', ...args, fingerprint]
+	apply := [admin, 'storage', 'apply-map', ...args, approved]
 	if mode == 'ro' {
 		denied_ordinary(apply, 'not permitted')!
 		denied_storage_request('storage-map-apply', [...args, fingerprint])!
@@ -200,6 +204,8 @@ fn check_growth() ! {
 	grow := check_review('grow', device, ['format=VINIXCHG1', 'operation=grow', 'slot=4', 'bytes=4096',
 		'target_bytes=8192', 'mode=rw'])!
 	remove := check_review('remove', [path], ['operation=remove', 'slot=4', 'bytes=4096'])!
+	check_change_review_json('grow', device, grow, 4096)!
+	check_change_review_json('remove', [path], remove, 4096)!
 	denied_ordinary([admin, 'storage', 'apply-grow', ...device, grow], 'not permitted')!
 	denied_storage_request('storage-grow-apply', [...device, grow])!
 	denied([admin, 'storage', 'apply-grow', path, '9216', grow], 'mapping change differs from the review')!
@@ -230,7 +236,8 @@ fn check_growth() ! {
 	denied([admin, 'storage', 'apply-grow', ...device, grow], 'mapping change differs from the review')!
 	denied([admin, 'storage', 'apply-remove', path, remove], 'mapping change differs from the review')!
 	updated := check_review('grow', device, ['bytes=6144', 'target_bytes=8192'])!
-	checked([admin, 'storage', 'apply-grow', ...device, updated])!
+	approved := check_change_review_json('grow', device, updated, 6144)!
+	checked([admin, 'storage', 'apply-grow', ...device, approved])!
 	status := checked([admin, 'storage', 'status', path])!
 	if !status.contains('bytes=8192 sector=512 readonly=0')
 		|| !status.contains('generation=${snapshot[11]}') {
@@ -245,6 +252,7 @@ fn check_growth() ! {
 fn check_removal(disk string) ! {
 	path := '/dev/mapper/vinix3'
 	remove := check_review('remove', [path], ['operation=remove', 'bytes=4096', 'mode=ro'])!
+	approved := check_change_review_json('remove', [path], remove, 4096)!
 	denied_ordinary([admin, 'storage', 'apply-remove', path, remove], 'not permitted')!
 	denied_storage_request('storage-remove-apply', [path, remove])!
 	fd := C.open(path.str, C.O_RDONLY | C.O_CLOEXEC)
@@ -253,7 +261,7 @@ fn check_removal(disk string) ! {
 	mut snapshot := [12]u64{}
 	snapshot[0] = 1
 	if C.ioctl(fd, change_ioctl, unsafe { &snapshot[0] }) != 0 { return error('cannot snapshot mapping') }
-	checked([admin, 'storage', 'apply-remove', path, remove])!
+	checked([admin, 'storage', 'apply-remove', path, approved])!
 	if os.exists(path) { return error('removed mapping kept its node') }
 	check_record(disk, '3', '1048576', 'ro')!
 	denied([admin, 'storage', 'apply-remove', path, remove], 'mapping change differs from the review')!
@@ -333,6 +341,7 @@ fn exercise() ! {
 	}
 	disk := find_disk()!
 	check_status_json_permissions(disk)!
+	check_review_json_failures(disk)!
 	denied([admin, 'storage', 'review-map', '/dev/null', '3', '1048576', '4096', 'ro'], 'block device')!
 	denied([admin, 'storage', 'review-map', disk, '3', '3', '4096', 'ro'], 'mapping geometry')!
 	check_direct_reviewed_changes(disk)!
@@ -341,6 +350,7 @@ fn exercise() ! {
 	check_growth()!
 	check_removal(disk)!
 	check_storage_journal()!
+	println('HWTEST STORAGE REVIEW JSON PASS')
 	println('HWTEST STORAGE JOURNAL PASS')
 	println('Block status JSON matched text geometry, preserved identity on growth and followed device read permissions')
 	audit := os.read_file('/var/log/vinix/auth.log')!

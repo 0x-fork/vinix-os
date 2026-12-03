@@ -20,6 +20,9 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
 		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
 		['storage', 'health-json', '/dev/vda', 'other'],
+		['storage', 'review-map-json', '/dev/vda', '0', '1048576', '4096'],
+		['storage', 'review-grow-json', '/dev/mapper/vinix0'],
+		['storage', 'review-remove-json', '/dev/mapper/vinix0', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
@@ -85,6 +88,19 @@ fn test_block_health_json_runs_with_the_callers_credentials() ! {
 	assert command.program == '/usr/sbin/vinix-volume'
 	assert command.argv([device], false) == ['health-json', device]
 	assert command.argv([device], true) == ['health-json', device]
+}
+
+fn test_mapping_review_json_runs_with_the_callers_credentials() ! {
+	for review in [
+		['review-map-json', '/dev/vda', '0', '1048576', '4096', 'ro'],
+		['review-grow-json', '/dev/mapper/vinix0', '8192'],
+		['review-remove-json', '/dev/mapper/vinix0'],
+	] {
+		command := find(['storage', ...review])!
+		assert command.program == '/usr/sbin/vinix-volume'
+		assert command.argv(review[1..], false) == review
+		assert command.argv(review[1..], true) == review
+	}
 }
 
 fn test_ssh_check_uses_the_fixed_administrator_action() ! {

@@ -49,7 +49,7 @@ fn test_device_path_is_one_leaf() {
 		'/dev/sda\n', '/dev/sda name', '/dev/-vda'] {
 		assert managed_device_name(value.str) == none
 	}
-	assert open_managed_disk(c'null', C.O_RDONLY) < 0
+	assert open_managed_disk(c'null', C.O_RDONLY, C.stdout) < 0
 }
 
 fn change_digest(path &char, change VolumeChange) string {

@@ -41,8 +41,8 @@ fn managed_mapper_slot(device &char) ?u64 {
 	}
 }
 
-fn open_managed_mapper(device &char) i32 {
-	dev := open_managed_dev()
+fn open_managed_mapper(device &char, errors voidptr) i32 {
+	dev := open_managed_dev(errors)
 	if dev < 0 { return -1 }
 	defer { C.close(dev) }
 	dir := C.openat(dev, c'mapper', C.O_RDONLY | C.O_DIRECTORY | C.O_NOFOLLOW | C.O_CLOEXEC)
@@ -52,10 +52,10 @@ fn open_managed_mapper(device &char) i32 {
 	}
 	defer { C.close(dir) }
 	if !managed_directory(dir) {
-		plan_error(c'/dev/mapper must be controlled by root')
+		plan_error_to(errors, c'/dev/mapper must be controlled by root')
 		return -1
 	}
-	return open_managed_block(dir, unsafe { device + C.strlen(c'/dev/mapper/') }, C.O_RDONLY)
+	return open_managed_block(dir, unsafe { device + C.strlen(c'/dev/mapper/') }, C.O_RDONLY, errors)
 }
 
 fn managed_change_valid(change &VolumeChange, slot u64) bool {
@@ -89,19 +89,22 @@ fn managed_change_fingerprint(device &char, change &VolumeChange, output &char) 
 }
 
 @[direct_array_access]
-fn managed_change(argc i32, argv &&char, apply bool, grow bool) i32 {
+fn managed_change(argc i32, argv &&char, output ManagedReviewOutput, grow bool) i32 {
 	first_extra := if grow { 4 } else { 3 }
-	if argc != first_extra + int(apply) { return usage() }
+	apply := output == .apply
+	errors := output.errors()
+	form := if grow { &char(c'review-grow-json DEVICE LENGTH_BYTES') } else { &char(c'review-remove-json DEVICE') }
+	if argc != first_extra + int(apply) { return output.usage(form) }
 	unsafe {
 		device := argv[2]
 		slot := managed_mapper_slot(device) or {
-			return plan_error(c'expected a canonical /dev/mapper/vinixN path')
+			return plan_error_to(errors, c'expected a canonical /dev/mapper/vinixN path')
 		}
-		length := if grow { decimal(argv[3]) or { return usage() } } else { u64(0) }
+		length := if grow { decimal(argv[3]) or { return output.usage(form) } } else { u64(0) }
 		if apply && C.strlen(argv[first_extra]) != 64 {
 			return plan_error(c'expected a mapping review fingerprint')
 		}
-		fd := open_managed_mapper(device)
+		fd := open_managed_mapper(device, errors)
 		if fd < 0 { return 1 }
 		defer { C.close(fd) }
 		mut change := &VolumeChange(C.alloca(sizeof(VolumeChange)))
@@ -113,11 +116,11 @@ fn managed_change(argc i32, argv &&char, apply bool, grow bool) i32 {
 		change.operation = if grow { guarded_volume_grow } else { guarded_volume_remove }
 		change.length = length
 		if !managed_change_valid(change, slot) {
-			return plan_error(c'invalid mapping or requested growth')
+			return plan_error_to(errors, c'invalid mapping or requested growth')
 		}
 		mut fingerprint := [65]char{}
 		if !managed_change_fingerprint(device, change, &fingerprint[0]) {
-			return plan_error(c'cannot fingerprint the mapping change')
+			return plan_error_to(errors, c'cannot fingerprint the mapping change')
 		}
 		if apply {
 			if C.strcmp(argv[first_extra], &fingerprint[0]) != 0 {
@@ -131,6 +134,9 @@ fn managed_change(argc i32, argv &&char, apply bool, grow bool) i32 {
 		}
 		state := &change.state
 		operation := if grow { &char(c'grow') } else { &char(c'remove') }
+		if output == .json {
+			return show_managed_change_json(device, operation, change, &fingerprint[0])
+		}
 		mode := if state.flags & 1 != 0 { &char(c'ro') } else { &char(c'rw') }
 		return finish_bundle_report(C.printf(c'format=VINIXCHG1 device=%s operation=%s disk=%lu slot=%lu generation=%lu offset=%lu bytes=%lu sector=%lu mode=%s encrypted=%lu target_bytes=%lu\nfingerprint=%s\n',
 			device, operation, state.disk_id, state.slot,

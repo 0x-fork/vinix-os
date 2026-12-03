@@ -104,6 +104,24 @@ plans and encryption configuration files require separate edits. Review
 requires read access to the device, and apply requires an authenticated
 administrator. [Administration permissions](administration.md)
 
+### JSON mapping reviews
+
+Use `review-map-json`, `review-grow-json`, and `review-remove-json` with
+`vinix-admin storage` or `vinix-volume`. Each takes the arguments of its text
+review command. On success, standard output contains one JSON object with
+`version` set to `1`. The object identifies the `operation` (`map`, `grow`,
+or `remove`), `device`, `disk_id`, `slot`, `offset_bytes`, `sector_bytes`,
+and `read_only`. Use its `fingerprint` with the matching apply command.
+
+A mapping proposal includes `disk_identity` (the GPT GUID or MBR signature
+with its format prefix), `disk_bytes`, and proposed `length_bytes`.
+Growth and removal reviews include the live `generation`,
+`current_length_bytes`, and `encrypted` flag. Their `target_length_bytes`
+is the proposed total length for growth and `null` for removal.
+
+The reviews run with the caller's device read permissions. An invalid device
+or proposal returns a nonzero status and sends the error to standard error.
+
 ### Review authorized mapping outcomes
 
 The authorization service records one success or failure in the private

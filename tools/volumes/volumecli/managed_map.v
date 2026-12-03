@@ -24,14 +24,14 @@ fn managed_device_name(device &char) ?&char {
 	}
 }
 
-fn open_managed_disk(name &char, access i32) i32 {
-	dir := open_managed_dev()
+fn open_managed_disk(name &char, access i32, errors voidptr) i32 {
+	dir := open_managed_dev(errors)
 	if dir < 0 { return -1 }
 	defer { C.close(dir) }
-	return open_managed_block(dir, name, access)
+	return open_managed_block(dir, name, access, errors)
 }
 
-fn open_managed_dev() i32 {
+fn open_managed_dev(errors voidptr) i32 {
 	dir := C.open(c'/dev', C.O_RDONLY | C.O_DIRECTORY | C.O_NOFOLLOW | C.O_CLOEXEC)
 	if dir < 0 {
 		C.perror(c'vinix-volume: open /dev')
@@ -39,7 +39,7 @@ fn open_managed_dev() i32 {
 	}
 	if !managed_directory(dir) {
 		C.close(dir)
-		plan_error(c'/dev must be controlled by root')
+		plan_error_to(errors, c'/dev must be controlled by root')
 		return -1
 	}
 	return dir
@@ -51,11 +51,11 @@ fn managed_directory(fd i32) bool {
 		&& info.st_uid == 0 && info.st_mode & 0o022 == 0
 }
 
-fn open_managed_block(dir i32, name &char, access i32) i32 {
+fn open_managed_block(dir i32, name &char, access i32, errors voidptr) i32 {
 	mut before := C.stat{}
 	if C.fstatat(dir, name, unsafe { &before }, C.AT_SYMLINK_NOFOLLOW) != 0
 		|| C.S_ISBLK(before.st_mode) == 0 || before.st_uid != 0 {
-		plan_error(c'mapping review requires a root-owned block device directly under /dev')
+		plan_error_to(errors, c'mapping review requires a root-owned block device directly under /dev')
 		return -1
 	}
 	fd := C.openat(dir, name, access | C.O_NOFOLLOW | C.O_NONBLOCK | C.O_CLOEXEC)
@@ -67,7 +67,7 @@ fn open_managed_block(dir i32, name &char, access i32) i32 {
 	if C.fstat(fd, unsafe { &after }) != 0 || C.S_ISBLK(after.st_mode) == 0 || after.st_uid != 0
 		|| after.st_dev != before.st_dev || after.st_ino != before.st_ino {
 		C.close(fd)
-		plan_error(c'the disk node changed while opening it')
+		plan_error_to(errors, c'the disk node changed while opening it')
 		return -1
 	}
 	return fd
@@ -98,34 +98,37 @@ fn managed_map_fingerprint(device &char, key &DiskKey, status &Status, request &
 }
 
 @[direct_array_access]
-fn managed_map(argc i32, argv &&char, apply bool) i32 {
-	if argc != if apply { 8 } else { 7 } { return usage() }
+fn managed_map(argc i32, argv &&char, output ManagedReviewOutput) i32 {
+	apply := output == .apply
+	errors := output.errors()
+	form := &char(c'review-map-json DEVICE SLOT OFFSET_BYTES LENGTH_BYTES ro|rw')
+	if argc != if apply { 8 } else { 7 } { return output.usage(form) }
 	unsafe {
 		device := argv[2]
-		name := managed_device_name(device) or { return plan_error(c'expected a direct /dev device path') }
-		slot := decimal(argv[3]) or { return usage() }
-		offset := decimal(argv[4]) or { return usage() }
-		length := decimal(argv[5]) or { return usage() }
+		name := managed_device_name(device) or { return plan_error_to(errors, c'expected a direct /dev device path') }
+		slot := decimal(argv[3]) or { return output.usage(form) }
+		offset := decimal(argv[4]) or { return output.usage(form) }
+		length := decimal(argv[5]) or { return output.usage(form) }
 		readonly := C.strcmp(argv[6], c'ro') == 0
-		if slot >= 64 || (!readonly && C.strcmp(argv[6], c'rw') != 0) { return usage() }
+		if slot >= 64 || (!readonly && C.strcmp(argv[6], c'rw') != 0) { return output.usage(form) }
 		if apply && C.strlen(argv[7]) != 64 {
 			return plan_error(c'expected a mapping review fingerprint')
 		}
 		request := Request{ slot: u32(slot), offset: offset, length: length, flags: u64(readonly) }
-		fd := open_managed_disk(name, if apply && !readonly { C.O_RDWR } else { C.O_RDONLY })
+		fd := open_managed_disk(name, if apply && !readonly { C.O_RDWR } else { C.O_RDONLY }, errors)
 		if fd < 0 { return 1 }
 		defer { C.close(fd) }
 		mut key := &DiskKey(C.alloca(sizeof(DiskKey)))
 		mut status := &Status(C.alloca(sizeof(Status)))
 		*key = DiskKey{}
 		*status = Status{}
-		if !probe_disk(fd, mut key, mut status) { return 1 }
+		if !probe_disk_to(fd, mut key, mut status, errors) { return 1 }
 		if !managed_map_valid(key, status, &request) {
-			return plan_error(c'invalid or unavailable mapping geometry or mode')
+			return plan_error_to(errors, c'invalid or unavailable mapping geometry or mode')
 		}
 		mut fingerprint := [65]char{}
 		if !managed_map_fingerprint(device, key, status, &request, &fingerprint[0]) {
-			return plan_error(c'cannot fingerprint the mapping')
+			return plan_error_to(errors, c'cannot fingerprint the mapping')
 		}
 		if apply {
 			if C.strcmp(argv[7], &fingerprint[0]) != 0 {
@@ -139,6 +142,9 @@ fn managed_map(argc i32, argv &&char, apply bool) i32 {
 		}
 		mut identity := [41]char{}
 		disk_identity(key, &identity[0])
+		if output == .json {
+			return show_managed_map_json(device, &identity[0], key, status, &request, &fingerprint[0])
+		}
 		return finish_bundle_report(C.printf(c'format=VINIXMAP1 device=%s identity=%s disk=%lu disk_bytes=%lu sector=%lu slot=%u offset=%lu bytes=%lu mode=%s\nfingerprint=%s\n',
 			device, &identity[0], status.disk_id, key.bytes, key.sector, request.slot, request.offset,
 			request.length, argv[6], &fingerprint[0]) >= 0)

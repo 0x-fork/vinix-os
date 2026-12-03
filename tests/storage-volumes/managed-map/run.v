@@ -55,7 +55,8 @@ fn run() ! {
 		arches:    [arch]
 		qemu:      ['-drive', 'file={state}/map.raw,if=none,format=raw,id=map', '-device', device]
 		disks:     [hwhost.Disk{ name: 'map.raw', size_mib: 8, header: mbr.bytestr(), untouched: true }]
-		required:  ['HWTEST START managed-map', 'HWTEST STORAGE JOURNAL PASS', 'HWTEST PASS managed-map']
+		required:  ['HWTEST START managed-map', 'HWTEST STORAGE JOURNAL PASS',
+			'HWTEST STORAGE REVIEW JSON PASS', 'HWTEST PASS managed-map']
 		forbidden: ['HWTEST FAIL managed-map']
 		ending:    .running
 	}, hwhost.Run{ kernel: kernel, guest: guest, extras: stage, state: state + '/boot',

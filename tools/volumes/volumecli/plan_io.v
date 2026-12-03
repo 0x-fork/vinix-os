@@ -32,24 +32,38 @@ fn C.openat(i32, &char, i32, ...voidptr) i32
 fn C.renameat(i32, &char, i32, &char) i32
 fn C.unlinkat(i32, &char, i32) i32
 fn C.snprintf(&char, usize, &char, ...voidptr) i32
+fn C.fprintf(voidptr, &char, ...voidptr) i32
 fn C.getpid() i32
 fn C.alloca(usize) voidptr
 
-fn plan_error(message &char) i32 { C.printf(c'vinix-volume: %s\n', message); return 1 }
+fn plan_error(message &char) i32 { return plan_error_to(C.stdout, message) }
+
+fn plan_error_to(stream voidptr, message &char) i32 {
+	C.fprintf(stream, c'vinix-volume: %s\n', message)
+	return 1
+}
 
 fn query_status(fd i32, mut status Status) bool {
+	return query_status_to(fd, mut status, C.stdout)
+}
+
+fn query_status_to(fd i32, mut status Status, errors voidptr) bool {
 	if C.ioctl(fd, u64(0x56560004), &status) != 0 { C.perror(c'vinix-volume: status'); return false }
 	if status.version != 1 || status.reserved != 0 || status.flags & 2 != 0 {
-		plan_error(c'unsupported or offline block device'); return false
+		plan_error_to(errors, c'unsupported or offline block device'); return false
 	}
 	return true
 }
 
 fn probe_disk(fd i32, mut key DiskKey, mut status Status) bool {
-	if !query_status(fd, mut status) { return false }
+	return probe_disk_to(fd, mut key, mut status, C.stdout)
+}
+
+fn probe_disk_to(fd i32, mut key DiskKey, mut status Status, errors voidptr) bool {
+	if !query_status_to(fd, mut status, errors) { return false }
 	if status.flags & (8 | 16) != 0 || status.start != 0 || status.bytes < status.sector * 2
 		|| status.sector < 512 || status.sector > 4096 {
-		plan_error(c'plans require a whole physical disk with supported geometry'); return false
+		plan_error_to(errors, c'plans require a whole physical disk with supported geometry'); return false
 	}
 	mut sectors := [8192]u8{}
 	size := status.sector * 2
@@ -60,7 +74,7 @@ fn probe_disk(fd i32, mut key DiskKey, mut status Status) bool {
 	}
 	if read != i64(size) { C.perror(c'vinix-volume: disk identity read'); return false }
 	if !identify_disk(&sectors[0], int(size), status.bytes, status.sector, mut key) {
-		plan_error(c'disk needs a valid GPT GUID or a nonzero MBR disk signature'); return false
+		plan_error_to(errors, c'disk needs a valid GPT GUID or a nonzero MBR disk signature'); return false
 	}
 	return true
 }
