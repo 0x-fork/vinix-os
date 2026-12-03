@@ -286,6 +286,12 @@ cancellation. The same viewer received updated video until local lock. The
 private journal recorded one completed transfer and one cancellation.
 [Graphical outgoing file qualification](remote-screen-sharing.md#graphical-openssh-outgoing-file-qualification)
 
+Both graphical guests also held one RFB frame request open while the outgoing
+file picker was visible. Changing the local selection sent zero bytes to the
+viewer. After confirmation, the same request returned a clean frame that
+matched the local display pixel for pixel.
+[Graphical picker privacy qualification](remote-screen-sharing.md#graphical-openssh-picker-privacy-qualification)
+
 One-shot audio playback reached the emulated active-seat output on both
 architectures, using VirtIO sound on AArch64 and Intel HDA on x86-64. The
 guest checks rejected another UID and captured both a completed tone and
@@ -465,6 +471,13 @@ authorized live process. `process-cpu-delta-json` reports increases during an
 interval. The direct commands and `vinix-admin diagnostics` use the same
 protected process snapshot and withhold output after exit or revoked access.
 [Process CPU diagnostics qualification](system-diagnostics.md#process-cpu-diagnostics-qualification)
+
+`vinix-diagnostics process-resident-json` reports resident bytes for an
+authorized live process. `process-resident-delta-json` reports both samples,
+their signed difference and elapsed time. Both QEMU architectures matched
+growth and release to the kernel's resident page count and withheld output
+when inspection access was revoked.
+[Process resident memory qualification](system-diagnostics.md#process-resident-memory-qualification)
 
 `vinix-admin diagnostics process-io-json PID` reports cumulative byte and
 event counters for an accessible live process. Both QEMU architectures
@@ -1916,6 +1929,12 @@ Retained receipts from both architectures verified selection. Packaged
 OpenSSH guests on both architectures rejected stale reviews and accepted the
 replacement certificate after the update.
 [Fleet selection qualification](fleet-directory-comparison.md#repeated-fleet-principal-change-selection-qualification) · [Host update qualification](remote-organization.md#reviewed-principal-update-qualification)
+
+`vinix-ssh-directory --export-fleet-repeated-status` reports totals for
+comparable hosts, repeated absences and repeated principal drift. It checks
+both approved receipts and omits host and account identities from the output.
+Retained OpenSSH and TLS LDAP captures from both architectures passed.
+[Repeated directory count qualification](fleet-directory-comparison.md#repeated-directory-count-export-qualification)
 
 ## Release verification
 

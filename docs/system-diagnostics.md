@@ -576,6 +576,29 @@ delta indicates that residency fell between samples. Exit, identity changes,
 loss of inspection access and unavailable residency return an error with
 empty standard output. The samples stay outside the journal.
 
+#### Process resident memory qualification
+
+Revision `8e9f9427f` passed all 20 native diagnostics and administrative CLI
+test files with both default and manual memory management. The focused
+resident-memory and CLI tests also passed AddressSanitizer and
+UndefinedBehaviorSanitizer with manual memory management. Activity Monitor
+uses the same procfs parser and passed 116 integration and 16 heap and
+lifetime checks.
+
+The packaged `process-diagnostics` scenario passed with pinned `14021c7db`
+kernels on AArch64 HVF in 38.7 seconds and x86-64 TCG in 81.7 seconds.
+Both guests matched the snapshots and signed changes to `/proc/PID/stat`
+while a UID 1000 worker faulted in and then unmapped 64 anonymous pages.
+They also checked a blocked worker's zero delta, direct and admin command
+access, and refusal after process exit, UID mismatch, loss of permission or
+a substituted procfs file.
+
+The complete proof and its fresh restoration matched all 91 typed inventory
+entries. The archive is at
+`~/.local/state/vinix/section18-process-resident.L3AjUj/process-resident.tar.gz`.
+Its SHA-256 is
+`3e2d0b4671df394bf03777c0df38e2007cee8543a5321bbae1f9fc956afb22d9`.
+
 ### Read per-process page faults
 
 ```sh
