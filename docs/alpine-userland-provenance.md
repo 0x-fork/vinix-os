@@ -943,3 +943,31 @@ and input hashes. It is stored at
 `~/.local/state/vinix/section18-alpine-signed-index.JmGXeq/alpine-index-qualification.tar.gz`
 with SHA-256
 `1757900b0df1a73ee6ec06084e9c29ec08b4eeca8b6de13345f5a8fc6348e3d4`.
+
+### Signed repository resolution qualification
+
+Revision `693c6c7d4` resolved the retained Alpine 3.21 AArch64 `main` and
+`community` indexes directly. The signed and raw inputs reproduced all 55
+entries from the saved Minecraft package manifest byte for byte. The
+maintained wrapper reproduced the same manifest in both modes.
+
+All 18 signature and resolver cases passed on both OpenSSL 4.1.0 and
+LibreSSL 3.3.6. They checked that a wrong key pin or a changed gzip header
+in the second index leaves standard output empty and that both option
+orders reject mixed signed and raw inputs. Missing arguments and unresolved
+dependencies also left standard output empty. Four native test files passed,
+including the existing raw CLI and resolver policy tests.
+
+```sh
+v -cc cc -o "$alpine_tool" build-support/alpine-provenance.v
+v -cc cc -o "$alpine_resolver" build-support/alpine-resolve.v
+v -cc cc -path '@vlib|@vmodules|build-support' run tests/alpine-index-signature \
+  "$alpine_tool" "$saved_inputs" "$alpine_key_path" "$other_key_path" "$fresh_work" \
+  "$alpine_resolver" "$saved_minecraft_packages"
+```
+
+The archive and its complete file inventory were verified against the
+original inputs, logs, manifests, and refusal outputs. The archive is
+`~/.local/state/vinix/section18-alpine-verified-resolver.qNw2Mq/alpine-verified-resolver.tar.gz`
+with SHA-256
+`515f71574369b0bdc3666d2bd8f68faf255b88aff3a627b24265ea14715ef1df`.
