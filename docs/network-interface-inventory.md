@@ -257,3 +257,25 @@ The source patch, test logs, staged binaries and pinned kernels are in
 The archive and a fresh restoration matched the complete byte and metadata
 inventory. The archive SHA-256 is
 `7b3b18821b118ca89e6e4b68a835a330f64366c0d59f4b265437df10efba40cd`.
+
+### Selected interface snapshot qualification
+
+Revision `3200ba5b6` passed six native network and administrative CLI test
+files and five files with AddressSanitizer and UndefinedBehaviorSanitizer.
+The decoder retained the target across unrelated link and route changes.
+It refused a missing, renamed, replaced or ambiguous target and missing
+or duplicate target counters.
+
+The loopback, unconfigured Ethernet and static Ethernet scenarios passed
+on AArch64 HVF and x86-64 TCG with the pinned `14021c7db` kernels. UID 1000
+read the selected snapshot through both installed entry points. Each
+returned one link with addresses, route rows and counters matching the
+surrounding inventories. Missing and invalid operands produced no JSON.
+The guest administrative binary also contained a parallel diagnostics
+discovery entry. The archive records that source difference.
+
+The source patch, native logs, guest workspaces and kernel pins are in
+`~/.local/state/vinix/section18-interface-snapshot.NJS5YA/interface-snapshot.tar.gz`.
+The archive and a fresh restoration matched the full byte and metadata
+inventory. Archive SHA-256 is
+`3ffb18aa5b0d4e4c8423846cfc880233c4dc73e67dd9c0e8895e3c26e90e509c`.
