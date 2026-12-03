@@ -931,6 +931,28 @@ Complete archive byte and metadata comparison passed. The archive SHA-256 is
 and its inventory SHA-256 is
 `66820bd22f5086e202f1d7c907dcec1d5d0fe880ab6446f720c015bda5d88715`.
 
+### X.Org source archive qualification
+
+Revision `c9f9c17df` passed cold and offline preparation of both upstream
+source archives. The offline run checked the full receipt and read both
+`COPYING` notices directly from the archives. Both production entrypoints
+refused a modified fbdev archive before source or sysroot extraction and
+preserved their prior receipts and download caches.
+
+The complete AArch64 and x86-64 X11 layer builds reproduced all ten retained
+stage checksums per architecture, including Xorg, both Xvfb variants and the
+two Alpine APK receipts. Both unbooted ISO fixtures recorded and verified the
+source receipt and both notices and reproduced their image manifests on
+repeat capture. Full desktop image assembly and guest launch remain open for
+this change.
+
+The verified evidence bundle is
+`~/.local/state/vinix/section18-xorg-sources.EHcFk3/xorg-source-provenance.tar.gz`.
+Complete restore and comparison passed. The archive SHA-256 is
+`4fd1f9f1bd42fc17a3c9aa62c66e08267f92aeda6e40cbb16f431d767d7ab17b`
+and the inventory SHA-256 is
+`9957ba8f632a136cb0263be4148c3539dbd87abf78d77b1c7432f03717b6330d`.
+
 ### Ruby runtime verification
 
 The production Ruby staging script from `e583dc83f` recorded 17 cached
