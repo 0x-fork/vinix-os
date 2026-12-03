@@ -40,10 +40,14 @@ fn capacity_from_stats(unit u64, blocks u64, free u64, available u64, read_only 
 	}
 }
 
-pub fn read_capacity(path string) !Capacity {
+fn validate_capacity_path(path string) ! {
 	if path.len == 0 || path.contains_u8(0) {
 		return error('expected a filesystem path')
 	}
+}
+
+pub fn read_capacity(path string) !Capacity {
+	validate_capacity_path(path)!
 	mut stats := C.vinix_mount_statvfs{}
 	if C.vinix_mount_statvfs(path.str, &stats) != 0 {
 		return error('could not read filesystem capacity: ${os.last_error()}')

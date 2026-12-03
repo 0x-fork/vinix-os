@@ -18,6 +18,7 @@
 //	vinix-system mounts-json
 //	vinix-system mounts-capacity-json
 //	vinix-system filesystem-capacity-json PATH
+//	vinix-system filesystem-capacity-interval-json PATH SECONDS
 //	vinix-system auth-audit-export
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
 module main
@@ -217,6 +218,15 @@ fn main() {
 		println(json2.encode(capacity))
 		return
 	}
+	if args.len > 0 && args[0] == 'filesystem-capacity-interval-json' {
+		if args.len != 3 { fail('usage: vinix-system filesystem-capacity-interval-json PATH SECONDS') }
+		capacity := mountinventory.sample_capacity_interval(args[1], args[2]) or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(capacity))
+		return
+	}
 	if C.geteuid() != 0 {
 		fail('only root may do this; ask through vinix-auth')
 	}
@@ -281,6 +291,6 @@ fn main() {
 		C.sync()
 		return
 	}
-	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-snapshot-json | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
+	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-snapshot-json | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | filesystem-capacity-interval-json PATH SECONDS | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
 	exit(2)
 }

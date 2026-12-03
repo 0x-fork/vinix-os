@@ -21,6 +21,7 @@ fn main() {
 			required: ['HWTEST START mounts-json',
 				'HWTEST CAPACITY PASS caller namespace, read-only bind, and restricted path',
 				'HWTEST MOUNT CAPACITY PASS descriptor identity, covered and restricted mounts',
+				'HWTEST CAPACITY INTERVAL PASS monitored allocation, caller scope, and replaced mount refusal',
 				'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind']
 			ending:   .poweroff
 			timeout:  150

@@ -12,7 +12,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-retention-json` reports retention settings and verified log sizes. `audit-flush`, `audit-flush-json` save the current kernel security snapshot | Administrator password or root through `vinix-authd` |
 | `users` | `list`, `list-json`, `list-json-after UID`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
-| `storage` | `mounts`, `mounts-json`, `mounts-capacity-json`, `capacity-json PATH`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount and capacity views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
+| `storage` | `mounts`, `mounts-json`, `mounts-capacity-json`, `capacity-json PATH`, `capacity-interval-json PATH SECONDS`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount and capacity views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
 | `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `snapshot-json` gathers links, addresses, routes and counters in one report. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
 | `updates` | `list`, `review-upgrade`, `apply-upgrade FINGERPRINT` manage application updates | Package service read permissions. Applying a reviewed change requires an administrator password or root |
@@ -257,6 +257,19 @@ against the durable archive at
 `~/.local/state/vinix/section18-storage-capacity.FY0Wu5/filesystem-capacity.tar.gz`.
 Its SHA-256 is
 `4ee1a70ce9ca21cd8f90ac152fed49d1c4e97e7c8793f94269ca1df8fc80c415`.
+
+### Measure filesystem capacity over an interval
+
+Run `vinix-admin storage capacity-interval-json PATH SECONDS` to take two
+capacity readings 1 to 10 seconds apart. The version 1 JSON contains the
+measured monotonic `elapsed_ms` and `before` and `after` objects with the
+same fields as `capacity-json PATH`.
+
+The command opens the path using the caller's credentials, holds the first
+descriptor, and resolves the path again for the second sample. Mount ID and
+device identity must match, including when a path is redirected to another
+bind of the same device. An inaccessible path, an unverifiable or changed
+mount, or an invalid reading yields an error before JSON output.
 
 ### Read capacity by mount
 

@@ -20,6 +20,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
 		['storage', 'mounts-capacity-json', '/proc/1/mountinfo'],
 		['storage', 'capacity-json'], ['storage', 'capacity-json', '/tmp', 'extra'],
+		['storage', 'capacity-interval-json', '/tmp'], ['storage', 'capacity-interval-json', '/tmp', '1', 'extra'],
 		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
 		['storage', 'health-json', '/dev/vda', 'other'],
 		['storage', 'review-map-json', '/dev/vda', '0', '1048576', '4096'],
@@ -183,6 +184,10 @@ fn test_filesystem_capacity_uses_the_callers_path_and_credentials() ! {
 	assert command.program == '/usr/sbin/vinix-system'
 	assert command.argv([path], false) == ['filesystem-capacity-json', path]
 	assert command.argv([path], true) == ['filesystem-capacity-json', path]
+	interval := find(['storage', 'capacity-interval-json', path, '1'])!
+	assert interval.program == command.program && !interval.approves
+	assert interval.argv([path, '1'], false) == ['filesystem-capacity-interval-json', path, '1']
+	assert interval.argv([path, '1'], true) == ['filesystem-capacity-interval-json', path, '1']
 }
 
 fn test_block_status_json_runs_with_the_callers_credentials() ! {

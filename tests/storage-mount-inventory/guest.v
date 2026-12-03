@@ -10,6 +10,7 @@ import time
 #include <sched.h>
 #include <sys/mount.h>
 #include <sys/reboot.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 fn C.mount(&char, &char, &char, u64, voidptr) int
@@ -28,6 +29,7 @@ const bind_path = '/tmp/bind mount'
 const escaped_bind = r'/tmp/bind\040mount'
 const private_path = '/tmp/private-capacity/child'
 const covered_path = '/tmp/covered-capacity'
+const capacity_fill = source_path + '/interval-fill'
 
 fn run(command string, args []string) os.Result {
 	mut child := os.new_process(command)
@@ -84,6 +86,105 @@ fn check_capacity() ! {
 		|| missing.output.contains('{') || extra.exit_code != 2 || help.exit_code != 0
 		|| !help.output.contains('storage capacity-json PATH') {
 		return error('filesystem capacity access, error handling or discoverability differed')
+	}
+}
+
+fn interval_report(result os.Result) !mountinventory.CapacityInterval {
+	if result.exit_code != 0 { return error('capacity interval failed. ${result.output}') }
+	report := json2.decode[mountinventory.CapacityInterval](result.output, strict: true)!
+	if report.version != 1 || report.elapsed_ms < 950 || result.output != json2.encode(report) + '\n' {
+		return error('invalid capacity interval. ${result.output}')
+	}
+	for capacity in [report.before, report.after] {
+		if capacity.version != 1 || capacity.allocation_unit_bytes == 0
+			|| capacity.available_bytes > capacity.free_bytes || capacity.free_bytes > capacity.total_bytes {
+			return error('capacity interval contains invalid filesystem counters')
+		}
+	}
+	return report
+}
+
+fn start_capacity_sampler(path string) os.Process {
+	mut sampler := os.new_process(admin)
+	sampler.set_args(['storage', 'capacity-interval-json', path, '3'])
+	sampler.set_redirect_stdio()
+	sampler.run()
+	return sampler
+}
+
+fn wait_for_capacity_interval(mut sampler os.Process) ! {
+	path := '/proc/${sampler.pid}/syscall'
+	for _ in 0 .. 250 {
+		if !sampler.is_alive() { break }
+		active := os.read_file(path) or { '' }
+		call := active.all_before(' ').int()
+		if call == C.SYS_nanosleep || call == C.SYS_clock_nanosleep { return }
+		time.sleep(8 * time.millisecond)
+	}
+	return error('capacity sampler did not wait after the first reading')
+}
+
+fn close_capacity_sampler(mut sampler os.Process) {
+	if sampler.is_alive() {
+		sampler.signal_term()
+		sampler.wait()
+	}
+	sampler.close()
+}
+
+fn write_capacity_fixture() ! {
+	mut file := os.open_file(capacity_fill, 'w')!
+	defer { file.close() }
+	data := []u8{len: 64 * 1024, init: 0x51}
+	for _ in 0 .. 128 {
+		if file.write(data)! != data.len { return error('short write to the capacity fixture') }
+	}
+}
+
+fn check_capacity_interval() ! {
+	direct := '/usr/sbin/vinix-system'
+	proc := interval_report(run(direct, ['filesystem-capacity-interval-json', '/proc', '1']))!
+	if proc.before.total_bytes != 0 || proc.before != proc.after {
+		return error('capacity interval did not preserve the zero-sized procfs readings')
+	}
+	mut sampler := start_capacity_sampler(bind_path)
+	defer { close_capacity_sampler(mut sampler) }
+	wait_for_capacity_interval(mut sampler)!
+	write_capacity_fixture()!
+	output := sampler.stdout_slurp() + sampler.stderr_slurp()
+	sampler.wait()
+	observed := interval_report(os.Result{exit_code: sampler.code, output: output})!
+	if observed.elapsed_ms < 2950 || !observed.before.read_only || !observed.after.read_only
+		|| observed.before.total_bytes != observed.after.total_bytes
+		|| observed.before.free_bytes <= observed.after.free_bytes
+		|| observed.before.available_bytes <= observed.after.available_bytes {
+		return error('capacity interval missed the write through the writable alias of a read-only bind')
+	}
+	denied := run(admin, ['storage', 'capacity-interval-json', private_path, '1'])
+	invalid := run(direct, ['filesystem-capacity-interval-json', '/proc', '0'])
+	extra := run(admin, ['storage', 'capacity-interval-json', '/proc', '1', 'extra'])
+	help := run(admin, ['help', 'storage'])
+	if denied.exit_code != 1 || invalid.exit_code != 1 || extra.exit_code != 2
+		|| denied.output.contains('{') || invalid.output.contains('{') || help.exit_code != 0
+		|| !help.output.contains('storage capacity-interval-json PATH SECONDS') {
+		return error('capacity interval access, argument handling or help differed')
+	}
+}
+
+fn check_capacity_interval_mount_replacement() ! {
+	selector := '/tmp/capacity-interval-selector'
+	os.symlink(source_path, selector)!
+	defer { os.rm(selector) or {} }
+	mut sampler := start_capacity_sampler(selector)
+	defer { close_capacity_sampler(mut sampler) }
+	wait_for_capacity_interval(mut sampler)!
+	os.rm(selector)!
+	os.symlink(bind_path, selector)!
+	output := sampler.stdout_slurp()
+	diagnostic := sampler.stderr_slurp()
+	sampler.wait()
+	if sampler.code != 1 || output != '' || !diagnostic.contains('filesystem mount changed') {
+		return error('capacity interval accepted a different bind mount of the same device')
 	}
 }
 
@@ -161,6 +262,8 @@ fn ordinary_namespace() ! {
 			return error('could not attach fixture mount ${path}: ${os.last_error()}')
 		}
 	}
+	os.write_file(capacity_fill, '')!
+	os.chmod(capacity_fill, 0o666)!
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not enter the ordinary account')
 	}
@@ -184,6 +287,8 @@ fn ordinary_namespace() ! {
 	}
 	check_capacity()!
 	check_mount_capacities(report)!
+	check_capacity_interval()!
+	check_capacity_interval_mount_replacement()!
 }
 
 fn qualify() ! {
@@ -220,6 +325,7 @@ fn main() {
 	C.write(serial, start.str, uint(start.len))
 	mut message := 'HWTEST CAPACITY PASS caller namespace, read-only bind, and restricted path\n' +
 		'HWTEST MOUNT CAPACITY PASS descriptor identity, covered and restricted mounts\n' +
+		'HWTEST CAPACITY INTERVAL PASS monitored allocation, caller scope, and replaced mount refusal\n' +
 		'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind\n'
 	qualify() or {
 		message = 'HWTEST FAIL mounts-json. ${err.msg()}\n'
