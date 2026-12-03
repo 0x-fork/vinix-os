@@ -12,7 +12,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 . "$SCRIPT_DIR/build-support/find-v.sh"
 
 VINIX_ARCH="${VINIX_ARCH:-aarch64}"
-TCC_ALPINE_VERSION=0.9.27_git20250619-r1
 case "$VINIX_ARCH" in
     aarch64)
         ARCH_DIR=aarch64
@@ -20,10 +19,6 @@ case "$VINIX_ARCH" in
         FILE_ARCH='ARM aarch64'
         USERLAND_DIR="${VINIX_AARCH64_USERLAND_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-userland}"
         SYSROOT="${VINIX_AARCH64_SYSROOT:-$USERLAND_DIR/staging}"
-        TCC_PACKAGE_SHA256=5329d1702d2a7ff39efdab46b915308d1479a37595619a9002ec4b3e35eba209
-        TCC_DEV_PACKAGE_SHA256=c68f967def600a0e877ca8941354b987a67ad17695e6b962f64847dd8069fe37
-        TCC_LIBS_PACKAGE_SHA256=b46e95d8dc6e643b836ea3809d964f9c0628adc621602c29d94207d99a9e1e7c
-        TCC_STATIC_PACKAGE_SHA256=50e4866cb072e898643e178d78b974fc6e04e88f45f18ebfdc3bb2f11ca86c2a
         ;;
     x86_64)
         ARCH_DIR=amd64
@@ -31,10 +26,6 @@ case "$VINIX_ARCH" in
         FILE_ARCH='x86-64'
         USERLAND_DIR="${VINIX_AMD64_USERLAND_BUILD_DIR:-$SCRIPT_DIR/build-amd64-userland}"
         SYSROOT="${VINIX_AMD64_SYSROOT:-$USERLAND_DIR/staging}"
-        TCC_PACKAGE_SHA256=91be3c8254290b61c0deaf49c48e43c180a6bb9e4c88aac6bcde5e42c10c9bc5
-        TCC_DEV_PACKAGE_SHA256=ac024039585653b6a3a903a60029e067ac5bba4f86472f3c0dc2360c72dfb349
-        TCC_LIBS_PACKAGE_SHA256=ac5642a8707efbd721173a18b216eff5519ef766ad58b12a67777c6bb507c230
-        TCC_STATIC_PACKAGE_SHA256=45db2c2096bcff86be76d61f3dcb5ae84f118a880e81cb2a3b44011980feade7
         ;;
     *)
         echo "ERROR: unsupported VINIX_ARCH: $VINIX_ARCH" >&2
@@ -50,40 +41,6 @@ V_COMMIT="${VINIX_V_COMMIT:-${V_COMMIT:-}}"
 V_SOURCE="${VINIX_V_SOURCE:-}"
 CC_SHIM="$SCRIPT_DIR/build-support/aarch64-cc-shim"
 TCC_ALPINE_REPOSITORY="${VINIX_TCC_ALPINE_REPOSITORY:-https://dl-cdn.alpinelinux.org/alpine/v3.24/community/$VINIX_ARCH}"
-TCC_PACKAGE="tcc-$TCC_ALPINE_VERSION.apk"
-TCC_DEV_PACKAGE="tcc-dev-$TCC_ALPINE_VERSION.apk"
-TCC_LIBS_PACKAGE="tcc-libs-$TCC_ALPINE_VERSION.apk"
-TCC_STATIC_PACKAGE="tcc-libs-static-$TCC_ALPINE_VERSION.apk"
-
-sha256_file() {
-    if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$1" | awk '{print $1}'
-    else
-        shasum -a 256 "$1" | awk '{print $1}'
-    fi
-}
-
-fetch_alpine_tcc_package() {
-    local package="$1"
-    local expected_sha256="$2"
-    local archive="$DOWNLOADS/$package"
-    local archive_tmp actual_sha256
-    if [ ! -f "$archive" ]; then
-        echo "==> Fetching Alpine TCC package $package..."
-        archive_tmp="$archive.tmp.$$"
-        trap 'rm -f "$archive_tmp"' EXIT
-        curl -fL --retry 3 "$TCC_ALPINE_REPOSITORY/$package" -o "$archive_tmp"
-        mv -f "$archive_tmp" "$archive"
-        trap - EXIT
-    fi
-    actual_sha256="$(sha256_file "$archive")"
-    if [ "$actual_sha256" != "$expected_sha256" ]; then
-        echo "ERROR: Alpine TCC package checksum mismatch: $archive" >&2
-        echo "Expected: $expected_sha256" >&2
-        echo "Actual:   $actual_sha256" >&2
-        exit 1
-    fi
-}
 
 if [ ! -x "$LLVM_BIN/clang" ]; then
     host_clang="$(command -v clang || true)"
@@ -148,11 +105,10 @@ else
     fi
 fi
 
-fetch_alpine_tcc_package "$TCC_PACKAGE" "$TCC_PACKAGE_SHA256"
-fetch_alpine_tcc_package "$TCC_DEV_PACKAGE" "$TCC_DEV_PACKAGE_SHA256"
-fetch_alpine_tcc_package "$TCC_LIBS_PACKAGE" "$TCC_LIBS_PACKAGE_SHA256"
-fetch_alpine_tcc_package "$TCC_STATIC_PACKAGE" "$TCC_STATIC_PACKAGE_SHA256"
-TCC_PACKAGES=("$TCC_PACKAGE" "$TCC_DEV_PACKAGE" "$TCC_LIBS_PACKAGE" "$TCC_STATIC_PACKAGE")
+tcc_work="$(mktemp -d "$DOWNLOADS/.alpine-tcc.XXXXXX")"
+trap 'rm -rf "$tcc_work"' EXIT
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-tcc-alpine.v" \
+    "$VINIX_ARCH" "$TCC_ALPINE_REPOSITORY" "$DOWNLOADS" "$tcc_work"
 
 echo "==> Translating V $V_COMMIT for $VINIX_ARCH-linux-musl..."
 # The compiler itself uses the mature hosted Linux/musl runtime. The installed
@@ -242,10 +198,9 @@ install -m644 "$SOURCE_DIR/v.mod" "$STAGING/usr/lib/vlang/v.mod"
 # the Mach-O compatibility path and never return. Replace those host-generated
 # artifacts with Alpine's native TCC packages below.
 rm -rf "$STAGING/usr/lib/vlang/thirdparty/tcc"
-for package in "${TCC_PACKAGES[@]}"; do
-    tar xzf "$DOWNLOADS/$package" -C "$STAGING"
-done
-rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"*
+while IFS=$'\t' read -r repository package; do
+    tar xzf "$tcc_work/payloads/$package.tar.gz" -C "$STAGING"
+done < "$tcc_work/tcc-packages"
 # Alpine's TCC stddef.h declares wchar_t before including musl headers but
 # does not set the guard musl uses to avoid declaring it again. This is an
 # incompatible signed/unsigned redeclaration on AArch64. Keep the official
@@ -281,15 +236,9 @@ if [ ! -f "$STAGING/usr/lib/libtcc.so" ] || \
     exit 1
 fi
 
-printf 'community\t%s\n' "${TCC_PACKAGES[@]}" > "$BUILD_DIR/tcc-packages"
-# A custom download location may not have Alpine's mirror layout.
-tcc_repository="${TCC_ALPINE_REPOSITORY%/}"
-tcc_mirror=
-case "$tcc_repository" in
-    */community/"$VINIX_ARCH") tcc_mirror="${tcc_repository%/community/$VINIX_ARCH}" ;;
-esac
-"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage tcc "$STAGING" "$VINIX_ARCH" "$tcc_mirror" "$BUILD_DIR/tcc-packages" "$DOWNLOADS"
+install -m644 "$tcc_work/tcc-packages" "$BUILD_DIR/tcc-packages"
+mkdir -p "$STAGING/usr/share/vinix/provenance"
+install -m644 "$tcc_work/alpine-tcc.json" "$STAGING/usr/share/vinix/provenance/alpine-tcc.json"
 
 echo "    compiler: $(du -h "$STAGING/usr/lib/vlang/v" | cut -f1)"
 echo "    layer:    $(du -sh "$STAGING" | cut -f1)"

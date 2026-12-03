@@ -529,6 +529,18 @@ the selected version, archive SHA-256, declared license and available Alpine
 recipe metadata. The builders retain the selection as `tcc-packages` beside
 the downloaded APKs for receipt replay.
 
+Each stage verifies the Alpine community index against the repository-pinned
+key for its architecture. The four APKs must still match the original
+archive SHA-256 pins. The builder checks their signatures, control identities
+and payload digests before extracting any TinyCC file. The patched header
+is applied to the verified payload.
+
+The signed index archive is cached as `downloads/tcc-community-APKINDEX.tar.gz`
+for offline builds. A cache with only the four APKs must fetch this index
+once. An override of `VINIX_TCC_ALPINE_REPOSITORY` must serve `APKINDEX.tar.gz`
+alongside the pinned packages. A failed verification leaves the prior
+stage and cache in place.
+
 The image manifest's optional `alpine_tcc` field binds the receipt and lists
 regular files at their original paths whose bytes match the APKs. Vinix
 patches the packaged `stddef.h` for musl compatibility, so the changed header
