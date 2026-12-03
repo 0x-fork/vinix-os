@@ -699,3 +699,26 @@ The archive matched the complete retained workspace, including the source
 patch, native logs, kernel pins and both guest workspaces. It is
 `~/.local/state/vinix/section18-share-control-return.wkJZ92.tar.gz` with SHA-256
 `d7d3c169f6061e6738ba4438379f40bc63bf0e1b4646608a7a3e049d88b24f9c`.
+
+### Pending viewer disconnect qualification
+
+Revision `e57dc073f` wakes the compositor for a readable pending viewer.
+The compositor peeks at the socket during the pending state and immediately
+before accepting a local approval. A quiet viewer can wait for approval up
+to the consent deadline. EOF or early viewer data ends the invitation.
+
+All 24 native transport cases passed in standard and sanitizer builds. The
+two new readiness and stale-approval regressions failed against the prior
+transport. Both pinned QEMU architectures verified a write-half shutdown
+waking the consent poll, a departed viewer with queued input, and a fresh
+invitation that delivered RFB only after local approval.
+
+All 12 headless compositor cases passed. They checked that a departed
+viewer's approval panel closed, that a stale control click left sharing
+stopped, and that the session journal began recording only after a fresh
+viewer was approved.
+
+The archive matched the complete retained workspace, including the source
+patch, host logs, kernel pins and both guest workspaces. It is
+`~/.local/state/vinix/section18-pending-share.8XCp2C.tar.gz` with SHA-256
+`3bd1a1a9d49a78c5460102e0c770c4b5ec8a2ad169e4ac4d469912a60310025c`.
