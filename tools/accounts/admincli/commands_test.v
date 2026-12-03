@@ -44,7 +44,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'crashes', '42'], ['diagnostics', 'export-crashes', '--system'],
 		['services', 'start'], ['services', 'stop', 'owner', 'name'], ['services', 'logs', 'clock-sync'],
 		['services', 'ssh-check', '/etc/ssh/custom.conf'], ['services', 'ssh-status-json', 'sshd'],
-		['services', 'audit-status-json', '--directory']] {
+		['services', 'audit-status-json', '--directory'], ['services', 'status-json', 'clock-sync']] {
 		find(args) or { continue }
 		assert false, 'accepted ${args}'
 	}
@@ -216,4 +216,11 @@ fn test_service_logs_runs_in_the_callers_session() ! {
 	command := find(['services', 'logs', 'clock-sync', '20'])!
 	assert command.program == '/usr/bin/vinix-session'
 	assert command.argv(['clock-sync', '20'], false) == ['--service-logs', 'clock-sync', '20']
+}
+
+fn test_service_status_json_runs_in_the_callers_session() ! {
+	command := find(['services', 'status-json'])!
+	assert command.program == '/usr/bin/vinix-session'
+	assert command.argv([], false) == ['--service-status-json']
+	assert command.argv([], true) == ['--service-status-json']
 }

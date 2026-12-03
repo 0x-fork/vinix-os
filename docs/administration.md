@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `logs NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `logs NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -27,6 +27,12 @@ change the current request for the lifetime of the broker. Use `enable NAME` or
 supervisor starts providers before their dependents and stops dependents first.
 After a successful command, the process state can take time to change. A service
 with `REQUESTED` set to `1` waits for its dependencies when they are down.
+
+`vinix-admin services status-json` emits a version 1 JSON object with a
+`services` array. Each entry has a `name`, `state`, configured `enabled`
+flag, current `requested` flag, and numeric `pid` (zero when no process is
+running). The command reads the desktop broker for the calling UID. From SSH,
+run it under the account that owns the desktop session.
 
 Lifecycle commands authenticate through `vinix-authd`, which records the
 operation, calling account, and result in its audit log. The broker receives only
