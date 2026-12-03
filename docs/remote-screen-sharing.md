@@ -1367,3 +1367,26 @@ Its SHA-256 is
 The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
 the delta base. A fresh restoration from durable storage matched the
 original tar byte-for-byte and all 184 typed inventory entries.
+
+### Graphical OpenSSH picker privacy qualification
+
+Fixture revision `73661718d` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the pinned `2618a06c5` compositor. On each
+guest, the outside viewer sent a full framebuffer request after the outgoing
+picker painted. The request received zero bytes while the picker was visible
+and again after 138,853 local picker pixels changed during selection.
+Confirmation satisfied the original request with a frame that matched all
+307,200 pixels of the picker-free desktop at the viewer's resolution.
+
+The same runs verified the exact download, refusal before confirmation and
+for a second UID, replay and cancellation refusal, continued video after
+cancellation, and viewer EOF at local lock. All 38 native RFB cases and all
+15 headless compositor cases passed.
+[Graphical outgoing file fixture](../tests/remote-screen-sharing/ssh/README.md#one-shot-outgoing-file)
+
+The full frames, host and guest logs, fixture binaries, and input pins are
+in `~/.local/state/vinix/section18-graphical-picker-privacy.73661718d/graphical-picker-privacy.tar.gz`.
+The archive SHA-256 is
+`97fe807ef45afeb9fdf3342109acb27e3cf874e4292fc81aa9831c2cef5cfa06`.
+A fresh restoration matched all 124 typed inventory entries and verified
+the fixture binaries and received payloads.
