@@ -975,3 +975,29 @@ The archive matched the retained source patch, native logs, pinned kernels,
 both complete guest workspaces and the production AArch64 binary.
 `~/.local/state/vinix/section18-invitation-countdown.6L23se/invitation-countdown.tar.gz`
 has SHA-256 `334dc4b882a4bba33f8cb13de72124b5ee43f5c8b5b32e384fca9f0665bba68a`.
+
+### Video pause qualification
+
+Revision `33e36fd37` passed all 33 native RFB transport cases in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds. Native tests dropped a
+wholly unsent framebuffer update, retained the viewer's request, and checked
+that an active control grant cannot be paused. The resize check still ended a
+paused share.
+
+Ordinary-account QEMU transport passed on AArch64 HVF in 6.1 seconds and
+x86-64 TCG in 24.8 seconds. Both guests saw no new pixels while paused,
+completed a separately approved clipboard send, and received the current
+frame on local resume. The pause preserved the original timed deadline. In
+the backpressure case, the viewer received the frame prefix written before
+pause, then EOF.
+
+All 12 headless compositor, clipboard and input cases passed. The paused
+badge, button labels, and timer fit at 1x and 2x in all six supported
+languages. The compositor required the local panel to resume and retained
+zero bytes over 100 frames with the paused timer visible. These runs cover
+local compositor actions and guest transport separately.
+
+The source patch, native logs, pinned kernels and complete guest workspaces
+are in `~/.local/state/vinix/section18-share-video-pause.OA9uOG/video-pause.tar.gz`.
+Byte and metadata verification passed. Its SHA-256 is
+`98a15e9f65a04b1c02b297e8417fe79d6b77314177a90fe766f249a2f2aedbee`.
