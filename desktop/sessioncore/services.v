@@ -64,6 +64,7 @@ pub mut:
 	enabled          bool = true
 	system           bool
 	run_request      ServiceRunRequest
+	restart_pending  bool
 	state            ServiceState
 	pid              int
 	failures         int
@@ -137,7 +138,8 @@ pub fn (s &Supervisor) ready_service_mask() u32 {
 	for rank in 0 .. s.count {
 		i := s.order[rank]
 		service := unsafe { &s.services[i] }
-		if service.state == .running && service.requested() && service.dependencies & ~ready == 0 {
+		if service.state == .running && service.requested() && !service.restart_pending
+			&& service.dependencies & ~ready == 0 {
 			ready |= u32(1) << i
 		}
 	}
@@ -149,30 +151,34 @@ fn (s &Supervisor) dependencies_running(index int) bool {
 	return dependencies == 0 || dependencies & ~s.ready_service_mask() == 0
 }
 
-fn (s &Supervisor) dependent_alive(index int) bool {
-	for i in 0 .. s.count {
-		if s.services[i].dependencies & (u32(1) << index) != 0 && s.services[i].state in [
-			.running,
-			.starting,
-			.stopping,
-		] {
-			return true
+// Follow live consumers through the graph even if an intermediate service
+// has already exited. A terminating consumer remains live until reaped.
+fn (s &Supervisor) dependencies_of_live_services() u32 {
+	mut dependencies := u32(0)
+	for rank := s.count - 1; rank >= 0; rank-- {
+		i := s.order[rank]
+		service := unsafe { &s.services[i] }
+		if service.state in [.running, .starting, .stopping] || dependencies & (u32(1) << i) != 0 {
+			dependencies |= service.dependencies
 		}
 	}
-	return false
+	return dependencies
 }
 
 pub fn (mut s Supervisor) tick(now i64) ServiceCommands {
 	mut result := ServiceCommands{}
+	live_dependencies := s.dependencies_of_live_services()
 	// Stop consumers before providers, including when a provider disappears.
 	for rank := s.count - 1; rank >= 0; rank-- {
 		i := s.order[rank]
+		has_live_consumer := live_dependencies & (u32(1) << i) != 0
 		if s.services[i].state == .stopping && now >= s.services[i].deadline {
 			result.items[result.count] = ServiceCommand{i, .kill}
 			result.count++
 			s.services[i].deadline = now + s.services[i].stop_timeout_ms
-		} else if s.services[i].state in [.running, .starting]
-			&& (s.stopping || !s.services[i].requested() || !s.dependencies_running(i)) && !s.dependent_alive(i) {
+		} else if s.services[i].state in [.running, .starting] && !has_live_consumer
+			&& (s.stopping || s.services[i].restart_pending || !s.services[i].requested()
+			|| !s.dependencies_running(i)) {
 			result.items[result.count] = ServiceCommand{i, .terminate}
 			result.count++
 			s.services[i].state = .stopping
@@ -183,9 +189,11 @@ pub fn (mut s Supervisor) tick(now i64) ServiceCommands {
 	for rank in 0 .. s.count {
 		i := s.order[rank]
 		if s.services[i].requested() && s.services[i].state in [.stopped, .backoff]
+			&& (!s.services[i].restart_pending || live_dependencies & (u32(1) << i) == 0)
 			&& now >= s.services[i].deadline && s.dependencies_running(i) {
 			result.items[result.count] = ServiceCommand{i, .start}
 			result.count++
+			s.services[i].restart_pending = false
 			s.services[i].state = .starting
 		}
 	}
@@ -210,7 +218,7 @@ pub fn (mut s Supervisor) exited(index int, status int, now i64) RestartOutcome 
 
 fn (mut s Supervisor) record_outcome(index int, status int, now i64, outcome ServiceOutcome) RestartOutcome {
 	if index < 0 || index >= s.count { return .no_restart }
-	intentional := s.services[index].state == .stopping
+	intentional := s.services[index].state == .stopping || s.services[index].restart_pending
 	was_running := s.services[index].state == .running
 	s.services[index].pid = 0
 	s.services[index].exit_status = status
@@ -241,6 +249,7 @@ pub fn (mut s Supervisor) enable(index int, enabled bool) ! {
 	if index < 0 || index >= s.count { return error('unknown service') }
 	s.services[index].enabled = enabled
 	s.services[index].run_request = .configured
+	if !enabled { s.services[index].restart_pending = false }
 	if enabled && s.services[index].state == .failed {
 		s.services[index].failures = 0
 		s.services[index].deadline = 0
@@ -252,11 +261,18 @@ pub fn (mut s Supervisor) request_run(index int, start bool) ! {
 	if index < 0 || index >= s.count { return error('unknown service') }
 	mut service := &s.services[index]
 	service.run_request = if start { .start } else { .stop }
+	if !start { service.restart_pending = false }
 	if service.state in [.failed, .backoff] {
 		service.failures = 0
 		service.deadline = 0
 		service.state = .stopped
 	}
+}
+
+pub fn (mut s Supervisor) request_restart(index int) ! {
+	s.request_run(index, true)!
+	s.services[index].failures = 0
+	s.services[index].restart_pending = true
 }
 
 pub fn (s &Supervisor) finished() bool {

@@ -439,7 +439,7 @@ fn test_network_trial_finish_uses_named_administrator_actions() ! {
 }
 
 fn test_service_lifecycle_uses_named_own_account_authentication_actions() ! {
-	for verb in ['start', 'stop', 'enable', 'disable'] {
+	for verb in ['start', 'stop', 'restart', 'enable', 'disable'] {
 		command := find(['services', verb, 'example.service'])!
 		assert command.program == auth
 		assert command.argv(['example.service'], false) == ['run', 'session-service-${verb}', 'example.service']

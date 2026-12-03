@@ -14,7 +14,7 @@ fn main() {
 		hwhost.RootFile{ path: 'etc/group', text: 'root:x:0:\ntty:x:5:\n' },
 		hwhost.RootFile{ path: 'etc/vinix/auth.conf', text: 'scrypt_ln = 10\n' },
 	]
-	for operation in ['start', 'stop', 'enable', 'disable'] {
+	for operation in ['start', 'stop', 'restart', 'enable', 'disable'] {
 		name := 'session-service-${operation}'
 		path := os.join_path(root, 'tools/accounts/actions', name)
 		content := os.read_file(path) or {
@@ -60,6 +60,7 @@ fn main() {
 					'HWTEST INFO Service log counts checked the private tail, clipping and caller isolation',
 					'HWTEST INFO Service restart status checked wait status, retry budget, live backoff and caller isolation',
 					'HWTEST INFO Service dependencies checked a transitive provider stop, recovery and caller isolation',
+					'HWTEST INFO Authenticated service restart replaced the provider and its consumers without changing saved configuration',
 					'HWTEST PASS service-admin']
 				ending:   .poweroff
 			},

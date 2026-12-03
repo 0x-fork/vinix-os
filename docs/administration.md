@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `status-detail-json`, `wait-json NAME STATE SECONDS`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `export-log-counts NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `status-detail-json`, `wait-json NAME STATE SECONDS`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `export-log-counts NAME LINES`, `start NAME`, `stop NAME`, `restart NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-retention-json` reports retention settings and verified log sizes. `audit-flush`, `audit-flush-json` save the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -28,6 +28,13 @@ change the current request for the lifetime of the broker. Use `enable NAME` or
 supervisor starts providers before their dependents and stops dependents first.
 After a successful command, the process state can take time to change. A service
 with `REQUESTED` set to `1` waits for its dependencies when they are down.
+
+Use `vinix-admin services restart NAME` to request a fresh process in the
+current session and reset the service's retry budget. The broker drains live
+dependents before replacing the provider, then starts the dependents that are
+still requested. For a stopped service, restart requests a start. The saved
+enablement stays intact. The command acknowledges the request, and
+`status-json` can show when the service is running with a new PID.
 
 `vinix-admin services status-json` emits a version 1 JSON object with a
 `services` array. Each entry has a `name`, `state`, configured `enabled`
@@ -67,8 +74,9 @@ configuration intact.
 current `requested` flag, and `dependencies_ready` from the caller's broker.
 The version 1 JSON lists direct dependencies in registry order with their
 `name`, `state`, `requested` and `ready`. A dependency is ready when it is
-requested, running, and every service it depends on is ready. A running
-provider can therefore be unready while a transitive prerequisite is down.
+requested, running, has no restart pending, and every service it depends on
+is ready. A running provider can therefore be unready while a transitive
+prerequisite is down or preparing to restart.
 With no dependencies, `dependencies_ready` is true. This flag covers
 dependencies only. The selected service's request, state and retry deadline
 still govern when it can start. An unknown service returns an error.

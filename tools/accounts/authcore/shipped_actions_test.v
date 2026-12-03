@@ -43,7 +43,7 @@ fn test_shipped_actions_parse() ! {
 		}
 		if action.exec == '/usr/bin/vinix-session' || name.starts_with('session-service-') {
 			verb := name.all_after('session-service-')
-			assert name.starts_with('session-service-') && verb in ['start', 'stop', 'enable', 'disable']
+			assert name.starts_with('session-service-') && verb in ['start', 'stop', 'restart', 'enable', 'disable']
 			assert action.exec == '/usr/bin/vinix-session' && action.auth == .self
 			assert action.args == ['--authorized-service-control', verb] && !action.input
 			assert action.params.len == 1 && action.params[0].kind == .service_name

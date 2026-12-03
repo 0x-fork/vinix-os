@@ -253,6 +253,21 @@ fn service_admin_wait_dependencies(ready bool) ! {
 	return error('consumer and direct dependency did not become ${state} with readiness ${ready}')
 }
 
+fn service_admin_graph_status() ![]ServiceStatusRow {
+	result := run([admin_program, 'services', 'status-json'], '')
+	if result.exit_code != 0 { return error('could not read running service graph: ${result.output}') }
+	report := json2.decode[ServiceStatusReport](result.output, strict: true)!
+	if report.version != 1 || report.services.len != 3 {
+		return error('unexpected service graph: ${result.output}')
+	}
+	for i, name in [service_cli_name, bridge_name, provider_name] {
+		if report.services[i].name != name || report.services[i].enabled != (i != 2) {
+			return error('service graph identity or enablement changed: ${result.output}')
+		}
+	}
+	return report.services
+}
+
 fn service_admin_dependency_status(home string, password string) ! {
 	os.rm(home + '/.service-admin-exit')!
 	mut graph := desktopcore.Supervisor{count: 3}
@@ -268,7 +283,9 @@ fn service_admin_dependency_status(home string, password string) ! {
 		graph.services[i] = service
 	}
 	graph.validate()!
-	desktopcore.save(home + '/.vinix-services', graph.encode())!
+	config_path := home + '/.vinix-services'
+	config := graph.encode()
+	desktopcore.save(config_path, config)!
 	broker := sessionipc.session_start_broker_at(home, service_cli_broker) or {
 		return error('could not start dependency fixture broker')
 	}
@@ -280,11 +297,35 @@ fn service_admin_dependency_status(home string, password string) ! {
 		}
 	}
 	help := run([admin_program, 'help', 'services'], '')
-	if help.exit_code != 0 || !help.output.contains('services dependencies-json NAME') {
-		return error('service dependencies command missing from help')
+	if help.exit_code != 0 || !help.output.contains('services dependencies-json NAME')
+		|| !help.output.contains('services restart NAME') {
+		return error('service dependencies or restart command missing from help')
 	}
 	service_admin_change('start', provider_name, password)!
 	service_admin_wait_dependencies(true)!
+	before := service_admin_graph_status()!
+	invalid := run([admin_program, 'services', 'restart', provider_name], 'incorrect\n')
+	if invalid.exit_code == 0 || service_admin_graph_status()! != before {
+		return error('wrong password altered the running service graph')
+	}
+	service_admin_change('restart', provider_name, password)!
+	mut restarted := false
+	for _ in 0 .. 150 {
+		current := service_admin_graph_status()!
+		restarted = true
+		for i, row in current {
+			if row.state != 'running' || !row.requested || row.pid <= 0 || row.pid == before[i].pid {
+				restarted = false
+				break
+			}
+		}
+		if restarted { break }
+		time.sleep(20 * time.millisecond)
+	}
+	if !restarted || os.read_file(config_path)! != config {
+		return error('restart did not replace the entire running service graph with its saved configuration intact')
+	}
+	println('service restart replaced the provider and its consumers with a byte-identical registry')
 	service_admin_change('stop', provider_name, password)!
 	service_admin_wait_dependencies(false)!
 	service_admin_stop_broker(broker)!
@@ -341,6 +382,9 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	}
 	if _ := sessionipc.session_authorized_service(uid, 'start', service_cli_name) {
 		return error('same-UID direct helper call managed a service')
+	}
+	if _ := sessionipc.session_authorized_service(uid, 'restart', service_cli_name) {
+		return error('same-UID direct helper call restarted a service')
 	}
 	service_admin_cli('start', password)!
 	service_admin_wait('running', false, true)!

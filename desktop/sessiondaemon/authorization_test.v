@@ -126,10 +126,12 @@ fn test_authorized_handler_refuses_system_services_and_preserves_state_on_failed
 	}
 	mut request := &SessionRequest{}
 	defer { unsafe { free(request) } }
-	request.message.fields[1].set('start')!
 	request.message.fields[2].set('test.service')!
-	if _ := session_handle_service_authorized(mut daemon, mut request) {
-		assert false, 'auth service modified a system service'
+	for verb in ['start', 'restart'] {
+		request.message.fields[1].set(verb)!
+		if _ := session_handle_service_authorized(mut daemon, mut request) {
+			assert false, 'auth service modified a system service'
+		}
 	}
 	daemon.supervisor.services[0].system = false
 	before := daemon.supervisor.services[0]

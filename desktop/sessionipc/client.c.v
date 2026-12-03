@@ -166,7 +166,7 @@ pub fn session_authorized_service(uid u32, operation string, name string) ! {
 	if C.getuid() != 0 || os.geteuid() != 0 || uid == 0 {
 		return error('service control requires an authenticated ordinary account')
 	}
-	if operation !in ['start', 'stop', 'enable', 'disable'] || !sessioncore.identifier(name) {
+	if operation !in ['start', 'stop', 'restart', 'enable', 'disable'] || !sessioncore.identifier(name) {
 		return error('invalid service operation or name')
 	}
 	directory := sessionruntime.service_control_directory(uid) or {

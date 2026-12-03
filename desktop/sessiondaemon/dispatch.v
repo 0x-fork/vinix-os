@@ -589,6 +589,7 @@ fn session_handle_service_authorized(mut daemon SessionDaemon, mut request Sessi
 		if service.system { return error('system service requires the desktop controls') }
 		match operation {
 			'start', 'stop' { daemon.supervisor.request_run(i, operation == 'start')! }
+			'restart' { daemon.supervisor.request_restart(i)! }
 			'enable', 'disable' { daemon.set_service_enabled(i, operation == 'enable')! }
 			else { return error('unknown service operation') }
 		}

@@ -26,6 +26,7 @@ pub const commands = [
 	Command{'services', 'export-log-counts', ['NAME', 'LINES'], '/usr/bin/vinix-session', ['--service-export-log-counts'], false},
 	Command{'services', 'start', ['NAME'], auth, ['run', 'session-service-start'], false},
 	Command{'services', 'stop', ['NAME'], auth, ['run', 'session-service-stop'], false},
+	Command{'services', 'restart', ['NAME'], auth, ['run', 'session-service-restart'], false},
 	Command{'services', 'enable', ['NAME'], auth, ['run', 'session-service-enable'], false},
 	Command{'services', 'disable', ['NAME'], auth, ['run', 'session-service-disable'], false},
 	Command{'services', 'ssh-status', [], auth, ['run', 'system-ssh-status'], false},

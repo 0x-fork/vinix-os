@@ -151,3 +151,73 @@ fn test_service_run_override_respects_dependencies_and_is_not_persisted() ! {
 	assert s.services[0].run_request == .configured
 	assert s.tick(1201).items[0] == ServiceCommand{0, .start}
 }
+
+fn test_explicit_restart_stops_live_dependents_and_restarts_in_provider_order() ! {
+	mut s := services_fixture()
+	s.enable(0, false)!
+	s.request_run(0, true)!
+	for i in 0 .. s.count {
+		assert s.tick(i).items[0] == ServiceCommand{i, .start}
+		s.started(i, 10 + i, i)
+	}
+	config := s.encode()
+	s.services[0].failures = 3
+	s.request_restart(0)!
+	assert s.ready_service_mask() == 0
+	for i := s.count - 1; i >= 0; i-- {
+		now := 100 + s.count - i
+		commands := s.tick(now)
+		assert commands.count == 1 && commands.items[0] == ServiceCommand{i, .terminate}
+		assert s.tick(now + 1).count == 0
+		s.request_restart(0)!
+		assert s.exited(i, 15, now + 1) == .no_restart
+	}
+	assert !s.services[0].enabled && s.services[0].requested() && s.services[0].failures == 0
+	assert s.encode() == config
+	for i in 0 .. s.count {
+		commands := s.tick(200 + i)
+		assert commands.count == 1 && commands.items[0] == ServiceCommand{i, .start}
+		s.started(i, 20 + i, 200 + i)
+	}
+	assert s.ready_service_mask() == 7 && s.tick(300).count == 0
+}
+
+fn test_pending_restart_waits_for_a_live_transitive_consumer_after_early_exit() ! {
+	mut s := services_fixture()
+	for i in 0 .. s.count {
+		_ = s.tick(i)
+		s.started(i, 10 + i, i)
+	}
+	s.services[1].restart = .never
+	_ = s.exited(1, 1, 20)
+	s.request_restart(0)!
+	assert s.exited(0, 1, 21) == .no_restart
+	commands := s.tick(22)
+	assert commands.count == 1 && commands.items[0] == ServiceCommand{2, .terminate}
+	assert s.tick(23).count == 0
+	_ = s.exited(2, 15, 24)
+	assert s.tick(25).items[0] == ServiceCommand{0, .start}
+}
+
+fn test_stop_or_disable_can_supersede_restart_and_failed_service_can_be_retried() ! {
+	for disable in [false, true] {
+		mut s := services_fixture()
+		_ = s.tick(0)
+		s.started(0, 10, 0)
+		s.request_restart(0)!
+		assert s.tick(10).items[0] == ServiceCommand{0, .terminate}
+		if disable {
+			s.enable(0, false)!
+		} else {
+			s.request_run(0, false)!
+		}
+		_ = s.exited(0, 0, 11)
+		assert s.tick(12).count == 0 && !s.services[0].requested()
+		s.services[0].state = .failed
+		s.services[0].deadline = 1000
+		s.services[0].failures = 3
+		s.request_restart(0)!
+		assert s.tick(13).items[0] == ServiceCommand{0, .start}
+		assert s.services[0].failures == 0 && s.services[0].enabled == !disable
+	}
+}

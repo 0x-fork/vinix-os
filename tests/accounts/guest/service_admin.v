@@ -79,12 +79,17 @@ fn scenario_service_admin(mut t Test) {
 	if result.output.contains('service dependencies checked a stopped transitive provider, recovery, and subsequent stop') {
 		t.info('Service dependencies checked a transitive provider stop, recovery and caller isolation')
 	}
+	if result.output.contains('service restart replaced the provider and its consumers with a byte-identical registry') {
+		t.info('Authenticated service restart replaced the provider and its consumers without changing saved configuration')
+	}
 	log := read_text('/var/log/vinix/auth.log')
-	for operation in ['start', 'stop', 'enable', 'disable'] {
+	for operation in ['start', 'stop', 'restart', 'enable', 'disable'] {
 		t.check(log.contains('uid=${owner.uid} run session-service-${operation} as sam: exit 0'),
 			'authenticated service ${operation} audit record')
 	}
-	t.check(log.contains('uid=${owner.uid} run session-service-start: denied: wrong password'),
-		'denied service start audit record')
+	for operation in ['start', 'restart'] {
+		t.check(log.contains('uid=${owner.uid} run session-service-${operation}: denied: wrong password'),
+			'denied service ${operation} audit record')
+	}
 	t.check(!log.contains(sam_password), 'service audit does not record passwords')
 }
