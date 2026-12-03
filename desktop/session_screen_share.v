@@ -72,6 +72,7 @@ fn (mut d Desktop) report_screen_share_change() {
 			.viewer_disconnected { diagnosticlog.Kind.screen_share_viewer_disconnected }
 			.session_switch { diagnosticlog.Kind.screen_share_stopped_session_switch }
 			.display_privacy { diagnosticlog.Kind.screen_share_stopped_display_privacy }
+			.framebuffer_resized { diagnosticlog.Kind.screen_share_stopped_display_resize }
 			.unspecified { return }
 		}
 		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))

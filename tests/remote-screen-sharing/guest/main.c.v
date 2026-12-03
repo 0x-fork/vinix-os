@@ -352,8 +352,10 @@ fn pending_consent_test(mut server remoteshare.Server, frame remoteshare.Frame) 
 	mut pending := windowfb.connect(socket_path)!
 	defer { pending.close() }
 	server.tick(frame, false, 120)
+	server.tick(remoteshare.Frame{ ...frame, height: 2 }, true, 120)
 	if server.phase() != .consent || readable(pending.fd, 0)
-		|| poll_ready(server.input_fd(), server.input_events(), 0) {
+		|| poll_ready(server.input_fd(), server.input_events(), 0)
+		|| server.take_stop_reason() != .unspecified {
 		return error('silent viewer did not wait for consent without waking the poll')
 	}
 	if C.shutdown(pending.fd, C.SHUT_WR) != 0
@@ -402,7 +404,7 @@ fn session_test(ready_pipe int) ! {
 	if server.phase() != .waiting || server.take_handshake_completed() {
 		return error('foreign UID reached the consent prompt or completed a handshake')
 	}
-	pixels := [u32(0x123456)]!
+	pixels := [u32(0x123456), 0]!
 	frame := remoteshare.Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
 	pending_consent_test(mut server, frame)!
 	server.invite(125)!
@@ -463,26 +465,42 @@ fn session_test(ready_pipe int) ! {
 	unicode_clipboard_test(mut server, viewer.fd, frame)!
 	transfer_expiry_test(mut server, frame)!
 	audio_test(mut server, ready_pipe, frame)!
-	server.stop()
+	resized := remoteshare.Frame{ ...frame, height: 2 }
+	server.tick(resized, true, sessionipc.monotonic_millis())
+	if server.phase() != .off || server.take_stop_reason() != .framebuffer_resized
+		|| server.take_stop_reason() != .unspecified {
+		return error('approved resize did not report exactly one stop')
+	}
 	expect_eof(viewer.fd)!
 	server.invite(1000)!
 	mut partial := windowfb.connect(socket_path)!
 	defer { partial.close() }
-	server.tick(frame, false, 1001)
-	if !server.approve(frame, 1002) || server.control_revoked() {
+	server.tick(resized, false, 1001)
+	if !server.approve(resized, 1002) || server.control_revoked() {
 		return error('view-only approval failed or retained revocation from the previous share')
 	}
-	server.tick(frame, false, 1003)
+	server.tick(resized, false, 1003)
 	if read_bytes(partial.fd, version.len)!.bytestr() != version {
 		return error('partial handshake server version mismatch')
 	}
 	send_bytes(partial.fd, 'RFB 0'.bytes())!
-	server.tick(frame, false, 1004)
-	server.tick(frame, false, 11_002)
-	if server.phase() != .off || server.take_handshake_completed() {
+	server.tick(resized, false, 1004)
+	server.tick(resized, false, 11_002)
+	if server.phase() != .off || server.take_handshake_completed()
+		|| server.take_stop_reason() != .unspecified {
 		return error('expired partial handshake reported completion')
 	}
 	expect_eof(partial.fd)!
+	server.invite(11_003)!
+	mut invalid := windowfb.connect(socket_path)!
+	defer { invalid.close() }
+	server.tick(resized, false, 11_004)
+	if !server.approve(resized, 11_005) { return error('fresh approval failed') }
+	server.tick(remoteshare.Frame{ ...frame, stride: 0 }, true, 11_006)
+	if server.phase() != .off || server.take_stop_reason() != .unspecified {
+		return error('invalid framebuffer was attributed to a resize')
+	}
+	expect_eof(invalid.fd)!
 }
 
 fn guest() ! {
@@ -523,6 +541,7 @@ fn guest() ! {
 	}
 	report('HWTEST STEP screen-sharing pending viewer EOF woke consent')
 	report('HWTEST STEP screen-sharing handshake completed once after ServerInit')
+	report('HWTEST STEP screen-sharing approved framebuffer resize closed one grant and allowed a fresh viewer')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

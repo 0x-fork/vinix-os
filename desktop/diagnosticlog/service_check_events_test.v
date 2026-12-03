@@ -109,3 +109,13 @@ fn test_immediate_ipv4_outcomes_preserve_trial_and_storage_ordinals() {
 		unsafe { line.free() }
 	}
 }
+
+fn test_screen_share_display_resize_kind_keeps_the_legacy_tail_ordinal() {
+	legacy := stored_kind('71') or { panic('missing legacy IPv4 profile outcome') }
+	assert legacy == .ipv4_profile_apply_failed
+	resize := kind_named('screen_share_stopped_display_resize') or {
+		panic('missing framebuffer resize stop kind')
+	}
+	ordinal := stored_kind('72') or { panic('missing framebuffer resize stop ordinal') }
+	assert ordinal == resize
+}

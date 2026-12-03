@@ -48,6 +48,7 @@ Read the session journal from the graphical account to review sharing activity.
 vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
+vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
 vinix-diagnostics export --session --current-boot --kind screen_share_file_receive_expired
 ```
@@ -68,10 +69,12 @@ attribute the stop.
 | `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error during an RFB read or write |
 | `screen_share_stopped_session_switch` | The desktop ends sharing before requesting the greeter from **Super+L** or **Switch user** |
 | `screen_share_stopped_display_privacy` | The desktop ends sharing for display blanking or a sleep request |
+| `screen_share_stopped_display_resize` | A valid framebuffer has a different width or height from the one approved for this share |
 
-Timeout, framebuffer resizing, protocol rejection, and teardown with an
-unattributed cause use the generic stop record. An invitation that ends
-before approval creates no stop record.
+Timeouts, invalid frames, protocol rejection, and teardown with an unattributed
+cause use the generic stop record. An invitation that ends before approval
+creates no stop record. A resize closes the approved connection and the new
+framebuffer can be shared after a fresh invitation and approval.
 
 The compositor records successful local transfer approvals as separate event
 types. Each approval authorizes one send or one incoming transfer.
@@ -286,8 +289,8 @@ The audio tests also check clip length and framing, local-only consent,
 listener permissions, and cancellation while receiving.
 The diagnostics fixture uses real Unix socket peers and the compositor's local
 approval, keyboard, sharing panel, switch-user and display handlers. It checks
-event order and scope, observed stop reasons, repeated teardown, generic resize
-stops and silence before approval.
+event order and scope, observed stop reasons, repeated teardown, resize
+attribution, generic invalid-frame stops, and silence before approval.
 
 The native interoperability fixture runs a stock LibVNCClient 0.9.15 viewer
 against the production RFB server over a same-account Unix socket. Build the

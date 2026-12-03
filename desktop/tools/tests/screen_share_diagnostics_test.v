@@ -76,6 +76,16 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	assert !os.exists(home + '/.vinix-diagnostics')
 
+	mut pending_resize := invite_screen_share_test_peer(mut desktop)!
+	defer { pending_resize.close() }
+	desktop.canvas.physical_width = 1
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .consent
+	desktop.handle_screen_share_action(action_screen_share_stop)
+	assert desktop.screen_share.phase() == .off
+	assert !os.exists(home + '/.vinix-diagnostics')
+	desktop.canvas.physical_width = 2
+
 	mut controller := invite_screen_share_test_peer(mut desktop)!
 	defer { controller.close() }
 	desktop.handle_screen_share_action(action_screen_share_control)
@@ -214,6 +224,20 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.canvas.physical_width = 1
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
+	desktop.tick_screen_share(false)
+	desktop.stop_screen_share()
+	assert journal.summary(kind: .screen_share_stopped_display_resize)!.events == [
+		diagnosticlog.Count{.screen_share_stopped_display_resize, 1},
+	]
+
+	mut invalid_frame := invite_screen_share_test_peer(mut desktop)!
+	defer { invalid_frame.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	assert desktop.screen_share.phase() == .sharing
+	desktop.canvas.physical_width = 2
+	desktop.canvas.stride = 0
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
 
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
@@ -228,7 +252,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_viewer_disconnected, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
-		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped]
+		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
+		.screen_share_stopped_display_resize, .screen_share_started, .screen_share_stopped]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	assert !os.read_file(path)!.contains('private-input')

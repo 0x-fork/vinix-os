@@ -33,6 +33,7 @@ pub enum StopReason {
 	viewer_disconnected
 	session_switch
 	display_privacy
+	framebuffer_resized
 }
 
 pub enum InputKind {
@@ -522,8 +523,12 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 			return
 		}
 		.sharing {
-			if !frame.valid() || frame.width != s.source_width || frame.height != s.source_height {
+			if !frame.valid() {
 				s.stop()
+				return
+			}
+			if frame.width != s.source_width || frame.height != s.source_height {
+				s.stop_for(.framebuffer_resized)
 				return
 			}
 		}

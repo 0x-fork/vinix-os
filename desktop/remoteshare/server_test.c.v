@@ -274,19 +274,32 @@ fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
 	assert server.take_stop_reason() == .unspecified
 }
 
-fn test_geometry_change_ends_the_grant() ! {
+fn test_framebuffer_resize_ends_only_an_approved_grant_and_allows_a_fresh_viewer() ! {
 	mut server := Server{}
 	defer { server.stop() }
 	mut peer := connect_test_peer(mut server, 100)!
 	defer { peer.close() }
 	pixels := [u32(0), 0]!
 	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 2, height: 1, stride: 2 }
+	resized := Frame{ ...frame, width: 1 }
+	server.tick(frame, true, 125)
+	server.tick(resized, true, 150)
+	assert server.phase() == .consent && no_bytes_available(peer.fd)
+	assert server.take_stop_reason() == .unspecified
 	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
-	server.tick(Frame{ ...frame, width: 1 }, true, 300)
+	server.tick(resized, true, 300)
 	assert server.phase() == .off
+	assert server.take_stop_reason() == .framebuffer_resized
 	assert server.take_stop_reason() == .unspecified
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
+	mut fresh := connect_test_peer(mut server, 400)!
+	defer { fresh.close() }
+	finish_handshake(mut server, fresh.fd, resized, 500, .view_only)!
+	server.tick(Frame{ ...frame, stride: 0 }, true, 600)
+	assert server.phase() == .off
+	assert server.take_stop_reason() == .unspecified
+	assert C.recv(fresh.fd, &byte, 1, 0) == 0
 }
 
 fn test_control_delivers_ordered_input_and_can_be_revoked() ! {
