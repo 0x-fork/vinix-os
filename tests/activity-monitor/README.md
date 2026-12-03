@@ -42,12 +42,12 @@ binary as `/sbin/init` in a test initramfs. The guest prints
 
 Select a process and open its inspector's **History** tab. The tab shows
 the unified cgroup path when present and the most recent 60 samples held by
-the open inspector. CPU and GPU figures are cumulative time, memory is
-resident bytes, and network figures are INET payload bytes. Event wakeups count
-completed waits that entered the scheduler through the native event wait path,
-including timer and signal returns. They exclude immediate reads, scheduler
-preemption, and the number of physical CPU wakeups. The GPU counter is
-available on backends that publish per-process engine time.
+the open inspector. The time rows show cumulative CPU and GPU seconds.
+Memory is resident bytes, and network totals are INET payload bytes. Event
+wakeups count completed waits that entered the scheduler through the native
+event wait path, including timer and signal returns. They exclude immediate
+reads, scheduler preemption, and the number of physical CPU wakeups. The GPU
+counter is available on backends that publish per-process engine time.
 
 The **OOM adjustment** row shows the selected live process's
 `/proc/PID/oom_score_adj` value. The kernel uses it when choosing a process
@@ -329,6 +329,36 @@ in `~/.local/state/vinix/section18-activity-cpu-split.5rTJTs/cpu-time-split.tar.
 The archive and a fresh restoration matched all 68 inventory entries.
 The archive SHA-256 is
 `3b0de0ae39c655ffdf163fac2db85afe947e064186ca4b31d746901f667a0b77`.
+
+### Process CPU utilization qualification
+
+Revision `bab0bb16d` passed 109 native Activity integration checks and 16
+heap and lifetime checks. History covered zero, over 100%, independent
+counter resets, missing and unverified readings, clock rollback, duplicate
+timestamps, and retention after exit and PID reuse. One hundred inspector
+rebuilds and frames retained zero bytes. The new labels passed a focused
+placeholder and glyph check in all six languages. The broad localization
+suite failed the same four checks on this revision and on the frozen parent
+revision `222f19e88`.
+
+The process limits fixture passed in 7.2 seconds on AArch64 HVF and 32.8
+seconds on x86-64 TCG using kernels from `14021c7db`. A UID 1000 process
+matched its user and system CPU rates to `getrusage` across a monotonic
+interval containing work. Root observed both rates reach zero across a
+blocked interval for that same process. QMP recorded guest-initiated
+shutdown on both boots.
+
+The Activity Monitor hook published AArch64 version `2154151071 18559576`.
+An isolated desktop installed it in 13.1 seconds and verified its SHA-256
+`edd8c8489cc5bd52af703f32f347ebd3d3b78b65e934c3159977ddd395702b16`, version,
+root ownership and executable mode. The packaged desktop checksum matched
+and QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, input pins, native and guest logs, and published app are
+in `~/.local/state/vinix/section18-activity-cpu-rates.u7PoJl/activity-cpu-rates.tar.gz`.
+The archive matched its complete typed inventory after fresh restoration.
+Its SHA-256 is `b605f5b6755f8fe08c696aca45076b6f9184c3c38a00e814c84a3a5b13ce0f39`.
 
 ## Inspector open-file limits
 
