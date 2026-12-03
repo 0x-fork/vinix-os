@@ -1027,3 +1027,27 @@ matched the complete retained inventory in
 `~/.local/state/vinix/section18-minecraft-signed-index.GzMdZx/minecraft-signed-index.tar.gz`.
 Its SHA-256 is
 `859bdf935e0f35e8e3063474e911cebe9a274742c7184d725ceb8b7217c63e3d`.
+
+### Minecraft APK authentication qualification
+
+Revision `1d1c0c122` authenticated all 55 retained Alpine 3.21 AArch64
+Minecraft APKs by matching their signed-index identities, verifying each
+package's RSA signature and checking its payload SHA-256. The support files
+and package selection matched the previous build byte for byte. The receipt
+matched after accounting for the replay's local mirror URL.
+
+Substituting another genuine signed APK for the last package or altering the
+last package's payload preserved the complete stage, selection, receipt and
+retained indexes. The mirror held a genuine copy of the last APK during both
+refusals. A native test changed only the RSA signature member of a genuine
+APK and verified refusal with both the selected control and payload intact.
+All five native test files and all 18 existing index and resolver cases
+passed. The index fixture ran on both OpenSSL 4.1.0 and LibreSSL 3.3.6. The
+unbooted ISO fixture verified the image manifest, the gcompat and Mesa
+software renderer provenance, and the separate OpenJDK attribution.
+
+The complete 729-entry inventory, replay, source patch, and test and ISO
+evidence were verified in
+`~/.local/state/vinix/section18-minecraft-apk-integrity.zP34CH/minecraft-apk-integrity.tar.gz`.
+Its SHA-256 is
+`64f2ddc0c5eda1122a3559c95819c879b493d2e05de372abaccab37a17d90b5a`.
