@@ -27,17 +27,17 @@ pub fn process_cpu_affinity(pid int) ?u64 {
 		mut mask := u64(0)
 		read := unsafe { C.activity_proc_affinity_syscall(i64(C.SYS_sched_getaffinity), i32(pid), u64(sizeof(mask)), &mask) }
 		if read != sizeof(mask) || mask == 0 { return none }
-		if !process_cpu_inspection_allowed(pid) { return none }
+		if !protected_inspection_allowed(pid) { return none }
 		return mask
 	} $else {
 		return none
 	}
 }
 
-// The scheduler syscall and stat use their own access rules. Reading auxv
-// rechecks the inspector's protected process-read permission before use.
-fn process_cpu_inspection_allowed(pid int) bool {
+// Reading auxv applies the kernel's protected process-read permission.
+fn protected_inspection_allowed(pid int) bool {
 	$if linux {
+		if pid <= 0 { return false }
 		path := '/proc/${pid}/auxv'
 		defer { unsafe { path.free() } }
 		fd := C.activity_proc_cpu_open(&char(path.str), C.O_RDONLY | C.O_NONBLOCK | C.O_CLOEXEC, 0)
@@ -48,6 +48,15 @@ fn process_cpu_inspection_allowed(pid int) bool {
 	} $else {
 		return false
 	}
+}
+
+// The caller checks the accounting ID again before showing these masks.
+// Status is readable in cases where protected process inspection is denied.
+pub fn (status &ProcessStatus) inspected_capabilities(pid int) ProcessCapabilities {
+	if status.accounting_id == none || !protected_inspection_allowed(pid) {
+		return ProcessCapabilities{}
+	}
+	return status.capabilities
 }
 
 // Read the three fields together from the leader's task status. A live process
@@ -64,7 +73,7 @@ pub fn process_leader_scheduling(pid int) ?LeaderScheduling {
 		length := C.activity_proc_cpu_read(fd, &buffer[0], u64(buffer.len))
 		if length <= 0 || length >= buffer.len { return none }
 		snapshot := parse_leader_scheduling(unsafe { tos(&buffer[0], int(length)) }, pid)?
-		if !process_cpu_inspection_allowed(pid) { return none }
+		if !protected_inspection_allowed(pid) { return none }
 		return snapshot
 	} $else {
 		return none

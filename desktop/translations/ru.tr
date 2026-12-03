@@ -2630,6 +2630,21 @@ activity.inspector.security.strict
 activity.inspector.security.filter
 Фильтр
 -----
+activity.inspector.capabilities.inheritable
+Наследуемые полномочия: {0}
+-----
+activity.inspector.capabilities.permitted
+Разрешённые полномочия: {0}
+-----
+activity.inspector.capabilities.effective
+Действующие полномочия: {0}
+-----
+activity.inspector.capabilities.bounding
+Предел полномочий: {0}
+-----
+activity.inspector.capabilities.ambient
+Фоновые полномочия: {0}
+-----
 activity.inspector.oom_adjustment
 Поправка OOM: {0}
 -----

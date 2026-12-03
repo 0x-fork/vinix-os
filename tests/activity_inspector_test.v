@@ -242,6 +242,52 @@ fn test_activity_inspector_overview_security_rows_disappear_after_pid_reuse() {
 	assert app.inspector.overview_lines[0] == 'Executable:'
 }
 
+fn test_activity_inspector_parses_independent_fixed_width_capability_masks() ! {
+	status := activityproc.process_status('VinixAccountingId:\t42\nCapInh:\t0000000000000000\n' +
+		'CapPrm:\t000001ffffffffff\nCapEff:\t0000010000000400\nCapBnd:\tFFFFFFFFFFFFFFFF\n' +
+		'CapAmb:\t000000000000000a \t\n')
+	assert status.accounting_id? == 42
+	assert status.capabilities.inheritable? == 0
+	assert status.capabilities.permitted? == u64(0x1ffffffffff)
+	assert status.capabilities.effective? == u64(0x10000000400)
+	assert status.capabilities.bounding? == max_u64
+	assert status.capabilities.ambient? == 10
+	for invalid in ['0', '00000000000000000', '0x00000000000000', '000000000000000g',
+		'0000000000000000 extra', '0000000000000000\r', '+000000000000000'] {
+		parsed := activityproc.process_status('CapEff: ${invalid}\nCapAmb: 0000000000000000\n')
+		assert parsed.capabilities.effective == none, invalid
+		assert parsed.capabilities.ambient? == 0
+	}
+	duplicate := activityproc.process_status('CapEff: 0000000000000001\nCapEff: 0000000000000001\n')
+	assert duplicate.capabilities == activityproc.ProcessCapabilities{}
+	assert activityproc.process_status('CapEff: 0000000000000001').capabilities == activityproc.ProcessCapabilities{}
+	assert status.inspected_capabilities(-1) == activityproc.ProcessCapabilities{}
+}
+
+fn test_activity_inspector_renders_capability_masks_until_pid_reuse() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.capabilities = activityproc.ProcessCapabilities{
+		effective:  u64(0)
+		permitted:  u64(0x10000000400)
+		bounding:   max_u64
+	}
+	app.inspector.rebuild_lines()
+	assert 'Inheritable capabilities: Unavailable' in app.inspector.overview_lines
+	assert 'Effective capabilities: 0000000000000000' in app.inspector.overview_lines
+	assert 'Permitted capabilities: 0000010000000400' in app.inspector.overview_lines
+	assert 'Bounding capabilities: ffffffffffffffff' in app.inspector.overview_lines
+	assert 'Ambient capabilities: Unavailable' in app.inspector.overview_lines
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.capabilities == activityproc.ProcessCapabilities{}
+	assert !app.inspector.overview_lines.any(it.starts_with('Effective capabilities:'))
+}
+
 fn test_activity_inspector_formats_live_leader_affinity_and_clears_it_on_reuse() {
 	assert activityproc.cpu_affinity_text(u64(1)) == '0'
 	assert activityproc.cpu_affinity_text(~u64(0)) == '0-63'
@@ -350,6 +396,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		cpu_affinity: 3
 		leader_scheduling: activityproc.LeaderScheduling{policy: .round_robin, nice: -7, realtime_priority: 91}
 		security: activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 654321}
+		capabilities: activityproc.ProcessCapabilities{effective: u64(0x9ee999)}
 	}
 	defer { inspector.close() }
 	home := os.join_path(os.temp_dir(), 'vinix-activity-inspector-test')
@@ -375,5 +422,6 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert !report.contains('Leader CPU affinity:')
 	assert !report.contains('SCHED_RR') && !report.contains('Leader scheduling policy:')
 	assert !report.contains('654321')
+	assert !report.contains('Effective capabilities:') && !report.contains('9ee999')
 	assert inspector.export_status != ''
 }

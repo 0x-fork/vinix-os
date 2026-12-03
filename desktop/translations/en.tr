@@ -2630,6 +2630,21 @@ Strict
 activity.inspector.security.filter
 Filter
 -----
+activity.inspector.capabilities.inheritable
+Inheritable capabilities: {0}
+-----
+activity.inspector.capabilities.permitted
+Permitted capabilities: {0}
+-----
+activity.inspector.capabilities.effective
+Effective capabilities: {0}
+-----
+activity.inspector.capabilities.bounding
+Bounding capabilities: {0}
+-----
+activity.inspector.capabilities.ambient
+Ambient capabilities: {0}
+-----
 activity.inspector.oom_adjustment
 OOM adjustment: {0}
 -----

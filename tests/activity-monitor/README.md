@@ -267,6 +267,19 @@ installation workspace are in
 The archive matched the complete retained inventory and has SHA-256
 `f47b628249153a9eb65621dd1368cc51b7f7590910d85c7930ed0ddc0819fd6a`.
 
+## Inspector capability masks
+
+The **Overview** tab shows the live process leader's inheritable, permitted,
+effective, bounding, and ambient Linux capability masks as 16-digit
+hexadecimal values. The masks can be compared with `CapInh`, `CapPrm`,
+`CapEff`, `CapBnd`, and `CapAmb` in `/proc/PID/status`. A mask of
+`0000000000000000` means the kernel reported no capabilities in that set.
+Missing or invalid fields display **Unavailable**.
+
+The formatted rows require protected process inspection and the same
+positive accounting ID before and after the read. They disappear when the
+inspected process exits or its PID is reused.
+
 ## Inspector leader CPU affinity
 
 The **Overview** tab shows the live process leader's CPU affinity as a

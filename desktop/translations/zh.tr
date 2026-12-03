@@ -2629,6 +2629,21 @@ activity.inspector.security.strict
 activity.inspector.security.filter
 筛选
 -----
+activity.inspector.capabilities.inheritable
+权限 (CapInh)：{0}
+-----
+activity.inspector.capabilities.permitted
+允许的权限：{0}
+-----
+activity.inspector.capabilities.effective
+有效权限：{0}
+-----
+activity.inspector.capabilities.bounding
+权限上限：{0}
+-----
+activity.inspector.capabilities.ambient
+环境权限：{0}
+-----
 activity.inspector.oom_adjustment
 OOM 调整：{0}
 -----

@@ -138,6 +138,7 @@ mut:
 	limits            activityproc.ProcessLimits
 	locked_bytes      ?u64
 	security          activityproc.ProcessSecurity
+	capabilities      activityproc.ProcessCapabilities
 	exited            bool
 	final_usage       ?ActivityExitRecord
 	exit_reads        int
@@ -346,6 +347,7 @@ fn (mut inspector ActivityInspector) sample_details(pid int) {
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
+	inspector.capabilities = activityproc.ProcessCapabilities{}
 	if pid <= 0 { return }
 	if inspector.pid != pid {
 		inspector.pid = pid
@@ -403,12 +405,14 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	mut oom_adjustment := ?int(none)
 	mut cpu_affinity := ?u64(none)
 	mut leader_scheduling := ?activityproc.LeaderScheduling(none)
+	mut capabilities := activityproc.ProcessCapabilities{}
 	mut limits := activityproc.ProcessLimits{}
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
 		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
 		limits = inspector.read_limits()
+		capabilities = status.inspected_capabilities(row.pid)
 		if inspector.memory_available {
 			cpu_affinity = activityproc.process_cpu_affinity(row.pid)
 			leader_scheduling = activityproc.process_leader_scheduling(row.pid)
@@ -438,6 +442,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		inspector.limits = limits
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
 		inspector.security = status.security
+		inspector.capabilities = capabilities
 	}
 	counter_source := if verified && inspector.io_available {
 		inspector.io_raw
@@ -461,6 +466,7 @@ fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
+	inspector.capabilities = activityproc.ProcessCapabilities{}
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
 	inspector.exit_reads = 1
 	inspector.rebuild_overview_lines(inspector.detail_columns())
@@ -500,6 +506,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
+	inspector.capabilities = activityproc.ProcessCapabilities{}
 }
 
 fn (inspector &ActivityInspector) detail_columns() int {
@@ -601,10 +608,37 @@ fn (mut inspector ActivityInspector) append_scheduling_lines(columns int) {
 	unsafe { nice.free() priority.free() policy_line.free() nice_line.free() priority_line.free() }
 }
 
+fn activity_capability_mask_text(bits u64) string {
+	digits := '0123456789abcdef'
+	mut text := [16]u8{}
+	for index in 0 .. text.len {
+		text[index] = digits[int((bits >> ((text.len - 1 - index) * 4)) & 0xf)]
+	}
+	return unsafe { tos(&text[0], text.len).clone() }
+}
+
+fn (mut inspector ActivityInspector) append_capability_lines(columns int) {
+	keys := ['activity.inspector.capabilities.inheritable', 'activity.inspector.capabilities.permitted',
+		'activity.inspector.capabilities.effective', 'activity.inspector.capabilities.bounding',
+		'activity.inspector.capabilities.ambient']!
+	capabilities := inspector.capabilities
+	masks := [capabilities.inheritable, capabilities.permitted, capabilities.effective,
+		capabilities.bounding, capabilities.ambient]!
+	for index, mask in masks {
+		value := if bits := mask { activity_capability_mask_text(bits) } else {
+			tr('activity.inspector.not_available').clone()
+		}
+		line := tr_fill(keys[index], value)
+		activity_inspector_append_lines(mut inspector.overview_lines, line, columns)
+		unsafe { line.free() value.free() }
+	}
+}
+
 fn (mut inspector ActivityInspector) rebuild_overview_lines(columns int) {
 	activity_inspector_free_lines(mut inspector.overview_lines)
 	if !inspector.exited {
 		inspector.append_security_lines(columns)
+		inspector.append_capability_lines(columns)
 		affinity := if mask := inspector.cpu_affinity { activityproc.cpu_affinity_text(mask) } else {
 			tr('activity.inspector.not_available').clone()
 		}

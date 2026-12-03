@@ -2629,6 +2629,21 @@ activity.inspector.security.strict
 activity.inspector.security.filter
 フィルタ
 -----
+activity.inspector.capabilities.inheritable
+権限 (CapInh)：{0}
+-----
+activity.inspector.capabilities.permitted
+選択可能な権限：{0}
+-----
+activity.inspector.capabilities.effective
+有効な権限：{0}
+-----
+activity.inspector.capabilities.bounding
+権限の上限：{0}
+-----
+activity.inspector.capabilities.ambient
+環境の権限：{0}
+-----
 activity.inspector.oom_adjustment
 OOM 調整：{0}
 -----

@@ -77,6 +77,11 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 		} else {
 			activityproc.ProcessSecurity{}
 		}
+		inspector.capabilities = if iteration % 2 == 0 {
+			activityproc.ProcessCapabilities{effective: u64(0), permitted: u64(1) << 40}
+		} else {
+			activityproc.ProcessCapabilities{}
+		}
 		inspector.tab = match iteration % 3 {
 			0 { .memory }
 			1 { .diagnostics }

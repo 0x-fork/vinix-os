@@ -2630,6 +2630,21 @@ Estricto
 activity.inspector.security.filter
 Filtro
 -----
+activity.inspector.capabilities.inheritable
+Capacidades heredables: {0}
+-----
+activity.inspector.capabilities.permitted
+Capacidades permitidas: {0}
+-----
+activity.inspector.capabilities.effective
+Capacidades efectivas: {0}
+-----
+activity.inspector.capabilities.bounding
+Límite de capacidades: {0}
+-----
+activity.inspector.capabilities.ambient
+Capacidades ambientales: {0}
+-----
 activity.inspector.oom_adjustment
 Ajuste OOM: {0}
 -----
