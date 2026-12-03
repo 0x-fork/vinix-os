@@ -725,3 +725,35 @@ The archive matched the complete retained workspace, including the source
 patch, host logs, kernel pins and both guest workspaces. It is
 `~/.local/state/vinix/section18-pending-share.8XCp2C.tar.gz` with SHA-256
 `3bd1a1a9d49a78c5460102e0c770c4b5ec8a2ad169e4ac4d469912a60310025c`.
+
+### Framebuffer resize stop qualification
+
+Revision `0d2c7906d` passed all 24 native transport cases in standard and
+AddressSanitizer/UndefinedBehaviorSanitizer builds. Restoring the previous
+transport check reproduced the missing resize reason. The current native
+fixture verified an unapproved resize stayed silent, an approved resize
+closed the viewer and supplied one reason, and a fresh viewer initialized
+with the new dimensions. A frame with an invalid stride and different
+dimensions generated only the generic stop.
+
+The AArch64 HVF and x86-64 TCG transport fixtures passed with the pinned
+kernels. Both guests exercised the height-change stop, viewer EOF and a
+fresh local approval. All 12 headless compositor cases passed. The journal
+fixture verified one resize event following the generic stop record,
+silence before approval, and a private journal with fixed component and
+zero PID and value fields. All 33 native journal cases passed, including
+the legacy event ordinal check. All 24 store cases also passed with heap
+tracking enabled. `vinix-diagnostics kinds` listed the new event.
+
+The input companion suite passed when replayed with RAM-backed staging
+after its first link attempt ran out of host disk space. The tests used
+headless compositor fixtures and QEMU transport fixtures. Physical display
+qualification remains open.
+
+The compact verified evidence contains the source and kernel pins, host
+test logs, guest serial and QMP traces, and the complete guest inventory.
+It is `~/.local/state/vinix/section18-screen-share-resize.0d2c7906d.tar.gz`
+with SHA-256 `36247273c52df87908310d22a85ebc02d9763a14f05d6c4a982974fdaf9665f0`.
+The complete verified guest archive is
+`/Volumes/V18Cgroup/sr.ey76/guest-workspaces.tar.gz` on RAM-backed storage
+with SHA-256 `c40613ed870a39b55ac4814397f0668dd043e00534dd43f6031d1e1f4cd78d8a`.
