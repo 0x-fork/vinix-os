@@ -137,6 +137,9 @@ fn test_service_log_tail_requests_keep_no_allocations() ! {
 			assert reply.ends_with('second\\x1b[2J\nthird\n')
 			unsafe { reply.free() }
 		}
+		counts := daemon.handle(peer, 'service.logs\t746573742e73657276696365\t32\t636f756e7473', false)!
+		assert counts == 'vinix-service-log-counts\t1\t0\t2\n'
+		unsafe { counts.free() }
 	}
 	assert C.vinix_heap_end() == 0
 }

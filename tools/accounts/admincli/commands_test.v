@@ -76,6 +76,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'crashes', '42'], ['diagnostics', 'export-crashes', '--system'],
 		['services', 'start'], ['services', 'stop', 'owner', 'name'], ['services', 'logs', 'clock-sync'],
 		['services', 'logs-json', 'clock-sync'], ['services', 'logs-json', 'clock-sync', '2', 'other'],
+		['services', 'export-log-counts', 'clock-sync'], ['services', 'export-log-counts', 'clock-sync', '2', 'other'],
 		['services', 'ssh-check', '/etc/ssh/custom.conf'], ['services', 'ssh-status-json', 'sshd'],
 		['services', 'audit-status-json', '--directory'], ['services', 'audit-retention-json', '--directory'],
 		['services', 'audit-flush-json', '--source'], ['services', 'audit-flush-json', '--directory'],
@@ -94,6 +95,12 @@ fn test_service_logs_json_uses_the_callers_session() ! {
 	command := find(['services', 'logs-json', 'clock-sync', '2'])!
 	assert command.program == '/usr/bin/vinix-session'
 	assert command.argv(['clock-sync', '2'], false) == ['--service-logs-json', 'clock-sync', '2']
+}
+
+fn test_service_log_counts_use_the_callers_session() ! {
+	command := find(['services', 'export-log-counts', 'clock-sync', '2'])!
+	assert command.program == '/usr/bin/vinix-session' && !command.approves
+	assert command.argv(['clock-sync', '2'], false) == ['--service-export-log-counts', 'clock-sync', '2']
 }
 
 fn test_process_exit_metrics_uses_the_callers_permissions() ! {

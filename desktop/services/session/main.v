@@ -41,8 +41,7 @@ fn main() {
 		}
 		return
 	}
-	if os.args.len >= 2 && os.args[1] in ['--service-logs', '--service-logs-json']! {
-		structured := os.args[1] == '--service-logs-json'
+	if os.args.len >= 2 && os.args[1] in ['--service-logs', '--service-logs-json', '--service-export-log-counts']! {
 		if os.args.len != 4 {
 			eprintln('usage: vinix-session ${os.args[1]} NAME LINES')
 			exit(2)
@@ -51,7 +50,7 @@ fn main() {
 			eprintln('vinix-session: expected 1 to 200 log lines')
 			exit(2)
 		}
-		print_service_logs(os.args[2], int(lines), structured) or {
+		print_service_logs(os.args[2], int(lines), os.args[1]) or {
 			eprintln('vinix-session: ${err}')
 			exit(1)
 		}

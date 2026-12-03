@@ -149,6 +149,13 @@ fn service_admin_log_report(home string) ! {
 		|| text.exit_code != 0 || text.output != expected {
 		return error('service log report or legacy text did not match the requested tail')
 	}
+	count_command := [admin_program, 'services', 'export-log-counts', service_cli_name]
+	counts := run([...count_command, '2'], '')
+	counts_direct := run([service_cli_broker, '--service-export-log-counts', service_cli_name, '2'], '')
+	if counts.exit_code != 0 || counts_direct.exit_code != 0 || counts.output != counts_direct.output
+		|| counts.output.trim_space() != '{"version":1,"requested_lines":2,"lines":2,"truncated":false}' {
+		return error('service log counts included extra fields or did not match the requested tail')
+	}
 	os.write_file(path, 'z'.repeat(desktopcore.service_log_bytes + 17) + '\n')!
 	capped := run([admin_program, 'services', 'logs-json', service_cli_name, '1'], '')
 	capped_report := json2.decode[ServiceLogReport](capped.output)!
@@ -156,11 +163,27 @@ fn service_admin_log_report(home string) ! {
 		|| capped_report.text != 'z'.repeat(desktopcore.service_log_bytes - 1) + '\n' {
 		return error('service log report did not identify its byte-limited window')
 	}
+	counts_capped := run([...count_command, '1'], '')
+	if counts_capped.exit_code != 0
+		|| counts_capped.output.trim_space() != '{"version":1,"requested_lines":1,"lines":1,"truncated":true}' {
+		return error('service log counts did not identify the byte-limited window')
+	}
+	os.write_file(path, '')!
+	counts_empty := run([...count_command, '2'], '')
+	if counts_empty.exit_code != 0
+		|| counts_empty.output.trim_space() != '{"version":1,"requested_lines":2,"lines":0,"truncated":false}' {
+		return error('service log counts did not report the empty log')
+	}
+	counts_invalid := run([...count_command, '201'], '')
+	if counts_invalid.exit_code != 2 || counts_invalid.output.contains('"lines"') {
+		return error('service log counts accepted an out-of-range request')
+	}
 	invalid := run([service_cli_broker, '--service-logs-json', service_cli_name, '201'], '')
 	if invalid.exit_code != 2 || invalid.output.contains('"text"') {
 		return error('service log JSON accepted an out-of-range line count')
 	}
 	println('administrative service log JSON matched the direct command and kept its byte-limit flag separate')
+	println('administrative service log counts verified privacy, emptiness, bounds and clipping')
 }
 
 fn service_admin_restart_status(home string, password string) ! {

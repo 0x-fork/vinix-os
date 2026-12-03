@@ -49,6 +49,12 @@ fn scenario_service_admin(mut t Test) {
 		t.check(root_log.status == 1 && other_log.status == 1
 			&& !root_log.output.contains('"text"') && !other_log.output.contains('"text"'),
 			'root and another UID receive no log report from the ordinary broker')
+		count_command := [admin_program, 'services', 'export-log-counts', 'fixture.service', '2']
+		root_counts := run(count_command, '', none, none)
+		other_counts := run(count_command, '', db, other)
+		t.check(root_counts.status == 1 && other_counts.status == 1
+			&& !root_counts.output.contains('"lines"') && !other_counts.output.contains('"lines"'),
+			'root and another UID receive no log counts from the ordinary broker')
 		os.write_file(owner.home + '/.service-status-checked', 'checked') or {
 			t.check(false, 'could not release the service fixture: ${err.msg()}')
 		}
@@ -63,6 +69,9 @@ fn scenario_service_admin(mut t Test) {
 	}
 	if result.output.contains('administrative service log JSON matched the direct command') {
 		t.info('Service log JSON checked the private tail, byte limit and caller isolation')
+	}
+	if result.output.contains('administrative service log counts verified privacy, emptiness, bounds and clipping') {
+		t.info('Service log counts checked the private tail, clipping and caller isolation')
 	}
 	if result.output.contains('service restart status checked wait status, retry budget and live backoff') {
 		t.info('Service restart status checked wait status, retry budget, live backoff and caller isolation')

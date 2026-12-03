@@ -50,7 +50,7 @@ pub fn service_dependencies(name string) !string {
 	return request_service_status(request)
 }
 
-fn request_service_log(name string, lines int, report bool) !string {
+fn request_service_log(name string, lines int, format string) !string {
 	if !sessioncore.identifier(name) || lines < 1 || lines > sessioncore.service_log_lines {
 		return error('expected a service name and 1 to 200 lines')
 	}
@@ -58,7 +58,7 @@ fn request_service_log(name string, lines int, report bool) !string {
 	defer { desktop_close(fd) }
 	count := lines.str()
 	defer { unsafe { count.free() } }
-	args := if report { [name, count, sessioncore.service_log_report_format] } else { [name, count] }
+	args := if format == '' { [name, count] } else { [name, count, format] }
 	defer { unsafe { (&array(&args)).free() } }
 	request := session_command('service.logs', args)
 	defer { unsafe { request.free() } }
@@ -76,7 +76,7 @@ fn service_log_body(reply string, offset int) !string {
 }
 
 pub fn service_logs(name string, lines int) !string {
-	reply := request_service_log(name, lines, false)!
+	reply := request_service_log(name, lines, '')!
 	defer { unsafe { reply.free() } }
 	header := sessioncore.service_log_header
 	if !reply.starts_with(header) || reply.len > header.len + sessioncore.service_log_omitted.len
@@ -108,7 +108,38 @@ fn parse_service_log_report(reply string) !ServiceLogReport {
 }
 
 pub fn service_log_report(name string, lines int) !ServiceLogReport {
-	reply := request_service_log(name, lines, true)!
+	reply := request_service_log(name, lines, sessioncore.service_log_report_format)!
 	defer { unsafe { reply.free() } }
 	return parse_service_log_report(reply)
+}
+
+pub struct ServiceLogCounts {
+pub:
+	lines     int
+	truncated bool
+}
+
+fn parse_service_log_counts(reply string, requested int) !ServiceLogCounts {
+	header := sessioncore.service_log_counts_header
+	start := header.len + 2
+	if !reply.starts_with(header) || reply.len < start + 2 || reply.len > start + 4 {
+		return error('service log counts unavailable or rejected by the session broker')
+	}
+	flag := reply[header.len]
+	if flag !in [`0`, `1`]! || reply[header.len + 1] != `\t` || reply[reply.len - 1] != `\n` {
+		return error('invalid service log counts')
+	}
+	count := unsafe { tos(&reply.str[start], reply.len - start - 1) }
+	if count[0] < `0` || count[0] > `9` || (count.len > 1 && count[0] == `0`) {
+		return error('invalid service log line count')
+	}
+	lines := int(sessioncore.number(count, 0, requested)!)
+	if flag == `1` && lines == 0 { return error('empty service log counts cannot be truncated') }
+	return ServiceLogCounts{lines: lines, truncated: flag == `1`}
+}
+
+pub fn service_log_counts(name string, lines int) !ServiceLogCounts {
+	reply := request_service_log(name, lines, sessioncore.service_log_counts_format)!
+	defer { unsafe { reply.free() } }
+	return parse_service_log_counts(reply, lines)
 }

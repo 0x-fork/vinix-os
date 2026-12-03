@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `status-detail-json`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `status-detail-json`, `dependencies-json NAME`, `logs NAME LINES`, `logs-json NAME LINES`, `export-log-counts NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-retention-json` reports retention settings and verified log sizes. `audit-flush`, `audit-flush-json` save the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -81,6 +81,13 @@ request. `text` contains the escaped service output. `truncated` is true
 when the 16 KiB byte limit reaches the beginning of the returned window
 while older bytes exist. A literal `[older output omitted]` line printed
 by the service remains in `text`.
+
+Use `vinix-admin services export-log-counts NAME LINES` to share the size
+of the same tail in lines. The version 1 JSON contains `requested_lines`,
+`lines`, and `truncated`. Blank lines and a final line without a newline
+count as lines. An empty verified log reports zero. The broker computes
+the counts under the service owner's permissions and returns only the
+count and clipping flag. The JSON omits the service name and log text.
 
 Run `ssh-keygen -A` as root once to prepare host keys. Use
 `vinix-admin services ssh-check` to validate the current files before

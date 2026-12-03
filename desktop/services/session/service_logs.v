@@ -12,6 +12,13 @@ struct ServiceLogJson {
 	text            string
 }
 
+struct ServiceLogCountsJson {
+	version         int = 1
+	requested_lines int
+	lines           int
+	truncated       bool
+}
+
 fn service_logs_json(name string, lines int) !string {
 	report := sessionipc.service_log_report(name, lines)!
 	defer {
@@ -25,18 +32,27 @@ fn service_logs_json(name string, lines int) !string {
 	})
 }
 
-fn print_service_logs(name string, lines int, structured bool) ! {
-	log := if structured {
-		service_logs_json(name, lines)!
-	} else {
-		sessionipc.service_logs(name, lines)!
+fn service_log_counts_json(name string, lines int) !string {
+	counts := sessionipc.service_log_counts(name, lines)!
+	return json2.encode(ServiceLogCountsJson{
+		requested_lines: lines
+		lines:           counts.lines
+		truncated:       counts.truncated
+	})
+}
+
+fn print_service_logs(name string, lines int, option string) ! {
+	log := match option {
+		'--service-logs-json' { service_logs_json(name, lines)! }
+		'--service-export-log-counts' { service_log_counts_json(name, lines)! }
+		else { sessionipc.service_logs(name, lines)! }
 	}
 	defer {
 		unsafe { log.free() }
 	}
-	if structured {
-		println(log)
-	} else {
+	if option == '--service-logs' {
 		print(log)
+	} else {
+		println(log)
 	}
 }
