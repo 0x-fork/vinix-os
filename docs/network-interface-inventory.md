@@ -129,6 +129,24 @@ The command uses the caller's network namespace and the same validation as
 hardware addresses and traffic counters. An inconsistent snapshot or extra
 argument produces an error with empty standard output.
 
+## Inspect TCP listener bindings
+
+```sh
+vinix-admin network tcp-listeners-json
+```
+
+The version 1 JSON contains a `listeners` array. Each row gives the
+`family`, numeric local `address`, numeric `port`, and `binding` classification
+of `wildcard`, `loopback`, or `specific`. Rows start with IPv4, then IPv6.
+Within a family the command orders rows by port and then by address text.
+Separate sockets on the same address and port can produce identical rows.
+
+The command uses the caller's access to the kernel's two procfs TCP tables
+and reads each table separately. It prints local listeners and omits peer
+addresses, connection details, and socket inodes. An unreadable or invalid
+table causes an error before any JSON is written. The direct command is
+`vinix-system network-tcp-listeners-json`.
+
 ## Export TCP listener counts
 
 ```sh

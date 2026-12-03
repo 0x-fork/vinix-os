@@ -329,7 +329,20 @@ fn read_tcp_listener_report() !networkinterfaces.TcpListenerCounts {
 	return counts
 }
 
-fn sample_test_tcp_listeners(configured bool) !networkinterfaces.TcpListenerCounts {
+fn read_tcp_listener_inventory() !networkinterfaces.TcpListenerInventory {
+	admin := run('/usr/bin/vinix-admin', ['network', 'tcp-listeners-json'])
+	direct := run('/usr/sbin/vinix-system', ['network-tcp-listeners-json'])
+	if admin.exit_code != 0 || direct.exit_code != 0 || admin.output != direct.output {
+		return error('detailed TCP listener entry points failed or differed. ${admin.output} ${direct.output}')
+	}
+	inventory := json2.decode[networkinterfaces.TcpListenerInventory](admin.output)!
+	if inventory.version != 1 || admin.output != json2.encode(inventory) + '\n' {
+		return error('detailed TCP listener output includes unexpected fields. ${admin.output}')
+	}
+	return inventory
+}
+
+fn sample_test_tcp_listeners(configured bool) !(networkinterfaces.TcpListenerCounts, networkinterfaces.TcpListenerInventory, []networkinterfaces.TcpListener) {
 	mut loopback4 := net.listen_tcp(.ip, '127.0.0.1:0', net.ListenOptions{})!
 	defer { loopback4.close() or {} }
 	mut wildcard4 := net.listen_tcp(.ip, '0.0.0.0:0', net.ListenOptions{})!
@@ -338,6 +351,12 @@ fn sample_test_tcp_listeners(configured bool) !networkinterfaces.TcpListenerCoun
 	defer { loopback6.close() or {} }
 	mut wildcard6 := net.listen_tcp(.ip6, '[::]:0', net.ListenOptions{})!
 	defer { wildcard6.close() or {} }
+	mut expected := [
+		networkinterfaces.TcpListener{'ipv4', '127.0.0.1', loopback4.addr()!.port()!, 'loopback'},
+		networkinterfaces.TcpListener{'ipv4', '0.0.0.0', wildcard4.addr()!.port()!, 'wildcard'},
+		networkinterfaces.TcpListener{'ipv6', '::1', loopback6.addr()!.port()!, 'loopback'},
+		networkinterfaces.TcpListener{'ipv6', '::', wildcard6.addr()!.port()!, 'wildcard'},
+	]
 
 	// Keep both ends of an established connection alive during the scan.
 	loopback4.set_accept_timeout(2 * time.second)
@@ -348,14 +367,16 @@ fn sample_test_tcp_listeners(configured bool) !networkinterfaces.TcpListenerCoun
 	if configured {
 		mut specific := net.listen_tcp(.ip, '10.0.2.6:0', net.ListenOptions{})!
 		defer { specific.close() or {} }
-		return read_tcp_listener_report()
+		expected << networkinterfaces.TcpListener{'ipv4', '10.0.2.6', specific.addr()!.port()!, 'specific'}
+		return read_tcp_listener_report()!, read_tcp_listener_inventory()!, expected
 	}
-	return read_tcp_listener_report()
+	return read_tcp_listener_report()!, read_tcp_listener_inventory()!, expected
 }
 
-fn verify_tcp_listeners(configured bool) !string {
+fn verify_tcp_listeners(configured bool) !(string, string) {
 	baseline := read_tcp_listener_report()!
-	observed := sample_test_tcp_listeners(configured)!
+	baseline_inventory := read_tcp_listener_inventory()!
+	observed, inventory, bindings := sample_test_tcp_listeners(configured)!
 	mut ipv4 := baseline.ipv4
 	ipv4.loopback++
 	ipv4.wildcard++
@@ -366,14 +387,29 @@ fn verify_tcp_listeners(configured bool) !string {
 	if observed.ipv4 != ipv4 || observed.ipv6 != ipv6 {
 		return error('TCP listener counts did not match the live bindings. ${json2.encode(observed)}')
 	}
-	if read_tcp_listener_report()! != baseline {
+	mut expected := baseline_inventory.listeners.clone()
+	expected << bindings
+	expected.sort_with_compare(fn (a &networkinterfaces.TcpListener, b &networkinterfaces.TcpListener) int {
+		family := compare_strings(a.family, b.family)
+		if family != 0 { return family }
+		if a.port != b.port { return int(a.port) - int(b.port) }
+		return compare_strings(a.address, b.address)
+	})
+	if inventory.listeners != expected {
+		return error('TCP listener inventory did not match the live bindings. ${json2.encode(inventory)}')
+	}
+	if read_tcp_listener_report()! != baseline || read_tcp_listener_inventory()! != baseline_inventory {
 		return error('closing the test listeners did not restore the initial TCP report')
 	}
 	require_summary_refusal('/usr/bin/vinix-admin', ['network', 'export-tcp-listeners', 'extra'],
 		'usage: vinix-admin network export-tcp-listeners')!
 	require_summary_refusal('/usr/sbin/vinix-system', ['network-export-tcp-listeners', 'extra'],
 		'usage: vinix-system network-export-tcp-listeners')!
-	return json2.encode(observed)
+	require_summary_refusal('/usr/bin/vinix-admin', ['network', 'tcp-listeners-json', '22'],
+		'usage: vinix-admin network tcp-listeners-json')!
+	require_summary_refusal('/usr/sbin/vinix-system', ['network-tcp-listeners-json', '22'],
+		'usage: vinix-system network-tcp-listeners-json')!
+	return json2.encode(observed), json2.encode(inventory)
 }
 
 fn ordinary(name string) !(string, string, string, string, string, string, string, string) {
@@ -469,7 +505,7 @@ fn main() {
 			eprintln(err)
 			exit(1)
 		}
-		listeners := verify_tcp_listeners(os.args[2] == 'configured') or {
+		listeners, listener_inventory := verify_tcp_listeners(os.args[2] == 'configured') or {
 			eprintln(err)
 			exit(1)
 		}
@@ -482,6 +518,7 @@ fn main() {
 		println(selected)
 		println(summary)
 		println(listeners)
+		println(listener_inventory)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -490,7 +527,7 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 9 {
+	if result.exit_code != 0 || lines.len != 10 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
@@ -502,6 +539,7 @@ fn main() {
 		report(serial, 'HWTEST INTERFACE TRAFFIC DELTA uid=1000 ${lines[6]}')
 		report(serial, 'HWTEST NETWORK SUMMARY uid=1000 ${lines[7]}')
 		report(serial, 'HWTEST TCP LISTENERS uid=1000 ${lines[8]}')
+		report(serial, 'HWTEST TCP LISTENER INVENTORY uid=1000 ${lines[9]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

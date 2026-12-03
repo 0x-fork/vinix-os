@@ -69,6 +69,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['network', 'routes', 'eth0'],
 		['network', 'status-json', '/proc/net/dev'], ['network', 'snapshot-json', 'unexpected'],
 		['network', 'export-summary', 'eth0'], ['network', 'export-tcp-listeners', '/proc/net/tcp'],
+		['network', 'tcp-listeners-json', '22'],
 		['network', 'interface-snapshot-json'], ['network', 'interface-snapshot-json', 'eth0', 'extra'],
 		['network', 'traffic-delta-json'], ['network', 'traffic-delta-json', '1', '/proc/net/dev'],
 		['network', 'interface-traffic-delta-json', 'eth0'],
@@ -396,6 +397,10 @@ fn test_network_inventory_runs_with_the_callers_credentials() ! {
 	assert listeners.program == '/usr/sbin/vinix-system' && !listeners.approves
 	assert listeners.argv([], false) == ['network-export-tcp-listeners']
 	assert listeners.argv([], true) == ['network-export-tcp-listeners']
+	detailed_listeners := find(['network', 'tcp-listeners-json'])!
+	assert detailed_listeners.program == listeners.program && !detailed_listeners.approves
+	assert detailed_listeners.argv([], false) == ['network-tcp-listeners-json']
+	assert detailed_listeners.argv([], true) == ['network-tcp-listeners-json']
 	one_snapshot := find(['network', 'interface-snapshot-json', 'eth0'])!
 	assert one_snapshot.program == snapshot.program && !one_snapshot.approves
 	assert one_snapshot.argv(['eth0'], false) == ['network-interface-snapshot-json', 'eth0']
