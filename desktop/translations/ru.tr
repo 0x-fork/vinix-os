@@ -2600,6 +2600,15 @@ activity.inspector.resource_group
 activity.inspector.cpu_affinity
 Привязка к ЦП (главный поток): {0}
 -----
+activity.inspector.scheduling.policy
+Политика планирования (главный поток): {0}
+-----
+activity.inspector.scheduling.nice
+Значение nice (главный поток): {0}
+-----
+activity.inspector.scheduling.realtime_priority
+Приоритет реального времени (главный поток): {0}
+-----
 activity.inspector.security.no_new_privs
 Запрет новых привилегий: {0}
 -----

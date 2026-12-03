@@ -2599,6 +2599,15 @@ activity.inspector.resource_group
 activity.inspector.cpu_affinity
 メインスレッドのCPUセット：{0}
 -----
+activity.inspector.scheduling.policy
+メインスレッドのCPUスケジュール：{0}
+-----
+activity.inspector.scheduling.nice
+メインスレッドのnice値：{0}
+-----
+activity.inspector.scheduling.realtime_priority
+メインスレッドのリアルタイム優先度：{0}
+-----
 activity.inspector.security.no_new_privs
 新規権限の禁止：{0}
 -----

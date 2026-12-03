@@ -265,6 +265,64 @@ fn test_activity_inspector_formats_live_leader_affinity_and_clears_it_on_reuse()
 	assert !app.inspector.overview_lines.any(it.starts_with('Leader CPU affinity:'))
 }
 
+fn activity_scheduling_stat(nice string, priority string, policy string) string {
+	return '42 (work) S\nchild) S 1 42 42 0 -1 0 0 0 0 0 1 2 0 0 20 ${nice}' +
+		' 1 0 42 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${priority} ${policy}\n'
+}
+
+fn test_activity_inspector_parses_live_leader_scheduling_from_numbered_stat_fields() ! {
+	default := activity_scheduling_stat('0', '0', '0')
+	assert activityproc.parse_leader_scheduling(default, 42)? == activityproc.LeaderScheduling{}
+	assert activityproc.parse_leader_scheduling(activity_scheduling_stat('-20', '99', '2'), 42)? ==
+		activityproc.LeaderScheduling{policy: .round_robin, nice: -20, realtime_priority: 99}
+	assert activityproc.parse_leader_scheduling(activity_scheduling_stat('19', '0', '3'), 42)? ==
+		activityproc.LeaderScheduling{policy: .batch, nice: 19}
+	assert activityproc.parse_leader_scheduling(default, 43) == none
+	assert activityproc.parse_leader_scheduling(default.replace('child) S ', 'child) Z '), 42) == none
+	assert activityproc.parse_leader_scheduling(default.trim_space(), 42) == none
+	assert activityproc.parse_leader_scheduling(default.replace(' 1 0 42 ', ' 1\n0 42 '), 42) == none
+	assert activityproc.parse_leader_scheduling(default.replace(' 1 0 42 ', ' 1 0  42 '), 42) == none
+	assert activityproc.parse_leader_scheduling(default.replace('work', 'x'.repeat(1024)), 42) == none
+	assert activityproc.process_leader_scheduling(0) == none
+	for nice in ['20', '-21', '-0', '+1', '18446744073709551616', '1a', ''] {
+		assert activityproc.parse_leader_scheduling(activity_scheduling_stat(nice, '0', '0'), 42) == none, nice
+	}
+	for policy in ['4', '7', '4294967296', '-1', ''] {
+		assert activityproc.parse_leader_scheduling(activity_scheduling_stat('0', '0', policy), 42) == none, policy
+	}
+	for priority in ['0', '100', '-1', '+1'] {
+		assert activityproc.parse_leader_scheduling(activity_scheduling_stat('0', priority, '1'), 42) == none, priority
+	}
+	assert activityproc.parse_leader_scheduling(activity_scheduling_stat('0', '1', '0'), 42) == none
+}
+
+fn test_activity_inspector_shows_and_clears_live_leader_scheduling() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.rebuild_lines()
+	assert 'Leader scheduling policy: Unavailable' in app.inspector.overview_lines
+	assert 'Leader nice value: Unavailable' in app.inspector.overview_lines
+	assert 'Leader real-time priority: Unavailable' in app.inspector.overview_lines
+	app.inspector.leader_scheduling = activityproc.LeaderScheduling{}
+	app.inspector.rebuild_lines()
+	assert 'Leader scheduling policy: SCHED_OTHER' in app.inspector.overview_lines
+	assert 'Leader nice value: 0' in app.inspector.overview_lines
+	assert 'Leader real-time priority: 0' in app.inspector.overview_lines
+	app.inspector.leader_scheduling = activityproc.LeaderScheduling{policy: .fifo, nice: -7, realtime_priority: 12}
+	app.inspector.rebuild_lines()
+	assert 'Leader scheduling policy: SCHED_FIFO' in app.inspector.overview_lines
+	assert 'Leader nice value: -7' in app.inspector.overview_lines
+	assert 'Leader real-time priority: 12' in app.inspector.overview_lines
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.leader_scheduling == none
+	assert !app.inspector.overview_lines.any(it.starts_with('Leader '))
+}
+
 fn test_activity_inspector_requires_a_readable_matching_second_identity() {
 	assert activity_inspector_identity_verified(25, 25, 25, true)
 	assert !activity_inspector_identity_verified(25, 25, 25, false)
@@ -290,6 +348,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 			'Max locked memory 34567 45678 bytes\nMax address space 56789 67890 bytes\n')
 		locked_bytes: 98304
 		cpu_affinity: 3
+		leader_scheduling: activityproc.LeaderScheduling{policy: .round_robin, nice: -7, realtime_priority: 91}
 		security: activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 654321}
 	}
 	defer { inspector.close() }
@@ -314,6 +373,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert !report.contains('56789') && !report.contains('67890') && !report.contains('98304')
 	assert !report.contains('No new privileges:') && !report.contains('Seccomp mode:')
 	assert !report.contains('Leader CPU affinity:')
+	assert !report.contains('SCHED_RR') && !report.contains('Leader scheduling policy:')
 	assert !report.contains('654321')
 	assert inspector.export_status != ''
 }

@@ -310,6 +310,20 @@ were independently compared with the retained files.
 | `x86.tar.gz` | `c088affe0c6055ef2803401ae95db83b21b6d68896381b38d194f2c9eaeee1ad` |
 | `qualification.tar.gz` | `4ac271cba5cefa51f02d3edaa20f2822c0ad7aee8d3909e361892bcbd5e42144` |
 
+## Inspector leader scheduling
+
+The **Overview** tab shows the live process leader's scheduling policy,
+nice value and fixed real-time priority. Normal and batch scheduling use
+nice values from −20 to 19. FIFO and round-robin scheduling use fixed
+priorities from 1 to 99. A real-time priority of `0` means the policy has
+no fixed real-time priority.
+
+Activity Monitor reads the fields together from the leader's
+`/proc/PID/task/PID/stat`, checks protected inspection access and verifies
+the selected process's accounting ID before and after the read. A live
+process with unreadable or missing leader data shows **Unavailable**.
+The rows disappear when the inspected process exits or its PID is reused.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge

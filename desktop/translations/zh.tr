@@ -2599,6 +2599,15 @@ activity.inspector.resource_group
 activity.inspector.cpu_affinity
 主线程 CPU 集合：{0}
 -----
+activity.inspector.scheduling.policy
+主线程 CPU 调度方式：{0}
+-----
+activity.inspector.scheduling.nice
+主线程 nice 值：{0}
+-----
+activity.inspector.scheduling.realtime_priority
+主线程实时优先级：{0}
+-----
 activity.inspector.security.no_new_privs
 禁止获取新权限：{0}
 -----

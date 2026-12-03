@@ -2600,6 +2600,15 @@ Resource group: {0}
 activity.inspector.cpu_affinity
 Leader CPU affinity: {0}
 -----
+activity.inspector.scheduling.policy
+Leader scheduling policy: {0}
+-----
+activity.inspector.scheduling.nice
+Leader nice value: {0}
+-----
+activity.inspector.scheduling.realtime_priority
+Leader real-time priority: {0}
+-----
 activity.inspector.security.no_new_privs
 No new privileges: {0}
 -----

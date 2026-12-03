@@ -2599,6 +2599,15 @@ Groupe de ressources : {0}
 activity.inspector.cpu_affinity
 Affinité CPU du fil principal : {0}
 -----
+activity.inspector.scheduling.policy
+Politique du planificateur pour le fil principal : {0}
+-----
+activity.inspector.scheduling.nice
+Valeur nice du fil principal : {0}
+-----
+activity.inspector.scheduling.realtime_priority
+Priorité temps réel du fil principal : {0}
+-----
 activity.inspector.security.no_new_privs
 Aucun nouveau privilège : {0}
 -----

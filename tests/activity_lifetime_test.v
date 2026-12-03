@@ -60,6 +60,11 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	for iteration in 0 .. 100 {
 		inspector.oom_adjustment = if iteration % 2 == 0 { iteration } else { none }
 		inspector.cpu_affinity = if iteration % 2 == 0 { u64(0b11101) } else { none }
+		inspector.leader_scheduling = if iteration % 2 == 0 {
+			activityproc.parse_leader_scheduling('900001 (worker) S 1 42 42 0 -1 0 0 0 0 0 1 2 0 0 -13 -7 1 0 42 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 12 2\n', 900001)
+		} else {
+			none
+		}
 		inspector.limits = if iteration % 2 == 0 {
 			activityproc.process_limits('Max open files 0 unlimited files\n' +
 				'Max locked memory 0 unlimited bytes\nMax address space 65536 131072 bytes\n')

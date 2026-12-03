@@ -2600,6 +2600,15 @@ Grupo de recursos: {0}
 activity.inspector.cpu_affinity
 Afinidad de CPU del líder: {0}
 -----
+activity.inspector.scheduling.policy
+Política del planificador para el hilo principal: {0}
+-----
+activity.inspector.scheduling.nice
+Valor nice del hilo principal: {0}
+-----
+activity.inspector.scheduling.realtime_priority
+Prioridad de tiempo real del hilo principal: {0}
+-----
 activity.inspector.security.no_new_privs
 Sin privilegios nuevos: {0}
 -----

@@ -5,6 +5,7 @@ import desktop.activityproc
 import os
 
 #include <fcntl.h>
+#include <sched.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/reboot.h>
@@ -32,6 +33,7 @@ struct FilterProgram {
 
 fn C.getrlimit(i32, &C.rlimit) i32
 fn C.setrlimit(i32, &C.rlimit) i32
+fn C.setpriority(i32, u32, i32) i32
 fn C.reboot(i32) i32
 fn C.pipe(&i32) i32
 fn C.getpagesize() i32
@@ -53,6 +55,7 @@ const unlimited_limit = C.rlimit{rlim_cur: max_u64, rlim_max: max_u64}
 const disabled_security = activityproc.ProcessSecurity{no_new_privileges: false, seccomp_mode: .disabled, filter_count: 0}
 const filtered_security = activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 2}
 const strict_security = activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .strict, filter_count: 0}
+const ordinary_scheduling = activityproc.LeaderScheduling{policy: .batch, nice: 7}
 
 fn report(line string) {
 	fd := C.open(serial_device, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -78,6 +81,31 @@ fn check_process_affinity(pid int, expected u64) ! {
 	if mask != expected || accounting_id(root)! != id {
 		return error('CPU affinity or accounting identity differed for ${root}: got ${mask}, expected ${expected}')
 	}
+}
+
+fn check_leader_scheduling(pid int, expected activityproc.LeaderScheduling) ! {
+	root := '/proc/${pid}'
+	id := accounting_id(root)!
+	scheduling := activityproc.process_leader_scheduling(pid) or {
+		return error('missing leader scheduling for ${root}')
+	}
+	if scheduling != expected || accounting_id(root)! != id {
+		return error('leader scheduling or accounting identity differed for ${root}: got ${scheduling}, expected ${expected}')
+	}
+}
+
+fn set_leader_scheduler(policy i32, priority i32) bool {
+	return unsafe { C.syscall(isize(C.SYS_sched_setscheduler), i32(0), policy, &priority) } == 0
+}
+
+fn check_realtime_leader() ! {
+	pid := os.getpid()
+	check_leader_scheduling(pid, activityproc.LeaderScheduling{})!
+	if !set_leader_scheduler(C.SCHED_RR, 12) { return error('set real-time leader scheduling') }
+	defer { set_leader_scheduler(C.SCHED_OTHER, 0) }
+	check_leader_scheduling(pid, activityproc.LeaderScheduling{policy: .round_robin, realtime_priority: 12})!
+	if !set_leader_scheduler(C.SCHED_OTHER, 0) { return error('restore default leader scheduling') }
+	check_leader_scheduling(pid, activityproc.LeaderScheduling{})!
 }
 
 fn check_security_proc(root string, expected activityproc.ProcessSecurity) !u64 {
@@ -210,6 +238,17 @@ fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 	if activityproc.cpu_affinity_text(affinity) != (if affinity == 2 { '1' } else { '0' }) {
 		return error('ordinary leader CPU affinity did not format its single present CPU')
 	}
+	foreign_stat := os.read_file('/proc/${parent_pid}/task/${parent_pid}/stat')!
+	if activityproc.parse_leader_scheduling(foreign_stat, parent_pid) == none
+		|| activityproc.process_leader_scheduling(parent_pid) != none {
+		return error('ordinary reader did not enforce protected scheduling inspection for a foreign process')
+	}
+	check_leader_scheduling(os.getpid(), activityproc.LeaderScheduling{})!
+	if C.setpriority(C.PRIO_PROCESS, 0, ordinary_scheduling.nice) != 0
+		|| !set_leader_scheduler(C.SCHED_BATCH, 0) {
+		return error('set ordinary leader batch scheduling and nice value')
+	}
+	check_leader_scheduling(os.getpid(), ordinary_scheduling)!
 	check_getrlimit(96, 192)!
 	root := '/proc/${os.getpid()}'
 	if check_proc(root, 96, 192)! == parent_id {
@@ -258,6 +297,8 @@ fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) !
 	}
 	check_process_affinity(child, affinity)!
 	report('HWTEST CASE root and UID 1000 verified leader CPU affinity and foreign inspection denial')
+	check_leader_scheduling(child, ordinary_scheduling)!
+	report('HWTEST CASE root and UID 1000 verified live leader scheduling, nice and foreign inspection denial')
 	if C.write(release, &byte, 1) != 1 { return error('zero-limit child release') }
 	report('HWTEST CASE parent observed a stable zero soft and hard limit on its live child')
 }
@@ -270,6 +311,7 @@ fn run() ! {
 		return error('fixture did not observe the boot CPU in the leader mask')
 	}
 	check_process_affinity(os.getpid(), machine_mask)!
+	check_realtime_leader()!
 	child_affinity := if machine_mask & 2 != 0 { u64(2) } else { u64(1) }
 	root := '/proc/${os.getpid()}'
 	parent_id := check_proc(root, 1024, 1048576)!

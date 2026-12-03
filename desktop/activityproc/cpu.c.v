@@ -11,13 +11,13 @@ $if linux {
 fn C.activity_proc_affinity_syscall(i64, ...) i64
 
 @[c: 'open']
-fn C.activity_proc_affinity_open(&char, int, ...int) int
+fn C.activity_proc_cpu_open(&char, int, ...int) int
 
 @[c: 'close']
-fn C.activity_proc_affinity_close(int) int
+fn C.activity_proc_cpu_close(int) int
 
 @[c: 'read']
-fn C.activity_proc_affinity_read(int, voidptr, u64) i64
+fn C.activity_proc_cpu_read(int, voidptr, u64) i64
 
 // Vinix returns up to one 64-bit scheduler mask for a thread ID. A PID
 // selects its leader. The caller binds this result to a live accounting ID.
@@ -27,18 +27,45 @@ pub fn process_cpu_affinity(pid int) ?u64 {
 		mut mask := u64(0)
 		read := unsafe { C.activity_proc_affinity_syscall(i64(C.SYS_sched_getaffinity), i32(pid), u64(sizeof(mask)), &mask) }
 		if read != sizeof(mask) || mask == 0 { return none }
+		if !process_cpu_inspection_allowed(pid) { return none }
+		return mask
+	} $else {
+		return none
+	}
+}
 
-		// The syscall uses its scheduling permission rule. A bounded read of
-		// auxv rechecks the same live inspection permission as maps before
-		// releasing a result to the inspector.
+// The scheduler syscall and stat use their own access rules. Reading auxv
+// rechecks the inspector's protected process-read permission before use.
+fn process_cpu_inspection_allowed(pid int) bool {
+	$if linux {
 		path := '/proc/${pid}/auxv'
 		defer { unsafe { path.free() } }
-		fd := C.activity_proc_affinity_open(&char(path.str), C.O_RDONLY | C.O_NONBLOCK | C.O_CLOEXEC, 0)
-		if fd < 0 { return none }
-		defer { C.activity_proc_affinity_close(fd) }
+		fd := C.activity_proc_cpu_open(&char(path.str), C.O_RDONLY | C.O_NONBLOCK | C.O_CLOEXEC, 0)
+		if fd < 0 { return false }
+		defer { C.activity_proc_cpu_close(fd) }
 		mut byte := u8(0)
-		if C.activity_proc_affinity_read(fd, &byte, 1) < 0 { return none }
-		return mask
+		return C.activity_proc_cpu_read(fd, &byte, 1) >= 0
+	} $else {
+		return false
+	}
+}
+
+// Read the three fields together from the leader's task status. A live process
+// with remaining threads may have already lost its leader.
+pub fn process_leader_scheduling(pid int) ?LeaderScheduling {
+	$if linux {
+		if pid <= 0 { return none }
+		path := '/proc/${pid}/task/${pid}/stat'
+		defer { unsafe { path.free() } }
+		fd := C.activity_proc_cpu_open(&char(path.str), C.O_RDONLY | C.O_NONBLOCK | C.O_CLOEXEC, 0)
+		if fd < 0 { return none }
+		defer { C.activity_proc_cpu_close(fd) }
+		mut buffer := [proc_scheduling_read_limit]u8{}
+		length := C.activity_proc_cpu_read(fd, &buffer[0], u64(buffer.len))
+		if length <= 0 || length >= buffer.len { return none }
+		snapshot := parse_leader_scheduling(unsafe { tos(&buffer[0], int(length)) }, pid)?
+		if !process_cpu_inspection_allowed(pid) { return none }
+		return snapshot
 	} $else {
 		return none
 	}

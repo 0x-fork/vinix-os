@@ -134,6 +134,7 @@ mut:
 	cgroup            string
 	oom_adjustment    ?int
 	cpu_affinity      ?u64
+	leader_scheduling ?activityproc.LeaderScheduling
 	limits            activityproc.ProcessLimits
 	locked_bytes      ?u64
 	security          activityproc.ProcessSecurity
@@ -341,6 +342,7 @@ fn (mut inspector ActivityInspector) sample(pid int) {
 fn (mut inspector ActivityInspector) sample_details(pid int) {
 	inspector.oom_adjustment = none
 	inspector.cpu_affinity = none
+	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
@@ -400,13 +402,17 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	first_accounting_id := status.accounting_id or { u64(0) }
 	mut oom_adjustment := ?int(none)
 	mut cpu_affinity := ?u64(none)
+	mut leader_scheduling := ?activityproc.LeaderScheduling(none)
 	mut limits := activityproc.ProcessLimits{}
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
 		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
 		limits = inspector.read_limits()
-		if inspector.memory_available { cpu_affinity = activityproc.process_cpu_affinity(row.pid) }
+		if inspector.memory_available {
+			cpu_affinity = activityproc.process_cpu_affinity(row.pid)
+			leader_scheduling = activityproc.process_leader_scheduling(row.pid)
+		}
 	}
 	// A second read detects a PID handoff during the inspector's file reads.
 	// Older kernels keep the group view and ordinary I/O tab available.
@@ -428,6 +434,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	inspector.oom_adjustment = if verified { oom_adjustment } else { none }
 	if verified && row.state != `Z` {
 		inspector.cpu_affinity = cpu_affinity
+		inspector.leader_scheduling = leader_scheduling
 		inspector.limits = limits
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
 		inspector.security = status.security
@@ -450,6 +457,7 @@ fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.exited = true
 	inspector.oom_adjustment = none
 	inspector.cpu_affinity = none
+	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
@@ -488,6 +496,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.io_available = false
 	inspector.oom_adjustment = none
 	inspector.cpu_affinity = none
+	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
 	inspector.security = activityproc.ProcessSecurity{}
@@ -576,6 +585,22 @@ fn (mut inspector ActivityInspector) append_security_lines(columns int) {
 	unsafe { privileges_line.free() mode_line.free() filters_line.free() filters.free() }
 }
 
+fn (mut inspector ActivityInspector) append_scheduling_lines(columns int) {
+	unavailable := tr('activity.inspector.not_available')
+	policy, nice, priority := if scheduling := inspector.leader_scheduling {
+		scheduling.policy.linux_name(), scheduling.nice.str(), scheduling.realtime_priority.str()
+	} else {
+		unavailable, unavailable.clone(), unavailable.clone()
+	}
+	policy_line := tr_fill('activity.inspector.scheduling.policy', policy)
+	nice_line := tr_fill('activity.inspector.scheduling.nice', nice)
+	priority_line := tr_fill('activity.inspector.scheduling.realtime_priority', priority)
+	activity_inspector_append_lines(mut inspector.overview_lines, policy_line, columns)
+	activity_inspector_append_lines(mut inspector.overview_lines, nice_line, columns)
+	activity_inspector_append_lines(mut inspector.overview_lines, priority_line, columns)
+	unsafe { nice.free() priority.free() policy_line.free() nice_line.free() priority_line.free() }
+}
+
 fn (mut inspector ActivityInspector) rebuild_overview_lines(columns int) {
 	activity_inspector_free_lines(mut inspector.overview_lines)
 	if !inspector.exited {
@@ -586,6 +611,7 @@ fn (mut inspector ActivityInspector) rebuild_overview_lines(columns int) {
 		line := tr_fill('activity.inspector.cpu_affinity', affinity)
 		activity_inspector_append_lines(mut inspector.overview_lines, line, columns)
 		unsafe { affinity.free() line.free() }
+		inspector.append_scheduling_lines(columns)
 	}
 	// Preserve the existing line budget for the raw status and other details.
 	limit := inspector.overview_lines.len + activity_inspect_line_limit
