@@ -861,3 +861,25 @@ typed inventories were checked against the original workspaces.
 | --- | --- |
 | `arm-qualified` | `4d35b33f6d2119c224842e983c89eaa2c5dd257d68c37a601272f8f8d36f4add` |
 | `x86-qualified` | `8bb855d23fec8a858bd07d2162154492f5db3e62e450cb2253713b7d4c6b5477` |
+
+### Offline rollout result inspection qualification
+
+Revision `7e3f4d455` passed the native PTY fixture and reprinted the last
+complete checkpoint byte for byte for all 14 retained results. They include
+six native outcomes and four outcomes from each packaged OpenSSH guest
+pair. The replay used an empty executable search path. Both original guest
+workspaces matched their recorded typed inventories before the results and
+approved reviews were copied. The x86-64 Linux workstation tool linked
+statically.
+
+The native fixture exercised an incomplete trailing line, the single-host
+final confirmation and terminal checkpoint, invalid approvals, altered
+completed records, a reordered alias list, skipped transitions, repeated
+terminal history, an oversized file, and unsafe file types or permissions.
+Refusals left standard output empty and made no SSH calls.
+
+The source patch, logs, binaries, native fixture, exact retained captures and
+their replay outputs are in
+`~/.local/state/vinix/section18-fleet-inspect-result.NjEoUv/qualification.tar.gz`.
+The archive passed complete byte and metadata comparison and has SHA-256
+`5a1c962b8a8de3fd67dbcb1ff1cd31900568b1f4934ca844c9fd0e23c7e86d14`.
