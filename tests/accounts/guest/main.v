@@ -87,6 +87,7 @@ fn main() {
 	os.chmod('/root', 0o700) or {}
 	match name {
 		'accounts' { scenario_accounts(mut t) }
+		'account-inventory' { scenario_account_inventory(mut t) }
 		'admin' { scenario_admin(mut t) }
 		'update-status' { scenario_update_status(mut t) }
 		'service-admin' { scenario_service_admin(mut t) }

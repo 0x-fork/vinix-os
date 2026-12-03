@@ -14,7 +14,8 @@ fn test_fixed_arguments_for_reviewed_changes() ! {
 }
 
 fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
-	for args in [['users'], ['users', 'sudo', 'id'], ['services', 'list', 'service.enable'],
+	for args in [['users'], ['users', 'sudo', 'id'], ['users', 'list-json', '10'],
+		['users', 'list-json-after'], ['users', 'list-json-after', '1', '2'], ['services', 'list', 'service.enable'],
 		['storage', 'create', '/dev/vda'], ['network', 'hostname', 'a', 'b'],
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
 		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
@@ -54,6 +55,13 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 	for command in commands {
 		assert find([command.group, command.verb, ...command.parameters])! == command
 	}
+}
+
+fn test_account_inventory_uses_the_fixed_administrator_action() ! {
+	first := find(['users', 'list-json'])!
+	assert first.program == auth && first.argv([], false) == ['run', 'account-list-json', '0']
+	after := find(['users', 'list-json-after', '1007'])!
+	assert after.program == auth && after.argv(['1007'], true) == ['run', 'account-list-json', '1007']
 }
 
 fn test_mount_inventory_runs_with_the_callers_credentials() ! {

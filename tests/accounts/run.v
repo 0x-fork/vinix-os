@@ -159,6 +159,7 @@ scrypt_ln = 10
 		directories: ['run', 'home', 'var/log', 'usr/share/vinix/actions', 'tmp:1777']
 		scenarios:   [
 			scenario('accounts', 'the account database, homes nobody else can read, and sessions that are not root'),
+			scenario('account-inventory', 'authorized JSON account pages, privacy and stable UID ordering'),
 			scenario('admin', 'administrative CLI routing, account and hostname changes, and authenticated audit records'),
 			scenario('update-status', 'machine-readable read-only release status under ordinary and root credentials'),
 			scenario('service-admin', 'ordinary account service lifecycle, durable policy and authorization logs'),

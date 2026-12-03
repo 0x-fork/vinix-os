@@ -27,13 +27,17 @@
 //	vinix-account ssh-revoke NAME
 //	vinix-account ssh-revoke-reviewed NAME < DIRECTORY-ABSENCE.tsv
 //	vinix-account list
+//	vinix-account list-json AFTER_UID
 //	vinix-account check
 //
 // `--root DIR` before the command works on the system installed under DIR.
 module main
 
 import accountcore
+import authproto
+import json2
 import os
+import strconv
 import time
 
 #include <unistd.h>
@@ -65,7 +69,7 @@ fn fail(message string) {
 }
 
 fn usage() {
-	eprintln('usage: vinix-account [--root DIR] init | add [--admin] NAME [FULL-NAME [admin|standard]] | remove [--remove-home] NAME | passwd NAME | admin NAME on|off | lock NAME on|off | rename NAME FULL-NAME | make-home NAME | list | check')
+	eprintln('usage: vinix-account [--root DIR] init | add [--admin] NAME [FULL-NAME [admin|standard]] | remove [--remove-home] NAME | passwd NAME | admin NAME on|off | lock NAME on|off | rename NAME FULL-NAME | make-home NAME | list | list-json AFTER_UID | check')
 	eprintln('       vinix-account [--root DIR] ssh-enroll NAME PRINCIPAL SHA256:FINGERPRINT < AUTHORITY.pub')
 	eprintln('       vinix-account [--root DIR] ssh-status NAME | ssh-revoke NAME')
 	eprintln('       vinix-account [--root DIR] ssh-snapshot NAME')
@@ -278,20 +282,90 @@ fn on_off(word string) bool {
 	return word == 'on'
 }
 
-fn (t Tool) list() ! {
-	db := t.store.load()!
-	for user in db.people() {
-		shadow := db.shadow(user.name) or { accountcore.Shadow{} }
-		state := if accountcore.is_locked(shadow.hash) {
-			'locked'
-		} else if accountcore.has_password(shadow.hash) {
-			'active'
-		} else {
-			'no-password'
-		}
-		kind := if db.is_admin(user) { 'admin' } else { 'standard' }
-		println('${user.name}\t${user.uid}\t${kind}\t${state}\t${user.gecos}')
+// Eight worst-case name records fit in one authentication reply field.
+const inventory_page_size = 8
+
+struct AccountInventoryEntry {
+	name      string
+	uid       u32
+	role      string
+	state     string
+	full_name string
+}
+
+struct AccountInventory {
+	version        int = 1
+	next_after_uid u32
+	accounts       []AccountInventoryEntry
+}
+
+fn inventory_entry(db &accountcore.Database, user accountcore.User) AccountInventoryEntry {
+	shadow := db.shadow(user.name) or { accountcore.Shadow{} }
+	state := if accountcore.is_locked(shadow.hash) {
+		'locked'
+	} else if accountcore.has_password(shadow.hash) {
+		'active'
+	} else {
+		'no-password'
 	}
+	return AccountInventoryEntry{
+		name:      user.name
+		uid:       user.uid
+		role:      if db.is_admin(user) { 'admin' } else { 'standard' }
+		state:     state
+		full_name: user.gecos
+	}
+}
+
+fn (t Tool) list() ! {
+	mut db := t.store.load()!
+	defer { db.close() }
+	people := db.people()
+	defer {
+		unsafe { people.free() }
+	}
+	for user in people {
+		row := inventory_entry(&db, user)
+		println('${row.name}\t${row.uid}\t${row.role}\t${row.state}\t${row.full_name}')
+	}
+}
+
+fn (t Tool) list_json(after_uid u32) ! {
+	held := t.store.lock(false)!
+	defer { held.release() }
+	mut db := t.store.load()!
+	defer { db.close() }
+	mut people := db.people()
+	defer {
+		unsafe { people.free() }
+	}
+	people.sort(a.uid < b.uid)
+	mut accounts := []AccountInventoryEntry{cap: inventory_page_size}
+	defer {
+		unsafe { accounts.free() }
+	}
+	mut next_after_uid := u32(0)
+	for user in people {
+		if user.uid <= after_uid {
+			continue
+		}
+		if accounts.len == inventory_page_size {
+			next_after_uid = accounts.last().uid
+			break
+		}
+		accounts << inventory_entry(&db, user)
+	}
+	output := json2.encode(AccountInventory{
+		next_after_uid: next_after_uid
+		accounts:       accounts
+	})
+	defer {
+		unsafe { output.free() }
+	}
+	if output.len + 1 > authproto.max_field {
+		return error('account inventory page exceeds the authentication reply limit')
+	}
+	println(output)
 }
 
 fn (t Tool) organization_ssh_snapshot_batch(names []string) !string {
@@ -467,6 +541,16 @@ fn main() {
 		}
 		'list' {
 			tool.list() or { fail(err.msg()) }
+		}
+		'list-json' {
+			if rest.len != 1 {
+				usage()
+			}
+			after_uid := strconv.parse_uint(rest[0], 10, 32) or {
+				usage()
+				return
+			}
+			tool.list_json(u32(after_uid)) or { fail(err.msg()) }
 		}
 		'check' {
 			tool.store.load() or { fail(err.msg()) }

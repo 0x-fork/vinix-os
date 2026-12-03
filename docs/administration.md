@@ -11,7 +11,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
-| `users` | `list`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
+| `users` | `list`, `list-json`, `list-json-after UID`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
 | `storage` | `mounts`, `mounts-json`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
 | `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `snapshot-json` gathers links, addresses, routes and counters in one report. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
@@ -171,6 +171,22 @@ The source patch, binaries, native and guest logs, M1 readback and replay
 commands matched the private archive
 `~/.local/state/vinix/section18-mount-inventory.HVu2sb.tar.gz`.
 Its SHA-256 is `7de8b1d996a96f2ba5bdc9f56ee9894f0d50379995238226016be5b0ece2b42e`.
+
+### Read the local account inventory
+
+`vinix-admin users list-json` returns a version 1 JSON object on standard
+output. Each entry in `accounts` contains a login `name`, numeric `uid`, `role`,
+password `state`, and `full_name`. The inventory covers human accounts. Roles
+are `admin` and `standard`. The states are `locked`, `active` when a supported
+password record is set, and `no-password`. The inventory omits password
+records, home paths, and SSH enrollment.
+
+Entries are sorted by UID. If `next_after_uid` is nonzero, use it with
+`vinix-admin users list-json-after UID` for the next page. A zero cursor
+marks the end, including an empty result. Each page reads the account database
+under its shared lock. An edit between requests can affect subsequent pages.
+Each request uses the same administrator authorization and auditing as the
+text listing.
 
 ### Inspect and configure the network
 
