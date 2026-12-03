@@ -9,6 +9,7 @@ import os
 
 fn C.mount(&char, &char, &char, u64, voidptr) i32
 fn C.umount2(&char, i32) i32
+fn C.execl(&char, &char, ...&char) i32
 
 const group_mount_path = '/tmp/group watch'
 const report_batch = group_mount_path + '/batch'
@@ -61,17 +62,32 @@ fn stop_group_worker(pid int) {
 }
 
 fn start_group_worker(path string) !int {
+	return spawn_group_worker(path, false)
+}
+
+fn run_group_worker(ready int) {
+	if !ordinary_group_credentials() || C.write(ready, c'R', 1) != 1 {
+		C._exit(1)
+		return
+	}
+	C.close(ready)
+	for { C.pause() }
+}
+
+fn spawn_group_worker(path string, independent_memory bool) !int {
 	mut pipe := [2]i32{}
 	if C.pipe(&pipe[0]) != 0 { return error('cannot open resource group worker synchronization') }
+	ready := pipe[1].str()
 	pid := C.fork()
 	if pid == 0 {
 		C.close(pipe[0])
-		if !ordinary_group_credentials() || C.write(pipe[1], c'R', 1) != 1 {
-			C._exit(1)
+		if independent_memory {
+			C.execl(c'/sbin/init', c'init', c'--group-worker', ready.str, unsafe { nil })
+			C._exit(127)
 			return 0
 		}
-		C.close(pipe[1])
-		for { C.pause() }
+		run_group_worker(pipe[1])
+		return 0
 	}
 	C.close(pipe[1])
 	defer { C.close(pipe[0]) }
@@ -167,9 +183,11 @@ fn prepare_process_group_fixture() ! {
 fn test_process_group_guest() ! {
 	prepare_process_group_fixture()!
 	defer { C.umount2(group_mount_path.str, 0) }
-	target := start_group_worker(report_batch)!
+	// The kernel apportions fork-shared pages. Exec gives these workers their
+	// own mappings before the memory checks compare separately acquired samples.
+	target := spawn_group_worker(report_batch, true)!
 	defer { stop_group_worker(target) }
-	nested := start_group_worker(report_batch + '/nested')!
+	nested := spawn_group_worker(report_batch + '/nested', true)!
 	defer { stop_group_worker(nested) }
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	check_group_placement(target, nested)!

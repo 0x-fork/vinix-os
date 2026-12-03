@@ -669,6 +669,10 @@ fn test_guest() ! {
 }
 
 fn main() {
+	if os.args.len == 3 && os.args[1] == '--group-worker' {
+		run_group_worker(os.args[2].int())
+		return
+	}
 	scenario := os.read_file('/etc/hwtest-scenario') or { 'diagnostics' }
 	name := scenario.trim_space()
 	report('HWTEST START ${name}')
