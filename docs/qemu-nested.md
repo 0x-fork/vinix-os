@@ -87,6 +87,19 @@ remains suitable for serial and automated boot checks. The desktop launcher
 uses `VINIX_QEMU_DISPLAY=vnc=127.0.0.1:1` and writes the serial log to
 `/tmp/vinix-qemu-desktop-serial.log`.
 
-For a two level boot check with a tiny inner initramfs, run
-`./tests/qemu-nested/run.sh` on the build host. It reports
-`VINIX NESTED QEMU: PASS` only when PID 1 in the inner Vinix prints the marker.
+### Two-level boot check
+
+Run `./tests/qemu-nested/run.sh` on the build host after staging the QEMU
+system layer and building the AArch64 Limine loader. The check uses host
+QEMU, Clang, LLD, mtools, and rsync. It boots both VM levels with one kernel
+snapshot and puts plain USTAR initramfs archives on disposable UEFI FAT disks.
+This also supports kernels built before compressed initramfs support.
+
+The run requires the outer init's `VINIX NESTED QEMU: START`, the inner PID 1's
+`VINIX NESTED QEMU: PASS`, and a guest-initiated shutdown reported by the host
+QEMU. Set `VINIX_QEMU_NESTED_NO_BUILD=1` to use an existing kernel. The
+runner takes `bin/vinix` from `VINIX_KERNEL_DIR` when set.
+
+Set `VINIX_QEMU_NESTED_LOG` to save the shared serial trace. To keep the boot
+images and QMP log as well, set `VINIX_QEMU_NESTED_STATE_DIR` to a new
+directory with a short path.
