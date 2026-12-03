@@ -294,3 +294,23 @@ The source patch, native logs, guest workspaces and kernel pins are in
 The archive and a fresh restoration matched the full byte and metadata
 inventory. Archive SHA-256 is
 `3ffb18aa5b0d4e4c8423846cfc880233c4dc73e67dd9c0e8895e3c26e90e509c`.
+
+### Network summary export qualification
+
+Revision `4e38f71e5` passed eight native network and administrative CLI
+test files, including six replayed with AddressSanitizer and
+UndefinedBehaviorSanitizer. The summary fixture verified the exact JSON
+fields, counted default routes of both families, and checked explicit
+zero values.
+
+With the pinned `14021c7db` kernels, UID 1000 ran both installed entry
+points on AArch64 HVF and x86-64 TCG. The loopback, unconfigured Ethernet
+and configured Ethernet scenarios compared the counts to independent link
+and route inventories. The fixture brackets each observation to handle
+changes to IPv6 addresses during boot. Invalid operands produced no JSON.
+
+The source patch, test logs, staged binaries and guest workspaces are in
+`~/.local/state/vinix/section18-network-summary.xYDhmc/network-summary.tar.gz`.
+The durable copy and a fresh restoration matched the full byte and metadata
+inventory. Archive SHA-256 is
+`26fe9972ffc0e6166eeec75d789a8c64bfd37b03ec8bf3cc22571879161d9194`.

@@ -365,6 +365,37 @@ in `~/.local/state/vinix/section18-activity-cpu-rates.u7PoJl/activity-cpu-rates.
 The archive matched its complete typed inventory after fresh restoration.
 Its SHA-256 is `b605f5b6755f8fe08c696aca45076b6f9184c3c38a00e814c84a3a5b13ce0f39`.
 
+### Process GPU engine usage qualification
+
+Revision `ddccbdf10` passed 112 native integration cases and 16 heap and
+lifetime cases. Synthetic GPU readings exercised zero, rates over 100%,
+counter resets, missing samples, clock ambiguity, exit and PID reuse. All
+six localized labels passed the glyph check. One hundred inspector rebuilds
+and frames retained zero bytes. An isolated copy of V's `os` module let
+the native tests use external temporary space on the full macOS volume.
+
+The process-table fixture passed on AArch64 HVF in 6.9 seconds and x86-64
+TCG in 53.4 seconds with retained kernels from `14021c7db`. Both confirmed
+the unavailable GPU marker with stable process identities and verified
+exit accounting. Physical AGX timing remains unverified.
+
+The normal Activity Monitor hook cross-compiled and stripped version
+`987956518 18561104`. The shared package write ran out of host storage.
+An isolated AArch64 desktop installed that exact build in 13.1 seconds
+and verified SHA-256
+`2443033960fafbe2eac019be25e13617943ab4f15c2ff7976455503fc3195431`,
+the version, root ownership, and executable mode. The packaged desktop's
+checksum matched and QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, input pins, native and guest logs, and installed bytes
+are in `~/.local/state/vinix/section18-activity-gpu-history.ddccbdf10/activity-gpu-history.tar.zst`.
+Its SHA-256 is
+`8cff763d8829c540f3c09b41607846aa8da219fee414abfea3bac49eb2b4dbe2`.
+The adjacent `RESTORE.md` uses the checked CPU utilization archive above
+as the Zstandard delta base. A fresh restoration from durable storage
+matched the original tar byte-for-byte and all 85 typed inventory entries.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file

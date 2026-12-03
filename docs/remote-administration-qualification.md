@@ -223,6 +223,12 @@ the viewer's continued connection, and silence for a locally cancelled clip.
 The record omits audio payload and worker details.
 [Viewer audio playback failure qualification](remote-screen-sharing.md#viewer-audio-playback-failure-qualification)
 
+Graphical QEMU guests on AArch64 and x86-64 also exercised the failure
+through packaged OpenSSH with a busy OSS playback device. An approved clip
+received no success response and left one owner-only failure event. The
+same RFB connection delivered a new frame before local lock closed it.
+[Graphical playback failure qualification](remote-screen-sharing.md#graphical-openssh-playback-failure)
+
 The outbound file offer also passed through packaged OpenSSH on AArch64
 and x86-64. The ordinary account that owned the share downloaded the exact
 binary once with curl. OpenSSH reported filesystem permission denial for the
@@ -707,6 +713,13 @@ rates since the previous verified sample. Both guest architectures checked
 active CPU usage and a blocked process's zero rates. An isolated AArch64
 desktop installed and verified the app published by the normal hook.
 [Process CPU utilization qualification](../tests/activity-monitor/README.md#process-cpu-utilization-qualification)
+
+Activity Monitor History shows GPU engine use between two verified samples
+of the same process. The value can exceed 100% when work overlaps across
+engines. Native fixtures checked positive rates and resets. Both guest
+architectures verified unavailable counters, and an isolated AArch64
+desktop installed the exact app build.
+[Process GPU engine usage qualification](../tests/activity-monitor/README.md#process-gpu-engine-usage-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1319,6 +1332,12 @@ routes and counters for one named interface. It checks that the selected
 interface remains the same and handles unrelated link changes. Both guests
 verified loopback, unconfigured Ethernet, and static Ethernet as UID 1000.
 [Selected interface snapshot qualification](network-interface-inventory.md#selected-interface-snapshot-qualification)
+
+`vinix-admin network export-summary` reports counts for interfaces, link
+state, addresses, and default routes in the caller's network namespace. The
+JSON has no link names, addresses, gateways, or traffic counters. Both
+architectures verified the counts through the installed command as UID 1000.
+[Network summary export qualification](network-interface-inventory.md#network-summary-export-qualification)
 
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected

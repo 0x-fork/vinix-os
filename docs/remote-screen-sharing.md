@@ -1217,3 +1217,33 @@ The source commit, commands, input pins, and complete host logs are in
 The complete archive and its fresh restoration matched their inventories.
 The archive SHA-256 is
 `0e70daf13202ae63a94f55e9fa7c281bcd4401fa13dfa18f1f8f30dd1564701e`.
+
+#### Graphical OpenSSH playback failure
+
+Fixture revision `8ed53c019` passed on December 3, 2026, in AArch64 QEMU
+HVF with VirtIO sound and x86-64 QEMU TCG with Intel HDA. Both guests used
+packaged OpenSSH 9.9p2 and a compositor built from `2618a06c5`. The host
+RFB client and curl used separate authenticated SSH forwards to the
+ordinary graphical session. The guest kept its OSS device busy and
+verified that a second file description received `EBUSY` on format
+negotiation.
+
+In each guest a local desktop action approved a valid PCM clip. Curl
+received EOF without HTTP success and a replay required fresh consent.
+The owner-only journal recorded one playback failure with fixed fields
+and zero numeric detail. It contained zero playback completions. The
+same RFB connection delivered 47,800 changed pixels that matched the
+local desktop after the failure. Local lock closed the RFB connection
+and returned to the greeter while the SSH tunnel stayed connected. An
+AArch64 regression with the pinned playback-completion desktop played
+all 12,000 approved frames and checked that local lock interrupted a
+second clip.
+
+The run logs, captures, binaries and input pins are in
+`~/.local/state/vinix/section18-graphical-audio-failure.8ed53c019/graphical-audio-failure.zdelta`.
+Its SHA-256 is
+`03a91c752f8cb760aad11a49dcce6222559018332c97dfdfa93bd2f064faca81`.
+The adjacent `RESTORE.txt` pins the graphical video-pause tar used as the
+Zstandard delta base. Decoding the durable copy reproduced the complete
+original archive byte-for-byte, and a fresh restoration matched the typed
+inventory.
