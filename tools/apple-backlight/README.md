@@ -155,6 +155,23 @@ These messages show whether DT discovery, DART handoff, RTKit boot, or the
 IOMFB callback handshake failed. On an RTKit timeout the log names the
 missing handshake reply and records the DCP CPU and mailbox status.
 
+On a J313 booted with only the native panel framebuffer, append
+`vinix.apple_dcp_recover=1` to the Limine entry to try one DCP CPU reset
+if the initial RTKit wake receives no messages. The driver uses the CPU
+reset described by the device tree and keeps the inherited display
+mappings. The **Vinix without Apple DCP** entry remains available for
+display recovery. [m1n1 DCP startup](https://github.com/AsahiLinux/m1n1/blob/v2.0.1/src/dcp.c)
+
+On December 4, 2026, the J313 boot log confirmed m1n1 `v2.0.1` and
+selection of the internal panel. The DCP wake still timed out before HELLO.
+The ARM64 build, the RTKit transcripts and the backlight tests passed with
+the recovery change applied to `4f02ed613`. The M1 accepted a one-time
+recovery test kernel for warm staging, then refused the handoff because
+the running DCP did not acknowledge quiescence. The boot ID stayed the same.
+The recovery path still requires a physical firmware boot. The build,
+SSH evidence and checksums are in
+`~/.local/state/vinix/m1-dcp-live-dec04.sYJPlk/`.
+
 On December 2, 2026, an M1 Air running Vinix 0.1.0 reported a 2560×1600
 firmware framebuffer. Its boot log showed a DCP RTKit timeout before
 protocol negotiation and no `/dev/apple-panel-bl`. The bounded wake

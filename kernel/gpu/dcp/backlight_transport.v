@@ -25,6 +25,7 @@ import katomic
 import lib
 import memory
 import sched
+import term
 import time
 
 const real_iomfb_endpoint = u8(0x37)
@@ -1457,6 +1458,58 @@ fn register_real_backlight(mut transport RealTransport) {
 	C.printf(c'dcp-backlight: /dev/apple-panel-bl online (write limit %u nits, scale %u)\n', transport.panel.write_limit_nits, transport.brightness_scale)
 }
 
+fn (mut transport RealTransport) boot_dcp(coproc u64) bool {
+	control := unsafe { &u32(coproc + real_asc_cpu_control) }
+	value := kio.mmin32(control)
+	kio.mmout32(control, value | real_asc_cpu_run)
+	cpu.dsb_sy()
+	cpu.isb()
+	transport.boot_requested = true
+	if transport.rtk.boot() {
+		return true
+	}
+	a2i, i2a := transport.rtk.mbox.control_status()
+	status := kio.mmin32(unsafe { &u32(coproc + real_asc_cpu_status) })
+	C.kprintf(c'dcp-backlight: RTKit boot failed (CPU control 0x%x -> 0x%x, CPU status 0x%x, mailbox A2I 0x%x I2A 0x%x)\n',
+		value, kio.mmin32(control), status, a2i, i2a)
+	dcp_fault, dcp_fault_iova := transport.dcp_dart.fault_status()
+	disp_fault, disp_fault_iova := transport.disp_dart.fault_status()
+	C.kprintf(c'dcp-backlight: DART status DCP 0x%x at IOVA 0x%llx, DISP 0x%x at IOVA 0x%llx\n',
+		dcp_fault, dcp_fault_iova, disp_fault, disp_fault_iova)
+	return false
+}
+
+// m1n1 resets this CPU domain when it has to restore firmware mappings.
+// Keep both DARTs and the inherited scanout intact across the CPU reset.
+fn reset_silent_panel_dcp(node &devicetree.DTNode) bool {
+	if !devcore.boot_flag('vinix.apple_dcp_recover=', false)
+		|| devicetree.find_compatible('apple,j313') == none || !term.single_air_panel_framebuffer() {
+		return false
+	}
+	resets := devicetree.get_property(node, 'resets') or { return false }
+	if resets.len != 4 {
+		return false
+	}
+	provider := devicetree.get_phandle_node(node, 'resets', 0) or { return false }
+	cells := devicetree.get_u32(provider, '#reset-cells') or { return false }
+	label := devicetree.get_string_prop(provider, 'label') or { return false }
+	if cells != 0 || label != 'disp0_cpu0' || !is_pmgr_domain(provider)
+		|| provider.parent == unsafe { nil } {
+		return false
+	}
+	offset := devicetree.get_u32(provider, 'reg') or { return false }
+	apertures := devicetree.get_translated_reg_ranges(provider.parent) or { return false }
+	defer {
+		unsafe { apertures.free() }
+	}
+	if apertures.len == 0 {
+		return false
+	}
+	println('dcp-backlight: resetting the internal DCP CPU after a silent RTKit wake')
+	aperture := apertures[0]
+	return pmgr.reset_region(aperture.base, aperture.size, offset)
+}
+
 // Called by the opt-in DCP probe after devtmpfs and the scheduler are live.
 fn initialise_real_backlight() bool {
 	mut plan := discover_real_plan() or {
@@ -1526,22 +1579,11 @@ fn initialise_real_backlight() bool {
 	if coproc == 0 || plan.coproc.size < real_asc_cpu_status + 4 {
 		return false
 	}
-	control := unsafe { &u32(coproc + real_asc_cpu_control) }
-	value := kio.mmin32(control)
-	kio.mmout32(control, value | real_asc_cpu_run)
-	cpu.dsb_sy()
-	cpu.isb()
-	transport.boot_requested = true
-	if !transport.rtk.boot() {
-		a2i, i2a := transport.rtk.mbox.control_status()
-		status := kio.mmin32(unsafe { &u32(coproc + real_asc_cpu_status) })
-		C.kprintf(c'dcp-backlight: RTKit boot failed (CPU control 0x%x -> 0x%x, CPU status 0x%x, mailbox A2I 0x%x I2A 0x%x)\n',
-			value, kio.mmin32(control), status, a2i, i2a)
-		dcp_fault, dcp_fault_iova := transport.dcp_dart.fault_status()
-		disp_fault, disp_fault_iova := transport.disp_dart.fault_status()
-		C.kprintf(c'dcp-backlight: DART status DCP 0x%x at IOVA 0x%llx, DISP 0x%x at IOVA 0x%llx\n',
-			dcp_fault, dcp_fault_iova, disp_fault, disp_fault_iova)
-		return false
+	if !transport.boot_dcp(coproc) {
+		if !transport.rtk.wake_silent || !reset_silent_panel_dcp(plan.dcp_node)
+			|| !transport.boot_dcp(coproc) {
+			return false
+		}
 	}
 	if devcore.boot_flag('vinix.apple_dcp_modeset=', false) {
 		transport.native_panel = discover_native_panel() or {

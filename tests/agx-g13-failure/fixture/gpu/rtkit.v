@@ -614,17 +614,19 @@ fn check_rtkit_started_boot() {
 	wake.mbox.inject(mailbox.MboxMsg{data0: 0x0070000000000020})
 	wake.mbox.inject(mailbox.MboxMsg{data0: 0x00b0000000000020})
 	started := timer.get_us()
-	assert wake.boot()
+	assert wake.boot() && !wake.wake_silent
 	assert timer.get_us() > started
 	assert wake.mbox.sent == 4
 	assert wake.mbox.timed_attempts == 0
 	assert wake.mbox.sent_at(0).data0 == 0x0060000000000220
 	mut silent := rtkit.RTKit{name: 'silent-wake'}
 	timeout_start := timer.get_us()
-	assert !silent.boot() && silent.state == .error
+	assert !silent.boot() && silent.state == .error && silent.wake_silent
 	elapsed := timer.get_us() - timeout_start
 	assert elapsed >= 1_000_000 && elapsed < 1_010_000
 	assert silent.mbox.sent == 1 && silent.mbox.sent_at(0).data0 == rtkit_wake_iop
+	silent.mbox.inject(mailbox.MboxMsg{data0: 0x0070000000000020})
+	assert !silent.boot() && !silent.wake_silent
 	println('G13 RTKit: 14 started-ASC boot transcripts, a delayed wake and a silent wake')
 	check_rtkit_management_send_failures()
 	check_rtkit_iop_acknowledgements()
@@ -821,7 +823,7 @@ fn check_rtkit_management_send_failures() {
 		mut wake := rtkit.RTKit{name: 'legacy-send'}
 		wake.mbox.send_timeout_mask = scenario.timeouts
 		queue_rtkit_management_messages(mut wake)
-		assert !wake.boot() && wake.state == .error
+		assert !wake.boot() && wake.state == .error && !wake.wake_silent
 		check_rtkit_send_words(&wake.mbox, scenario)
 	}
 	println('G13 RTKit: 16 management-send transcripts across both ABIs and three legacy timeout transcripts')

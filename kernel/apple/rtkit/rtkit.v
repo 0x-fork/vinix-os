@@ -100,6 +100,7 @@ pub mut:
 	protocol_version u16
 	iop_power_state  u16
 	ap_power_state   u16
+	wake_silent      bool
 	shmem_context    voidptr
 	shmem_alloc      fn (voidptr, u64) u64 = unsafe { nil }
 	shmem_read       fn (voidptr, u64, voidptr, u64) bool = unsafe { nil }
@@ -473,6 +474,7 @@ fn (mut rtk RTKit) boot_transport(request_wake bool, receive_irq u32, send_irq u
 	rtk.protocol_version = 0
 	rtk.iop_power_state = 0
 	rtk.ap_power_state = 0
+	rtk.wake_silent = false
 	rtk.refresh_application_ready()
 	katomic.store(mut rtk.crashed, false)
 	C.kprintf(c'rtkit[%.*s]: Starting boot handshake\n', i32(rtk.name.len), rtk.name.str)
@@ -485,6 +487,7 @@ fn (mut rtk RTKit) boot_transport(request_wake bool, receive_irq u32, send_irq u
 	mut endpoint_map_done := false
 	mut iop_acknowledged := false
 	mut ap_power_requested := false
+	mut received := false
 	mut phase_started := timer.get_ns()
 	for timer.get_ns() - phase_started < boot_phase_timeout_ns {
 		msg := rtk.mbox.recv() or {
@@ -497,6 +500,7 @@ fn (mut rtk RTKit) boot_transport(request_wake bool, receive_irq u32, send_irq u
 			}
 			continue
 		}
+		received = true
 		ep := mailbox.msg_endpoint(&msg)
 		if ep != ep_mgmt {
 			if !rtk.handle_system_message(msg) {
@@ -631,6 +635,7 @@ fn (mut rtk RTKit) boot_transport(request_wake bool, receive_irq u32, send_irq u
 	}
 	C.kprintf(c'rtkit[%.*s]: boot handshake timed out waiting for %s (IOP=0x%x AP=0x%x)\n',
 		i32(rtk.name.len), rtk.name.str, phase, u32(rtk.iop_power_state), u32(rtk.ap_power_state))
+	rtk.wake_silent = request_wake && !received
 	rtk.state = .error
 	return false
 }
