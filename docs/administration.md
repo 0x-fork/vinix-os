@@ -274,6 +274,14 @@ against `~/.local/state/vinix/section18-mount-capacity.WHD27K/mount-capacity.tar
 Its SHA-256 is
 `1640cd73c70b390b0ea85193ce2e483f7cf03f83e56406906f592b0d15b43911`.
 
+The physical M1 retry used the same AArch64 build as UID 1000 over pinned
+SSH. Its eight measured rows matched both mount table snapshots taken around
+the read. Root and procfs totals, allocation units and read-only flags
+matched independent per-path reads. The temporary remote binary was removed.
+The physical evidence archive is
+`~/.local/state/vinix/section18-process-io.NnNhaI/m1-mount-capacity.tar.gz`
+with SHA-256 `6f3f949ae2ccbd4e527c650d31f676dd80c406900ea031a4fbef9049b7b65fb8`.
+
 ### Read the local account inventory
 
 `vinix-admin users list-json` returns a version 1 JSON object on standard

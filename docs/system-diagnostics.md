@@ -1342,3 +1342,30 @@ The archive retains the native logs and guest workspaces from the runner's
 `--failures-only` mode. The activity history heap replay is in the sibling
 `collector-heap.log` with its checksum receipt. The physical reachability
 result is in `physical-probe.log`.
+
+### Per-process I/O qualification
+
+Revision `14a63954f` passed all nine native diagnostics and administrative
+CLI test files. All three focused cases passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation.
+
+The `process-diagnostics` scenario passed with the pinned `14021c7db` kernels
+on AArch64 HVF in 21.4 seconds and x86-64 TCG in 193.4 seconds. Root and UID
+1000 matched all eight counters to procfs. A regular-file workload produced
+nonzero logical bytes. Both guests covered zero network bytes, foreign UID
+denial, loss of dumpability, exited processes, malformed arguments, and the
+existing journal export and task observation assertions. The final replays
+used the exact binaries staged by the standard runner and recompiled the
+guest fixture at `-O0` in a shorter state path.
+
+The physical M1 ran the same AArch64 diagnostics binary over pinned SSH as
+UID 1000. All eight counters matched raw reads before and after the JSON
+report. The worker's logical writes matched the fixture's 18-byte payload.
+The foreign PID 1 check returned status 1 with empty standard output. The
+worker and the private remote staging directory were removed.
+
+The source patch, native logs and complete final guest and physical proof were
+checked against
+`~/.local/state/vinix/section18-process-io.NnNhaI/process-io.tar.gz`.
+Its SHA-256 is
+`3abad1322e9c1b386cef30c4dd2b03703eecdc2bbaeeda031859c1a4013ee61d`.
