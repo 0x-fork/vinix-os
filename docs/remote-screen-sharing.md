@@ -49,6 +49,8 @@ vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
+vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
+vinix-diagnostics export --session --current-boot --kind screen_share_write_stalled
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
 vinix-diagnostics export --session --current-boot --kind screen_share_file_receive_expired
 ```
@@ -66,15 +68,17 @@ attribute the stop.
 | Event | When recorded |
 | --- | --- |
 | `screen_share_stopped_locally` | The local user chooses **Stop sharing** after approving a viewer |
-| `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error during an RFB read or write |
+| `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error while the server checks the connection, reads, or writes |
 | `screen_share_stopped_session_switch` | The desktop ends sharing before requesting the greeter from **Super+L** or **Switch user** |
 | `screen_share_stopped_display_privacy` | The desktop ends sharing for display blanking or a sleep request |
 | `screen_share_stopped_display_resize` | A valid framebuffer has a different width or height from the one approved for this share |
+| `screen_share_handshake_timed_out` | An approved connection reaches its handshake deadline before accepting the client's initialization message |
+| `screen_share_write_stalled` | An outgoing RFB write would block after ten seconds without write progress |
 
-Timeouts, invalid frames, protocol rejection, and teardown with an unattributed
-cause use the generic stop record. An invitation that ends before approval
-creates no stop record. A resize closes the approved connection and the new
-framebuffer can be shared after a fresh invitation and approval.
+Invalid frames, protocol rejection, and teardown with an unattributed cause
+use the generic stop record. An invitation that ends before approval creates
+no stop record. After a resize or a timeout, sharing can start again after a
+fresh invitation and approval.
 
 The compositor records successful local transfer approvals as separate event
 types. Each approval authorizes one send or one incoming transfer.
@@ -289,8 +293,8 @@ The audio tests also check clip length and framing, local-only consent,
 listener permissions, and cancellation while receiving.
 The diagnostics fixture uses real Unix socket peers and the compositor's local
 approval, keyboard, sharing panel, switch-user and display handlers. It checks
-event order and scope, observed stop reasons, repeated teardown, resize
-attribution, generic invalid-frame stops, and silence before approval.
+event order and scope, observed stop reasons, repeated teardown, resize and
+timeout attribution, generic invalid-frame stops, and silence before approval.
 
 The native interoperability fixture runs a stock LibVNCClient 0.9.15 viewer
 against the production RFB server over a same-account Unix socket. Build the

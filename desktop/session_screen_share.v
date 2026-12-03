@@ -73,6 +73,8 @@ fn (mut d Desktop) report_screen_share_change() {
 			.session_switch { diagnosticlog.Kind.screen_share_stopped_session_switch }
 			.display_privacy { diagnosticlog.Kind.screen_share_stopped_display_privacy }
 			.framebuffer_resized { diagnosticlog.Kind.screen_share_stopped_display_resize }
+			.handshake_timed_out { diagnosticlog.Kind.screen_share_handshake_timed_out }
+			.write_stalled { diagnosticlog.Kind.screen_share_write_stalled }
 			.unspecified { return }
 		}
 		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))

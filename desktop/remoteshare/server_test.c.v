@@ -231,8 +231,21 @@ fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof
 	assert read_bytes(partial.fd, version.len)! == version.bytes()
 	send_bytes(partial.fd, 'RFB 0'.bytes())
 	server.tick(frame, false, 201)
+	server.tick(frame, false, 199 + handshake_ms)
+	assert server.phase() == .sharing && !server.take_handshake_completed()
 	server.tick(frame, false, 200 + handshake_ms)
 	assert server.phase() == .off && !server.take_handshake_completed()
+	assert server.take_stop_reason() == .handshake_timed_out
+	assert server.take_stop_reason() == .unspecified
+	mut byte := u8(0)
+	assert C.recv(partial.fd, &byte, 1, 0) == 0
+
+	mut departed := connect_test_peer(mut server, 12_000)!
+	assert server.approve(frame, 12_001)
+	departed.close()
+	server.tick(frame, false, 12_001 + handshake_ms)
+	assert server.phase() == .off && !server.take_handshake_completed()
+	assert server.take_stop_reason() == .viewer_disconnected
 	assert server.take_stop_reason() == .unspecified
 
 	mut abandoned := connect_test_peer(mut server, 20_000)!
@@ -256,7 +269,7 @@ fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof
 	assert server.take_stop_reason() == .unspecified
 }
 
-fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
+fn test_bounded_backpressure_reports_a_stall_since_the_last_successful_write() ! {
 	mut server := Server{}
 	defer { server.stop() }
 	mut peer := connect_test_peer(mut server, 100)!
@@ -269,8 +282,25 @@ fn test_bounded_backpressure_discards_pending_frame_on_disconnect() ! {
 	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])
 	server.tick(frame, false, 300)
 	assert server.state == .sharing && server.sent < server.length
+	server.tick(frame, false, 299 + write_timeout_ms)
+	assert server.state == .sharing
+	assert read_bytes(peer.fd, server.sent)!.len > 0
 	server.tick(frame, false, 300 + write_timeout_ms)
+	assert server.state == .sharing && server.last_write == 300 + write_timeout_ms
+	server.tick(frame, false, 300 + 2 * write_timeout_ms)
 	assert server.state == .off && server.output.cap == 0
+	assert server.take_stop_reason() == .write_stalled
+	assert server.take_stop_reason() == .unspecified
+	mut fresh := connect_test_peer(mut server, 30_000)!
+	defer { fresh.close() }
+	finish_handshake(mut server, fresh.fd, frame, 30_001, .view_only)!
+	assert C.setsockopt(server.input_fd(), C.SOL_SOCKET, C.SO_SNDBUF, &buffer_size, u32(sizeof(int))) == 0
+	send_bytes(fresh.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])
+	server.tick(frame, false, 30_002)
+	assert server.state == .sharing && server.sent < server.length
+	fresh.close()
+	server.tick(frame, false, 30_002 + write_timeout_ms)
+	assert server.phase() == .off && server.take_stop_reason() == .viewer_disconnected
 	assert server.take_stop_reason() == .unspecified
 }
 

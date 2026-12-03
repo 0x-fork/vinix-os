@@ -388,6 +388,55 @@ fn pending_consent_test(mut server remoteshare.Server, frame remoteshare.Frame) 
 	}
 }
 
+fn write_stall_test(mut server remoteshare.Server) ! {
+	pixels := []u32{len: 640 * 480}
+	defer { unsafe { pixels.free() } }
+	frame := remoteshare.Frame{ pixels: pixels.data, width: 640, height: 480, stride: 640 }
+	now := i64(20_000)
+	server.invite(now)!
+	mut stalled := windowfb.connect(socket_path)!
+	defer { stalled.close() }
+	server.tick(frame, false, now)
+	if !server.approve(frame, now) { return error('fresh approval for write-stall check failed') }
+	server.tick(frame, false, now)
+	if read_bytes(stalled.fd, version.len)!.bytestr() != version {
+		return error('write-stall peer did not receive RFB version')
+	}
+	send_bytes(stalled.fd, version.bytes())!
+	for size in [2, 4, 44] {
+		server.tick(frame, false, now)
+		server.tick(frame, false, now)
+		read_bytes(stalled.fd, size)!
+		if size < 44 { send_bytes(stalled.fd, [u8(1)])! }
+	}
+	if !server.take_handshake_completed() { return error('write-stall peer did not complete its handshake') }
+	send_bytes(stalled.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])!
+	// Without a reader, a full-size frame fills Vinix's Unix socket buffer.
+	for _ in 0 .. 12 { server.tick(frame, false, now) }
+	if server.phase() != .sharing || server.input_events() != C.POLLOUT {
+		return error('write-stall peer did not block a pending frame')
+	}
+	server.tick(frame, false, now + 9999)
+	if server.phase() != .sharing { return error('write-stall deadline fired early') }
+	server.tick(frame, false, now + 10_000)
+	if server.phase() != .off || server.input_fd() != -1 || server.take_stop_reason() != .write_stalled
+		|| server.take_stop_reason() != .unspecified {
+		return error('expired outgoing write did not report exactly one stall stop')
+	}
+	server.invite(now + 10_001)!
+	mut fresh := windowfb.connect(socket_path)!
+	defer { fresh.close() }
+	server.tick(frame, false, now + 10_002)
+	if server.phase() != .consent || readable(fresh.fd, 0) || !server.approve(frame, now + 10_003) {
+		return error('write stall did not allow a fresh locally approved viewer')
+	}
+	server.tick(frame, false, now + 10_004)
+	if read_bytes(fresh.fd, version.len)!.bytestr() != version {
+		return error('fresh viewer after write stall did not receive RFB version')
+	}
+	server.stop()
+}
+
 fn session_test(ready_pipe int) ! {
 	os.write_file('/proc/self/loginuid', '${session_uid}\n')!
 	os.write_file('/proc/sys/kernel/seat_session', os.read_file('/proc/self/sessionid')!)!
@@ -487,8 +536,8 @@ fn session_test(ready_pipe int) ! {
 	server.tick(resized, false, 1004)
 	server.tick(resized, false, 11_002)
 	if server.phase() != .off || server.take_handshake_completed()
-		|| server.take_stop_reason() != .unspecified {
-		return error('expired partial handshake reported completion')
+		|| server.take_stop_reason() != .handshake_timed_out || server.take_stop_reason() != .unspecified {
+		return error('expired partial handshake did not report exactly one timeout stop')
 	}
 	expect_eof(partial.fd)!
 	server.invite(11_003)!
@@ -501,6 +550,7 @@ fn session_test(ready_pipe int) ! {
 		return error('invalid framebuffer was attributed to a resize')
 	}
 	expect_eof(invalid.fd)!
+	write_stall_test(mut server)!
 }
 
 fn guest() ! {
@@ -542,6 +592,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing pending viewer EOF woke consent')
 	report('HWTEST STEP screen-sharing handshake completed once after ServerInit')
 	report('HWTEST STEP screen-sharing approved framebuffer resize closed one grant and allowed a fresh viewer')
+	report('HWTEST STEP screen-sharing recorded distinct approved handshake and write deadlines')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

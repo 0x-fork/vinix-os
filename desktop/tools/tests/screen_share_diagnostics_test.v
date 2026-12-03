@@ -7,6 +7,8 @@ import desktop.windowfb
 import os
 import ui2
 
+fn C.setsockopt(int, int, int, voidptr, u32) int
+
 fn invite_screen_share_test_peer(mut desktop Desktop) !&windowfb.Connection {
 	desktop.tray.flyout = .share
 	desktop.handle_screen_share_action(action_screen_share_invite)
@@ -85,6 +87,17 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	assert !os.exists(home + '/.vinix-diagnostics')
 	desktop.canvas.physical_width = 2
+
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action(action_screen_share_invite)
+	assert desktop.screen_share.phase() == .waiting
+	desktop.tick_screen_share_at(false, monotonic_millis() + 121_000)
+	assert desktop.screen_share.phase() == .off
+	mut unapproved := invite_screen_share_test_peer(mut desktop)!
+	defer { unapproved.close() }
+	desktop.tick_screen_share_at(false, monotonic_millis() + 31_000)
+	assert desktop.screen_share.phase() == .off
+	assert !os.exists(home + '/.vinix-diagnostics')
 
 	mut controller := invite_screen_share_test_peer(mut desktop)!
 	defer { controller.close() }
@@ -239,6 +252,46 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
 
+	desktop.canvas.stride = 2
+	mut handshake_waiter := invite_screen_share_test_peer(mut desktop)!
+	defer { handshake_waiter.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	assert desktop.screen_share.phase() == .sharing
+	desktop.tick_screen_share_at(false, monotonic_millis() + 11_000)
+	assert desktop.screen_share.phase() == .off
+	desktop.stop_screen_share()
+
+	frame_pixels := []u32{len: 640 * 480}
+	defer { unsafe { frame_pixels.free() } }
+	desktop.canvas.physical_width = 640
+	desktop.canvas.physical_height = 480
+	desktop.canvas.stride = 640
+	desktop.canvas.pixels = frame_pixels.data
+	mut stalled := invite_screen_share_test_peer(mut desktop)!
+	defer { stalled.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	assert desktop.screen_share.phase() == .sharing
+	now := monotonic_millis()
+	desktop.tick_screen_share_at(false, now)
+	sessionipc.session_read_exact(stalled.fd, &response[0], 12, 100)!
+	assert desktop_write_all(stalled.fd, &response[0], 12)
+	for size in [2, 4, response.len] {
+		desktop.tick_screen_share_at(false, now)
+		desktop.tick_screen_share_at(false, now)
+		sessionipc.session_read_exact(stalled.fd, &response[0], size, 100)!
+		if size < response.len { assert desktop_write_all(stalled.fd, &choice, 1) }
+	}
+	buffer_size := 4096
+	assert C.setsockopt(desktop.screen_share.input_fd(), C.SOL_SOCKET, C.SO_SNDBUF,
+		&buffer_size, u32(sizeof(int))) == 0
+	large_update := [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224]!
+	assert desktop_write_all(stalled.fd, &large_update[0], u64(large_update.len))
+	desktop.tick_screen_share_at(true, now + 1)
+	assert desktop.screen_share.phase() == .sharing
+	desktop.tick_screen_share_at(false, now + 10_001)
+	assert desktop.screen_share.phase() == .off
+	desktop.stop_screen_share()
+
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
 		assert event.component == 'screen-share'
@@ -253,7 +306,10 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
-		.screen_share_stopped_display_resize, .screen_share_started, .screen_share_stopped]
+		.screen_share_stopped_display_resize, .screen_share_started, .screen_share_stopped,
+		.screen_share_started, .screen_share_stopped, .screen_share_handshake_timed_out,
+		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
+		.screen_share_write_stalled]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	assert !os.read_file(path)!.contains('private-input')

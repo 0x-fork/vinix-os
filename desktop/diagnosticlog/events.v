@@ -82,9 +82,11 @@ pub enum Kind {
 	ipv4_profile_applied
 	ipv4_profile_apply_failed
 	screen_share_stopped_display_resize
+	screen_share_handshake_timed_out
+	screen_share_write_stalled
 }
 
-const kind_count = int(Kind.screen_share_stopped_display_resize) + 1
+const kind_count = int(Kind.screen_share_write_stalled) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

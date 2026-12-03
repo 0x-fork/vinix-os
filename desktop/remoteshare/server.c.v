@@ -34,6 +34,8 @@ pub enum StopReason {
 	session_switch
 	display_privacy
 	framebuffer_resized
+	handshake_timed_out
+	write_stalled
 }
 
 pub enum InputKind {
@@ -63,6 +65,13 @@ enum HandshakeWrite {
 	idle
 	pending
 	completed
+}
+
+enum PeerInput {
+	quiet
+	data
+	closed
+	failed
 }
 
 pub struct TransferExpirations {
@@ -261,22 +270,26 @@ pub fn (mut s Server) approve(frame Frame, now i64) bool {
 	return s.approve_with_access(frame, now, .view_only)
 }
 
-// The viewer waits for the server version. EOF, a socket error or early
-// bytes all end the pending request without consuming data or writing RFB.
-fn (s &Server) consent_peer_quiet() bool {
+// Check whether the peer is still waiting or already left without consuming
+// any bytes. The accepted descriptor is nonblocking.
+fn (s &Server) peek_peer_input() PeerInput {
 	mut byte := u8(0)
 	for {
-		if C.recv(s.peer_fd, &byte, 1, C.MSG_PEEK) >= 0 { return false }
+		n := C.recv(s.peer_fd, &byte, 1, C.MSG_PEEK)
+		if n > 0 { return .data }
+		if n == 0 { return .closed }
 		code := C.errno
 		if code == C.EINTR { continue }
-		return code in [C.EAGAIN, C.EWOULDBLOCK]!
+		if peer_closed(code) { return .closed }
+		if code in [C.EAGAIN, C.EWOULDBLOCK]! { return .quiet }
+		return .failed
 	}
-	return false
+	return .failed
 }
 
 pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) bool {
 	if s.state != .consent { return false }
-	if now >= s.deadline || !frame.valid() || !s.consent_peer_quiet() {
+	if now >= s.deadline || !frame.valid() || s.peek_peer_input() != .quiet {
 		s.stop()
 		return false
 	}
@@ -308,13 +321,18 @@ fn (mut s Server) flush(now i64) bool {
 	if s.sent == s.length { return true }
 	flags := $if macos { 0 } $else { C.MSG_NOSIGNAL }
 	n := unsafe { C.send(s.peer_fd, &s.output[s.sent], u32(min(write_budget, s.length - s.sent)), flags) }
-	if n < 0 && C.errno in [C.EINTR, C.EAGAIN, C.EWOULDBLOCK]! {
-		return now - s.last_write < write_timeout_ms
-	}
-	if n <= 0 {
-		if n < 0 && peer_closed(C.errno) { s.stop_reason = .viewer_disconnected }
+	if n < 0 {
+		code := C.errno
+		would_block := code in [C.EAGAIN, C.EWOULDBLOCK]!
+		if would_block || code == C.EINTR {
+			if now - s.last_write < write_timeout_ms { return true }
+			if would_block { s.stop_reason = .write_stalled }
+		} else if peer_closed(code) {
+			s.stop_reason = .viewer_disconnected
+		}
 		return false
 	}
+	if n == 0 { return false }
 	s.sent += n
 	s.last_write = now
 	if s.sent == s.length {
@@ -509,7 +527,16 @@ fn (mut s Server) read_client(now i64) bool {
 pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 	s.reap_canceled_audio()
 	if s.deadline != 0 && now >= s.deadline {
-		s.stop()
+		reason := if s.state == .sharing {
+			match s.peek_peer_input() {
+				.closed { StopReason.viewer_disconnected }
+				.quiet, .data { StopReason.handshake_timed_out }
+				.failed { StopReason.unspecified }
+			}
+		} else {
+			StopReason.unspecified
+		}
+		s.stop_for(reason)
 		return
 	}
 	match s.state {
@@ -519,7 +546,7 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 			return
 		}
 		.consent {
-			if !s.consent_peer_quiet() { s.stop() }
+			if s.peek_peer_input() != .quiet { s.stop() }
 			return
 		}
 		.sharing {
