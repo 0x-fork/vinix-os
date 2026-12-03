@@ -122,6 +122,24 @@ Selection and status calculation use one system journal snapshot. The
 reports contain the selected boot UUIDs and probe summaries. Process IDs,
 component names, and absolute timestamps are omitted.
 
+### Export recent boot outcome counts
+
+Run `vinix-diagnostics export-boot-status N` or
+`vinix-admin diagnostics export-boot-status N` as root. Pass a whole number
+from 1 to 32. The command uses the same recent-boot selection and retained
+probe interpretation as `boot-status-history`, from one system journal
+snapshot.
+
+The version 1 JSON reports how many boots were selected in `boots` and one
+count for each outcome in `no_probe_records`, `started`, `deadline_exceeded`,
+`probe_unavailable` and `ready`. The `deadline_misses` and `unavailable_checks`
+totals come from the selected boots' latest retained attempts. They include
+checks before a late first frame. All counts are zero for an empty journal.
+
+The export omits boot IDs, per-boot rows, elapsed times, and journal details.
+An ordinary account or an invalid request produces an error with empty
+standard output.
+
 ### Read live memory and swap counters
 
 Run `vinix-admin diagnostics memory-json` or `vinix-diagnostics memory-json`

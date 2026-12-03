@@ -469,6 +469,7 @@ fn test_boot_status_history_limits_and_resolves_boots_from_one_snapshot() ! {
 		boot_id: current
 		status: BootStatus{state: .ready, start_retained: true, elapsed_seconds: 57, deadline_misses: 1}
 	}, BootStatusEntry{boot_id: unmeasured}]
+	assert frozen.counts() == BootStatusCounts{boots: 2, ready: 1, no_probe_records: 1, deadline_misses: 1}
 	older := boot_status_history_snapshot(files, max_boot_status_history)!
 	defer { older.release() }
 	assert older.boots.len == 3
@@ -482,6 +483,19 @@ fn test_boot_status_history_limits_and_resolves_boots_from_one_snapshot() ! {
 		boot_id: current
 		status: BootStatus{state: .started, start_retained: true}
 	}, BootStatusEntry{boot_id: unfinished, status: BootStatus{state: .ready, elapsed_seconds: 21}}]
+	assert latest.counts() == BootStatusCounts{boots: 2, started: 1, ready: 1}
+}
+
+fn test_boot_status_counts_cover_each_outcome_without_rows_or_timings() {
+	history := BootStatusHistory{boots: [
+		BootStatusEntry{boot_id: 'private-boot'},
+		BootStatusEntry{status: BootStatus{state: .started, start_retained: true}},
+		BootStatusEntry{status: BootStatus{state: .deadline_exceeded, deadline_misses: 3, elapsed_seconds: 47}},
+		BootStatusEntry{status: BootStatus{state: .probe_unavailable, unavailable_checks: 2, elapsed_seconds: 49}},
+		BootStatusEntry{status: BootStatus{state: .ready, deadline_misses: 1, unavailable_checks: 1, elapsed_seconds: 51}},
+	]}
+	assert json2.encode(history.counts()) == '{"version":1,"boots":5,"no_probe_records":1,"started":1,"deadline_exceeded":1,"probe_unavailable":1,"ready":1,"deadline_misses":4,"unavailable_checks":3}'
+	assert BootStatusHistory{}.counts() == BootStatusCounts{}
 }
 
 fn test_boot_status_history_releases_its_snapshots_and_results() ! {
@@ -506,7 +520,7 @@ fn test_boot_status_history_releases_its_snapshots_and_results() ! {
 		C.vinix_heap_begin()
 		for _ in 0 .. 100 {
 			history := journal.boot_status_history(2)!
-			assert history.boots.len == 2
+			assert history.counts() == BootStatusCounts{boots: 2, deadline_exceeded: 1, ready: 1, deadline_misses: 1}
 			history.release()
 		}
 		retained := C.vinix_heap_end()

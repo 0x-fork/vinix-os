@@ -57,6 +57,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boot-status', '--current-vs-previous'],
 		['diagnostics', 'boot-status-history'], ['diagnostics', 'boot-status-history', '1', '--session'],
+		['diagnostics', 'export-boot-status'], ['diagnostics', 'export-boot-status', '1', '--session'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'compare-boots', '--current-vs-previous', '--session'],
 		['diagnostics', 'compare-timelines', 'one', 'two', '1000'],
@@ -188,6 +189,10 @@ fn test_current_boot_status_uses_the_callers_credentials() ! {
 	history := find(['diagnostics', 'boot-status-history', '4'])!
 	assert history.program == pair.program && !history.approves
 	assert history.argv(['4'], false) == ['boot-status-history', '4']
+	counts := find(['diagnostics', 'export-boot-status', '4'])!
+	assert counts.program == command.program && !counts.approves
+	assert counts.argv(['4'], false) == ['export-boot-status', '4']
+	assert counts.argv(['4'], true) == ['export-boot-status', '4']
 }
 
 fn test_account_inventory_uses_the_fixed_administrator_action() ! {

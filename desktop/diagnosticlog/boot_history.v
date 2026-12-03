@@ -17,6 +17,36 @@ pub mut:
 	boots []BootStatusEntry
 }
 
+pub struct BootStatusCounts {
+pub:
+	version int = 1
+	boots   int
+pub mut:
+	no_probe_records   int
+	started            int
+	deadline_exceeded  int
+	probe_unavailable  int
+	ready              int
+	deadline_misses    int
+	unavailable_checks int
+}
+
+pub fn (history &BootStatusHistory) counts() BootStatusCounts {
+	mut counts := BootStatusCounts{boots: history.boots.len}
+	for boot in history.boots {
+		match boot.status.state {
+			.no_probe_records { counts.no_probe_records++ }
+			.started { counts.started++ }
+			.deadline_exceeded { counts.deadline_exceeded++ }
+			.probe_unavailable { counts.probe_unavailable++ }
+			.ready { counts.ready++ }
+		}
+		counts.deadline_misses += boot.status.deadline_misses
+		counts.unavailable_checks += boot.status.unavailable_checks
+	}
+	return counts
+}
+
 pub fn (history &BootStatusHistory) release() {
 	unsafe {
 		for boot in history.boots {

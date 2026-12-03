@@ -147,6 +147,7 @@ pub const commands = [
 	Command{'diagnostics', 'boot-status', [], '/usr/bin/vinix-diagnostics', ['boot-status'], false},
 	Command{'diagnostics', 'compare-boot-status', [], '/usr/bin/vinix-diagnostics', ['compare-boot-status'], false},
 	Command{'diagnostics', 'boot-status-history', ['N'], '/usr/bin/vinix-diagnostics', ['boot-status-history'], false},
+	Command{'diagnostics', 'export-boot-status', ['N'], '/usr/bin/vinix-diagnostics', ['export-boot-status'], false},
 	Command{'diagnostics', 'compare-boots', ['BEFORE_UUID', 'AFTER_UUID'], '/usr/bin/vinix-diagnostics',
 		['compare-boots'], false},
 	Command{'diagnostics', 'compare-timelines', ['BEFORE_UUID', 'AFTER_UUID', 'BUCKET_MS', 'BUCKET_COUNT'],

@@ -6,7 +6,10 @@ import json2
 
 const boot_status_usage = 'boot-status [--current-boot|--previous-boot|--boot-id UUID]'
 const compare_boot_status_usage = 'compare-boot-status [--current-vs-previous|BEFORE_UUID AFTER_UUID]'
-const boot_status_history_usage = 'boot-status-history N'
+const boot_status_history_command = 'boot-status-history'
+const export_boot_status_command = 'export-boot-status'
+const boot_status_history_usage = '${boot_status_history_command} N'
+const export_boot_status_usage = '${export_boot_status_command} N'
 
 fn print_boot_status(args []string) ! {
 	previous := args == ['--previous-boot']
@@ -52,18 +55,19 @@ fn print_boot_status_comparison(args []string) ! {
 	println(line)
 }
 
-fn print_boot_status_history(args []string) ! {
+fn print_recent_boot_status(command string, args []string) ! {
 	if args.len != 1 {
-		return error('usage: vinix-diagnostics ${boot_status_history_usage}')
+		return error('usage: vinix-diagnostics ${command} N')
 	}
 	limit := decimal(args[0]) or { 0 }
 	if limit < 1 || limit > diagnosticlog.max_boot_status_history {
-		return error('diagnostics boot-status-history requires 1 to ${diagnosticlog.max_boot_status_history} boots')
+		return error('diagnostics ${command} requires 1 to ${diagnosticlog.max_boot_status_history} boots')
 	}
 	journal := diagnosticlog.system()!
 	history := journal.boot_status_history(limit)!
 	defer { history.release() }
-	line := json2.encode(history)
+	line := if command == export_boot_status_command { json2.encode(history.counts()) }
+	else { json2.encode(history) }
 	defer { unsafe { line.free() } }
 	println(line)
 }

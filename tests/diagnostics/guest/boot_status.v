@@ -42,6 +42,8 @@ fn ordinary_boot_status(previous string, live string) ! {
 			return error('ordinary account received system boot history')
 		}
 	}
+	require_no_boot_counts(program, ['export-boot-status', '2'], 1, 'require root')!
+	require_no_boot_counts(admin_program, ['diagnostics', 'export-boot-status', '2'], 1, 'require root')!
 }
 
 fn check_status_comparison(result os.Result, expected diagnosticlog.BootStatusComparison) ! {
@@ -60,18 +62,44 @@ fn check_boot_history(limit string, boots []diagnosticlog.BootStatusEntry) ! {
 	}
 }
 
+fn check_boot_counts(limit string, counts diagnosticlog.BootStatusCounts) ! {
+	expected := json2.encode(counts) + '\n'
+	for result in [run(program, ['export-boot-status', limit]),
+		run(admin_program, ['diagnostics', 'export-boot-status', limit])] {
+		if result.exit_code != 0 || result.output != expected {
+			return error('unexpected retained boot counts: ${result.output}')
+		}
+	}
+}
+
+fn require_no_boot_counts(executable string, args []string, code int, reason string) ! {
+	mut child := os.new_process(executable)
+	defer { child.close() }
+	child.set_args(args)
+	child.set_redirect_stdio()
+	child.run()
+	child.wait()
+	if child.code != code || child.stdout_slurp() != '' || !child.stderr_slurp().contains(reason) {
+		return error('boot count export did not refuse ${args} without stdout')
+	}
+}
+
 fn test_boot_status_guest() ! {
 	journal := diagnosticlog.system()!
 	live := diagnosticlog.current_boot_id()!
 	previous := 'fedcba98-7654-4321-a234-56789abcdef0'
 	check_boot_status([], 'no_probe_records', false, none, 0, 0)!
 	check_boot_history('1', [])!
+	check_boot_counts('1', diagnosticlog.BootStatusCounts{})!
 	for invalid in ['0', '33', '--session'] {
 		result := run(program, ['boot-status-history', invalid])
 		if result.exit_code != 1 || result.output.contains('"boots"') {
 			return error('boot history accepted an invalid limit or scope: ${result.output}')
 		}
+		require_no_boot_counts(program, ['export-boot-status', invalid], 1, 'requires 1 to 32')!
 	}
+	require_no_boot_counts(program, ['export-boot-status', '1', '--session'], 1, 'usage:')!
+	require_no_boot_counts(admin_program, ['diagnostics', 'export-boot-status', '1', '--session'], 2, 'usage:')!
 	missing := run(program, ['boot-status', '--previous-boot'])
 	if missing.exit_code != 1 || !missing.output.contains('no previous boot') {
 		return error('missing previous boot was not reported: ${missing.output}')
@@ -117,6 +145,9 @@ fn test_boot_status_guest() ! {
 	check_boot_history('1', [diagnosticlog.BootStatusEntry{boot_id: live, status: expected.after}])!
 	check_boot_history('2', [diagnosticlog.BootStatusEntry{boot_id: live, status: expected.after},
 		diagnosticlog.BootStatusEntry{boot_id: previous, status: expected.before}])!
+	check_boot_counts('1', diagnosticlog.BootStatusCounts{boots: 1, ready: 1, unavailable_checks: 1})!
+	check_boot_counts('2', diagnosticlog.BootStatusCounts{boots: 2, ready: 1, deadline_exceeded: 1,
+		deadline_misses: 1, unavailable_checks: 1})!
 	invalid_pair := run(program, ['compare-boot-status', live, live])
 	if invalid_pair.exit_code != 1 || !invalid_pair.output.contains('two distinct boot UUIDs')
 		|| invalid_pair.output.contains('"before"') {
@@ -140,6 +171,7 @@ fn test_boot_status_guest() ! {
 		diagnosticlog.BootStatusEntry{boot_id: live, status: updated.after}])!
 	journal.append(start)!
 	check_boot_status([], 'started', true, none, 0, 0)!
+	check_boot_counts('32', diagnosticlog.BootStatusCounts{boots: 2, started: 1, ready: 1, deadline_misses: 1})!
 	child := C.fork()
 	if child == 0 {
 		ordinary_boot_status(previous, live) or {
@@ -157,4 +189,5 @@ fn test_boot_status_guest() ! {
 	report('HWTEST BOOT STATUS PASS selected probe attempt, retained deadlines and root-only access')
 	report('HWTEST BOOT STATUS COMPARISON PASS retained outcomes, elapsed delta and root-only access')
 	report('HWTEST BOOT HISTORY PASS bounded ordered outcomes from the private system journal')
+	report('HWTEST BOOT COUNTS PASS retained outcomes and checks without boot identifiers or timings')
 }
