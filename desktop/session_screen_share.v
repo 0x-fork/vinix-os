@@ -427,6 +427,20 @@ fn screen_share_duration(seconds int) string {
 	return '${seconds / 60}:${(seconds % 60):02}'
 }
 
+fn (d &Desktop) screen_share_countdown_line(label string, timed_label string, pad int, y int,
+	width int, muted bool) ui2.Element {
+	if d.screen_share_seconds <= 0 {
+		return tray_flyout_line(tr(label), pad, y, width, muted)
+	}
+	duration := screen_share_duration(d.screen_share_seconds)
+	text := tr_fill(timed_label, duration)
+	unsafe { duration.free() }
+	return ui2.Element{
+		...tray_flyout_line(text, pad, y, width, muted)
+		id: frame_owned_text_id
+	}
+}
+
 fn (d &Desktop) screen_share_badge(x int, y int, height int) ui2.Element {
 	sharing := d.screen_share.phase() == .sharing
 	controlling := d.screen_share.controlling()
@@ -461,14 +475,16 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			return 108
 		}
 		.waiting {
-			children << tray_flyout_line(tr('tray.share.waiting'), pad, 40, width, true)
+			children << d.screen_share_countdown_line('tray.share.waiting', 'tray.share.waiting_remaining',
+				pad, 40, width, true)
 			children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.cancel'), pad,
 				66, width)
 			return 108
 		}
 		.consent {
 			children << tray_flyout_line(tr('tray.share.viewer'), pad, 40, width, false)
-			children << tray_flyout_line(tr('tray.share.confirm'), pad, 58, width, true)
+			children << d.screen_share_countdown_line('tray.share.confirm', 'tray.share.confirm_remaining',
+				pad, 58, width, true)
 			children << d.tray_flyout_button(action_screen_share_approve, tr('tray.share.approve'), pad,
 				84, width)
 			children << d.tray_flyout_button(action_screen_share_approve_timed, tr(action_screen_share_approve_timed), pad,
@@ -480,24 +496,14 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			return 234
 		}
 		.sharing {
-			timed := d.screen_share.timed_viewing() && d.screen_share_seconds > 0
-			status := if d.screen_share.controlling() {
-				tr('tray.share.control_active')
-			} else if d.screen_share.control_revoked() {
-				tr('tray.share.control_revoked')
-			} else if timed {
-				duration := screen_share_duration(d.screen_share_seconds)
-				text := tr_fill('tray.share.timed_remaining', duration)
-				unsafe { duration.free() }
-				text
-			} else if d.screen_share.timed_viewing() {
-				tr('tray.share.timed_active')
+			if d.screen_share.timed_viewing() {
+				children << d.screen_share_countdown_line('tray.share.timed_active',
+					'tray.share.timed_remaining', pad, 40, width, false)
 			} else {
-				tr('tray.share.active')
-			}
-			children << ui2.Element{
-				...tray_flyout_line(status, pad, 40, width, false)
-				id: if timed { frame_owned_text_id } else { '' }
+				status := if d.screen_share.controlling() { tr('tray.share.control_active') }
+				else if d.screen_share.control_revoked() { tr('tray.share.control_revoked') }
+				else { tr('tray.share.active') }
+				children << tray_flyout_line(status, pad, 40, width, false)
 			}
 			mut y := if d.screen_share_clipboard_allowed() {
 				d.screen_share_clipboard_controls(mut children, pad, width)

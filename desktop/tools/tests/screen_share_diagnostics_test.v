@@ -113,6 +113,68 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	}
 	defer { desktop.stop_screen_share() }
 	journal := diagnosticlog.session(home)!
+
+	invited := i64(1000)
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action_at(action_screen_share_invite, invited)
+	desktop.update_screen_share_countdown(invited)
+	assert desktop.screen_share.phase() == .waiting && desktop.screen_share_seconds == 120
+	begin_frame_elements()
+	waiting := desktop.tray_element_fragment_for_share_test()
+	assert waiting.children.any(it.id == frame_owned_text_id && it.text.contains('2:00'))
+	free_tree(waiting)
+	check_screen_share_countdown_frames(&desktop)
+	desktop.dirty = false
+	desktop.update_screen_share_countdown(invited + 1)
+	assert !desktop.dirty && desktop.screen_share_countdown_wait(5000, invited + 1) == 999
+	desktop.update_screen_share_countdown(invited + 1000)
+	assert desktop.dirty && desktop.screen_share_seconds == 119
+	desktop.handle_screen_share_action_at(action_screen_share, invited + 1100)
+	desktop.update_screen_share_countdown(invited + 1100)
+	assert desktop.tray.flyout == .none_ && desktop.screen_share_seconds == 0
+	desktop.dirty = false
+	desktop.update_screen_share_countdown(invited + 2000)
+	assert !desktop.dirty && desktop.screen_share_countdown_wait(5000, invited + 2000) == 5000
+	invitation_deadline := invited + 120_000
+	desktop.handle_screen_share_action_at(action_screen_share, invitation_deadline - 1)
+	desktop.tick_screen_share_at(false, invitation_deadline - 1)
+	desktop.update_screen_share_countdown(invitation_deadline - 1)
+	assert desktop.screen_share.phase() == .waiting && desktop.screen_share_seconds == 1
+	assert desktop.screen_share_countdown_wait(5000, invitation_deadline - 1) == 1
+	desktop.tick_screen_share_at(false, invitation_deadline)
+	desktop.update_screen_share_countdown(invitation_deadline)
+	assert desktop.screen_share.phase() == .off && desktop.screen_share_seconds == 0
+	assert desktop.tray.flyout == .none_ && !os.exists(home + '/.vinix-diagnostics')
+
+	// A viewer arriving before the invitation expires gets a fresh approval window.
+	fresh := invitation_deadline + 1
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action_at(action_screen_share_invite, fresh)
+	desktop.handle_screen_share_action_at(action_screen_share, fresh + 1)
+	assert desktop.tray.flyout == .none_
+	connected := fresh + 119_999
+	mut pending_approval := windowfb.connect(sessionipc.session_runtime_directory() + '/screen-share')!
+	defer { pending_approval.close() }
+	desktop.tick_screen_share_at(false, connected)
+	desktop.update_screen_share_countdown(connected)
+	assert desktop.tray.flyout == .share && desktop.screen_share.phase() == .consent
+	assert desktop.screen_share_seconds == 30
+	begin_frame_elements()
+	approval := desktop.tray_element_fragment_for_share_test()
+	assert approval.children.any(it.text == tr('tray.share.viewer'))
+	assert approval.children.any(it.id == frame_owned_text_id && it.text.contains('0:30'))
+	free_tree(approval)
+	check_screen_share_countdown_frames(&desktop)
+	desktop.update_screen_share_countdown(connected + 29_999)
+	assert desktop.screen_share_seconds == 1
+	assert desktop.screen_share_countdown_wait(5000, connected + 29_999) == 1
+	desktop.tick_screen_share_at(false, connected + 30_000)
+	desktop.update_screen_share_countdown(connected + 30_000)
+	assert desktop.screen_share.phase() == .off && desktop.screen_share_seconds == 0
+	assert desktop.tray.flyout == .none_
+	assert_screen_share_peer_closed(pending_approval.fd)
+	assert !os.exists(home + '/.vinix-diagnostics')
+
 	mut departed := invite_screen_share_test_peer(mut desktop)!
 	assert desktop.tray.flyout == .share
 	departed.close()

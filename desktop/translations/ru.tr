@@ -5446,6 +5446,9 @@ tray.share.invite
 tray.share.waiting
 Ожидание зрителя по SSH.
 -----
+tray.share.waiting_remaining
+Ожидание SSH. Осталось {0}.
+-----
 tray.share.cancel
 Отменить приглашение
 -----
@@ -5454,6 +5457,9 @@ tray.share.viewer
 -----
 tray.share.confirm
 Показать экран этому зрителю?
+-----
+tray.share.confirm_remaining
+Показать экран? Осталось {0}.
 -----
 tray.share.approve
 Показать экран

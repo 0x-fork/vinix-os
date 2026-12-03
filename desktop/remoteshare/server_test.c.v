@@ -172,6 +172,53 @@ fn test_expired_consent_disconnects_without_a_handshake() ! {
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }
 
+fn test_countdown_follows_invitation_and_consent_deadlines() ! {
+	base := os.join_path(screen_share_test_root(), 'vinix-invite-${os.getpid()}')
+	old_base := os.getenv_opt('VINIX_SESSION_RUNTIME')
+	os.mkdir(base)!
+	os.setenv('VINIX_SESSION_RUNTIME', base, true)
+	defer {
+		if previous := old_base {
+			os.setenv('VINIX_SESSION_RUNTIME', previous, true)
+		} else {
+			os.unsetenv('VINIX_SESSION_RUNTIME')
+		}
+		os.rmdir_all(base) or { panic(err) }
+	}
+	mut server := Server{}
+	defer { server.stop() }
+	path := sessionipc.session_runtime_directory() + '/screen-share'
+	invited := i64(100)
+	server.invite(invited)!
+	assert server.remaining_ms(invited) == invitation_ms
+	server.tick(Frame{}, false, invited + invitation_ms - 1)
+	assert server.phase() == .waiting && server.remaining_ms(invited + invitation_ms - 1) == 1
+	assert server.remaining_ms(invited + invitation_ms) == 0
+	server.tick(Frame{}, false, invited + invitation_ms)
+	assert server.phase() == .off && !os.exists(path)
+	assert server.take_stop_reason() == .unspecified
+
+	fresh := invited + invitation_ms + 1
+	server.invite(fresh)!
+	mut peer := windowfb.connect(path)!
+	defer { peer.close() }
+	connected := fresh + invitation_ms - 1
+	server.tick(Frame{}, false, connected)
+	assert server.phase() == .consent && server.remaining_ms(connected) == consent_ms
+	deadline := connected + consent_ms
+	server.tick(Frame{}, false, deadline - 1)
+	assert server.phase() == .consent && server.remaining_ms(deadline - 1) == 1
+	assert no_bytes_available(peer.fd)
+	assert server.remaining_ms(deadline) == 0
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	assert !server.approve(frame, deadline)
+	assert server.phase() == .off && server.remaining_ms(deadline) == 0
+	assert server.take_stop_reason() == .unspecified && !server.take_handshake_completed()
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
 fn test_pending_peer_readiness_retires_half_closed_viewer_and_allows_fresh_invitation() ! {
 	mut server := Server{}
 	defer { server.stop() }

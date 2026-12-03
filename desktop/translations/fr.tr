@@ -5445,6 +5445,9 @@ Inviter par SSH
 tray.share.waiting
 En attente d’une connexion SSH.
 -----
+tray.share.waiting_remaining
+Connexion SSH en attente. Encore {0}.
+-----
 tray.share.cancel
 Annuler l’invitation
 -----
@@ -5453,6 +5456,9 @@ Une personne utilise ce compte.
 -----
 tray.share.confirm
 Partager l’écran avec cette personne ?
+-----
+tray.share.confirm_remaining
+Partager l’écran ? Encore {0}.
 -----
 tray.share.approve
 Partager l’écran

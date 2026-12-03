@@ -23,10 +23,11 @@ login and encrypts the connection to the machine.
    **Share screen** for view-only access, **Share screen (15 min)** for
    timed view-only access, or **Share with control (5 min)** to give this
    viewer keyboard and pointer access to your open application windows for
-   five minutes from approval. The invitation lasts two minutes.
-   Once a viewer connects, the approval prompt expires after 30 seconds. The
-   prompt closes if the viewer disconnects or sends data before approval.
-   Use a fresh invitation to reconnect.
+   five minutes from approval. The sharing panel counts down the two-minute
+   invitation while it waits for an SSH viewer. Once a viewer connects, the
+   approval prompt counts down its own 30-second deadline. The prompt closes
+   at that deadline, or if the viewer disconnects or sends data before
+   approval. Use a fresh invitation to reconnect.
 4. The red taskbar badge counts down the current control grant. Move the
    local pointer or press a local key to take control back before the five
    minutes end. The viewer stays connected in view-only mode after

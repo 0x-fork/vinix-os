@@ -413,6 +413,38 @@ fn desktop_stop_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 	}
 }
 
+fn invitation_countdown_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	invited := i64(1_000_000)
+	server.invite(invited)!
+	server.tick(frame, false, invited + 119_999)
+	if server.phase() != .waiting || server.remaining_ms(invited) != 120_000
+		|| server.remaining_ms(invited + 119_999) != 1 || server.remaining_ms(invited + 120_000) != 0 {
+		return error('invitation countdown did not reach the listener deadline')
+	}
+	server.tick(frame, false, invited + 120_000)
+	if server.phase() != .off || os.exists(socket_path) || server.take_stop_reason() != .unspecified {
+		return error('expired invitation kept its listener or reported an approved stop')
+	}
+	fresh := invited + 120_001
+	server.invite(fresh)!
+	mut viewer := windowfb.connect(socket_path)!
+	defer { viewer.close() }
+	connected := fresh + 119_999
+	server.tick(frame, false, connected)
+	server.tick(frame, false, connected + 29_999)
+	if server.phase() != .consent || server.remaining_ms(connected) != 30_000
+		|| server.remaining_ms(connected + 29_999) != 1
+		|| server.remaining_ms(connected + 30_000) != 0 || readable(viewer.fd, 0) {
+		return error('viewer countdown did not start a fresh private consent window')
+	}
+	server.tick(frame, false, connected + 30_000)
+	if server.phase() != .off || server.take_handshake_completed()
+		|| server.take_stop_reason() != .unspecified {
+		return error('consent expiry started or preserved a sharing session')
+	}
+	expect_eof(viewer.fd)!
+}
+
 fn finish_test_handshake(mut server remoteshare.Server, frame remoteshare.Frame, now i64, access remoteshare.Access) !&windowfb.Connection {
 	server.invite(now)!
 	mut peer := windowfb.connect(socket_path)!
@@ -667,6 +699,7 @@ fn session_test(ready_pipe int) ! {
 	write_stall_test(mut server)!
 	control_expiry_test(mut server, frame)!
 	timed_view_expiry_test(mut server, frame)!
+	invitation_countdown_test(mut server, frame)!
 }
 
 fn guest() ! {
@@ -714,6 +747,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing control expired with video still active')
 	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
+	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

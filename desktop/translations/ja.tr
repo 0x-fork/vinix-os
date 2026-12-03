@@ -5445,6 +5445,9 @@ SSH 接続を受け付ける
 tray.share.waiting
 SSH 接続を待っています。
 -----
+tray.share.waiting_remaining
+SSH 接続待ち。残り{0}
+-----
 tray.share.cancel
 接続待ちを取り消す
 -----
@@ -5453,6 +5456,9 @@ tray.share.viewer
 -----
 tray.share.confirm
 接続先に画面を共有しますか？
+-----
+tray.share.confirm_remaining
+画面を共有しますか？ 残り{0}
 -----
 tray.share.approve
 画面を共有

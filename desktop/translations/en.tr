@@ -5455,6 +5455,9 @@ Invite an SSH viewer
 tray.share.waiting
 Waiting for a viewer over SSH.
 -----
+tray.share.waiting_remaining
+Waiting for SSH. {0} left.
+-----
 tray.share.cancel
 Cancel invitation
 -----
@@ -5463,6 +5466,9 @@ A viewer connected as this account.
 -----
 tray.share.confirm
 Share your screen with this viewer?
+-----
+tray.share.confirm_remaining
+Share your screen? {0} left.
 -----
 tray.share.approve
 Share screen
