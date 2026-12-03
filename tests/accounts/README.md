@@ -45,7 +45,7 @@ personal-file retention through the real package CLI.
 | Scenario | What must hold |
 | --- | --- |
 | `admin` | The installed CLI exposes scoped help and read-only network status, rejects malformed arguments and denies administrative changes to an ordinary account. Successful changes name the authenticated caller in the audit log. An oversized legacy log migrates to a private previous file. A substituted symlink leaves its target untouched, and the kernel still records the decision. |
-| `service-admin` | An ordinary account uses the installed admin CLI and its own password to start, stop, enable and disable an existing service. The worker runs as that account. The JSON snapshot distinguishes saved enablement from the current session request. Root and a second account receive no snapshot from the ordinary account's broker. Direct public mutations and a wrong password are refused. Temporary overrides end on broker restart and saved settings survive. The root audit log records successful and refused authentication actions. |
+| `service-admin` | An ordinary account uses the installed admin CLI and its own password to start, stop, restart, enable and disable an existing service. The worker runs as that account. The JSON snapshot distinguishes saved enablement from the current session request. Root and a second account receive no snapshot from the ordinary account's broker. Direct public mutations and a wrong password are refused. Temporary overrides end on broker restart and saved settings survive. The root audit log records successful and refused authentication actions. |
 | `sudo` | The authentication service requires administrator membership and the caller's own password, honors the login throttle, and returns the elevated command's status. The command receives literal arguments, the caller's working directory and standard streams, and a fixed root environment. Root can run a command without a password. The terminal prompt hides the password and restores echo on completion and interruption. The audit log records the caller, command name and outcome. |
 | `packages` | Signed local installation through the real package CLI; a root launch re-executes it as the configured ordinary account with empty supplementary groups, empty capabilities, no new privileges and login attribution. A sandbox substitute checks the exec boundary and passes the literal document to the signed native payload, which writes private data as the user and exits with status 37. Missing launch identity fails, publisher revocation is rechecked by the ordinary child, and removal retains personal data. This checks the session handoff, not the real pledge/unveil enforcer or graphical runtime. |
 | `accounts` | A registration record written the way the desktop wrote it becomes the first administrator, with the same password and the files that were kept for it under `/root/home`, now reached through `/home`. `vinix-account` adds an administrator and an ordinary account; `/etc/shadow` is 0600 and root's; homes are 0700 and their owners'. As the ordinary account: no reading or listing another home, even of a file whose own mode would allow it; no reading `/etc/shadow`; no writing `/etc`, the action directory, a program or `/home`; reading and writing its own home and `/tmp`. The administrator's account is refused the same things. `vinix-session run` gives a process with the account's three uids and gids, its groups, empty effective, permitted and bounding capability sets, `no_new_privs`, its home as directory and environment, and a private `/run/user/<uid>`; it refuses a session for root, and refuses to run for anyone but root. Locking keeps the password and stops it matching; a short password, demoting the last administrator and `vinix-account` run by an account are refused; removing an account removes its group, memberships, password record and home. |
@@ -211,6 +211,27 @@ The complete guest workspaces, native logs and kernel pins are in
 The archive matched the retained bytes, paths, types, modes and link targets
 after the durable copy. Its SHA-256 is
 `30e11661981364748bbad3c5c327db1857b62b2c4ebed6af5575fbf25ecfee82`.
+
+### Authenticated service restart qualification
+
+Revision `051b00a84` passed 19 native unit test files and all six broker
+test files, including the six heap checks. Four focused test files also
+passed with AddressSanitizer and UndefinedBehaviorSanitizer. The supervisor
+tests checked reverse shutdown order, recovery after an early provider exit,
+provider-first startup, repeated requests, cancellation by stop or disable,
+and a fresh retry budget after failure.
+
+The installed `service-admin` fixture passed on AArch64 HVF in 7.9 seconds
+and on x86-64 TCG in 86.3 seconds using pinned `14021c7db` kernels. On both,
+the ordinary account authenticated one restart and observed new PIDs for the
+provider and both requested dependents. The saved registry remained byte
+identical. A wrong password preserved the old PIDs, and the private audit
+log recorded the refusal and the successful request.
+
+The guest build and boot evidence, native logs and kernel pins are in
+`~/.local/state/vinix/section18-service-restart-action.4Uu8qi/service-restart.tar.gz`.
+The archive matched both the original and restored workspace. Its SHA-256 is
+`c4ae0ea3d578c58ba81eb7d042938cd2150c0eead0503fb7f2c06bd2e6225cfa`.
 
 ## Account inventory qualification
 
