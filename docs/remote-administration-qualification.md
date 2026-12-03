@@ -490,6 +490,12 @@ resource. The observer acknowledges unrelated notifications without using
 the update limit or extending the deadline.
 [Pressure resource filter qualification](system-diagnostics.md#process-group-pressure-filter-qualification)
 
+`vinix-diagnostics export-process-group-pressure` reports the stop status and
+counts of observed updates, including counts by resource. Both QEMU guests
+verified the count-only schema and caller permissions, including through the
+`vinix-admin diagnostics` wrapper.
+[Pressure count export qualification](system-diagnostics.md#process-group-pressure-count-export-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1788,6 +1794,12 @@ with its enrolled principal and the principal returned by LDAP. It verifies
 the approved receipt and every selected host pin offline.
 [Fleet drift list qualification](fleet-directory-comparison.md#fleet-drift-list-qualification)
 
+`vinix-ssh-directory --list-fleet-repeated-drift` reports a principal
+mismatch that agrees across two approved reviews of the same pinned scope.
+Retained captures from both architectures checked exact principal casing
+and scope validation. A separate live loopback TLS LDAP regression passed.
+[Repeated fleet drift qualification](fleet-directory-comparison.md#repeated-fleet-drift-qualification)
+
 ## Release verification
 
 `vinix-system-update compare-images` authenticates two approved cached releases
@@ -2152,6 +2164,12 @@ Default and explicit-override production stages passed unbooted ISO
 verification. The fixture refused five altered firmware or notice inputs
 and reopened an earlier ISO that predates the receipt.
 [Nested QEMU firmware provenance qualification](alpine-userland-provenance.md#nested-qemu-firmware-provenance-qualification)
+
+Both rebuilt firmware stages also started the inner Vinix guest and completed
+a guest-initiated QMP shutdown. A checker matched the exact outer boot module
+to each reviewed receipt and rejected an altered notice, an unrelated receipt,
+and duplicate or missing receipts.
+[Firmware receipt runtime qualification](qemu-nested.md#firmware-receipt-runtime-qualification)
 
 The full AArch64 nested runner boots plain USTAR on disposable media. The
 same retained kernel booted both the authenticated and legacy QEMU stages,
