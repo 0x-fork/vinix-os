@@ -152,6 +152,10 @@ fn fleet_changes_json(changes []FleetChange) string {
 	return json2.encode(counts) + '\n'
 }
 
+fn unchanged_absence(previous accountcore.SshDirectoryReview, current accountcore.SshDirectoryReview) bool {
+	return previous.result == 'absent' && current.result == 'absent' && previous.snapshot == current.snapshot
+}
+
 fn fleet_repeated_absences(before []FleetEntry, after []FleetEntry, previous_digest string,
 	current_digest string) !string {
 	mut rows := []string{}
@@ -159,10 +163,9 @@ fn fleet_repeated_absences(before []FleetEntry, after []FleetEntry, previous_dig
 		if entry.report == '' || before[index].report == '' { continue }
 		previous := fleet_reviews_by_account(before[index].report)!
 		for review in parse_review_batch(entry.report)! {
-			if review.result != 'absent' { continue }
 			account := review.snapshot.account
 			old := previous[account] or { continue }
-			if old.result == 'absent' && old.snapshot == review.snapshot {
+			if unchanged_absence(old, review) {
 				rows << '${entry.host.name}\t${account}\n'
 			}
 		}
@@ -171,17 +174,37 @@ fn fleet_repeated_absences(before []FleetEntry, after []FleetEntry, previous_dig
 	return '${fleet_repeated_absences_header}\nprevious-sha256\t${previous_digest}\ncurrent-sha256\t${current_digest}\nhost\taccount\n' + rows.join('')
 }
 
-fn compare_fleet(args []string, report FleetComparison) !string {
+fn load_comparable_fleet_entries(args []string) !([]FleetEntry, []FleetEntry) {
 	previous := load_approved_fleet_receipt(args[0], args[1]) or {
 		return error('previous receipt: ${err.msg()}')
 	}
 	current := load_approved_fleet_receipt(args[2], args[3]) or {
 		return error('current receipt: ${err.msg()}')
 	}
-	before, after := comparable_fleet_entries(previous, current)!
+	return comparable_fleet_entries(previous, current)
+}
+
+fn compare_fleet(args []string, report FleetComparison) !string {
+	before, after := load_comparable_fleet_entries(args)!
 	return match report {
 		.changes { fleet_changes_text(fleet_change_rows(before, after)!, args[1], args[3]) }
 		.change_counts { fleet_changes_json(fleet_change_rows(before, after)!) }
 		.repeated_absences { fleet_repeated_absences(before, after, args[1], args[3])! }
 	}
+}
+
+fn select_fleet_repeated_review(args []string) ! {
+	inventory, alias, account := args[0], args[5], args[6]
+	if !accountcore.valid_name(account) {
+		return error('supply one Vinix account name')
+	}
+	before, after := load_comparable_fleet_entries(args[1..5])!
+	selection := select_fleet_absence(inventory, after, alias, account)!
+	previous_entry := before.filter(it.host.name == alias)[0]
+	previous := fleet_reviews_by_account(previous_entry.report)!
+	if !unchanged_absence(previous[account], selection.review) {
+		return error('selection requires the same absent enrollment in both reviews')
+	}
+	eprintln('Previous approved receipt SHA-256 ${args[2]}\nCurrent approved receipt SHA-256 ${args[4]}')
+	selection.print_report()
 }

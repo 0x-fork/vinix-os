@@ -102,17 +102,23 @@ fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() !
 	carol := comparison_review('carol', 1002, 'absent', '-', 'b')
 	dan := comparison_review('dan', 1003, 'absent', '-', 'b')
 	eve := comparison_review('eve', 1004, 'absent', '-', 'b')
+	frank := comparison_review('frank', 1005, 'absent', '-', 'b')
+	changed_frank := accountcore.SshDirectoryReview{
+		...frank
+		snapshot: accountcore.SshEnrollmentSnapshot{...frank.snapshot, principal: 'someone@example.test'}
+	}
 	previous := FleetReceipt{comparison_authority, comparison_source, [
 		FleetEntry{zulu, comparison_report([alice])},
-		FleetEntry{alpha, comparison_report([eve, dan, carol, bob, alice])},
+		FleetEntry{alpha, comparison_report([frank, eve, dan, carol, bob, alice])},
 	]}
 	current := FleetReceipt{comparison_authority, comparison_source, [
 		FleetEntry{alpha, comparison_report([
 			comparison_review('eve', 1004, 'match', 'eve@example.test', 'b'),
 			comparison_review('dan', 1003, 'absent', '-', 'c'),
-			comparison_review('carol', 1005, 'absent', '-', 'b'),
+			comparison_review('carol', 1006, 'absent', '-', 'b'),
 			bob,
 			alice,
+			changed_frank,
 		])},
 		FleetEntry{zulu, comparison_report([dan, alice])},
 	]}
@@ -136,6 +142,30 @@ fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() !
 		'zulu\talice',
 		'',
 	].join('\n')
+	inventory := os.join_path(work, 'inventory')
+	os.write_file(inventory, [zulu, alpha].map(it.row()).join('\n') + '\n')!
+	selection := ['--select-fleet-repeated-review', inventory, previous_directory, previous_digest,
+		current_directory, current_digest]
+	run([...selection, 'zulu', 'alice'])!
+	for args in [['alpha', 'carol'], ['alpha', 'dan'], ['alpha', 'frank'], ['zulu', 'dan']] {
+		run([...selection, ...args]) or {
+			assert err.msg() == 'selection requires the same absent enrollment in both reviews'
+			continue
+		}
+		assert false, 'selected an account whose enrollment changed or was reviewed on a different host'
+	}
+	reversed := ['--select-fleet-repeated-review', inventory, current_directory, current_digest,
+		previous_directory, previous_digest, 'alpha', 'eve']
+	for args, reason in {
+		[...selection, 'alpha', 'eve'].join('\t'): 'expected one reviewed SSH directory absence report'
+		reversed.join('\t'): 'selection requires the same absent enrollment in both reviews'
+	} {
+		run(args.split('\t')) or {
+			assert err.msg() == reason
+			continue
+		}
+		assert false, 'selected a result a review matched'
+	}
 }
 
 fn test_fleet_comparison_rejects_scope_changes() ! {

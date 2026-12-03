@@ -125,6 +125,31 @@ between the supplied receipts, and byte-identical receipts can be compared.
 Use `--select-fleet-review` on the current approved receipt to prepare an
 individual withdrawal subject to separate host authorization.
 
+## Select one withdrawal from two approved fleet reviews
+
+Use the two approved receipts directly when preparing one of the repeated
+absences for withdrawal.
+
+```sh
+umask 077
+vinix-ssh-directory --select-fleet-repeated-review inventory.tsv \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256" alpha alice > alice.alpha.review.tsv
+```
+
+The command checks both private receipt digests and requires the same LDAP
+source, SSH authority and pinned host scope. The current inventory row for
+`alpha` must match the reviewed row. Both approved reviews must report
+`alice` as absent on that host, with the same local enrollment snapshot.
+The tool prints both approved SHA-256 values, the selected destination and
+its host key pin on standard error. Standard output contains the same
+single-account absence report as `--select-fleet-review`. A refusal exits
+with status 1 and empty standard output.
+
+The verified host still requires separate authorization and checks the
+current enrollment before applying the withdrawal.
+[Review and apply a selected absence](remote-organization.md#review-ssh-enrollment-across-pinned-hosts)
+
 ## List principal drift in an approved fleet review
 
 List the host and account pairs whose recorded local SSH enrollment principal

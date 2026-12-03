@@ -74,9 +74,13 @@ fn parse_review_batch(text string) ![]accountcore.SshDirectoryReview {
 	return reviews
 }
 
-fn select_review(text string, account string) !string {
+fn find_review(text string, account string) !accountcore.SshDirectoryReview {
 	for review in parse_review_batch(text)! {
-		if review.snapshot.account == account { return review.encode() }
+		if review.snapshot.account == account { return review }
 	}
 	return error('the LDAP review batch has no report for ${account}')
+}
+
+fn select_review(text string, account string) !string {
+	return find_review(text, account)!.encode()
 }

@@ -24,6 +24,11 @@ struct FleetReceipt {
 	entries   []FleetEntry
 }
 
+struct FleetSelection {
+	host   fleetcore.Host
+	review accountcore.SshDirectoryReview
+}
+
 fn (receipt FleetReceipt) encode() string {
 	mut lines := [fleet_header + receipt.authority, receipt.source.encode()]
 	for entry in receipt.entries {
@@ -118,19 +123,30 @@ fn inspect_fleet(directory string) ! {
 	}
 }
 
+fn select_fleet_absence(inventory string, entries []FleetEntry, alias string, account string) !FleetSelection {
+	host := fleetcore.select_hosts(entries.map(it.host), [alias])![0]
+	current := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, [alias])![0]
+	if current != host { return error('${alias} differs from the reviewed inventory entry') }
+	entry := entries.filter(it.host.name == alias)[0]
+	if entry.report == '' { return error('${alias} has no enrollments for this authority') }
+	review := find_review(entry.report, account)!
+	if review.result != 'absent' { return error('expected one reviewed SSH directory absence report') }
+	return FleetSelection{host, review}
+}
+
+fn (selection FleetSelection) print_report() {
+	host := selection.host
+	account := selection.review.snapshot.account
+	eprintln('Selected ${account} for ${host.name} (${host.user}@${host.address}:${host.port}), pinned ssh-ed25519 ${host.key}')
+	print(selection.review.encode())
+}
+
 fn select_fleet_review(args []string) ! {
 	inventory, directory, approved, alias, account := args[0], args[1], args[2], args[3], args[4]
 	if !accountcore.valid_name(account) {
 		return error('supply one Vinix account name')
 	}
 	receipt := load_approved_fleet_receipt(directory, approved)!
-	host := fleetcore.select_hosts(receipt.entries.map(it.host), [alias])![0]
-	current := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, [alias])![0]
-	if current != host { return error('${alias} differs from the reviewed inventory entry') }
-	entry := receipt.entries.filter(it.host.name == alias)[0]
-	if entry.report == '' { return error('${alias} has no enrollments for this authority') }
-	report := select_review(entry.report, account)!
-	accountcore.parse_ssh_directory_absence(report)!
-	eprintln('Selected ${account} for ${host.name} (${host.user}@${host.address}:${host.port}), pinned ssh-ed25519 ${host.key}')
-	print(report)
+	selection := select_fleet_absence(inventory, receipt.entries, alias, account)!
+	selection.print_report()
 }

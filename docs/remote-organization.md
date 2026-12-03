@@ -206,6 +206,10 @@ Use `--list-fleet-repeated-absences` with two approved receipts to find the
 unchanged enrollments whose recorded directory status is absent in both.
 [List repeated absences across approved fleet reviews](fleet-directory-comparison.md#list-repeated-absences-across-approved-fleet-reviews)
 
+Use `--select-fleet-repeated-review` to check the two approved reviews again
+when preparing one of those withdrawals for the host.
+[Select one withdrawal from two approved fleet reviews](fleet-directory-comparison.md#select-one-withdrawal-from-two-approved-fleet-reviews)
+
 Use `--list-fleet-drift` with the same approved scope to compare the enrolled
 and directory principals for each recorded mismatch.
 [List principal drift in an approved fleet review](fleet-directory-comparison.md#list-principal-drift-in-an-approved-fleet-review)
