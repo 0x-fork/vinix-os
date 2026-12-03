@@ -464,6 +464,33 @@ v -cc clang -path '@vlib|@vmodules|build-support' \
   build-aarch64-docker/staging /path/to/new-state
 ```
 
+## Minecraft support libraries
+
+The AArch64 Minecraft builder records its Alpine support libraries in
+`/usr/share/vinix/provenance/alpine-minecraft.json`. The build keeps the
+selected package list and original APK archives. The receipt records each
+APK's SHA-256, declared license, and available Alpine recipe metadata.
+
+The optional `alpine_minecraft` image manifest field lists regular files
+whose paths and bytes match those APKs. It omits materialized aliases,
+removed Gallium drivers, and paths overwritten by later layers. The Mojang
+client and assets, patched LWJGL, and Vinix launchers have separate image
+digests. The separate OpenJDK receipt still supplies `alpine_java`.
+Earlier images and manifests remain verifiable.
+
+Use `--alpine-only` to build the support libraries and receipt in
+`alpine-staging` without adding the Java runtime or fetching game content.
+The normal build continues to publish its complete layer under `staging`.
+
+```sh
+./scripts/build-minecraft-aarch64.sh --alpine-only
+v -cc clang -path '@vlib|@vmodules|.|build-support|tools/accounts' \
+  -o /tmp/vinix-image-manifest build-support/isoboot/imagemanifest/main.v
+v -cc clang -path '@vlib|@vmodules|build-support' \
+  run tests/iso-minecraft-provenance /tmp/vinix-image-manifest \
+  build-aarch64-minecraft/alpine-staging build-aarch64-java/staging /path/to/new-state
+```
+
 ## Verification
 
 Both userland build scripts completed with development tools enabled. The

@@ -63,6 +63,7 @@ fn test_image_receipts_match_payload_independently() ! {
 		apkprovenance.tcc_receipt_path:             overwritten
 		apkprovenance.hyprland_receipt_path:        matching
 		apkprovenance.docker_receipt_path:          overwritten
+		apkprovenance.minecraft_receipt_path:      overwritten
 	}, '')!
 	image := capture_archive(path, Artifact{}, 'x86_64', none)!
 	network := image.alpine_network or { return error('missing Alpine network provenance') }
@@ -84,6 +85,7 @@ fn test_image_receipts_match_payload_independently() ! {
 	tcc := image.alpine_tcc or { return error('missing Alpine TCC provenance') }
 	hyprland := image.alpine_hyprland or { return error('missing Alpine Hyprland provenance') }
 	docker := image.alpine_docker or { return error('missing Alpine Docker provenance') }
+	minecraft := image.alpine_minecraft or { return error('missing Alpine Minecraft support provenance') }
 	assert network.receipt_sha256 == sha256.hexhash(matching)
 	assert network.packages[0].matching_files == ['/usr/bin/example']
 	assert toolchain.receipt_sha256 == sha256.hexhash(overwritten)
@@ -117,6 +119,8 @@ fn test_image_receipts_match_payload_independently() ! {
 	assert hyprland.packages[0].matching_files == ['/usr/bin/example']
 	assert docker.receipt_sha256 == sha256.hexhash(overwritten)
 	assert docker.packages[0].matching_files.len == 0
+	assert minecraft.receipt_sha256 == sha256.hexhash(overwritten)
+	assert minecraft.packages[0].matching_files.len == 0
 }
 
 fn test_image_rejects_invalid_alpine_receipts() ! {
@@ -161,6 +165,7 @@ fn test_image_preserves_legacy_manifests() ! {
 	assert !legacy_text.contains('alpine_tcc')
 	assert !legacy_text.contains('alpine_hyprland')
 	assert !legacy_text.contains('alpine_docker')
+	assert !legacy_text.contains('alpine_minecraft')
 	provenance_archive(path, {
 		apkprovenance.network_receipt_path: provenance_receipt(sha256.hexhash('network binary'))
 	}, '')!

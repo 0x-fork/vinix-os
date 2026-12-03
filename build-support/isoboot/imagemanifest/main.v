@@ -21,7 +21,7 @@ const alpine_receipt_paths = [apkprovenance.network_receipt_path, apkprovenance.
 	apkprovenance.go_receipt_path, apkprovenance.java_receipt_path, apkprovenance.firefox_receipt_path,
 	apkprovenance.python_receipt_path, apkprovenance.chromium_receipt_path, apkprovenance.libreoffice_receipt_path,
 	apkprovenance.qemu_system_receipt_path, apkprovenance.qemu_user_receipt_path, apkprovenance.tcc_receipt_path,
-	apkprovenance.hyprland_receipt_path, apkprovenance.docker_receipt_path,
+	apkprovenance.hyprland_receipt_path, apkprovenance.docker_receipt_path, apkprovenance.minecraft_receipt_path,
 	apkprovenance.minirootfs_receipt_path]!
 
 struct Source {
@@ -82,6 +82,7 @@ struct Image {
 	alpine_tcc              ?apkprovenance.Layer           @[omitempty]
 	alpine_hyprland         ?apkprovenance.Layer           @[omitempty]
 	alpine_docker           ?apkprovenance.Layer           @[omitempty]
+	alpine_minecraft        ?apkprovenance.Layer           @[omitempty]
 	limine                 ?limineprovenance.Layer       @[omitempty]
 	native_desktop         ?nativedesktopprovenance.Layer @[omitempty]
 	musl                   ?muslprovenance.Layer          @[omitempty]
@@ -360,6 +361,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		alpine_tcc:             alpine_layer(alpine_layers, apkprovenance.tcc_receipt_path)
 		alpine_hyprland:        alpine_layer(alpine_layers, apkprovenance.hyprland_receipt_path)
 		alpine_docker:          alpine_layer(alpine_layers, apkprovenance.docker_receipt_path)
+		alpine_minecraft:       alpine_layer(alpine_layers, apkprovenance.minecraft_receipt_path)
 		native_desktop:         native_desktop
 		musl:                   musl
 		members:                members

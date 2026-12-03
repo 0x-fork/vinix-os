@@ -26,6 +26,7 @@ pub const qemu_user_receipt_path = '/usr/share/vinix/provenance/alpine-qemu-user
 pub const tcc_receipt_path = '/usr/share/vinix/provenance/alpine-tcc.json'
 pub const hyprland_receipt_path = '/usr/share/vinix/provenance/alpine-hyprland.json'
 pub const docker_receipt_path = '/usr/share/vinix/provenance/alpine-docker.json'
+pub const minecraft_receipt_path = '/usr/share/vinix/provenance/alpine-minecraft.json'
 pub const max_receipt_bytes = 2 * 1024 * 1024
 // LibreOffice and its dependencies exceed 256 packages on AArch64.
 const max_packages = 384

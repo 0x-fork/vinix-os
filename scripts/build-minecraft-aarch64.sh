@@ -17,6 +17,15 @@ JAVA_STAGING="${VINIX_JAVA_STAGING:-$SCRIPT_DIR/build-aarch64-java/staging}"
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/v3.21}"
 ALPINE_ARCH=aarch64
 
+ALPINE_ONLY=0
+if [ "$#" -eq 1 ] && [ "$1" = --alpine-only ]; then
+    ALPINE_ONLY=1
+    STAGING="$BUILD_DIR/alpine-staging"
+elif [ "$#" -ne 0 ]; then
+    echo "Usage: $0 [--alpine-only]" >&2
+    exit 2
+fi
+
 # Mojang pins the client to a Java feature release; the Vinix Java layer stages
 # OpenJDK 25, which covers every version that asks for 21 or 25.
 MINECRAFT_VERSION="${VINIX_MINECRAFT_VERSION:-release}"
@@ -34,7 +43,7 @@ for tool in curl tar; do
     fi
 done
 
-if [ ! -x "$JAVA_STAGING/usr/bin/java" ]; then
+if [ "$ALPINE_ONLY" = 0 ] && [ ! -x "$JAVA_STAGING/usr/bin/java" ]; then
     echo "Minecraft needs the Java layer; run ./scripts/build-java-aarch64.sh first" >&2
     exit 1
 fi
@@ -84,6 +93,38 @@ while IFS=$'\t' read -r repository filename; do
         "$STAGING/.pre-"* "$STAGING/.post-"*
 done < "$BUILD_DIR/packages"
 
+# Vinix's musl loader opens DT_NEEDED objects without following links, and
+# gcompat ships its glibc ABI entirely as aliases of libgcompat. Turn every
+# library alias in this layer into an ordinary file.
+for library_dir in "$STAGING/lib" "$STAGING/usr/lib"; do
+    [ -d "$library_dir" ] || continue
+    find "$library_dir" -type l 2>/dev/null | while IFS= read -r link; do
+        target=$(readlink "$link")
+        case "$target" in
+            /*) real="$STAGING$target" ;;
+            *) real="$(dirname "$link")/$target" ;;
+        esac
+        if [ -f "$real" ]; then
+            rm "$link"
+            cp "$real" "$link"
+        fi
+    done
+done
+
+# Alpine's Mesa package carries every ARM64 Gallium driver. Keep the software
+# rasteriser and the LLVM image llvmpipe needs for OpenGL 3.2.
+if [ -d "$STAGING/usr/lib/gallium-pipe" ]; then
+    find "$STAGING/usr/lib/gallium-pipe" -type f ! -name pipe_swrast.so -delete
+fi
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" stage minecraft \
+    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$BUILD_DIR/packages" "$DOWNLOADS"
+
+if [ "$ALPINE_ONLY" = 1 ]; then
+    echo "staged Alpine dependencies: $STAGING"
+    exit 0
+fi
+
 echo "=== downloading Minecraft: Java Edition ==="
 # The game is resolved into a cache beside the staging tree, which this script
 # wipes on every run. Half a gigabyte of assets is not worth re-downloading to
@@ -112,32 +153,6 @@ install -m755 "$SCRIPT_DIR/build-support/minecraft/minecraft-xinitrc" \
     "$STAGING/usr/share/vinix/minecraft-xinitrc"
 install -m755 "$SCRIPT_DIR/tests/minecraft/smoke.sh" \
     "$STAGING/root/minecraft-smoke.sh"
-
-# Vinix's musl loader opens DT_NEEDED objects without following links, and
-# gcompat ships its glibc ABI entirely as aliases of libgcompat. Turn every
-# library alias in this layer into an ordinary file.
-for library_dir in "$STAGING/lib" "$STAGING/usr/lib"; do
-    [ -d "$library_dir" ] || continue
-    find "$library_dir" -type l 2>/dev/null | while IFS= read -r link; do
-        target=$(readlink "$link")
-        case "$target" in
-            /*) real="$STAGING$target" ;;
-            *) real="$(dirname "$link")/$target" ;;
-        esac
-        if [ -f "$real" ]; then
-            rm "$link"
-            cp "$real" "$link"
-        fi
-    done
-done
-
-# Alpine's Mesa package carries every ARM64 Gallium driver. Minecraft uses the
-# software rasteriser, so keep that one pipe — and, unlike the layer this
-# replaces, the LLVM image it needs, because llvmpipe is what provides the
-# OpenGL 3.2 core profile. softpipe alone cannot start the modern client.
-if [ -d "$STAGING/usr/lib/gallium-pipe" ]; then
-    find "$STAGING/usr/lib/gallium-pipe" -type f ! -name pipe_swrast.so -delete
-fi
 
 # Minecraft is a Java application and no image stages a JVM on its own, so this
 # layer carries the Java one. It is merged after the alias pass above because
