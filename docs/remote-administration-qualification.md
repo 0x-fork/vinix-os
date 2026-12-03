@@ -343,6 +343,12 @@ accounted for completed scratch-disk reads and writes and loopback payloads.
 The physical M1's ordinary-account sample fit the raw procfs bounds.
 [System I/O interval qualification](system-diagnostics.md#system-io-interval-qualification)
 
+`vinix-admin diagnostics process-exits-json` reads final resource counters
+for recent process exits visible to the caller. Both guest architectures
+checked successful, nonzero and signal exits against the kernel table, and
+verified that an ordinary account cannot see foreign or non-dumpable exits.
+[Final process exit counters qualification](system-diagnostics.md#final-process-exit-counters-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1369,6 +1375,11 @@ packaged OpenSSH guest results replayed offline and matched their latest
 complete checkpoint. Invalid histories returned no report.
 [Offline rollout result inspection qualification](fleet-deployment.md#offline-rollout-result-inspection-qualification)
 
+`vinix-fleet export-result` validates the same saved history and reports
+confirmed, unconfirmed and skipped host counts. The offline replay checked
+all 14 retained results and the complete, failed and unfinished outcomes.
+[Count-only rollout result qualification](fleet-deployment.md#count-only-rollout-result-qualification)
+
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
 OpenSSH guest pairs verified the counts and exit statuses for readiness,
@@ -1638,6 +1649,15 @@ identity, RSA signature and payload hash for all 55 retained APKs.
 The fixtures rejected a substituted APK, an altered payload and a forged
 signature. The unbooted ISO manifest replay passed.
 [Minecraft APK authentication qualification](alpine-userland-provenance.md#minecraft-apk-authentication-qualification)
+
+The AArch64 and x86-64 network-tools builders verify the pinned Alpine
+indexes and authenticate all 39 selected APKs per architecture before
+extraction. Both retained layer replays matched the previous staged
+contents and preserved the published stage when a cached index or package
+failed authentication. On macOS, both also preserved the previous stage
+and companion files after publication was deliberately refused.
+Each unbooted layer ISO matched 371 installed files to its authenticated APKs.
+[Network tools APK authentication qualification](alpine-userland-provenance.md#network-tools-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
