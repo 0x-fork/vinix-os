@@ -222,6 +222,13 @@ on AArch64 and x86-64. It checked the saved bytes, denial for a different UID,
 and refusal to overwrite. Separate headless compositor tests exercised local
 upload approval and saving through the picker. [Incoming file verification](remote-screen-sharing.md#verification)
 
+Screen sharing withholds frames while either file-transfer picker is open
+and resumes on the first complete picker-free render when video is otherwise
+active. Both guest transports and the headless compositor verified the
+frame boundary. The compositor also checked that retained thumbnails and
+glass backdrops cannot carry picker pixels into the resumed share.
+[File transfer picker privacy qualification](remote-screen-sharing.md#file-transfer-picker-privacy-qualification)
+
 Graphical AArch64 and x86-64 runs used an outside OpenSSH client. The active
 desktop approved the upload, refused an occupied filename, saved the exact
 payload to a new owner-only file, and revoked a separate pending upload on
@@ -388,6 +395,13 @@ collector pins each thread for the interval and withholds the aggregate
 when a thread exits or permission changes. The report contains no task
 identifiers or syscall numbers.
 [Count-only thread group observation qualification](system-diagnostics.md#count-only-thread-group-observation-qualification)
+
+`vinix-admin diagnostics process-page-faults-json PID` and
+`process-page-faults-delta-json PID SECONDS` report minor and major faults
+for the same verified live process. Both guest architectures matched the
+kernel counters for an ordinary worker and refused reports after exit,
+revoked access, and procfs substitution.
+[Process page-fault report qualification](system-diagnostics.md#process-page-fault-report-qualification)
 
 `vinix-admin diagnostics process-io-json PID` reports cumulative byte and
 event counters for an accessible live process. Both QEMU architectures
@@ -1832,6 +1846,13 @@ Both pinned Alpine minirootfs archives passed receipt and ISO manifest
 fixtures. The verifier reported regular files that still matched their
 archive path and bytes. An older compact AArch64 image verified against its
 original inventory. [Base minirootfs verification](alpine-userland-provenance.md#base-minirootfs)
+
+The base userland builders record the pinned Oh My Zsh source archive and
+original license. An image with the receipt must match the staged startup
+script and both copies of the license. The desktop assembly keeps the
+receipt and public notice with the optional shell component. Both base
+userland builds and both unbooted ISO fixtures passed.
+[Oh My Zsh source qualification](alpine-userland-provenance.md#oh-my-zsh-source-qualification)
 
 Both X11 overlay builds staged separate receipts for their Alpine 3.21 and
 legacy GLX Alpine 3.20 inputs. The ISO fixtures checked original regular
