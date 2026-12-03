@@ -284,6 +284,15 @@ archive SHA-256 digests, declared licenses, available Alpine aports metadata
 and the digests of regular files in each APK. Rebuild the Java stage before
 building the full AArch64 userland to carry the receipt with OpenJDK.
 
+The builder verifies both signed Alpine 3.24 repository indexes with the
+pinned AArch64 release key. Each APK must match its signed index identity,
+carry a valid control signature, and match the authenticated payload hash
+before extraction begins. The staged runtime, generated Java trust store,
+and provenance receipt publish together with the package list. A verified
+download cache supports offline rebuilding. If a cached input is rejected,
+replace the damaged artifact in `downloads` before retrying.
+[Alpine 3.24 AArch64 release key](https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/alpine-keys/alpine-devel%40lists.alpinelinux.org-616ae350.rsa.pub)
+
 The optional `alpine_java` field in the ISO manifest binds the receipt by
 SHA-256. Its match lists require the original regular path and bytes from the
 APK. The staging step generates the Java trust store and command aliases.

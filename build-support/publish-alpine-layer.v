@@ -108,8 +108,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['go', 'network', 'ruby'] {
-		return error('usage: publish-alpine-layer go|network|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['go', 'java', 'network', 'ruby'] {
+		return error('usage: publish-alpine-layer go|java|network|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

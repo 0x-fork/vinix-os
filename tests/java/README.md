@@ -38,4 +38,15 @@ Build the OpenJDK overlay and userland with:
 ./scripts/build-userland-aarch64.sh
 ```
 
-The ARM64 VM userland boot suite invokes `/root/java-smoke.sh` automatically.
+To run the staged production smoke in a disposable AArch64 QEMU guest, pass
+an existing kernel, Java stage and AArch64 BusyBox. The fixture requests
+Vinix's root W^X compatibility option for HotSpot's executable heap in that
+guest. The ordinary-account JIT policy gate above covers scoped administrator
+approval and revocation.
+
+```sh
+v -cc cc -path '@vlib|@vmodules|tests/hardware-platform' \
+  -o /tmp/java-guest-runtime tests/java/guest-runtime.v
+/tmp/java-guest-runtime /path/to/kernel build-aarch64-java/staging \
+  /path/to/base-userland/bin/busybox /tmp/new-java-guest
+```
