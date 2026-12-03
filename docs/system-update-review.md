@@ -210,6 +210,25 @@ The report compares the package selections attested by the release receipts.
 Use `package-receipt verify-receipt` to check the package files inside an ISO.
 [Release package verification](release-management.md#verify-an-image-and-its-inventory)
 
+### Export signed package change counts
+
+Use the same approved inputs to produce a shareable summary of the package
+selections verified from both signed receipts.
+
+```sh
+/tmp/vinix-system-update export-package-changes "$allowed_signers" \
+    "$before_cache" "$before_review" "$before_fingerprint" \
+    "$after_cache" "$after_review" "$after_fingerprint" > package-changes.json
+```
+
+The format-1 JSON reports `applications_added`, `applications_removed`,
+`publishers_added`, `publishers_removed`, and `publishers_changed`. The
+`configuration_changed` and `deployment_changed` booleans compare the two
+receipt digests, including a transition from an empty deployment to a
+populated one. Zero counts and false comparisons appear explicitly. The
+summary omits selection IDs, publisher pins, digests, and release identities.
+Verification failures exit nonzero with empty stdout.
+
 ### Signed package comparison qualification
 
 Revision `e4a13b52bcaad86c3bd46892a87bb8cbe5429ff0` passed nine native test

@@ -119,8 +119,12 @@ fn test_package_comparison_reverifies_signed_receipts_from_both_approved_caches(
 	assert report.applications.added == ['org.vinix.editor']
 	assert report.applications.removed.len == 0
 	assert report.publishers.added.len == 0
+	assert report.counts() == PackageChangeCounts{applications_added: 1, deployment_changed: true}
 	run(['compare-packages', signers, before.cache, before.review_path, before.fingerprint,
 		after.cache, after.review_path, after.fingerprint])!
+	export_args := ['export-package-changes', signers, before.cache, before.review_path,
+		before.fingerprint, after.cache, after.review_path, after.fingerprint]
+	run(export_args)!
 	no_receipt := stage_comparison_fixture(Request{...next, directory: os.join_path(work, 'no-receipt')}, key, none)!
 	package_comparison_refused(signers, no_receipt, after, 'before image: no signed package receipt')!
 	package_comparison_refused(signers, before, no_receipt, 'after image: no signed package receipt')!
@@ -129,6 +133,7 @@ fn test_package_comparison_reverifies_signed_receipts_from_both_approved_caches(
 	text := os.read_file(receipt_path)!
 	os.write_file(receipt_path, text.replace('org.vinix.editor', 'org.vinix.viewer'))!
 	package_comparison_refused(signers, before, after, 'vinix-packages-amd64.json differs from the signed checksums')!
+	if _ := run(export_args) { return error('export accepted an altered signed receipt') }
 }
 
 fn run_fixture_tool(argv []string) ! {

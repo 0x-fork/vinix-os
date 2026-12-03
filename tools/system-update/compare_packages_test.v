@@ -64,11 +64,11 @@ fn test_package_receipt_comparison_orders_and_reverses_selection_changes() {
 	assert diff.publishers.added == [new_only]
 	assert diff.publishers.removed == [old_only]
 	assert diff.publishers.changed == [ReceiptPublisherChange{'tools', old, new}]
+	assert json2.encode(diff.counts()) == '{"format":1,"applications_added":2,"applications_removed":2,"publishers_added":1,"publishers_removed":1,"publishers_changed":1,"configuration_changed":true,"deployment_changed":false}'
 	reverse := compare_package_receipts(after, before)!
 	assert reverse.applications.added == diff.applications.removed
 	assert reverse.publishers.changed == [ReceiptPublisherChange{'tools', new, old}]
-	assert compare_package_receipts(before, before)!.publishers.changed.len == 0
-	assert compare_package_receipts(before, before)!.applications.added.len == 0
+	assert compare_package_receipts(before, before)!.counts() == PackageChangeCounts{}
 }
 
 fn test_package_selection_requires_complete_unambiguous_signed_fields() {

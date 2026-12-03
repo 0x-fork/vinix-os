@@ -124,6 +124,13 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len == 5 && os.args[1] == 'export-package-changes' {
+		qualify_package_change_export(os.args[2], os.args[3], os.args[4]) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
 	if os.args.len == 7 && os.args[1] == 'compare-packages' {
 		qualify_package_comparison(os.args[2], os.args[3], os.args[4], os.args[5], os.args[6]) or {
 			eprintln(err)
@@ -134,6 +141,7 @@ fn main() {
 	if os.args.len != 5 {
 		eprintln('usage: system-update-review IMAGE_MANIFEST RELEASE_SIGNATURE SYSTEM_UPDATE NEW_STATE_DIR')
 		eprintln('       system-update-review export-image-changes SYSTEM_UPDATE RETAINED_COMPARISON NEW_STATE_DIR')
+		eprintln('       system-update-review export-package-changes SYSTEM_UPDATE RETAINED_PACKAGE_COMPARISON NEW_STATE_DIR')
 		eprintln('       system-update-review compare-packages RELEASE_SIGNATURE SYSTEM_UPDATE BEFORE_ROOT AFTER_ROOT NEW_STATE_DIR')
 		exit(2)
 	}

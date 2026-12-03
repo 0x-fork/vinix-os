@@ -56,6 +56,29 @@ struct PackageComparison {
 	publishers           ReceiptPublishers
 }
 
+struct PackageChangeCounts {
+	format                int = 1
+	applications_added    int
+	applications_removed  int
+	publishers_added      int
+	publishers_removed    int
+	publishers_changed    int
+	configuration_changed bool
+	deployment_changed    bool
+}
+
+fn (comparison PackageComparison) counts() PackageChangeCounts {
+	return PackageChangeCounts{
+		applications_added:    comparison.applications.added.len
+		applications_removed:  comparison.applications.removed.len
+		publishers_added:      comparison.publishers.added.len
+		publishers_removed:    comparison.publishers.removed.len
+		publishers_changed:    comparison.publishers.changed.len
+		configuration_changed: comparison.configuration_sha256.before != comparison.configuration_sha256.after
+		deployment_changed:    comparison.deployment_sha256.before != comparison.deployment_sha256.after
+	}
+}
+
 fn read_package_selection(text string) !PackageSelection {
 	if text == '' { return error('no signed package receipt') }
 	receipt := json2.decode[PackageSelection](text) or { return error('invalid signed package selection') }
