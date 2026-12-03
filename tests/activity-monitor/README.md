@@ -445,6 +445,31 @@ The adjacent `RESTORE.md` pins the CPU utilization archive used as the
 Zstandard delta base. A fresh restoration from disk reproduced the original
 tar byte-for-byte and matched all 80 typed inventory entries.
 
+### History rate report qualification
+
+Revision `557b10490` passed all 114 native integration tests and 16 heap
+and lifetime tests. The process inspector exported a mode-0600 report
+after a simulated process exit. Its unwrapped rows retained measured
+zeroes and completed disk, network, CPU, GPU, fault and wakeup rates. A
+missed sample retained its timestamp without creating a rate. The heap
+check released all allocations across 100 History report encodes.
+
+The normal Activity Monitor hook built AArch64 version
+`2032683793 18563152`. An isolated AArch64 desktop verified the installation,
+ownership and executable mode, the packaged desktop's checksum, and
+guest-initiated shutdown. The shared package endpoint returned the same
+executable and version. The binary SHA-256 is
+`0500e187770b4c5a369490a0b7770d83e8b4fb6dc00bc9d3c6fb07f734168245`.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, native and guest logs, built app and publication receipts
+are in `~/.local/state/vinix/section18-activity-history-report.557b10490/activity-history-report.tar.zst`.
+Its SHA-256 is
+`a0be4388c1a0fae01eff6d6ce9ad853b124925041b1c65371975a49c21ba9e81`.
+The adjacent `RESTORE.md` pins the CPU utilization archive used as the
+Zstandard delta base. A fresh restoration from disk matched the original
+tar byte-for-byte and passed the complete typed inventory check.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
