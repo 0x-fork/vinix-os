@@ -762,3 +762,30 @@ The complete guest archive is
 `~/.local/state/vinix/section18-screen-share-resize-full.W0720K/guest-workspaces.tar.gz`
 with SHA-256 `c40613ed870a39b55ac4814397f0668dd043e00534dd43f6031d1e1f4cd78d8a`.
 The durable copy passed a complete comparison against the retained workspaces.
+
+### Approved connection timeout qualification
+
+Revision `d2f38acaa` passed all 24 native transport checks in standard and
+AddressSanitizer/UndefinedBehaviorSanitizer builds. Replaying the previous
+transport code reproduced both missing timeout reasons. The current checks
+verified that a successful write renews the stall deadline and that a
+confirmed peer closure keeps its disconnect reason at either deadline.
+
+The pinned AArch64 HVF and x86-64 TCG guests passed in 7.7 and 53.2 seconds.
+Both filled the Unix socket with a pending framebuffer update and verified
+one write-stall reason. They also checked a partial handshake through its
+deadline and recovery with fresh local consent. All 12 native headless
+compositor cases passed. The journal fixture verified exact event order,
+silence for expired invitations and consent requests, and fixed timeout
+events with zero PID and value fields in the private journal. All 36 native
+journal cases and all 26 heap-tracked store cases passed. The diagnostics
+CLI listed both new event names.
+
+Both durable archives passed complete comparisons against their retained
+workspaces. They are in
+`~/.local/state/vinix/section18-screen-share-timeouts.rOzHJC`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `qualification.tar.gz` | `22758dd9bf8428191386b01b543395f39a2f3cd0f247688b63283eb848781e28` |
+| `guest-workspaces.tar.gz` | `638bff7c9e87e95cd054bb87d0463158a1d66c2d512959ae6e54fa70dfbe0772` |
