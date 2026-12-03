@@ -512,12 +512,16 @@ fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
 		pointer_y: 20
 	}
 	desktop.settings.wallpaper_image = -1
+	desktop.settings.theme = .windows7
+	public_window := desktop.spawn('Thumbnail fixture', .dialog, 3, 3, 10, 10)
 	now := monotonic_millis()
 	mut peer := share_clipboard_test_peer(mut desktop, now)!
 	defer {
 		desktop.stop_screen_share()
+		desktop.close_window(public_window)
 		peer.close()
 		desktop.free_wallpaper()
+		desktop.glass_release()
 		unsafe {
 			free(desktop.canvas.pixels)
 			desktop.cursor_backing.pixels.free()
@@ -527,6 +531,9 @@ fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
 	private_scene := ui2.screen(0xabcdef, []ui2.Element{})
 	clean_scene := ui2.screen(0x123456, []ui2.Element{})
 	defer { free_tree(private_scene) free_tree(clean_scene) }
+	desktop.render_desktop_frame(clean_scene, desktop.canvas_damage())
+	assert desktop.windows[0].thumbnail.len > 0
+	assert desktop.windows[0].thumbnail.all(it == u32(0x123456))
 	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]!
 	for i, manually_paused in [false, true] {
 		tick := now + i64(i) * 4000
@@ -537,8 +544,12 @@ fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
 		}
 		desktop.open_screen_share_file_dialog(.offer)
 		assert desktop.hub.dialog.transfer == .offer && desktop.screen_share_frame().withheld
+		desktop.taskbar_preview.last_capture = 0
 		desktop.render_desktop_frame(private_scene, desktop.canvas_damage())
 		assert unsafe { desktop.canvas.pixels[0] } == 0xabcdef
+		assert desktop.windows[0].thumbnail.all(it == u32(0x123456))
+		_ = desktop.glass_backdrop(1, 0, 0, 16, 16, 0, 0, 0, 0)
+		assert desktop.glass.allocated
 		assert desktop_write_all(peer.fd, &request[0], u64(request.len))
 		desktop.tick_screen_share_at(true, tick + 300)
 		assert_screen_share_video_waiting(peer.fd)
@@ -552,10 +563,13 @@ fn test_screen_share_file_picker_stays_private_until_a_complete_redraw() ! {
 		assert_screen_share_video_waiting(peer.fd)
 		desktop.render_desktop_frame(clean_scene, DamageRect{x: 20, y: 0, w: 10, h: 10, valid: true})
 		assert unsafe { desktop.canvas.pixels[0] } == 0xabcdef
+		assert desktop.glass.allocated
 		desktop.tick_screen_share_at(true, tick + 700)
 		assert_screen_share_video_waiting(peer.fd)
 		desktop.render_desktop_frame(clean_scene, desktop.canvas_damage())
 		assert !desktop.screen_share_frame().withheld
+		assert !desktop.glass.allocated
+		assert desktop.windows[0].thumbnail.all(it == u32(0x123456))
 		desktop.tick_screen_share_at(true, tick + 800)
 		if manually_paused {
 			assert desktop.screen_share.video_paused()

@@ -435,8 +435,8 @@ fn (d &Desktop) window_in_clear_view(index int) bool {
 // cursor is drawn, so pictures never contain the pointer. It samples on a slow
 // cadence, and every frame while the preview panel is showing its pictures.
 fn (mut d Desktop) capture_window_thumbnails() {
-	if d.peek_target() != 0 || d.start_menu_open || d.switcher.shown || d.window_overlay_active()
-		|| d.drag.kind == .move {
+	if d.screen_share_private_frame || d.peek_target() != 0 || d.start_menu_open || d.switcher.shown
+		|| d.window_overlay_active() || d.drag.kind == .move {
 		return
 	}
 	now := monotonic_millis()
