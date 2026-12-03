@@ -145,6 +145,35 @@ The post-commit hook built the AArch64 app. Live publication used that
 linked ELF after retrying the staging copy. Its SHA-256 is
 `64db0c54c0d2a968900fde345970c03bfa80dcaa1eada3a6bf99001ecb91f3ad`.
 
+### Wakeup and idle dispatch rate qualification
+
+Revision `7f23d598d` passed 102 native integration cases and 16 lifetime
+and heap cases. The rate checks covered nanosecond intervals, a verified
+zero, a missing field, counter rollback, and recovery on the next valid
+pair. The translated labels passed the desktop font checks. The scrollable
+History fixture retained zero bytes after 100 repeated rebuilds with the
+frame pool warmed.
+
+The existing `idle-dispatches` fixture passed on AArch64 HVF and x86-64
+TCG with the retained `14021c7db` kernels. Each guest reported 16 event
+wakeups and 16 idle dispatches during 16 sleeps. The fixture checked
+unchanged idle counts across 128 runnable handoffs and verified that an
+ordinary account could read its own counters. The x86-64 replay used an
+APFS volume for its sparse disk template after the initial build ran out
+of host storage.
+
+The normal hook published AArch64 version `1681114132 18548560`. An
+isolated AArch64 desktop installed the published app and verified SHA-256
+`69556fa5eb3328d217cb276bc7a8ace90e8a030e22db3c847ddc65c8f3ea2e75`,
+version, ownership and mode. The packaged desktop checksum also matched,
+and QMP recorded guest-initiated shutdown. [Live installation fixture](live-sync/README.md)
+
+The source patch, native and guest logs, input pins and published binary
+are in `~/.local/state/vinix/section18-activity-wakeup-rates.Rrh0QS/wakeup-rates.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. The archive SHA-256 is
+`6f80dbc1ee973a7ce7f8379a112c1e5740b1f11689fbe7f411c57aba9846eea2`.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
