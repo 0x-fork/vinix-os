@@ -19,6 +19,7 @@ import time
 fn C.reboot(int) int
 fn C.setgid(u32) int
 fn C.setuid(u32) int
+fn C.shutdown(int, int) int
 fn C.waitpid(int, &i32, int) int
 
 const runtime_base = '/tmp/share-test'
@@ -47,9 +48,13 @@ struct Descriptor {
 	revents i16
 }
 
-fn readable(fd int, timeout int) bool {
-	mut item := Descriptor{ fd: i32(fd), events: C.POLLIN }
+fn poll_ready(fd int, events i16, timeout int) bool {
+	mut item := Descriptor{ fd: i32(fd), events: events }
 	return C.poll(voidptr(&item), 1, timeout) > 0
+}
+
+fn readable(fd int, timeout int) bool {
+	return poll_ready(fd, C.POLLIN, timeout)
 }
 
 fn read_bytes(fd int, length int) ![]u8 {
@@ -343,6 +348,44 @@ fn audio_test(mut server remoteshare.Server, ready_pipe int, frame remoteshare.F
 	}
 }
 
+fn pending_consent_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	mut pending := windowfb.connect(socket_path)!
+	defer { pending.close() }
+	server.tick(frame, false, 120)
+	if server.phase() != .consent || readable(pending.fd, 0)
+		|| poll_ready(server.input_fd(), server.input_events(), 0) {
+		return error('silent viewer did not wait for consent without waking the poll')
+	}
+	if C.shutdown(pending.fd, C.SHUT_WR) != 0
+		|| !poll_ready(server.input_fd(), server.input_events(), 3000) {
+		return error('viewer EOF did not wake the compositor consent poll')
+	}
+	server.tick(frame, false, 121)
+	if server.phase() != .off || server.take_handshake_completed()
+		|| server.take_stop_reason() != .unspecified {
+		return error('viewer EOF before consent started or preserved the session')
+	}
+	expect_eof(pending.fd)!
+
+	server.invite(122)!
+	mut eager := windowfb.connect(socket_path)!
+	defer { eager.close() }
+	server.tick(frame, false, 123)
+	if server.phase() != .consent { return error('fresh invitation did not reach consent') }
+	send_bytes(eager.fd, version.bytes())!
+	if C.shutdown(eager.fd, C.SHUT_WR) != 0 || server.approve_with_access(frame, 124, .control)
+		|| server.phase() != .off || server.take_handshake_completed()
+		|| server.take_stop_reason() != .unspecified {
+		return error('a click approved the departed viewer with bytes still queued')
+	}
+	mut byte := u8(0)
+	if !readable(eager.fd, 3000) { return error('departed eager viewer stayed open') }
+	count := C.recv(eager.fd, &byte, 1, 0)
+	if count > 0 || (count < 0 && C.errno != C.ECONNRESET) {
+		return error('departed eager viewer received data before consent')
+	}
+}
+
 fn session_test(ready_pipe int) ! {
 	os.write_file('/proc/self/loginuid', '${session_uid}\n')!
 	os.write_file('/proc/sys/kernel/seat_session', os.read_file('/proc/self/sessionid')!)!
@@ -359,16 +402,18 @@ fn session_test(ready_pipe int) ! {
 	if server.phase() != .waiting || server.take_handshake_completed() {
 		return error('foreign UID reached the consent prompt or completed a handshake')
 	}
+	pixels := [u32(0x123456)]!
+	frame := remoteshare.Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	pending_consent_test(mut server, frame)!
+	server.invite(125)!
 
 	mut viewer := windowfb.connect(socket_path)!
 	defer { viewer.close() }
-	server.tick(remoteshare.Frame{}, false, 120)
+	server.tick(frame, false, 126)
 	if server.phase() != .consent || os.exists(socket_path) {
 		return error('same-account viewer did not receive its one-shot consent prompt')
 	}
 	if readable(viewer.fd, 0) { return error('viewer received data before consent') }
-	pixels := [u32(0x123456)]!
-	frame := remoteshare.Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
 	if !server.approve_with_access(frame, 130, .control) || server.control_revoked() {
 		return error('local control approval failed')
 	}
@@ -476,6 +521,7 @@ fn guest() ! {
 	if C.waitpid(child, &status, 0) != child || status != 0 {
 		return error('ordinary-account sharing test failed')
 	}
+	report('HWTEST STEP screen-sharing pending viewer EOF woke consent')
 	report('HWTEST STEP screen-sharing handshake completed once after ServerInit')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')

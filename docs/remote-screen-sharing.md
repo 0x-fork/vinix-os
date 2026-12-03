@@ -23,7 +23,8 @@ login and encrypts the connection to the machine.
    **Share screen** for view-only access or **Share with control** to give this
    viewer keyboard and pointer access to your open application windows. The
    invitation lasts two minutes. Once a viewer connects, the approval prompt
-   expires after 30 seconds.
+   expires after 30 seconds. The prompt closes if the viewer disconnects or
+   sends data before approval. Use a fresh invitation to reconnect.
 4. Move the local pointer or press a local key to take control back while
    keeping the viewer connected in view-only mode. Select the red taskbar badge
    to see **Control returned. Still sharing.** The panel keeps this status visible

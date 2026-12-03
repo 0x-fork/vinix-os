@@ -8,6 +8,16 @@ import os
 import time
 import tools.packages.audiopcm
 
+#include <poll.h>
+
+struct C.pollfd {
+mut:
+	fd      i32
+	events  i16
+	revents i16
+}
+
+fn C.poll(&C.pollfd, uint, int) int
 fn C.shutdown(int, int) int
 
 fn screen_share_test_root() string {
@@ -160,6 +170,53 @@ fn test_expired_consent_disconnects_without_a_handshake() ! {
 	assert server.take_stop_reason() == .unspecified
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_pending_peer_readiness_retires_half_closed_viewer_and_allows_fresh_invitation() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	mut descriptor := C.pollfd{fd: i32(server.input_fd()), events: server.input_events()}
+	assert C.poll(&descriptor, 1, 0) == 0
+	assert no_bytes_available(peer.fd)
+	assert C.shutdown(peer.fd, C.SHUT_WR) == 0
+	assert C.poll(&descriptor, 1, 1000) == 1
+	assert descriptor.revents & C.POLLIN != 0
+	server.tick(Frame{}, false, 101)
+	assert server.phase() == .off && server.input_fd() == -1
+	assert server.take_stop_reason() == .unspecified && !server.take_handshake_completed()
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+
+	mut fresh := connect_test_peer(mut server, 102)!
+	defer { fresh.close() }
+	assert no_bytes_available(fresh.fd)
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, fresh.fd, frame, 103, .view_only)!
+}
+
+fn test_consent_refuses_a_peer_that_closed_or_sent_early_data_before_the_approval_click() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	for early_data in [false, true] {
+		mut peer := connect_test_peer(mut server, 100)!
+		defer { peer.close() }
+		if early_data {
+			send_bytes(peer.fd, version.bytes())
+		} else {
+			assert C.shutdown(peer.fd, C.SHUT_WR) == 0
+		}
+		assert !server.approve_with_access(frame, 101, .control)
+		assert server.phase() == .off && !server.take_handshake_completed()
+		assert server.take_stop_reason() == .unspecified
+		mut byte := u8(0)
+		count := C.recv(peer.fd, &byte, 1, 0)
+		assert count == 0 || (count < 0 && C.errno == C.ECONNRESET)
+	}
 }
 
 fn test_handshake_completion_requires_the_final_write_and_survives_same_tick_eof() ! {

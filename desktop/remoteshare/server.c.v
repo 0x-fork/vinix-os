@@ -175,7 +175,7 @@ pub fn (s &Server) input_fd() int {
 }
 
 pub fn (s &Server) input_events() i16 {
-	if s.state == .waiting { return C.POLLIN }
+	if s.state in [.waiting, .consent]! { return C.POLLIN }
 	if s.state != .sharing { return 0 }
 	return if s.sent < s.length || s.clipboard.ready_to_write() { C.POLLOUT } else { C.POLLIN }
 }
@@ -260,9 +260,22 @@ pub fn (mut s Server) approve(frame Frame, now i64) bool {
 	return s.approve_with_access(frame, now, .view_only)
 }
 
+// The viewer waits for the server version. EOF, a socket error or early
+// bytes all end the pending request without consuming data or writing RFB.
+fn (s &Server) consent_peer_quiet() bool {
+	mut byte := u8(0)
+	for {
+		if C.recv(s.peer_fd, &byte, 1, C.MSG_PEEK) >= 0 { return false }
+		code := C.errno
+		if code == C.EINTR { continue }
+		return code in [C.EAGAIN, C.EWOULDBLOCK]!
+	}
+	return false
+}
+
 pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) bool {
 	if s.state != .consent { return false }
-	if now >= s.deadline || !frame.valid() {
+	if now >= s.deadline || !frame.valid() || !s.consent_peer_quiet() {
 		s.stop()
 		return false
 	}
@@ -505,11 +518,7 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 			return
 		}
 		.consent {
-			// The viewer waits for the server version. Fail closed if it leaves
-			// or sends data before the compositor has authorized a handshake.
-			mut byte := u8(0)
-			count := unsafe { C.recv(s.peer_fd, &byte, 1, C.MSG_PEEK) }
-			if count >= 0 || C.errno !in [C.EINTR, C.EAGAIN, C.EWOULDBLOCK]! { s.stop() }
+			if !s.consent_peer_quiet() { s.stop() }
 			return
 		}
 		.sharing {

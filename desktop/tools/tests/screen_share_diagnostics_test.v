@@ -48,6 +48,20 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	}
 	defer { desktop.stop_screen_share() }
 	journal := diagnosticlog.session(home)!
+	mut departed := invite_screen_share_test_peer(mut desktop)!
+	assert desktop.tray.flyout == .share
+	departed.close()
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	assert !os.exists(home + '/.vinix-diagnostics')
+
+	// A click can be processed before the next sharing tick after the viewer leaves.
+	mut stale := invite_screen_share_test_peer(mut desktop)!
+	stale.close()
+	desktop.handle_screen_share_action(action_screen_share_control)
+	assert desktop.screen_share.phase() == .off
+	assert !os.exists(home + '/.vinix-diagnostics')
+
 	mut pending := invite_screen_share_test_peer(mut desktop)!
 	defer { pending.close() }
 	// Early data from a same-account viewer expires the request without consent.
