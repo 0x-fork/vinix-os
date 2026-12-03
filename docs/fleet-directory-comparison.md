@@ -390,3 +390,23 @@ The evidence is retained at
 All 702 inventory entries matched a fresh restore, and the restored command
 and fixtures passed the repeated drift replay. The archive SHA-256 is
 `100113afc0fa9ca2450177a3906718c63d6cd29fa6021c9e953d737bd4ec4cb6`.
+
+### Repeated fleet principal change selection qualification
+
+Revision `31e0ef36bf4d0e6d6ddddab38317d200567cd2ec` passed all three native
+test files normally and with AddressSanitizer and UndefinedBehaviorSanitizer.
+The live loopback TLS LDAP fixture passed its 36 existing cases.
+
+The workstation replay used retained AArch64 and x86-64 OpenSSH and TLS
+LDAP receipts with no executables on its search path. The selected review
+matched the existing individual selector byte for byte. Standard error
+reported both approvals and the pinned destination. Twelve controls per
+architecture refused with empty standard output, including an unmatched
+enrollment, case-only principal changes and altered inventory. The existing
+list and absence selection replays also passed.
+
+The durable archive is at
+`~/.local/state/vinix/section18-fleet-reviewed-drift-31e0ef36b/workstation-drift-selection.tar.gz`.
+The fresh restore matched all 791 typed entries and passed selection again
+on both retained receipts. The durable archive SHA-256 is
+`9a194af3515e02f7c3421c37feb98762c9a10748748032ad747838ec7dd4bc1a`.
