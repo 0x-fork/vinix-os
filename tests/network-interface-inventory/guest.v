@@ -230,15 +230,18 @@ fn traffic_snapshot_within[T](first T, sample T, last T) bool {
 fn verify_selected_snapshot(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !string {
 	mut selected := []networkinterfaces.SnapshotInterface{}
 	for i, link in interfaces.interfaces {
-		before := read_traffic_report(interfaces)!
-		commands := [run('/usr/bin/vinix-admin', ['network', 'interface-snapshot-json', link.name]),
-			run('/usr/sbin/vinix-system', ['network-interface-snapshot-json', link.name])]
-		after_links := read_links()!
-		after := read_traffic_report(after_links)!
-		if after_links.interfaces.len != interfaces.interfaces.len {
-			return error('test interfaces changed around the selected snapshot')
-		}
-		for command_index, result in commands {
+		commands := [['/usr/bin/vinix-admin', 'network', 'interface-snapshot-json', link.name],
+			['/usr/sbin/vinix-system', 'network-interface-snapshot-json', link.name]]
+		for command_index, argv in commands {
+			before_links := read_links()!
+			before := read_traffic_report(before_links)!
+			result := run(argv[0], argv[1..])
+			after_links := read_links()!
+			after := read_traffic_report(after_links)!
+			if before_links.interfaces.len != interfaces.interfaces.len
+				|| after_links.interfaces.len != interfaces.interfaces.len {
+				return error('test interfaces changed around the selected snapshot')
+			}
 			if result.exit_code != 0 { return error('selected snapshot failed. ${result.output}') }
 			snapshot := json2.decode[networkinterfaces.NetworkSnapshot](result.output, strict: true)!
 			if snapshot.version != 1 || snapshot.interfaces.len != 1
@@ -246,7 +249,7 @@ fn verify_selected_snapshot(interfaces networkinterfaces.Inventory, routes netwo
 				return error('selected snapshot did not return one interface in version 1 JSON')
 			}
 			row := snapshot.interfaces[0]
-			if (row.link != link && row.link != after_links.interfaces[i])
+			if (row.link != before_links.interfaces[i] && row.link != after_links.interfaces[i])
 				|| row.routes != routes.interfaces[i].routes
 				|| !traffic_snapshot_within(before.interfaces[i].receive, row.receive, after.interfaces[i].receive)
 				|| !traffic_snapshot_within(before.interfaces[i].transmit, row.transmit, after.interfaces[i].transmit) {
@@ -266,7 +269,54 @@ fn read_links() !networkinterfaces.Inventory {
 	return json2.decode[networkinterfaces.Inventory](result.output)
 }
 
-fn ordinary(name string) !(string, string, string, string, string, string, string) {
+fn visible_ipv6_address_count() !int {
+	links := read_links()!
+	mut count := 0
+	for link in links.interfaces {
+		count += link.addresses.filter(it.family == 'ipv6').len
+	}
+	return count
+}
+
+fn verify_network_summary(scenario string, loopback_lower_up bool) !string {
+	attached := scenario != 'loopback'
+	configured := scenario == 'configured'
+	lo_lower_up := if loopback_lower_up { 1 } else { 0 }
+	link_count := if attached { 2 } else { 1 }
+	lower_up := lo_lower_up + if attached { 1 } else { 0 }
+	ipv4_addresses := if configured { 2 } else { 1 }
+	ipv4_defaults := if configured { 1 } else { 0 }
+	// QEMU's router advertisement can add a second Ethernet IPv6 address.
+	// Compare the exports with independent link reads that bracket both.
+	for _ in 0 .. 3 {
+		ipv6_addresses := visible_ipv6_address_count()!
+		reports := [run('/usr/bin/vinix-admin', ['network', 'export-summary']),
+			run('/usr/sbin/vinix-system', ['network-export-summary'])]
+		if visible_ipv6_address_count()! != ipv6_addresses { continue }
+		expected := '{"version":1,"interfaces":${link_count},"admin_up":${link_count},"lower_up":${lower_up},"ipv4_addresses":${ipv4_addresses},"ipv6_addresses":${ipv6_addresses},"ipv4_default_routes":${ipv4_defaults},"ipv6_default_routes":0}'
+		for result in reports {
+			if result.exit_code != 0 || result.output != expected + '\n' {
+				return error('network summary differed from the known fixture: ${result.output}')
+			}
+		}
+		return expected
+	}
+	return error('IPv6 addresses changed throughout the summary verification')
+}
+
+fn require_summary_refusal(executable string, args []string, usage string) ! {
+	mut child := os.new_process(executable)
+	defer { child.close() }
+	child.set_args(args)
+	child.set_redirect_stdio()
+	child.run()
+	child.wait()
+	if child.code == 0 || child.stdout_slurp() != '' || !child.stderr_slurp().contains(usage) {
+		return error('network summary accepted an extra argument or emitted output')
+	}
+}
+
+fn ordinary(name string) !(string, string, string, string, string, string, string, string) {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not switch to the ordinary caller')
 	}
@@ -325,6 +375,10 @@ fn ordinary(name string) !(string, string, string, string, string, string, strin
 		|| invalid.output.contains('"interfaces"') {
 		return error('direct snapshot with an extra argument did not refuse before collecting data')
 	}
+	require_summary_refusal('/usr/bin/vinix-admin', ['network', 'export-summary', 'unexpected'],
+		'usage: vinix-admin network export-summary')!
+	require_summary_refusal('/usr/sbin/vinix-system', ['network-export-summary', 'unexpected'],
+		'usage: vinix-system network-export-summary')!
 	for args in [['network-traffic-delta-json'], ['network-traffic-delta-json', '1', '/proc/net/dev'],
 		['network-traffic-delta-json', '0'], ['network-traffic-delta-json', '11'],
 		['network-interface-traffic-delta-json', 'lo'],
@@ -346,12 +400,12 @@ fn ordinary(name string) !(string, string, string, string, string, string, strin
 	}
 	return link_json, routes, traffic, json2.encode(snapshot), verify_selected_snapshot(after_links, after_routes)!,
 		verify_traffic_delta(name, after_links, false)!,
-		verify_traffic_delta(name, after_links, true)!
+		verify_traffic_delta(name, after_links, true)!, verify_network_summary(name, lo.lower_up)!
 }
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == '--ordinary' {
-		links, routes, traffic, snapshot, link_snapshot, delta, selected := ordinary(os.args[2]) or {
+		links, routes, traffic, snapshot, link_snapshot, delta, selected, summary := ordinary(os.args[2]) or {
 			eprintln(err)
 			exit(1)
 		}
@@ -362,6 +416,7 @@ fn main() {
 		println(link_snapshot)
 		println(delta)
 		println(selected)
+		println(summary)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -370,7 +425,7 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 7 {
+	if result.exit_code != 0 || lines.len != 8 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
@@ -380,6 +435,7 @@ fn main() {
 		report(serial, 'HWTEST INTERFACE SNAPSHOT uid=1000 ${lines[4]}')
 		report(serial, 'HWTEST TRAFFIC DELTA uid=1000 ${lines[5]}')
 		report(serial, 'HWTEST INTERFACE TRAFFIC DELTA uid=1000 ${lines[6]}')
+		report(serial, 'HWTEST NETWORK SUMMARY uid=1000 ${lines[7]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

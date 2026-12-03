@@ -29,7 +29,7 @@ fn scenario(name string, cmdline string, attached bool) hwhost.Scenario {
 			[]
 		}
 		required:     ['HWTEST START ${name}', 'HWTEST NETWORK uid=1000', 'HWTEST ROUTES uid=1000', 'HWTEST TRAFFIC uid=1000',
-			'HWTEST SNAPSHOT uid=1000', 'HWTEST INTERFACE SNAPSHOT uid=1000',
+			'HWTEST SNAPSHOT uid=1000', 'HWTEST INTERFACE SNAPSHOT uid=1000', 'HWTEST NETWORK SUMMARY uid=1000',
 			'HWTEST TRAFFIC DELTA uid=1000', 'HWTEST INTERFACE TRAFFIC DELTA uid=1000',
 			'HWTEST PASS ${name}']
 		ending:       .poweroff

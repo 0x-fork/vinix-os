@@ -114,6 +114,21 @@ ambiguous target, a changed target identity, or missing target counters
 causes an error before any JSON is written. The command uses the caller's
 credentials and network namespace, just as the full snapshot does.
 
+## Export network summary counts
+
+Run `vinix-admin network export-summary` to share a count-only network
+snapshot. The version 1 JSON contains `interfaces`, the numbers of links
+with `admin_up` and `lower_up`, and separate IPv4 and IPv6 counts in
+`ipv4_addresses`, `ipv6_addresses`, `ipv4_default_routes` and
+`ipv6_default_routes`. The default-route totals count published prefix-zero
+rows covered by the route inventory. Interfaces without addresses still
+contribute to the interface and link flag counts. A measured zero is `0`.
+
+The command uses the caller's network namespace and the same validation as
+`snapshot-json`. The export omits names, indexes, addresses, gateways,
+hardware addresses and traffic counters. An inconsistent snapshot or extra
+argument produces an error with empty standard output.
+
 ## Verification
 
 The production CLI fixture exercises both loopback addresses, an attached

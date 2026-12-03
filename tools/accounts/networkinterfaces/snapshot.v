@@ -15,6 +15,43 @@ pub:
 	transmit TransmitCounters
 }
 
+pub struct NetworkSummary {
+pub:
+	version    int = 1
+	interfaces int
+pub mut:
+	admin_up            int
+	lower_up            int
+	ipv4_addresses      int
+	ipv6_addresses      int
+	ipv4_default_routes int
+	ipv6_default_routes int
+}
+
+pub fn (snapshot &NetworkSnapshot) summary() NetworkSummary {
+	mut summary := NetworkSummary{interfaces: snapshot.interfaces.len}
+	for row in snapshot.interfaces {
+		if row.link.admin_up { summary.admin_up++ }
+		if row.link.lower_up { summary.lower_up++ }
+		for address in row.link.addresses {
+			match address.family {
+				'ipv4' { summary.ipv4_addresses++ }
+				'ipv6' { summary.ipv6_addresses++ }
+				else {}
+			}
+		}
+		for route in row.routes {
+			if route.prefix != 0 { continue }
+			match route.family {
+				'ipv4' { summary.ipv4_default_routes++ }
+				'ipv6' { summary.ipv6_default_routes++ }
+				else {}
+			}
+		}
+	}
+	return summary
+}
+
 pub fn read_snapshot() !NetworkSnapshot {
 	return read_link_snapshot('')
 }
