@@ -890,3 +890,31 @@ durable archive at
 `~/.local/state/vinix/section18-share-control-expiry.5NYHwe/control-expiry.tar.gz`.
 Its SHA-256 is
 `7d8fb3038ac0ad61c110f0e16fa2d672134ce46221d69bfeb10731f451e95575`.
+
+### Timed viewing qualification
+
+Revision `76b913ea7` passed all 29 native transport cases with manual
+allocation and under AddressSanitizer and UndefinedBehaviorSanitizer.
+A timed view delivered a frame one millisecond before expiry, ignored
+viewer input, cleared pending clipboard and file data, and closed at the
+deadline. An already observable viewer EOF kept its disconnect reason.
+
+All 12 headless compositor, clipboard and input cases passed. They verified
+the consent choices, the timed status and glyph coverage in six languages.
+The fixture submitted the save dialog for a fully received upload at the
+expiry boundary ahead of the next compositor tick. The picker closed, no file
+was created, and the private journal recorded one fixed-field expiry for
+that share. All 38 journal cases and 28 heap-tracked store cases passed.
+The native diagnostics command listed the new event once.
+
+With the pinned `14021c7db` kernels, the guest transport passed on AArch64
+HVF in 6.2 seconds and x86-64 TCG in 25.7 seconds. Both ordinary-account
+viewers received the final pre-deadline frame and observed EOF on the RFB,
+file upload and audio sockets. The pending clipboard reply reached neither
+viewer.
+
+The source patch, native logs, pinned kernels and full guest workspaces
+matched the archived evidence at
+`~/.local/state/vinix/section18-share-timed-view.QsoA45/timed-view.tar.gz`.
+Its SHA-256 is
+`2b4f7ec0a143d693080eda9e002f921e58898f97e029fd18472a2a71096073be`.
