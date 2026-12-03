@@ -1464,6 +1464,27 @@ both archives to `~/.local/state/vinix/section18-boot-status.KLCVIJ`.
 | `first-frame.tar.gz` | `00f3176c612c376c55ae584b3839a319a61901ca06581698b28fdd0539a73d57` |
 | `retained-boot.tar.gz` | `1e2b2ffe4e3c6dd26000e5b794a2a8fc2b9948599da4d6a5f19f77f2fdbbcb43` |
 
+### Boot probe comparison qualification
+
+Revision `cc7cb770c` passed 17 native test files, three focused files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 30 journal cases
+in the manual-free heap run. One hundred comparisons retained no more memory
+than the equivalent journal scans. A frozen fixture preserved both outcomes
+and the previous-boot selection after an append and rotation.
+
+The `boot-status` fixture passed with kernel revision `14021c7db` on AArch64
+HVF in 5.9 seconds and x86-64 TCG in 27.1 seconds. It seeded retained probe
+records and checked matching direct and administrative JSON, timing fields,
+a missing prior boot, duplicate selection, and refusal of UID 1000. A first
+frame in both boots produced the expected negative timing difference.
+
+The archive contains the source patch, native and guest logs, staged binaries
+and pinned kernels. Guest assembly used a case-sensitive RAM disk and the
+runner discarded successful boot images. The archive at
+`~/.local/state/vinix/section18-boot-status-comparison.z9ly77/boot-status-comparison.tar.gz`
+passed complete byte and metadata verification. Its SHA-256 is
+`7ab14c1993164b5dd3e658ee57fbfd8baf74b12d66c9e30859a8c0cca0017f22`.
+
 ### Count-only task observation qualification
 
 Revision `fc1b87cb9` passed all four native diagnostics test files.
