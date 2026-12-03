@@ -928,6 +928,27 @@ workspaces and published executable. It is
 The sibling `.restoration-audit` compared all 3,170 entries in the restored
 workspace with the originals and verified the hard links.
 
+### Group population qualification
+
+Revision `567be6312` passed the full `process-counts` fixture on AArch64
+HVF and x86-64 TCG using the retained `14021c7db` kernels. Both guests
+verified the empty, populated and empty sequence as a process entered a
+descendant and then moved to a sibling branch. Both rejected a same-device
+bind over `cgroup.events` and read population at the cgroup namespace root
+as UID 1000. Two consecutive batches of 1,000 repeated controller reads
+kept all slab classes flat.
+
+All 20 native controller, 82 integration and 16 lifetime and heap checks
+passed. They covered verification, malformed fields, all six desktop
+languages, the narrow layout and viewport-gated reads. The normal
+post-commit hook published AArch64 version `1833701981 18464480` with
+SHA-256 `d816fdad7925bcbde522a59f3774b5621248eb2ca65ec5db63017e2e47e1141b`.
+The retained executable and version marker matched the host store.
+
+The source patch, build pins, native logs, guest workspaces and published
+executable matched `~/.local/state/vinix/section18-activity-population.MmBton.tar.gz`.
+Its SHA-256 is `f647efc82da62559143abe91b126d90e3e5035ff1ecc4dc6f3f4ada273dd399a`.
+
 ### Group disk limit types qualification
 
 Revision `7664db5c6` passed the complete `process-counts` fixture on AArch64
