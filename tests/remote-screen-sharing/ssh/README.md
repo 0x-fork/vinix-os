@@ -144,6 +144,23 @@ delivers a full framebuffer, and local lock closes it while SSH stays
 connected. The owner-only journal contains two approvals, one copy and one
 cancellation using fixed fields without clipboard data.
 
+### One-shot outgoing clipboard
+
+Use `--clipboard-send` with the same graphical inputs. The runner uses the
+supplied multicall desktop for the native Calculator. It enters a number
+with the local keyboard and copies the display with **Ctrl+C**. The outside
+viewer negotiates Extended Clipboard with a zero unsolicited size limit.
+An early request receives no data. The local **Send clipboard text** action
+lets the viewer receive an announcement and request one transfer. The runner
+decodes the response and checks the exact Calculator text.
+
+The viewer cannot replay the completed send. The local user approves a
+second send and cancels it after its announcement. A late request receives
+no clipboard data. The same connection delivers a matching framebuffer
+after cancellation and closes on local lock while SSH stays connected.
+The owner-only journal records two approvals, one completed send and one
+cancellation with fixed fields and zero numeric detail.
+
 ### One-shot incoming file
 
 Use `--file` with host curl and a desktop build that supports incoming files.

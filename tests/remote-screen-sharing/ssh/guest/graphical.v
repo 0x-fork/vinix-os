@@ -246,6 +246,23 @@ fn graphical_clipboard(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one clipboard copy and one cancellation')
 }
 
+fn graphical_clipboard_send(active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_clipboard_send_approved', 1)!
+	report('GRAPHICAL SSH local clipboard send approved')
+	wait_sharing_record(journal, 'screen_share_clipboard_send_completed', 1)!
+	report('GRAPHICAL SSH local clipboard send completed')
+	wait_sharing_record(journal, 'screen_share_clipboard_send_approved', 2)!
+	report('GRAPHICAL SSH second clipboard send approved')
+	wait_sharing_record(journal, 'screen_share_clipboard_send_cancelled', 1)!
+	report('GRAPHICAL SSH local clipboard send cancelled')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_clipboard_send_approved', 'screen_share_clipboard_send_completed',
+		'screen_share_clipboard_send_approved', 'screen_share_clipboard_send_cancelled',
+		'screen_share_stopped', 'screen_share_stopped_session_switch'])!
+	report('GRAPHICAL SSH owner-only journal contains one completed clipboard send and one cancellation')
+}
+
 fn graphical_pause(active string, uid u32) ! {
 	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
 	wait_sharing_record(journal, 'screen_share_video_paused', 1)!
@@ -295,6 +312,8 @@ fn graphical_share(uid u32) ! {
 			graphical_audio_failure(path, active, uid)!
 		} $else $if graphical_ssh_clipboard ? {
 			graphical_clipboard(active, uid)!
+		} $else $if graphical_ssh_clipboard_send ? {
+			graphical_clipboard_send(active, uid)!
 		} $else $if graphical_ssh_file ? {
 			graphical_file(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {
