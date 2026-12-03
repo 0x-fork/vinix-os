@@ -1560,3 +1560,25 @@ The source patch, native logs, pinned kernels and full guest workspaces
 are in `~/.local/state/vinix/section18-process-exit-totals.29S4Ge/process-exit-totals.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `f557e1b8566083d71b1f72068b7a85719136edec49d19cb1537168cb998370b6`.
+
+### Process resource group qualification
+
+Revision `d679c5e4f` passed all 13 native diagnostics and administrative
+CLI test files. The three new cases passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation. They covered cgroup
+identity parsing, malformed and escaped paths, count validation, and
+device or inode mismatch.
+
+With the pinned `14021c7db` kernels, `process-group-report` passed on
+AArch64 HVF in 5.6 seconds and x86-64 TCG in 25.5 seconds. The fixture
+mounted cgroup2 at a path containing a space. Root and UID 1000 read one
+direct and two subtree processes, the configured CPU quota, and the task
+limit. Both guests refused a foreign PID under UID 1000. A bind-mounted
+CPU quota was omitted from the otherwise valid report, and a substitute
+count file prevented the report entirely. `process-diagnostics` also
+passed on both guests.
+
+The source patch, native logs, pinned kernels and full guest workspaces
+are in `~/.local/state/vinix/section18-process-group-report.m9Xznk/process-group-report.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`eeff4d47c9462cb9621ad714309d125840305123229356d2a072879651e3e128`.
