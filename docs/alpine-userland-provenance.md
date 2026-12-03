@@ -780,6 +780,28 @@ It includes the selected archives, receipts, test ISOs, source patch and
 build logs. Its verified adjacent `.inventory.json` has SHA-256
 `bf26c9f7350422d4d32e617c692d9de830e49b0adb8dbfc24302450a8a268902`.
 
+### Legacy GLX APK authentication qualification
+
+Revision `4686ad834` authenticated the original four Alpine 3.20 legacy GLX
+APKs per architecture. Cold and offline preparations reproduced the staging
+tree on AArch64 and x86-64. Both selections and receipts matched the earlier
+X11 qualification byte for byte. Eight native V test files passed.
+
+The preparation fixture rejected an unsigned cache, the other architecture's
+signed index, a modified signed index and a changed final APK before
+extraction. The AArch64 X11 entrypoint failed on the wrong signing key and
+preserved both prior stage receipts and the existing index cache.
+
+Both unbooted ISO fixtures matched the newly verified `libGL.so.1.2.0` to
+the legacy `mesa-gl` APK and verified the repeated manifests. This
+qualification covered the production legacy GLX preparation step and
+the unbooted fixtures. Full X11 build and runtime qualification remain open.
+
+The signed inputs, source patch, logs, receipts and ISO fixtures are in
+`~/.local/state/vinix/section18-legacy-glx-authentication.aG63xQ/legacy-glx-authentication.tar.gz`.
+Complete byte and metadata comparison passed. Its SHA-256 is
+`47b7feeda82df5e2b999b934b12c21e7e95a86d0a8143d5758296c16926757fd`.
+
 ### Ruby runtime verification
 
 The production Ruby staging script from `e583dc83f` recorded 17 cached
