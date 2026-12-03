@@ -101,6 +101,29 @@ review. The withdrawal requires separate authorization on the pinned host,
 which rechecks the enrolled account and its revision.
 [Review SSH enrollment across pinned hosts](remote-organization.md#review-ssh-enrollment-across-pinned-hosts)
 
+## List principal drift in an approved fleet review
+
+List the host and account pairs whose recorded local SSH enrollment principal
+differs from the principal returned by the directory.
+
+```sh
+vinix-ssh-directory --list-fleet-drift fleet.tsv ssh-review \
+    "$receipt_sha256" alpha beta
+```
+
+Supply the approved receipt digest and the full list of reviewed host aliases.
+The tool verifies each selected inventory row against the approved receipt
+before printing a tab-separated report. Its first line is
+`vinix-ssh-reconciliation-fleet-drift` and version `1`. The next line contains
+`host`, `account`, `local-principal`, and `directory-principal`. Rows are
+sorted by host and account, and the two principals retain their original case.
+A review without drift returns just the two header lines. Invalid input
+exits with status 1 and empty standard output.
+
+The command reads the saved review offline and lists only the mismatches.
+Keep its account and principal names with the private review. Use the report
+to investigate before deciding how to update an enrollment.
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and

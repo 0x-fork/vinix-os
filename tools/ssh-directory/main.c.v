@@ -15,7 +15,7 @@ import time
 
 fn C.fstat(int, &C.stat) int
 
-const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --export-fleet-status INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-absences INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-changes PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n'
+const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --export-fleet-status INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-absences INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-drift INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-changes PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n'
 const ca_limit = 128 * 1024
 const wire_timeout = 10 * time.second
 
@@ -145,9 +145,10 @@ fn run(arguments []string) ! {
 			println(fleet_status(arguments[1], arguments[2], arguments[3], arguments[4..])!)
 			return
 		}
-		'--list-fleet-absences' {
+		'--list-fleet-absences', '--list-fleet-drift' {
 			if arguments.len < 5 { return error(usage) }
-			print(fleet_absences(arguments[1], arguments[2], arguments[3], arguments[4..])!)
+			list := if arguments[0] == '--list-fleet-drift' { FleetReviewList.drift } else { FleetReviewList.absent }
+			print(list_fleet_reviews(arguments[1], arguments[2], arguments[3], arguments[4..], list)!)
 			return
 		}
 		'--select-fleet-review' {

@@ -5,6 +5,12 @@ import tools.fleet.fleetcore
 import x.json2
 
 const fleet_absences_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
+const fleet_drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
+
+enum FleetReviewList {
+	absent
+	drift
+}
 
 struct FleetStatusCounts {
 	format int = 1
@@ -49,17 +55,24 @@ fn fleet_status(inventory string, directory string, approved string, host_names 
 	return json2.encode(counts)
 }
 
-fn fleet_absences(inventory string, directory string, approved string, host_names []string) !string {
+fn list_fleet_reviews(inventory string, directory string, approved string, host_names []string,
+	list FleetReviewList) !string {
 	receipt := load_scoped_fleet_receipt(inventory, directory, approved, host_names)!
+	result := if list == .drift { 'drift' } else { 'absent' }
+	header := if list == .drift { fleet_drift_header } else { fleet_absences_header }
 	mut rows := []string{}
 	for entry in receipt.entries {
 		if entry.report == '' { continue }
 		for review in parse_review_batch(entry.report)! {
-			if review.result == 'absent' {
-				rows << '${entry.host.name}\t${review.snapshot.account}\n'
+			if review.result != result { continue }
+			identity := '${entry.host.name}\t${review.snapshot.account}'
+			rows << if list == .drift {
+				'${identity}\t${review.snapshot.principal}\t${review.principal}\n'
+			} else {
+				identity + '\n'
 			}
 		}
 	}
 	rows.sort()
-	return fleet_absences_header + rows.join('')
+	return header + rows.join('')
 }

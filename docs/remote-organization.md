@@ -202,6 +202,10 @@ Use `--list-fleet-absences` with the original inventory and the full approved
 host scope to find the recorded host and account pairs for individual review.
 [List absences in an approved fleet review](fleet-directory-comparison.md#list-absences-in-an-approved-fleet-review)
 
+Use `--list-fleet-drift` with the same approved scope to compare the enrolled
+and directory principals for each recorded mismatch.
+[List principal drift in an approved fleet review](fleet-directory-comparison.md#list-principal-drift-in-an-approved-fleet-review)
+
 Select an `absent` result for exactly one host and account using the
 approved SHA-256 printed by `--inspect-fleet`. The current inventory must
 match the reviewed row. The selector prints the destination and its pin
