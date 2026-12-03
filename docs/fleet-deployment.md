@@ -949,3 +949,28 @@ source patch are in
 `~/.local/state/vinix/section18-fleet-export-result.MJsiIW/qualification.tar.gz`.
 The archive passed complete byte and metadata comparison and has SHA-256
 `a7c20cd81a7e4a599d9d0ebce42519e3aa6374ed8839b0a5fd9f106a2a9789ad`.
+
+### Checkpoint recovery audit qualification
+
+Revision `8e3c66d93` passed the native PTY fixture. It selected only the
+unconfirmed alias in failed and interrupted rollouts, kept the saved files
+byte-identical, and handled blocked and complete results without an SSH
+executable. A malformed history, public result file, changed approval,
+changed local lock, or changed host pin reached no SSH connection. Unavailable
+and incomplete remote audits left standard output empty.
+
+Fresh packaged OpenSSH pairs on AArch64 and x86-64 checked two locked
+packages per selected host. A denied apply reported drift on `first`.
+The partial rollout isolated `second` and refused its changed remote lock.
+After restoring the lock, the original checkpoint returned drift, then
+reported a match after a separately approved successful rollout. Blocked
+and completed checkpoints returned `no_unconfirmed`. Both pairs also passed
+the existing rollout and package integrity checks. The x86-64 Linux
+workstation command linked statically.
+
+The 679-entry archive includes the complete guest workspaces, native
+fixture, executable and input hashes, replay commands, and tested source
+patch. Both the retained tree and the archive passed full byte and metadata
+comparison. The archive is
+`~/.local/state/vinix/section18-fleet-audit-result.3i9NVu/qualification.tar.gz`
+with SHA-256 `c6dc878b935af1681ef63a29019e7977f555e40196318861f2666bac5685b79e`.
