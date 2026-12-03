@@ -182,6 +182,34 @@ The archive and a fresh restoration matched the complete byte and metadata
 inventory. The archive SHA-256 is
 `6f80dbc1ee973a7ce7f8379a112c1e5740b1f11689fbe7f411c57aba9846eea2`.
 
+### Process disk rate qualification
+
+Revision `9763fcf50` passed 103 native integration checks and 16 heap
+and lifetime checks. The cases covered elapsed time, measured zero and
+sub-byte rates, independent missing or reset counters, an unverified
+sample, and retained rates after exit and PID reuse. The inspector kept
+zero bytes over 100 repeated rebuilds with the frame pool warmed.
+
+The `tests/activity-monitor/process-disk-io/run.v` fixture passed on
+AArch64 HVF and x86-64 TCG with kernels from `14021c7db`. On both guests
+the UID 1000 worker read and wrote 4096 bytes on the disposable disk under
+the same accounting ID. Its counters stayed unchanged while idle and
+were inaccessible to the foreign process. The host also checked the
+written bytes. The x86-64 staging disk used RAM-backed APFS.
+
+The normal app hook published AArch64 version `2780291018 18551040`. The
+isolated desktop installed the app and checked SHA-256
+`74389d1fa32ae40b5bb1fc98a1f5fe25bf31e8a65a58fbc85fc115e2291fbdaa`,
+ownership, mode, and version. The packaged desktop checksum matched and
+QMP recorded a guest-initiated shutdown. [Live installation fixture](live-sync/README.md)
+
+The feature patch, guest workspaces, live and native logs, input pins,
+and published app are in
+`~/.local/state/vinix/section18-activity-disk-rates.kgpc7S/disk-rates.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. The archive SHA-256 is
+`dda6676ad7c16cb8abe012dbc5b39a0b9a4dfd2aa9a1e59eb7a92915d04ee5c9`.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
