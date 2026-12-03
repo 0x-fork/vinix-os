@@ -154,6 +154,45 @@ fn (fixture &Fixture) audit_all(arguments []string, architecture string, lock_di
 	}
 }
 
+struct LiveSpace {
+	sufficient bool
+}
+
+struct LiveReviewHost {
+	host   string
+	status string
+	space  ?LiveSpace
+}
+
+struct LiveReviewReport {
+	format        int
+	architecture  string
+	review_sha256 string
+	lock_sha256   string
+	hosts         []LiveReviewHost
+}
+
+fn (fixture &Fixture) check_review(arguments []string, architecture string, lock_digest string, expected []string) ! {
+	result := fixture.command('check-review ${expected.join(" ")}', ['check-review', ...arguments])!
+	status := if 'unavailable' in expected { 1 } else if 'changed' in expected { 3 } else { 0 }
+	require_status(result, status, [])!
+	report := json2.decode[LiveReviewReport](result.stdout)!
+	if report.format != 1 || report.architecture != architecture || report.review_sha256 != arguments[2]
+		|| report.lock_sha256 != lock_digest || report.hosts.map(it.host) != ['first', 'second']
+		|| report.hosts.map(it.status) != expected || (result.stderr != '') != (status == 1) {
+		return error('unexpected live review report: ${result.stdout}${result.stderr}')
+	}
+	for host in report.hosts {
+		if space := host.space {
+			if host.status == 'unavailable' || !space.sufficient {
+				return error('unexpected disk-space result for ${host.host}')
+			}
+		} else if host.status != 'unavailable' {
+			return error('missing disk-space result for ${host.host}')
+		}
+	}
+}
+
 fn review_terms(directory string) ![]string {
 	lines := os.read_lines(directory + '/review.tsv')!
 	if lines.len != 4 { return error('expected two host rows in the review receipt') }
@@ -230,6 +269,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	saved_audit := [inventory, receipt, digest, deployment_path]
 	apply_first := ['apply', inventory, receipt, digest, first.name]
 	rollout := ['apply-all', inventory, receipt, digest]
+	fixture.check_review(saved_audit, document.architecture, lock_digest, ['match', 'match'])!
 	fixture.audit(audit, lock_digest, [false, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'drift'])!
 	fixture.saved_audit(saved_audit, 'before', lock_digest, [false, false])!
@@ -243,6 +283,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.command('refuse partial review', ['review-all', inventory,
 		deployment_path, incomplete])!, 1, ['second returned status', 'SHA-256 differs'])!
 	if os.exists(incomplete) { return error('second host failure published a partial review') }
+	fixture.check_review(saved_audit, document.architecture, lock_digest, ['match', 'unavailable'])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
 	require_status(fixture.command('refuse partial coverage', ['audit-save-all', ...saved_audit, partial])!,
@@ -257,6 +298,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.apply(rollout, [test_password, test_password])!, 1, ['first confirmed',
 		'second unconfirmed', 'SHA-256 differs'])!
 	second.stage_lock(work, env, deployment_path)!
+	fixture.check_review(saved_audit, document.architecture, lock_digest, ['changed', 'match'])!
 	fixture.audit(audit, lock_digest, [true, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'drift'])!
 	fixture.saved_audit(saved_audit, 'first', lock_digest, [true, false])!
@@ -316,7 +358,7 @@ fn run() ! {
 	}
 	first.wait_serial('HWTEST PASS fleet-packaged-ssh', 20)!
 	second.wait_serial('HWTEST PASS fleet-packaged-ssh', 20)!
-	println('FLEET QEMU PASS two pinned OpenSSH hosts, SFTP, full and selective review, reviewed PTY rollout, stop on failure, audit and package integrity')
+	println('FLEET QEMU PASS two pinned OpenSSH hosts, SFTP, full and selective review, live preflight, reviewed PTY rollout, stop on failure, audit and package integrity')
 }
 
 fn main() {

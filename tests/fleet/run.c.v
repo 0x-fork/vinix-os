@@ -106,9 +106,27 @@ fn fake_ssh(args []string) !int {
 		check(options.contains('-T') && options.contains('-n') && !options.contains('-t'), 'read unexpectedly uses a terminal')!
 		if command == ['--json', 'deployment-add-review', lock_location, digest] {
 			if mode == 'refuse-review' && name == 'second' { return 255 }
+			if mode == 'preflight-mixed' && name == 'first' { return 255 }
 			mut review := review_reply(name)
 			if mode == 'wrong-review' {
 				review = pkgprotocol.Review{ ...review, operation: 'deploy' }
+			}
+			if mode.starts_with('preflight-') {
+				review = pkgprotocol.Review{...review, disk_needed: 2048, disk_available: 8192}
+				if name == 'second' {
+					review = match mode {
+						'preflight-fingerprint', 'preflight-mixed' {
+							pkgprotocol.Review{...review, fingerprint: 'c'.repeat(64)}
+						}
+						'preflight-terms' {
+							changed := pkgprotocol.ReviewPackage{...review.rows[0], name: 'Changed display name'}
+							pkgprotocol.Review{...review, rows: [changed, review.rows[1]]}
+						}
+						'preflight-insufficient' { pkgprotocol.Review{...review, disk_available: 1024} }
+						'preflight-incomplete' { pkgprotocol.Review{...review, rows: review.rows[..1]} }
+						else { review }
+					}
+				}
 			}
 			println(json2.encode(review))
 			return 0
@@ -755,6 +773,108 @@ fn qualify_audit_all(fleet string, work string, inventory string, log string, mu
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
 }
 
+struct CheckedReviewSpace {
+	needed_bytes    u64
+	available_bytes u64
+	reserve_bytes   u64
+	sufficient      bool
+}
+
+struct CheckedReviewHost {
+	host   string
+	status string
+	space  ?CheckedReviewSpace
+}
+
+struct CheckedReview {
+	format        int
+	architecture  string
+	review_sha256 string
+	lock_sha256   string
+	hosts         []CheckedReviewHost
+}
+
+fn qualify_check_review(fleet string, work string, inventory string, log string, mut env map[string]string) ! {
+	config := work + '/inventory.tsv'
+	receipt := work + '/all-audit-review'
+	path := receipt + '/review.tsv'
+	proposal := os.read_file(path)!
+	approved := sha256.hexhash(proposal)
+	deployment := work + '/lock.json'
+	args := ['check-review', config, receipt, approved, deployment]
+	initial := calls(log)!
+	help := capture(fleet, ['--help'], env)!
+	check(help.status == 0 && help.stdout.contains('vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK'),
+		'live check was missing from help')!
+	check(capture(fleet, [...args, 'first'], env)!.status == 1, 'live check accepted an alias override')!
+	wrong_digest := capture(fleet, ['check-review', config, receipt, '0'.repeat(64), deployment], env)!
+	check(wrong_digest.status == 1 && wrong_digest.stdout == '' && wrong_digest.stderr.contains('approved SHA-256'),
+		'live check ignored the approved receipt digest')!
+	os.write_file(deployment, fixture_lock + ' ')!
+	wrong_lock := capture(fleet, args, env)!
+	os.write_file(deployment, fixture_lock)!
+	check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
+		'live check ignored the approved lock digest')!
+	lines := inventory.split_into_lines()
+	for changed in [inventory.replace(public_key(`b`), public_key(`c`)), lines[0] + '\n'] {
+		os.write_file(config, changed)!
+		refused := capture(fleet, args, env)!
+		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('second'),
+			'live check accepted a changed or missing reviewed pin')!
+	}
+	os.write_file(config, lines[1] + '\n' + lines[0] + '\n' +
+		'unreviewed\t127.0.0.3\t2203\talex\t${public_key(`c`)}\t${lock_location}\n')!
+	mut rows := proposal.trim_right('\n').split('\n')
+	last := rows.last().split('\t')
+	incomplete := review_reply(last[0])
+	rows[rows.len - 1] = last[..6].join('\t') + '\t' + base64.encode_str(json2.encode(
+		pkgprotocol.Review{...incomplete, rows: incomplete.rows[..1]}))
+	edited := rows.join('\n') + '\n'
+	os.write_file(path, edited)!
+	bad_rows := capture(fleet, ['check-review', config, receipt, sha256.hexhash(edited), deployment], env)!
+	os.write_file(path, proposal)!
+	check(bad_rows.status == 1 && bad_rows.stdout == '' && bad_rows.stderr.contains('complete locked package set')
+		&& calls(log)! == initial, 'invalid local inputs or incomplete approved proposal reached SSH')!
+	for mode, expected in {
+		'preflight-fit':          ['match', 'match']
+		'preflight-fingerprint': ['match', 'changed']
+		'preflight-terms':       ['match', 'changed']
+		'preflight-insufficient': ['match', 'match']
+		'preflight-incomplete':   ['match', 'unavailable']
+		'preflight-mixed':        ['unavailable', 'changed']
+	} {
+		env['VINIX_FLEET_FIXTURE_MODE'] = mode
+		start := calls(log)!
+		result := capture(fleet, args, env)!
+		attempted := os.read_lines(log)![start..]
+		check(attempted.len == 2 && attempted[0].contains('HostKeyAlias=vinix-fleet-first')
+			&& attempted[1].contains('HostKeyAlias=vinix-fleet-second')
+			&& attempted.all(it.contains('"deployment-add-review"')), 'live check used an unexpected SSH command or host order')!
+		code := if 'unavailable' in expected { 1 } else if 'changed' in expected
+			|| mode == 'preflight-insufficient' { 3 } else { 0 }
+		check(result.status == code && (result.stderr != '') == (code == 1),
+			'live check returned the wrong result for ${mode}: ${result.status} ${result.stdout}${result.stderr}')!
+		report := json2.decode[CheckedReview](result.stdout)!
+		check(report.format == 1 && report.architecture == 'aarch64' && report.review_sha256 == approved
+			&& report.lock_sha256 == sha256.hexhash(fixture_lock) && report.hosts.map(it.host) == ['first', 'second']
+			&& report.hosts.map(it.status) == expected, 'invalid live check report for ${mode}: ${result.stdout}')!
+		for index, host in report.hosts {
+			if host.status == 'unavailable' {
+				check(host.space == none, 'an unavailable host reported a disk-space sample')!
+				continue
+			}
+			space := host.space or { return error('live check omitted a fresh space sample') }
+			insufficient := index == 1 && mode == 'preflight-insufficient'
+			expected_available := if insufficient { u64(1024) } else { u64(8192) }
+			check(space.needed_bytes == 2048 && space.available_bytes == expected_available
+				&& space.reserve_bytes == 0 && space.sufficient == !insufficient,
+				'incorrect fresh space result for ${mode}: ${result.stdout}')!
+		}
+	}
+	os.write_file(config, inventory)!
+	env['VINIX_FLEET_FIXTURE_MODE'] = ''
+}
+
 fn qualify_apply_all(fleet string, work string, inventory string, log string, mut env map[string]string) ! {
 	config := work + '/inventory.tsv'
 	receipt := work + '/rollout'
@@ -936,10 +1056,11 @@ fn qualify(fleet string, work string) ! {
 	qualify_audit_save_all(fleet, work, inventory, log, mut env)!
 	qualify_audit_verification(fleet, work, log, env)!
 	qualify_audit_all(fleet, work, inventory, log, mut env)!
+	qualify_check_review(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison and full inventory review')
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review and read-only live preflight')
 }
 
 fn retained_audit(directory string) ![]string {

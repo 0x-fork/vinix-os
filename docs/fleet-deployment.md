@@ -79,6 +79,38 @@ result, audit that host before deciding whether another operation is needed.
 The same receipt can be used for another reviewed host while its proposal
 remains current.
 
+### Check an approved proposal against live hosts
+
+Use `check-review` before a rollout to recompute each reviewed host's additions
+proposal over the same pinned read-only SSH connection.
+
+```sh
+/tmp/vinix-fleet check-review inventory.tsv nightly-review \
+    "$approved_receipt_sha256" editor-lock.json
+```
+
+The command validates the receipt digest, local lock, locked package versions
+in each approved proposal, and every reviewed inventory row before connecting.
+It visits reviewed hosts in alias order, checking the remaining hosts after a
+connection or validation failure.
+
+Standard output is one format-1 JSON object containing `architecture`,
+`review_sha256`, `lock_sha256`, and a `hosts` array. Each row has a `host` alias
+and a `status` of `match`, `changed`, or `unavailable`. The comparison includes
+the action fingerprint and complete proposal terms. Current free space and
+the cache-dependent size estimate are evaluated separately in `space`.
+Its fields are `needed_bytes`, `available_bytes`, `reserve_bytes`, and
+`sufficient`. A proposal that requires no writes reports sufficient space
+even when free space has fallen below the reserve. Only verified replies
+include a space sample. The command writes unavailable host errors to
+standard error.
+
+Exit status 0 means all proposals matched and had sufficient space. Status
+3 means a proposal changed or a host had insufficient space. Status 1 takes
+precedence if any host was unavailable. A failed local preflight returns 1
+before writing any JSON. Each apply still verifies the approved fingerprint
+against the host's current package state.
+
 ### Compare two fleet proposals
 
 Pass each proposal's receipt digest from `inspect` and the original deployment

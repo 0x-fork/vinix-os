@@ -16,7 +16,7 @@ fn C.isatty(int) int
 const remote_tool = '/usr/bin/vinix-package'
 const ssh_report_limit = 512 * 1024
 const receipt_limit = 8 * 1024 * 1024
-const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256\n'
+const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256\n'
 
 fn read_ssh(args []string) !sourcecommand.Output {
 	return sourcecommand.capture(args, os.environ(), 120, ssh_report_limit, unsafe { nil })
@@ -29,6 +29,16 @@ fn failed_ssh(host fleetcore.Host, result sourcecommand.Output) IError {
 		detail << if byte >= 32 && byte <= 126 { byte } else { u8(` `) }
 	}
 	return error('${host.name} returned status ${result.status}: ${detail.bytestr().trim_space()}')
+}
+
+fn request_review(ssh string, pins string, host fleetcore.Host, architecture string,
+	names []string, lock_sha256 string) !pkgprotocol.Review {
+	result := read_ssh(fleetcore.ssh_arguments(ssh, pins, host, .disabled, [remote_tool, '--json',
+		'deployment-add-review', host.lock_path, lock_sha256])) or {
+		return error('${host.name} review failed: ${err}')
+	}
+	if result.status != 0 { return failed_ssh(host, result) }
+	return checked_review(host, result.stdout.trim_space(), architecture, names)
 }
 
 fn review_fleet(args []string) ! {
@@ -62,10 +72,7 @@ fn review_fleet(args []string) ! {
 	pins := fleetcore.ssh_pins(work, hosts)!
 	mut entries := []Entry{cap: hosts.len}
 	for host in hosts {
-		result := read_ssh(fleetcore.ssh_arguments(ssh, pins, host, .disabled, [remote_tool, '--json', 'deployment-add-review',
-			host.lock_path, digest])) or { return error('${host.name} review failed: ${err}') }
-		if result.status != 0 { return failed_ssh(host, result) }
-		mut review := checked_review(host, result.stdout.trim_space(), document.architecture, names)!
+		mut review := request_review(ssh, pins, host, document.architecture, names, digest)!
 		report := json2.encode(review)
 		review.close()
 		if report.len > ssh_report_limit {
@@ -223,6 +230,10 @@ fn run(args []string) !int {
 				println('Pinned host key ssh-ed25519 ${host.key}')
 				println(entry.report)
 			}
+		}
+		'check-review' {
+			if args.len != 5 { return error(usage) }
+			return check_live_review(args[1..])
 		}
 		'audit', 'apply' {
 			if args.len < 5 || (args[0] == 'apply' && args.len != 5) { return error(usage) }

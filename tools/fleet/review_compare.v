@@ -116,18 +116,22 @@ fn review_changes(host string, previous pkgprotocol.Review, current pkgprotocol.
 	}
 }
 
-fn checked_locked_review(entry Entry, versions map[string]string) !pkgprotocol.Review {
-	// load_approved_receipt has already verified the requested deployment and
-	// report schema. Its rows can include preserved packages outside the lock.
-	mut review := pkgprotocol.decode_review(entry.report)!
+fn review_covers_lock(review pkgprotocol.Review, versions map[string]string) bool {
+	// A proposal can include preserved packages outside the lock.
 	mut covered := 0
 	for row in review.rows {
 		if version := versions[row.id] {
-			if version != row.version { break }
+			if version != row.version { return false }
 			covered++
 		}
 	}
-	if covered != versions.len {
+	return covered == versions.len
+}
+
+fn checked_locked_review(entry Entry, versions map[string]string) !pkgprotocol.Review {
+	// load_approved_receipt has already verified the deployment and schema.
+	mut review := pkgprotocol.decode_review(entry.report)!
+	if !review_covers_lock(review, versions) {
 		review.close()
 		return error('${entry.host.name} review differs from the complete locked package set')
 	}
