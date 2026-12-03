@@ -26,3 +26,26 @@ fn test_apply_journal_distinguishes_the_shipped_actions_and_outcomes() ! {
 		assert action_outcome(Action{ ...action, args: [...action.args, 'extra'] }) == none
 	}
 }
+
+fn test_storage_apply_journal_requires_the_shipped_action_identity() ! {
+	directory := os.join_path(os.dir(@FILE), '..', 'actions')
+	for name, expected in {
+		'storage-map-apply':    ActionOutcome{'storage-mapping', .storage_map_applied, .storage_map_apply_failed}
+		'storage-grow-apply':   ActionOutcome{'storage-mapping', .storage_grow_applied, .storage_grow_apply_failed}
+		'storage-remove-apply': ActionOutcome{'storage-mapping', .storage_remove_applied, .storage_remove_apply_failed}
+	} {
+		action := parse_action(name, os.read_file(os.join_path(directory, name))!)!
+		outcome := action_outcome(action)?
+		assert outcome == expected
+		assert outcome.kind(RunResult{started: true}) == expected.applied
+		assert outcome.kind(RunResult{started: true, status: 1}) == expected.failed
+		assert outcome.kind(RunResult{}) == expected.failed
+		assert action_outcome(Action{ ...action, auth: .self }) == none
+		assert action_outcome(Action{ ...action, name: 'storage-list' }) == none
+		assert action_outcome(Action{ ...action, exec: '/usr/bin/vinix-volume' }) == none
+		assert action_outcome(Action{ ...action, input: true }) == none
+		assert action_outcome(Action{ ...action, args: ['status'] }) == none
+		assert action_outcome(Action{ ...action, args: [] }) == none
+		assert action_outcome(Action{ ...action, args: [...action.args, 'extra'] }) == none
+	}
+}

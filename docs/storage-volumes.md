@@ -104,6 +104,23 @@ plans and encryption configuration files require separate edits. Review
 requires read access to the device, and apply requires an authenticated
 administrator. [Administration permissions](administration.md)
 
+### Review authorized mapping outcomes
+
+The authorization service records one success or failure in the private
+system journal for each authorized `apply-map`, `apply-grow` and `apply-remove`
+attempt. These records contain fixed event names and omit device paths,
+geometry, fingerprints, account identities and command output. Reviews,
+denied requests and direct volume-tool invocations leave no mapping outcome.
+The authentication log still records the administrator and exit status.
+
+```sh
+vinix-diagnostics show --system --component storage-mapping
+vinix-diagnostics export --system --component storage-mapping
+```
+
+Use the export for counts by outcome. Both system journal commands require
+root. [Managed mapping qualification](../tests/storage-volumes/managed-map/README.md)
+
 ## Keyfile-encrypted block volumes
 
 `open-crypt` exposes an AES-256-XTS view of an unused physical extent. It uses

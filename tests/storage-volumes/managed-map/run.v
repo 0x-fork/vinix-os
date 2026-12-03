@@ -30,10 +30,13 @@ fn run() ! {
 		directory := if name in ['admin', 'auth'] { 'bin' } else { 'sbin' }
 		os.cp(binary, stage + '/usr/${directory}/vinix-${name}')!
 	}
+	diagnostics := hwhost.build_program_with_flags(host, root + '/desktop/services/diagnostics',
+		state + '/guest', 'vinix-diagnostics', ['.', 'tools/accounts'], ['-manualfree'])!
+	os.cp(diagnostics, stage + '/usr/bin/vinix-diagnostics')!
 	hwhost.run_tool([root + '/build-support/run-v-tool.sh',
 		root + '/build-support/native-compat-tools/main.v', 'volume-stage', '--arch', arch, '--staging',
 		stage], {}, state + '/stage.log', 120)!
-	guest := hwhost.build_program(host, os.dir(@FILE) + '/guest', state + '/guest', 'init', [])!
+	guest := hwhost.build_program(host, os.dir(@FILE) + '/guest', state + '/guest', 'init', ['.', 'tools/accounts'])!
 	mut mbr := []u8{len: 512}
 	mbr[440] = 0x78
 	mbr[441] = 0x56
@@ -52,10 +55,11 @@ fn run() ! {
 		arches:    [arch]
 		qemu:      ['-drive', 'file={state}/map.raw,if=none,format=raw,id=map', '-device', device]
 		disks:     [hwhost.Disk{ name: 'map.raw', size_mib: 8, header: mbr.bytestr(), untouched: true }]
-		required:  ['HWTEST START managed-map', 'HWTEST PASS managed-map']
+		required:  ['HWTEST START managed-map', 'HWTEST STORAGE JOURNAL PASS', 'HWTEST PASS managed-map']
 		forbidden: ['HWTEST FAIL managed-map']
 		ending:    .running
-	}, hwhost.Run{ kernel: kernel, guest: guest, extras: stage, state: state + '/boot', timeout: 100 })
+	}, hwhost.Run{ kernel: kernel, guest: guest, extras: stage, state: state + '/boot',
+		timeout: if arch == 'x86_64' { 240 } else { 100 } })
 	if !outcome.passed { return error('${outcome.reason}\n${outcome.tail.join('\n')}') }
 	println('HWTEST PASS managed-map (${arch}). Evidence in ${outcome.state}')
 }

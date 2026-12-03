@@ -10,7 +10,21 @@ struct ActionOutcome {
 }
 
 fn action_outcome(action Action) ?ActionOutcome {
-	if action.auth != .admin || action.exec != '/usr/sbin/vinix-system' || action.args.len != 2 {
+	if action.auth != .admin {
+		return none
+	}
+	if action.exec == '/usr/sbin/vinix-volume' && !action.input && action.args.len == 1 {
+		if action.name == 'storage-map-apply' && action.args[0] == 'apply-map' {
+			return ActionOutcome{'storage-mapping', .storage_map_applied, .storage_map_apply_failed}
+		}
+		if action.name == 'storage-grow-apply' && action.args[0] == 'apply-grow' {
+			return ActionOutcome{'storage-mapping', .storage_grow_applied, .storage_grow_apply_failed}
+		}
+		if action.name == 'storage-remove-apply' && action.args[0] == 'apply-remove' {
+			return ActionOutcome{'storage-mapping', .storage_remove_applied, .storage_remove_apply_failed}
+		}
+	}
+	if action.exec != '/usr/sbin/vinix-system' || action.args.len != 2 {
 		return none
 	}
 	if action.args[0] == 'dns' {

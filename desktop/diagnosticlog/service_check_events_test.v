@@ -73,3 +73,18 @@ fn test_managed_hosts_outcomes_preserve_existing_kind_ordinals() {
 		assert record.kind == kind && record.component == 'hosts-mapping' && record.pid == 0 && record.value == 0
 	}
 }
+
+fn test_storage_mapping_outcomes_preserve_existing_kind_ordinals() {
+	for index, kind in [Kind.hosts_set_applied, .hosts_set_apply_failed, .hosts_remove_applied,
+		.hosts_remove_apply_failed] {
+		legacy := stored_kind((58 + index).str()) or { panic('missing legacy hosts outcome kind') }
+		assert legacy == kind
+	}
+	for name in ['storage_map_applied', 'storage_map_apply_failed', 'storage_grow_applied',
+		'storage_grow_apply_failed', 'storage_remove_applied', 'storage_remove_apply_failed'] {
+		kind := kind_named(name) or { panic('missing storage mapping outcome kind') }
+		line := json_line(event(kind, 'storage-mapping', 0, 0))
+		record := decode_record(line, ScanOptions{}) or { panic('missing storage mapping outcome record') }
+		assert record.kind == kind && record.component == 'storage-mapping' && record.pid == 0 && record.value == 0
+	}
+}

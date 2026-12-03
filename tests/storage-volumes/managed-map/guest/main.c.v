@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import authclient
+import authproto
+import desktop.diagnosticlog
 import json2
 import os
 import time
@@ -20,6 +23,8 @@ fn C.ioctl(int, u64, ...voidptr) int
 
 const admin = '/usr/bin/vinix-admin'
 const volume = '/usr/sbin/vinix-volume'
+const diagnostics = '/usr/bin/vinix-diagnostics'
+const storage_journal = '/var/log/vinix-diagnostics/events.jsonl'
 const change_ioctl = u64(0x56560007)
 
 fn capture(argv []string) os.Result {
@@ -54,11 +59,11 @@ fn find_disk() !string {
 	return error('fixture disk is absent')
 }
 
-fn denied_ordinary(args []string) ! {
+fn denied_ordinary(args []string, message string) ! {
 	child := C.fork()
 	if child == 0 {
 		if C.setgid(1000) != 0 || C.setuid(1000) != 0 { exit(2) }
-		denied(args, 'not permitted') or {
+		denied(args, message) or {
 			eprintln(err)
 			exit(1)
 		}
@@ -66,7 +71,27 @@ fn denied_ordinary(args []string) ! {
 	}
 	mut status := i32(0)
 	if child < 0 || C.waitpid(child, &status, 0) != child || status != 0 {
-		return error('ordinary account reached the mapping action')
+		return error('ordinary account was not refused: ${args[0]} ${args[1]}')
+	}
+}
+
+fn denied_storage_request(action string, args []string) ! {
+	child := C.fork()
+	if child == 0 {
+		if C.setgid(1000) != 0 || C.setuid(1000) != 0 { exit(2) }
+		mut fields := [action.bytes(), []u8{}, []u8{}]
+		fields << args.map(it.bytes())
+		mut reply := authclient.ask_root(authclient.default_socket, authproto.op_run, ...fields) or {
+			eprintln(err)
+			exit(1)
+		}
+		code := reply.code
+		reply.close()
+		exit(if code == authproto.status_denied { 0 } else { 1 })
+	}
+	mut status := i32(0)
+	if child < 0 || C.waitpid(child, &status, 0) != child || status != 0 {
+		return error('authorization socket did not deny ordinary request for ${action}')
 	}
 }
 
@@ -133,7 +158,8 @@ fn check_record(device string, slot string, offset string, mode string) ! {
 	path := '/dev/mapper/vinix' + slot
 	apply := [admin, 'storage', 'apply-map', ...args, fingerprint]
 	if mode == 'ro' {
-		denied_ordinary(apply)!
+		denied_ordinary(apply, 'not permitted')!
+		denied_storage_request('storage-map-apply', [...args, fingerprint])!
 		denied([admin, 'storage', 'apply-map', device, slot, offset, '8192', mode, fingerprint],
 			'mapping differs from the review')!
 	}
@@ -174,7 +200,8 @@ fn check_growth() ! {
 	grow := check_review('grow', device, ['format=VINIXCHG1', 'operation=grow', 'slot=4', 'bytes=4096',
 		'target_bytes=8192', 'mode=rw'])!
 	remove := check_review('remove', [path], ['operation=remove', 'slot=4', 'bytes=4096'])!
-	denied_ordinary([admin, 'storage', 'apply-grow', ...device, grow])!
+	denied_ordinary([admin, 'storage', 'apply-grow', ...device, grow], 'not permitted')!
+	denied_storage_request('storage-grow-apply', [...device, grow])!
 	denied([admin, 'storage', 'apply-grow', path, '9216', grow], 'mapping change differs from the review')!
 	denied([admin, 'storage', 'apply-grow', ...device, remove], 'mapping change differs from the review')!
 	denied([admin, 'storage', 'review-grow', path, '4097'], 'invalid mapping or requested growth')!
@@ -218,7 +245,8 @@ fn check_growth() ! {
 fn check_removal(disk string) ! {
 	path := '/dev/mapper/vinix3'
 	remove := check_review('remove', [path], ['operation=remove', 'bytes=4096', 'mode=ro'])!
-	denied_ordinary([admin, 'storage', 'apply-remove', path, remove])!
+	denied_ordinary([admin, 'storage', 'apply-remove', path, remove], 'not permitted')!
+	denied_storage_request('storage-remove-apply', [path, remove])!
 	fd := C.open(path.str, C.O_RDONLY | C.O_CLOEXEC)
 	if fd < 0 { return error('cannot pin mapping before removal') }
 	defer { C.close(fd) }
@@ -236,6 +264,57 @@ fn check_removal(disk string) ! {
 	replacement := check_review('remove', [path], ['bytes=4096', 'mode=ro'])!
 	checked([admin, 'storage', 'apply-remove', path, replacement])!
 	if os.exists(path) { return error('replacement mapping kept its node after removal') }
+}
+
+fn check_direct_reviewed_changes(disk string) ! {
+	args := [disk, '5', '3145728', '4096', 'rw']
+	path := '/dev/mapper/vinix5'
+	fingerprint := check_review('map', args, ['slot=5', 'mode=rw'])!
+	checked([volume, 'apply-map', ...args, fingerprint])!
+	grow := check_review('grow', [path, '8192'], ['bytes=4096', 'target_bytes=8192'])!
+	checked([volume, 'apply-grow', path, '8192', grow])!
+	remove := check_review('remove', [path], ['bytes=8192'])!
+	checked([volume, 'apply-remove', path, remove])!
+	if os.exists(path) { return error('direct removal kept the test mapping') }
+	if checked([diagnostics, 'show', '--system', '--component', 'storage-mapping'])! != '' {
+		return error('a read-only review or direct root change produced a storage outcome')
+	}
+}
+
+fn check_storage_journal() ! {
+	boot_id := diagnosticlog.current_boot_id()!
+	lines := checked([diagnostics, 'show', '--system', '--component', 'storage-mapping'])!.split_into_lines()
+	stored := os.read_file(storage_journal)!.split_into_lines().filter(it.contains('"component":"storage-mapping"'))
+	if stored != lines { return error('the raw storage journal and its private view differ') }
+	expected := [diagnosticlog.Kind.storage_map_apply_failed, .storage_map_applied, .storage_map_apply_failed,
+		.storage_map_applied, .storage_map_apply_failed, .storage_grow_apply_failed, .storage_grow_apply_failed,
+		.storage_grow_apply_failed, .storage_remove_apply_failed, .storage_grow_applied, .storage_remove_applied,
+		.storage_map_apply_failed, .storage_map_applied, .storage_map_apply_failed, .storage_remove_apply_failed,
+		.storage_remove_applied]
+	if lines.len != expected.len { return error('unexpected storage mapping outcome count: ${lines.len}') }
+	mut counts := map[diagnosticlog.Kind]int{}
+	for index, line in lines {
+		event := json2.decode[diagnosticlog.Event](line)!
+		if event.kind != expected[index] || event.version != 1 || event.component != 'storage-mapping'
+			|| event.pid != 0 || event.value != 0 || event.boot_id != boot_id || diagnosticlog.json_line(event) != line {
+			return error('unexpected storage mapping event at index ${index}: ${line}')
+		}
+		counts[event.kind]++
+	}
+	mut rows := []diagnosticlog.Count{}
+	for kind in [diagnosticlog.Kind.storage_map_applied, .storage_map_apply_failed, .storage_grow_applied,
+		.storage_grow_apply_failed, .storage_remove_applied, .storage_remove_apply_failed] {
+		rows << diagnosticlog.Count{kind, counts[kind]}
+	}
+	export := checked([diagnostics, 'export', '--system', '--component', 'storage-mapping'])!
+	if export != json2.encode(diagnosticlog.Summary{events: rows}) + '\n' {
+		return error('storage mapping export differs from the expected count-only report: ${export}')
+	}
+	if os.stat(storage_journal)!.mode & 0o777 != 0o600 {
+		return error('storage mapping outcome file has unsafe permissions')
+	}
+	denied_ordinary([diagnostics, 'show', '--system', '--component', 'storage-mapping'], 'system diagnostics require root')!
+	denied_ordinary([diagnostics, 'export', '--system', '--component', 'storage-mapping'], 'system diagnostics require root')!
 }
 
 fn exercise() ! {
@@ -256,15 +335,19 @@ fn exercise() ! {
 	check_status_json_permissions(disk)!
 	denied([admin, 'storage', 'review-map', '/dev/null', '3', '1048576', '4096', 'ro'], 'block device')!
 	denied([admin, 'storage', 'review-map', disk, '3', '3', '4096', 'ro'], 'mapping geometry')!
+	check_direct_reviewed_changes(disk)!
 	check_record(disk, '3', '1048576', 'ro')!
 	check_record(disk, '4', '2097152', 'rw')!
 	check_growth()!
 	check_removal(disk)!
+	check_storage_journal()!
+	println('HWTEST STORAGE JOURNAL PASS')
 	println('Block status JSON matched text geometry, preserved identity on growth and followed device read permissions')
 	audit := os.read_file('/var/log/vinix/auth.log')!
 	for action in ['storage-map-apply', 'storage-grow-apply', 'storage-remove-apply'] {
 		if !audit.contains('uid=0 run ${action} as root: exit 0')
-			|| !audit.contains('uid=0 run ${action} as root: exit 1') {
+			|| !audit.contains('uid=0 run ${action} as root: exit 1')
+			|| !audit.contains('uid=1000 run ${action}: denied') {
 			return error('missing ${action} outcome in audit: ${audit}')
 		}
 	}

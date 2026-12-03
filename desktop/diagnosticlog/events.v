@@ -71,9 +71,15 @@ pub enum Kind {
 	hosts_set_apply_failed
 	hosts_remove_applied
 	hosts_remove_apply_failed
+	storage_map_applied
+	storage_map_apply_failed
+	storage_grow_applied
+	storage_grow_apply_failed
+	storage_remove_applied
+	storage_remove_apply_failed
 }
 
-const kind_count = int(Kind.hosts_remove_apply_failed) + 1
+const kind_count = int(Kind.storage_remove_apply_failed) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {
