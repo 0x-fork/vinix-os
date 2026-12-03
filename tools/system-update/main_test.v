@@ -10,6 +10,77 @@ import tools.sourcecommand
 
 const update_test_tag = 'iso-2026-12-01-10'
 const update_test_commit = '0123456789abcdef0123456789abcdef01234567'
+const comparison_root = ImageMember{path: '/', type: 'directory', mode: 0o755, uid: 0, gid: 0}
+
+fn stage_comparison_fixture(request Request, key string) !ApprovedImage {
+	os.mkdir(request.directory, mode: 0o700)!
+	suffix := target_suffix(request.architecture)!
+	iso := 'vinix-${suffix}.iso'
+	manifest := 'vinix-image-${suffix}.json'
+	receipt := 'vinix-packages-${suffix}.json'
+	os.write_file(os.join_path(request.directory, iso), 'image for ${request.expected_tag}')!
+	asset := fixture_asset(request.directory, iso)!
+	os.write_file(os.join_path(request.directory, receipt), json2.encode(pkgcore.IsoPackageReceipt{
+		architecture: request.architecture
+		iso_sha256:   asset.sha256
+	}))!
+	receipt_asset := fixture_asset(request.directory, receipt)!
+	// Only the image member extension varies from the base review schema.
+	os.write_file(os.join_path(request.directory, manifest), json2.encode(Inventory{
+		format:       1
+		tag:          request.expected_tag
+		channel:      'preview'
+		architecture: request.architecture
+		source:       Source{repository, request.commit}
+		image:        Image{
+			iso:                    asset
+			installed_release:      request.expected_tag
+			signed_package_receipt: receipt_asset
+		}
+	}).replace('"image":{', '"image":{"members":' + json2.encode([comparison_root]) + ','))!
+	fixture_sign(request, key, [iso, manifest, receipt])!
+	plan := review(request)!
+	cache := request.directory + '-staged'
+	saved := request.directory + '-review.json'
+	stage(request, plan.fingerprint, cache, update_stage_stopped)!
+	os.write_file(saved, json2.encode(plan))!
+	return ApprovedImage{cache, saved, plan.fingerprint}
+}
+
+fn image_comparison_refused(signers string, before ApprovedImage, after ApprovedImage, reason string) ! {
+	compare_images(signers, before, after) or {
+		assert err.msg().contains(reason), err.msg()
+		return
+	}
+	return error('accepted invalid image comparison input')
+}
+
+fn test_image_comparison_reverifies_both_staged_images_and_saved_reviews() ! {
+	work := sourcecommand.temporary('vinix-compare-images')!
+	defer { os.rmdir_all(work) or {} }
+	key := os.join_path(work, 'key')
+	run_fixture_tool(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', key])!
+	signers := os.join_path(work, 'allowed-signers')
+	os.write_file(signers, '${repository} namespaces="${releasesignature.signature_namespace}" ${os.read_file(key + '.pub')!}')!
+	request := Request{os.join_path(work, 'before'), signers, 'aarch64', 'iso-preview-2026-11-30', 'iso-preview-2026-12-01', update_test_commit}
+	before := stage_comparison_fixture(request, key)!
+	after := stage_comparison_fixture(Request{
+		...request
+		directory:     os.join_path(work, 'after')
+		installed_tag: request.expected_tag
+		expected_tag:  'iso-preview-2026-12-02'
+	}, key)!
+	assert compare_images(signers, before, after)!.changes.len == 0
+	image_comparison_refused(signers, before, ApprovedImage{ ...after, fingerprint: before.fingerprint }, 'after image: system update review fingerprint differs')!
+	text := os.read_file(after.review_path)!
+	os.write_file(after.review_path, text.replace('"channel":"preview"', '"channel":"stable"'))!
+	image_comparison_refused(signers, before, after, 'after image: saved system update review differs')!
+	os.write_file(after.review_path, text)!
+	iso_path := os.join_path(after.cache, 'vinix-arm64.iso')
+	contents := os.read_file(iso_path)!
+	os.write_file(iso_path, contents.replace('image', 'other'))!
+	image_comparison_refused(signers, before, after, 'after image: staged ISO must match')!
+}
 
 fn run_fixture_tool(argv []string) ! {
 	executable := os.find_abs_path_of_executable(argv[0])!

@@ -89,6 +89,32 @@ candidate into an alternate partition pair. Select either system in firmware.
 See the installed system maintenance guidance for backups and other layouts.
 [Installed system maintenance](release-management.md#maintain-an-installed-system)
 
+## Compare two approved boot archives
+
+Keep the JSON from each `review`, the separately approved fingerprints, and
+both private staged caches. The caches can come from different review bases.
+They must target the same architecture and release channel and use the same
+allowed signers.
+
+```sh
+/tmp/vinix-system-update compare-images "$allowed_signers" \
+    "$before_cache" "$before_review" "$before_fingerprint" \
+    "$after_cache" "$after_review" "$after_fingerprint"
+```
+
+The workstation authenticates both signed checksum lists and hashes both complete
+ISOs before comparing the archive member lists in their signed image inventories.
+It checks the saved reviews against the two approved fingerprints and the
+reverified release metadata. It needs only local files and leaves both caches intact.
+
+The JSON report includes both verified reviews and the added, removed, and
+changed member counts. `changes` is ordered by archive path. Each row includes
+the applicable `before` and `after` member metadata, such as file size and
+SHA-256, ownership, mode, link target, or device numbers. Zero or empty optional
+member fields can be omitted. Exit status zero means the comparison succeeded,
+including when there are differences. Failures produce no comparison JSON.
+The report covers the boot archive represented in the signed image inventories.
+
 ## Select and restore separate trial media
 
 Keep a trial media directory of mode `0700` owned by the workstation user.
