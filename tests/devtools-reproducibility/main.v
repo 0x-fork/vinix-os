@@ -15,6 +15,7 @@ const source_inputs = ['build-support/alpine-resolve', 'build-support/alpine-res
 const amd64_inputs = ['build-support/init-amd64/alpine-init',
 	'build-support/userland-demo/hello-amd64.v', 'build-support/stage-oh-my-zsh.sh',
 	'tests/zsh/smoke.sh']
+const oh_my_zsh_source_inputs = ['build-support/stage-oh-my-zsh.v', 'build-support/ohmyzshprovenance']
 
 struct Profile {
 	architecture        string   = 'aarch64'
@@ -264,7 +265,18 @@ fn verify(profile Profile, state string, repo string, revision string, cache str
 	mut argv := ['git', 'archive', '--output=${evidence}/source.tar', commit]
 	argv << source_inputs
 	argv << profile.script
-	if profile.amd64_base { argv << amd64_inputs }
+	if profile.amd64_base {
+		argv << amd64_inputs
+		// Earlier qualified revisions used only the shell staging script.
+		inputs := command(['git', 'ls-tree', '--name-only', commit, '--', ...oh_my_zsh_source_inputs],
+			env, repo, evidence + '/oh-my-zsh-source.log', true)!
+		if inputs != '' {
+			if inputs.split_into_lines().len != oh_my_zsh_source_inputs.len {
+				return error('incomplete Oh My Zsh staging source at ${commit}')
+			}
+			argv << oh_my_zsh_source_inputs
+		}
+	}
 	command(argv, env, repo, evidence + '/source.log', true)!
 	mut tool_pins := []string{}
 	for tool in [v, 'cc', 'tar', 'bash', 'cmp'] {

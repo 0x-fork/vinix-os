@@ -35,6 +35,8 @@ USERLAND_BUILD_DIR="${VINIX_AARCH64_USERLAND_BUILD_DIR:-$SCRIPT_DIR/build-aarch6
 SYSROOT="${VINIX_AARCH64_SYSROOT:-$USERLAND_BUILD_DIR/staging}"
 DEVTOOLS_ARCHIVE="${VINIX_AARCH64_DEVTOOLS_ARCHIVE:-$USERLAND_BUILD_DIR/alpine-devtools.tar}"
 ALPINE_UTILITIES_RECEIPT="usr/share/vinix/provenance/alpine-utilities.json"
+OH_MY_ZSH_RECEIPT="usr/share/vinix/provenance/oh-my-zsh.json"
+OH_MY_ZSH_NOTICE="usr/share/licenses/oh-my-zsh/LICENSE.txt"
 ALPINE_MINIROOTFS_RECEIPT="usr/share/vinix/provenance/alpine-minirootfs.json"
 LLVM_BIN="${LLVM_BIN:-/opt/homebrew/opt/llvm/bin}"
 if [ ! -x "$LLVM_BIN/clang" ]; then
@@ -119,7 +121,7 @@ write_staging_cache_manifest() {
 
     # Change this when the immutable-layer assembly logic changes. Desktop
     # source and launcher edits are refreshed below without restaging 6+ GiB.
-    printf 'version=11\n'
+    printf 'version=12\n'
     printf 'compact=%s\n' "$COMPACT_INITRAMFS"
     printf 'python=%s\n' "$WITH_PYTHON"
     printf 'v=%s\n' "$WITH_V"
@@ -155,6 +157,7 @@ write_staging_cache_manifest() {
     for input in \
         "$BASE_INITRAMFS" "$DEVTOOLS_ARCHIVE" "$SYSROOT" \
         "$SYSROOT/$ALPINE_UTILITIES_RECEIPT" \
+        "$SYSROOT/$OH_MY_ZSH_RECEIPT" "$SYSROOT/$OH_MY_ZSH_NOTICE" \
         "$PYTHON_STAGING" "$NETWORK_TOOLS_STAGING" "$X11_STAGING" \
         "$VLANG_STAGING" \
         "$FIREFOX_STAGING" "$CHROMIUM_STAGING" "$LIBREOFFICE_STAGING" \
@@ -1056,7 +1059,8 @@ if [ "$REUSE_STAGING" -eq 0 ]; then
         for zsh_path in bin/zsh bin/zsh-* etc/zsh usr/lib/zsh usr/share/zsh \
             usr/lib/libcap.so.2 usr/lib/libcap.so.2.* \
             usr/bin/ldd \
-            root/.zshrc root/.oh-my-zsh "$ALPINE_UTILITIES_RECEIPT"; do
+            root/.zshrc root/.oh-my-zsh "$ALPINE_UTILITIES_RECEIPT" \
+            "$OH_MY_ZSH_RECEIPT" "$OH_MY_ZSH_NOTICE"; do
             for zsh_source in "$SYSROOT"/$zsh_path; do
                 [ -e "$zsh_source" ] || continue
                 zsh_relative="${zsh_source#"$SYSROOT/"}"
@@ -1388,6 +1392,7 @@ rm -f "$STAGING"/usr/lib/libOSMesa.so* "$STAGING"/usr/lib/libGLU.so* \
 # The userland installs Oh My Zsh for root (build-support/stage-oh-my-zsh.sh).
 if [ "$WITH_OH_MY_ZSH" -eq 0 ]; then
     rm -rf "$STAGING/root/.oh-my-zsh" "$STAGING/root/zsh-smoke.sh"
+    rm -f "$STAGING/$OH_MY_ZSH_RECEIPT" "$STAGING/$OH_MY_ZSH_NOTICE"
     install -m644 "$SCRIPT_DIR/build-support/zshrc" "$STAGING/root/.zshrc"
 fi
 

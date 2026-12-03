@@ -7,6 +7,7 @@ import json2
 import limineprovenance
 import muslnative.muslprovenance
 import nativedesktopprovenance
+import ohmyzshprovenance
 import os
 import tarstream
 import tools.packages.pkgcore
@@ -86,6 +87,7 @@ struct Image {
 	limine                 ?limineprovenance.Layer       @[omitempty]
 	native_desktop         ?nativedesktopprovenance.Layer @[omitempty]
 	musl                   ?muslprovenance.Layer          @[omitempty]
+	oh_my_zsh              ?ohmyzshprovenance.Layer       @[omitempty]
 	members                []Member
 }
 
@@ -204,6 +206,8 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 	mut alpine_receipts := map[string]string{}
 	mut native_receipt := ''
 	mut musl_receipt := ''
+	mut oh_my_zsh_receipt := ''
+	mut oh_my_zsh_files := map[string]string{}
 	mut buffer := []u8{len: 64 * 1024}
 	for {
 		item := reader.next() or {
@@ -224,6 +228,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		is_alpine_receipt := name in alpine_receipt_paths
 		is_native_receipt := name == nativedesktopprovenance.receipt_path
 		is_musl_receipt := name == muslprovenance.receipt_path
+		is_oh_my_zsh_receipt := name == ohmyzshprovenance.receipt_path
 		if is_alpine_receipt && (!item.regular() || item.size == 0 || item.size > apkprovenance.max_receipt_bytes) {
 			return error('invalid Alpine provenance member: ${name}')
 		}
@@ -232,6 +237,9 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		}
 		if is_musl_receipt && (!item.regular() || item.size == 0 || item.size > muslprovenance.max_receipt_bytes) {
 			return error('invalid musl provenance member: ${name}')
+		}
+		if is_oh_my_zsh_receipt && (!item.regular() || item.size == 0 || item.size > ohmyzshprovenance.max_receipt_bytes) {
+			return error('invalid Oh My Zsh provenance member: ${name}')
 		}
 		if item.regular() {
 			mut receipt_bytes := []u8{}
@@ -246,7 +254,9 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 					break
 				}
 				hash.write(buffer[..n])!
-				if is_alpine_receipt || is_native_receipt || is_musl_receipt { receipt_bytes << buffer[..n] }
+				if is_alpine_receipt || is_native_receipt || is_musl_receipt || is_oh_my_zsh_receipt {
+					receipt_bytes << buffer[..n]
+				}
 				if is_marker {
 					value := buffer[..n].bytestr()
 					if name == '/etc/alpine-release' {
@@ -265,6 +275,11 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 			}
 			if is_musl_receipt {
 				musl_receipt = receipt_bytes.bytestr()
+			}
+			if is_oh_my_zsh_receipt { oh_my_zsh_receipt = receipt_bytes.bytestr() }
+			if name in [ohmyzshprovenance.entrypoint_path, ohmyzshprovenance.notice_path,
+				ohmyzshprovenance.source_notice_path]! {
+				oh_my_zsh_files[name] = digest
 			}
 			if name.starts_with('/usr/share/licenses/') {
 				notice_paths << name
@@ -335,6 +350,10 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 	if musl_receipt != '' {
 		musl = archive_musl(musl_receipt, architecture, members)!
 	}
+	mut oh_my_zsh := ?ohmyzshprovenance.Layer(none)
+	if oh_my_zsh_receipt != '' {
+		oh_my_zsh = ohmyzshprovenance.match_image(oh_my_zsh_receipt, oh_my_zsh_files)!
+	}
 	return Image{
 		iso:                    iso
 		initramfs:              initramfs
@@ -364,6 +383,7 @@ fn capture_archive(path string, iso Artifact, architecture string, receipt ?Arti
 		alpine_minecraft:       alpine_layer(alpine_layers, apkprovenance.minecraft_receipt_path)
 		native_desktop:         native_desktop
 		musl:                   musl
+		oh_my_zsh:              oh_my_zsh
 		members:                members
 	}
 }

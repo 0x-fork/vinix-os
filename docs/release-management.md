@@ -112,6 +112,11 @@ notices for X.Org Server and its fbdev driver. The desktop boot archive
 inventory binds the receipt and the two notices by their file digests.
 [X.Org source archives and notices](alpine-userland-provenance.md#xorg-source-archives-and-notices)
 
+Both base userland builders record the pinned Oh My Zsh source archive and
+original MIT license. The desktop ISO manifest checks their receipt against
+the bundled startup script and both license copies.
+[Oh My Zsh source and license](alpine-userland-provenance.md#oh-my-zsh-source-and-license)
+
 ### Native desktop source and licenses
 
 Desktop builders can embed a receipt from two matching fixed-input builds.

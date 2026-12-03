@@ -40,6 +40,28 @@ v -cc clang -path '@vlib|@vmodules|build-support' \
   run tests/qemu-nested/provenance.v ALPINE_ARCHIVE SHA256 NEW_STATE
 ```
 
+## Oh My Zsh source and license
+
+Both base userland builders verify the pinned Oh My Zsh archive before
+extracting a private copy. The resulting receipt at
+`/usr/share/vinix/provenance/oh-my-zsh.json` records the upstream commit,
+canonical archive URL, archive SHA-256, and hashes of the startup script
+and original MIT license. The runtime tree retains its own license and
+bundled plugin notices. A public copy of the top-level notice is installed
+at `/usr/share/licenses/oh-my-zsh/LICENSE.txt`.
+
+Keep `oh-my-zsh-COMMIT.tar.gz` in the userland download cache for an offline
+build. `OH_MY_ZSH_REF` and `OH_MY_ZSH_SHA256` select a reviewed upstream
+revision. `OH_MY_ZSH_URL` may supply a mirror for the same pinned archive.
+That setting changes the download source only. The staged receipt records
+the canonical URL and remains identical across mirrors and architectures.
+
+The desktop builders include the receipt and notice with the optional Oh My
+Zsh component. When a receipt is present, the ISO manifest requires matching
+bytes for the startup script, source license and public notice, and records
+the result as `image.oh_my_zsh`. Historical images with the original shell
+tree and no receipt remain verifiable.
+
 ## Alpine APK closures
 
 The AArch64 and amd64 userland builders record the APK closures they resolve

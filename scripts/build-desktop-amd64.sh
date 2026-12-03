@@ -305,6 +305,8 @@ rm -f "$STAGING"/usr/lib/libOSMesa.so* "$STAGING"/usr/lib/libGLU.so* \
 # The userland installs Oh My Zsh for root (build-support/stage-oh-my-zsh.sh).
 if [ "$WITH_OH_MY_ZSH" -eq 0 ]; then
     rm -rf "$STAGING/root/.oh-my-zsh" "$STAGING/root/zsh-smoke.sh"
+    rm -f "$STAGING/usr/share/vinix/provenance/oh-my-zsh.json" \
+        "$STAGING/usr/share/licenses/oh-my-zsh/LICENSE.txt"
     install -m644 "$SCRIPT_DIR/build-support/zshrc" "$STAGING/root/.zshrc"
 fi
 mkdir -p "$STAGING/usr/bin" "$STAGING/usr/share/vinix/wallpapers" \
