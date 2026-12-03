@@ -89,7 +89,7 @@ fn qualify(args []string) ! {
 	sentinel := build + '/alpine-staging/.qualification-sentinel'
 	os.write_file(sentinel, 'previous verified stage')!
 	mut custom := env.clone()
-	custom[key_override] = os.dir(os.dir(builder)) + '/build-support/minecraft/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub'
+	custom[key_override] = os.dir(os.dir(builder)) + '/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub'
 	builder_case(builder, work, 'missing-pin', custom, 2, 'Set both VINIX_MINECRAFT_ALPINE_INDEX_KEY')!
 	custom[pin_override] = '0'.repeat(64)
 	builder_case(builder, work, 'wrong-pin', custom, 1, 'Alpine public key SHA-256 pin mismatch')!

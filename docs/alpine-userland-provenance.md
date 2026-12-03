@@ -55,6 +55,7 @@ the path and SHA-256 of each regular file in the APK.
 | AArch64 developer tools | Native development overlay | `alpine-developer-tools.json` | `alpine_developer_tools` |
 | AArch64 utilities | `zsh vim btop` | `alpine-utilities.json` | `alpine_utilities` |
 | amd64 utilities | `zsh vim btop libuuid` | `alpine-utilities.json` | `alpine_utilities` |
+| Network tools on both architectures | Alpine package and network clients, certificates, PAM OpenSSH server and XBPS | `alpine-network.json` | `alpine_network` |
 
 AArch64's compact desktop takes the toolchain receipt from `alpine-devtools.tar`
 and the utilities receipt from the same sysroot as Zsh. The full AArch64
@@ -72,9 +73,26 @@ The image verifier recomputes each receipt's digest and reports regular
 files whose paths and SHA-256 match the final boot archive. The same package
 can occur in both closures. The paths omitted from a match list include files
 trimmed for image size, files replaced by overlays or the rebuilt musl loader,
-and paths stored as links. The toolchain, utilities and network tools closures
-have their own receipts. Additional overlays and upstream signature
-verification in the layer builders remain open. [Verify the ISO and its inventory](release-management.md#verify-an-image-and-its-inventory)
+and paths stored as links. Additional layer builders still need upstream
+signature verification. [Verify the ISO and its inventory](release-management.md#verify-an-image-and-its-inventory)
+
+### Authenticate the network tools layer
+
+`scripts/build-network-tools-aarch64.sh` and `scripts/build-network-tools-amd64.sh`
+verify the `main` and `community` indexes against the pinned Alpine release
+key for the target architecture. Each selected APK must match its signed
+index identity, verify its RSA signature and pass its payload SHA-256 check.
+The builders authenticate the complete closure before extracting any package.
+The receipt records the exact copies used for the verification. Authentication
+failure preserves the existing stage and package list.
+
+The builders can replay from their signed download cache with the mirror
+offline. If verification rejects a cached archive, remove that file from the
+layer's `downloads` directory and rerun the build to fetch it again. To
+refresh the package selection, remove both `main_APKINDEX.tar.gz` and
+`community_APKINDEX.tar.gz` before rebuilding. The builders ignore legacy
+unpacked indexes.
+[Official Alpine 3.21 public keys](https://github.com/alpinelinux/aports/tree/3.21-stable/main/alpine-keys)
 
 ### Check a signed repository index offline
 

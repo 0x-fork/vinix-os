@@ -19,7 +19,7 @@ ALPINE_ARCH=aarch64
 ALPINE_INDEX_KEY="${VINIX_MINECRAFT_ALPINE_INDEX_KEY:-}"
 ALPINE_INDEX_KEY_SHA256="${VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256:-}"
 if [ -z "$ALPINE_INDEX_KEY" ] && [ -z "$ALPINE_INDEX_KEY_SHA256" ]; then
-    ALPINE_INDEX_KEY="$SCRIPT_DIR/build-support/minecraft/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
+    ALPINE_INDEX_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
     ALPINE_INDEX_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
 elif [ -z "$ALPINE_INDEX_KEY" ] || [ -z "$ALPINE_INDEX_KEY_SHA256" ]; then
     echo 'Set both VINIX_MINECRAFT_ALPINE_INDEX_KEY and VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256 to replace the pinned Alpine index key.' >&2

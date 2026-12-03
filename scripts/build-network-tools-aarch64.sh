@@ -7,18 +7,27 @@ SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # does that.
 VINIX_ARCH="${VINIX_ARCH:-aarch64}"
 case "$VINIX_ARCH" in
-    aarch64) ARCH_DIR=aarch64 ;;
-    x86_64) ARCH_DIR=amd64 ;;
+    aarch64)
+        ARCH_DIR=aarch64
+        ALPINE_KEY_ID=616ae350
+        ALPINE_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
+        ;;
+    x86_64)
+        ARCH_DIR=amd64
+        ALPINE_KEY_ID=6165ee59
+        ALPINE_KEY_SHA256=207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f
+        ;;
     *) echo "ERROR: unsupported VINIX_ARCH: $VINIX_ARCH" >&2; exit 1 ;;
 esac
 BUILD_DIR="${VINIX_NETWORK_TOOLS_BUILD_DIR:-$SCRIPT_DIR/build-$ARCH_DIR-network-tools}"
 DOWNLOADS="$BUILD_DIR/downloads"
-STAGING="$BUILD_DIR/staging"
+PUBLISHED_STAGING="$BUILD_DIR/staging"
 
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/v3.21}"
 ALPINE_ARCH="$VINIX_ARCH"
+ALPINE_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-$ALPINE_KEY_ID.rsa.pub"
 
-for tool in clang curl ld.lld tar; do
+for tool in clang curl ld.lld openssl tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool" >&2
         exit 1
@@ -26,17 +35,18 @@ for tool in clang curl ld.lld tar; do
 done
 
 mkdir -p "$DOWNLOADS"
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
+work=$(mktemp -d "$BUILD_DIR/.alpine-network.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+STAGING="$work/staging"
 
 for repository in main community; do
-    index="$DOWNLOADS/${repository}_APKINDEX"
-    if [ ! -f "$index" ]; then
+    index="${repository}_APKINDEX.tar.gz"
+    if [ -f "$DOWNLOADS/$index" ]; then
+        cp "$DOWNLOADS/$index" "$work/$index"
+    else
         echo "  fetching ${repository} index"
-        archive="$DOWNLOADS/${repository}_APKINDEX.tar.gz"
-        curl -fL --retry 3 -o "$archive" \
+        curl -fL --retry 3 -o "$work/$index" \
             "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz"
-        tar xOf "$archive" APKINDEX > "$index"
     fi
 done
 
@@ -56,26 +66,35 @@ ROOT_PACKAGES=(
 
 echo "=== resolving network developer tools for $ALPINE_ARCH ==="
 "$SCRIPT_DIR/build-support/alpine-resolve" \
-    --index main "$DOWNLOADS/main_APKINDEX" \
-    --index community "$DOWNLOADS/community_APKINDEX" \
-    "${ROOT_PACKAGES[@]}" > "$BUILD_DIR/packages"
+    --with-apk-identities \
+    --signed-index main "$work/main_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    --signed-index community "$work/community_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    "${ROOT_PACKAGES[@]}" > "$work/packages-with-identities"
+cut -f1,2 "$work/packages-with-identities" > "$work/packages"
 
+mkdir "$work/archives"
 while IFS=$'\t' read -r repository filename; do
-    [ -n "$filename" ] || continue
-    archive="$DOWNLOADS/$filename"
-    if [ ! -f "$archive" ]; then
+    archive="$work/archives/$filename"
+    if [ -f "$DOWNLOADS/$filename" ]; then
+        cp "$DOWNLOADS/$filename" "$archive"
+    else
         echo "  downloading $filename"
         curl -fL --retry 3 -o "$archive" \
             "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
     fi
+done < "$work/packages"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$work/packages-with-identities" "$work/archives" "$work/payloads" \
+    "$ALPINE_KEY" "$ALPINE_KEY_SHA256"
+
+# Extract only authenticated data members. Keep using the same archive copies
+# for provenance, and publish the new stage only after all build checks pass.
+mkdir "$STAGING"
+while IFS=$'\t' read -r _ filename; do
     echo "  extracting $filename"
-    # An apk contains concatenated tar streams (signature, metadata, payload).
-    # bsdtar extracts the payload but can return non-zero after it; validate the
-    # resulting tools below instead of treating that final warning as failure.
-    tar --ignore-zeros -xzf "$archive" -C "$STAGING" 2>/dev/null || true
-    rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"* "$STAGING/.trigger"* \
-        "$STAGING/.pre-"* "$STAGING/.post-"*
-done < "$BUILD_DIR/packages"
+    tar xzf "$work/payloads/$filename.tar.gz" -C "$STAGING"
+done < "$work/packages"
 
 # Ping uses the kernel's ICMP echo datagrams as an ordinary user.
 chmod 0755 "$STAGING/bin/ping"
@@ -174,10 +193,10 @@ install -m644 "$SCRIPT_DIR/build-support/gimp/vinix-sessionrc" \
     "$STAGING/etc/gimp/2.0/vinix-sessionrc"
 clang -target "$VINIX_ARCH-linux-musl" -fPIC -ffreestanding -fno-stack-protector \
     -nostdlib -c "$SCRIPT_DIR/tests/packages/gtk-smoke-auto-close.c" \
-    -o "$BUILD_DIR/gtk-smoke-auto-close.o"
+    -o "$work/gtk-smoke-auto-close.o"
 ld.lld -shared -soname libgtk-smoke-auto-close.so \
     -o "$STAGING/root/libgtk-smoke-auto-close.so" \
-    "$BUILD_DIR/gtk-smoke-auto-close.o"
+    "$work/gtk-smoke-auto-close.o"
 
 # musl opens shared objects without following links on Vinix. Materialize
 # library links, but preserve Git's many executable links to its main binary.
@@ -226,13 +245,21 @@ if [ -e "$STAGING/usr/bin/gtk3-demo" ] \
     exit 1
 fi
 
-PROVENANCE_TMP="$(mktemp "$BUILD_DIR/.alpine-network.XXXXXX")"
-trap 'rm -f "$PROVENANCE_TMP"' EXIT
-"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    "$ALPINE_ARCH" "$ALPINE_MIRROR" "$BUILD_DIR/packages" "$DOWNLOADS" > "$PROVENANCE_TMP"
-install -d -m755 "$STAGING/usr/share/vinix/provenance"
-install -m644 "$PROVENANCE_TMP" "$STAGING/usr/share/vinix/provenance/alpine-network.json"
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" stage network \
+    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$work/packages" "$work/archives"
+
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-network-layer.v" \
+    "$BUILD_DIR" "$work"; then
+    :
+else
+    status=$?
+    if [ "$status" -eq 75 ]; then
+        # Publication could not restore a prior file. Retain its private copy.
+        trap - EXIT
+    fi
+    exit "$status"
+fi
 
 echo
-echo "staged: $(du -sh "$STAGING" | cut -f1)"
+echo "staged: $(du -sh "$PUBLISHED_STAGING" | cut -f1)"
 echo "packages: $(wc -l < "$BUILD_DIR/packages" | tr -d ' ')"
