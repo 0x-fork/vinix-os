@@ -66,6 +66,12 @@ receive video until local lock. The private journal recorded the send and
 cancellation.
 [Graphical OpenSSH outgoing clipboard qualification](remote-screen-sharing.md#graphical-openssh-outgoing-clipboard-qualification)
 
+The graphical OpenSSH guests also checked remote input after an explicit
+local control grant. A local key took control back and reached Calculator.
+Later viewer input left the application unchanged while video continued
+until local lock. Both private journals recorded the grant and its return.
+[Graphical OpenSSH control takeback qualification](remote-screen-sharing.md#graphical-openssh-control-takeback-qualification)
+
 The private session journal records when an approved RFB viewer completes
 the handshake. The compositor records completion after writing the full
 server initialization message. The approval event records the user's
@@ -748,6 +754,13 @@ completed intervals after process exit. The report uses the same rate
 formatting as the inspector.
 [History rate report qualification](../tests/activity-monitor/README.md#history-rate-report-qualification)
 
+History also offers **Save rates**. The mode-0600 report keeps relative
+sample times and verified rates and omits process identities and raw
+diagnostics. Native tests checked the filename, measured zeroes, gaps,
+and file permissions on replacement. An isolated AArch64 desktop
+installed the matching build served by the shared package endpoint.
+[Shareable History rates qualification](../tests/activity-monitor/README.md#shareable-history-rates-qualification)
+
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
 from an unavailable value. Both guest architectures checked the kernel value
@@ -1371,6 +1384,12 @@ loopback, and specific bindings as counts. Both QEMU architectures checked
 the installed command as UID 1000 with live listeners and an established
 connection. The counts returned to baseline after closing the listeners.
 [TCP listener export qualification](network-interface-inventory.md#tcp-listener-export-qualification)
+
+`vinix-admin network tcp-listeners-json` adds a sorted view of the local
+listener addresses, ports, and binding types. On both QEMU architectures,
+an ordinary account checked the exact endpoints. The count-only export
+retained its existing schema.
+[Detailed TCP listener inventory qualification](network-interface-inventory.md#detailed-tcp-listener-inventory-qualification)
 
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected
