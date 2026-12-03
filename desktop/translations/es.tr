@@ -5503,6 +5503,9 @@ Compartir pantalla (15 min)
 tray.share.limit_view
 Terminar en 15 min
 -----
+tray.share.shorten_view
+Terminar en 5 min
+-----
 tray.share.transfers.cancel
 Cancelar todas las transferencias
 -----

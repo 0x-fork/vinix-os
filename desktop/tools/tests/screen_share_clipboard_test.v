@@ -214,7 +214,7 @@ fn test_incoming_clipboard_cancellation_requires_local_action_and_reports_once()
 	desktop.handle_tray_action(action_screen_share_receive_text)
 	assert desktop.screen_share.clipboard_phase() == .waiting
 	mut controls := []ui2.Element{}
-	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240, 66)
 	assert controls.any(it.id == action_screen_share_discard_text
 		&& it.text == tr('tray.share.text.cancel_receive'))
 	assert !controls.any(it.id == action_screen_share_copy_text)
@@ -241,7 +241,7 @@ fn test_incoming_clipboard_cancellation_requires_local_action_and_reports_once()
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.clipboard_phase() == .received
 	controls.clear()
-	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240, 66)
 	assert controls.any(it.id == action_screen_share_discard_text
 		&& it.text == tr('tray.share.text.discard'))
 	assert controls.any(it.id == action_screen_share_copy_text)
@@ -302,7 +302,7 @@ fn test_screen_share_extended_text_uses_local_sensitive_paste() ! {
 	assert desktop.screen_share.clipboard_send_pending()
 	require_screen_share_records(desktop.home, .screen_share_clipboard_send_completed, 0, [])!
 	mut controls := []ui2.Element{}
-	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240, 66)
 	assert controls.any(it.id == action_screen_share_cancel_send)
 	assert !controls.any(it.id == action_screen_share_send_text)
 	desktop.targets << HitTarget{ action_id: action_screen_share_cancel_send, world: .desktop,
@@ -318,7 +318,7 @@ fn test_screen_share_extended_text_uses_local_sensitive_paste() ! {
 	assert desktop.screen_share.clipboard_phase() == .waiting
 	assert desktop.screen_share.phase() == .sharing
 	controls.clear()
-	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240)
+	_ = desktop.screen_share_clipboard_controls(mut controls, 12, 240, 66)
 	assert controls.any(it.id == action_screen_share_send_text)
 	request := [u8(6), 0, 0, 0, 0xff, 0xff, 0xff, 0xfc, 0x02, 0, 0, 1]!
 	frame_request := [u8(3), 0, 0, 0, 0, 0, 0, 2, 0, 2]!
@@ -951,7 +951,8 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			action_screen_share_cancel_audio, action_screen_share_cancel_send,
 			'tray.share.text.cancel_receive', 'tray.share.audio.waiting',
 			'tray.share.audio.playing', 'tray.share.control', 'tray.share.control_revoked',
-			action_screen_share_approve_timed, action_screen_share_limit_view, 'tray.share.timed_active',
+			action_screen_share_approve_timed, action_screen_share_limit_view,
+			action_screen_share_shorten_view, 'tray.share.timed_active',
 			'tray.share.control_short', 'tray.share.timed_remaining',
 			'tray.share.waiting_remaining', 'tray.share.confirm_remaining',
 			action_screen_share_pause_video, action_screen_share_resume_video, action_screen_share_stop,
@@ -960,8 +961,7 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			text := desktop_translations[language.code()][key]
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
 			if key in ['tray.share.control', 'tray.share.control_revoked', action_screen_share_approve_timed,
-				action_screen_share_limit_view,
-				'tray.share.timed_active']! {
+				action_screen_share_limit_view, action_screen_share_shorten_view, 'tray.share.timed_active']! {
 				for scale in [1, 2]! {
 					desktop := Desktop{fonts: fonts, canvas: Canvas{scale: scale}}
 					width := desktop.face_for(ui2.TextStyle{size: 12}).text_width(text)

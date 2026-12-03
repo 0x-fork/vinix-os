@@ -5503,6 +5503,9 @@ tray.share.approve_timed
 tray.share.limit_view
 Завершить через 15 мин
 -----
+tray.share.shorten_view
+Завершить через 5 мин
+-----
 tray.share.transfers.cancel
 Отменить все передачи
 -----

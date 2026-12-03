@@ -12,6 +12,7 @@ const action_screen_share_invite = 'tray.share.invite'
 const action_screen_share_approve = 'tray.share.approve'
 const action_screen_share_approve_timed = 'tray.share.approve_timed'
 const action_screen_share_limit_view = 'tray.share.limit_view'
+const action_screen_share_shorten_view = 'tray.share.shorten_view'
 const action_screen_share_control = 'tray.share.control'
 const action_screen_share_stop = 'tray.share.stop'
 const action_screen_share_pause_video = 'tray.share.video.pause'
@@ -281,8 +282,10 @@ fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 			}
 		}
 		action_screen_share_stop { d.stop_screen_share_for(.local_request) }
-		action_screen_share_limit_view {
-			if d.screen_share.limit_view(now) {
+		action_screen_share_limit_view, action_screen_share_shorten_view {
+			limited := if action == action_screen_share_limit_view { d.screen_share.limit_view(now) }
+			else { d.screen_share.shorten_view(now) }
+			if limited {
 				d.update_screen_share_countdown(now)
 				d.report_screen_share_transfer(.screen_share_view_limited)
 			} else if state == .sharing && d.screen_share.phase() == .off {
@@ -540,9 +543,16 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 				else { tr('tray.share.active') }
 				children << tray_flyout_line(status, pad, 40, width, false)
 			}
-			mut y := if d.screen_share_clipboard_allowed() {
-				d.screen_share_clipboard_controls(mut children, pad, width)
-			} else { 66 }
+			mut y := 66
+			if d.screen_share.can_limit_view() || (d.screen_share.timed_viewing()
+				&& d.screen_share_seconds > remoteshare.short_view_seconds) {
+				children << d.tray_flyout_button(action_screen_share_shorten_view,
+					tr(action_screen_share_shorten_view), pad, y, width)
+				y += 36
+			}
+			if d.screen_share_clipboard_allowed() {
+				y = d.screen_share_clipboard_controls(mut children, pad, width, y)
+			}
 			if d.screen_share_file_allowed() {
 				y = d.screen_share_file_controls(mut children, pad, width, y)
 				y = d.screen_share_upload_controls(mut children, pad, width, y)
@@ -574,33 +584,33 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 	}
 }
 
-fn (d &Desktop) screen_share_clipboard_controls(mut children []ui2.Element, pad int, width int) int {
+fn (d &Desktop) screen_share_clipboard_controls(mut children []ui2.Element, pad int, width int, y int) int {
 	if d.screen_share.clipboard_send_pending() {
 		children << d.tray_flyout_button(action_screen_share_cancel_send, tr(action_screen_share_cancel_send),
-			pad, 66, width)
+			pad, y, width)
 	} else if d.screen_share_has_sendable_text() {
 		children << d.tray_flyout_button(action_screen_share_send_text, tr('tray.share.text.send'), pad,
-			66, width)
+			y, width)
 	}
 	phase := d.screen_share.clipboard_phase()
 	if phase == .idle {
 		children << d.tray_flyout_button(action_screen_share_receive_text, tr('tray.share.text.receive'), pad,
-			102, width)
+			y + 36, width)
 	} else {
 		label := if phase == .waiting { 'tray.share.text.cancel_receive' } else { 'tray.share.text.discard' }
 		children << d.tray_flyout_button(action_screen_share_discard_text, tr(label), pad,
-			102, width)
+			y + 36, width)
 		if phase == .received {
 			children << d.tray_flyout_button(action_screen_share_copy_text, tr('tray.share.text.copy'), pad,
-			138, width)
+				y + 72, width)
 		} else {
-			children << tray_flyout_line(tr('tray.share.text.waiting'), pad, 144, width, true)
+			children << tray_flyout_line(tr('tray.share.text.waiting'), pad, y + 78, width, true)
 		}
 	}
 	if d.screen_share_failed {
-		children << tray_flyout_line(tr('tray.share.text.failed'), pad, 174, width, true)
+		children << tray_flyout_line(tr('tray.share.text.failed'), pad, y + 108, width, true)
 	}
-	return 202
+	return y + 136
 }
 
 fn (d &Desktop) screen_share_file_controls(mut children []ui2.Element, pad int, width int, y int) int {

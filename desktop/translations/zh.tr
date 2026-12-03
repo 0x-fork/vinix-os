@@ -5502,6 +5502,9 @@ tray.share.approve_timed
 tray.share.limit_view
 15 分钟后停止
 -----
+tray.share.shorten_view
+5 分钟后停止
+-----
 tray.share.transfers.cancel
 取消所有传输
 -----

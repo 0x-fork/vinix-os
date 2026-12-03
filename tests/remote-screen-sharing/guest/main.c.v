@@ -495,19 +495,32 @@ fn control_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) !
 	server.stop()
 }
 
-fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame, limit_active bool) ! {
+enum ViewExpiry {
+	approved
+	limited
+	shortened
+}
+
+fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame, method ViewExpiry) ! {
 	now := i64(50_000)
-	access := if limit_active { remoteshare.Access.view_only } else { remoteshare.Access.timed_view_only }
+	access := if method == .limited { remoteshare.Access.view_only } else { remoteshare.Access.timed_view_only }
 	mut peer := finish_test_handshake(mut server, frame, now, access)!
 	defer { peer.close() }
-	granted := if limit_active { now + 1000 } else { now }
-	if limit_active {
+	granted := if method == .approved { now } else { now + 1000 }
+	if method == .limited {
 		if server.timed_viewing() || server.remaining_ms(granted) != 0 || !server.limit_view(granted) {
 			return error('the active view-only share could not be limited')
 		}
 	}
-	deadline := granted + 900_000
-	if server.remaining_ms(granted) != 900_000 || server.limit_view(granted + 1)
+	if method == .shortened {
+		if server.remaining_ms(granted) != 899_000 || !server.shorten_view(granted) {
+			return error('the longer view-only share could not be shortened to five minutes')
+		}
+	}
+	duration := if method == .shortened { 300_000 } else { 900_000 }
+	deadline := granted + duration
+	if server.remaining_ms(granted) != duration || server.limit_view(granted + 1)
+		|| server.shorten_view(deadline - 300_000) || server.shorten_view(deadline - 1)
 		|| server.remaining_ms(deadline - 1) != 1
 		|| server.remaining_ms(deadline) != 0 {
 		return error('view countdown did not reflect the active local grant')
@@ -863,8 +876,9 @@ fn session_test(ready_pipe int) ! {
 	desktop_stop_test(mut server, resized)!
 	write_stall_test(mut server)!
 	control_expiry_test(mut server, frame)!
-	timed_view_expiry_test(mut server, frame, false)!
-	timed_view_expiry_test(mut server, frame, true)!
+	timed_view_expiry_test(mut server, frame, .approved)!
+	timed_view_expiry_test(mut server, frame, .limited)!
+	timed_view_expiry_test(mut server, frame, .shortened)!
 	invitation_countdown_test(mut server, frame)!
 	video_pause_test(mut server, frame)!
 	private_picker_frame_test(mut server, frame)!
@@ -917,6 +931,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing control expired with video still active')
 	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
 	report('HWTEST STEP screen-sharing limited an active view once and expired the same connection')
+	report('HWTEST STEP screen-sharing shortened a timed view to five minutes and revoked transfers at the new deadline')
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
 	report('HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame')

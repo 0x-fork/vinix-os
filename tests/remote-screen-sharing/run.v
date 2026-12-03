@@ -28,6 +28,7 @@ fn main() {
 				'HWTEST STEP screen-sharing control expired with video still active',
 				'HWTEST STEP screen-sharing timed view expired and revoked transfers',
 				'HWTEST STEP screen-sharing limited an active view once and expired the same connection',
+				'HWTEST STEP screen-sharing shortened a timed view to five minutes and revoked transfers at the new deadline',
 				'HWTEST STEP screen-sharing local countdown matched both grant deadlines',
 				'HWTEST STEP screen-sharing countdown matched invitation and consent deadlines',
 				'HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame',

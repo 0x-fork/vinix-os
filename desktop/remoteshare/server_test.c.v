@@ -665,12 +665,31 @@ fn test_limiting_view_refuses_control_and_an_observably_closed_viewer() ! {
 	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
 	finish_handshake(mut server, peer.fd, frame, 110, .control)!
 	assert !server.can_limit_view() && !server.limit_view(120)
+	assert !server.shorten_view(120)
 	assert server.controlling() && server.remaining_ms(120) == 299_990
 	server.revoke_control()
 	assert server.can_limit_view()
 	peer.close()
 	assert !server.limit_view(130)
 	assert server.phase() == .off && server.take_stop_reason() == .viewer_disconnected
+}
+
+fn test_five_minute_limit_can_start_on_an_untimed_view() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	assert !server.shorten_view(100)
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	assert !server.shorten_view(101)
+	pixels := [u32(0)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 110, .view_only)!
+	assert server.shorten_view(120)
+	assert server.remaining_ms(120) == 300_000
+	assert !server.shorten_view(120) && !server.limit_view(121)
+	assert !server.shorten_view(300_119) && server.remaining_ms(300_119) == 1
+	assert !server.shorten_view(300_120)
+	assert server.phase() == .off && server.take_stop_reason() == .view_expired
 }
 
 fn test_timed_view_preserves_an_observable_peer_disconnect_at_the_deadline() ! {

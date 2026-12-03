@@ -46,11 +46,12 @@ audio. Select the taskbar badge to see how much viewing time is left. Both
 countdowns show minutes and seconds and keep one second visible until the
 grant reaches its deadline.
 
-On an active untimed view-only share, choose **End in 15 min** in the local
-sharing panel. The countdown starts when you choose it and the current
-viewer stays connected. The option disappears after the deadline is set.
-A paused video stays paused while the countdown runs. When the countdown
-ends, the compositor closes the viewer and revokes any remaining transfers.
+On an active view-only share, choose **End in 5 min** in the local sharing
+panel while the share is untimed or has more than five minutes left. For an
+untimed share, you can also choose **End in 15 min**. The countdown starts
+when you choose a limit. The viewer stays connected and a paused video
+stays paused. At expiry the compositor closes the viewer and revokes any
+remaining transfers.
 
 During view-only sharing, open the red taskbar badge and choose **Pause
 video**. The viewer can keep the frames already delivered, and desktop
@@ -117,8 +118,8 @@ view-only access or the end of an approved share that still had control.
 `screen_share_control_expired` follows the revocation when the five-minute
 deadline returns a live share to view-only. It has the same zero PID and
 detail fields as the other sharing events.
-`screen_share_view_limited` records a local decision to set the first
-deadline on an already approved view-only share.
+`screen_share_view_limited` records each local decision to set or shorten
+the deadline on an already approved view-only share.
 `screen_share_video_paused` and `screen_share_video_resumed` record successful
 changes from the local sharing panel. Pausing during a partial frame records
 the local stop. Filter the export by either video event for a count.
@@ -340,8 +341,9 @@ The socket tests exercise the permission mode, one-shot listener, approval,
 denial and consent expiration, fragmented RFB handshake and commands,
 view-only input handling, the ordered control queue and local revocation,
 pixel format negotiation, display-size revocation, stalled connections, and
-bounded clipboard encoding, consent and revocation. The Extended Clipboard
-cases exercise fragmented UTF-8 messages, one-shot request and reply, viewers
+bounded clipboard encoding, consent and revocation. They cover both limits
+on untimed viewing. The Extended Clipboard cases exercise fragmented UTF-8
+messages, one-shot request and reply, viewers
 with and without explicit capabilities, invalid encodings, oversized
 decompressed payloads, and removal of expired or revoked transfers. They cover
 connection teardown after canceling a partly sent clipboard packet. The file
@@ -363,6 +365,8 @@ The diagnostics fixture uses real Unix socket peers and the compositor's local
 approval, keyboard, sharing panel, switch-user and display handlers. It checks
 event order and scope, observed stop reasons, repeated teardown, resize and
 timeout attribution, generic invalid-frame stops, and silence before approval.
+It checks that the five-minute local action preserves paused video, updates
+the countdown, and records one event for the successful change.
 
 The native interoperability fixture runs a stock LibVNCClient 0.9.15 viewer
 against the production RFB server over a same-account Unix socket. Build the
@@ -395,7 +399,9 @@ share is closed. It checks one-shot clipboard transfers and revocation
 over the same connection. Once the viewer sees an Extended Clipboard
 announcement, the fixture cancels the send and checks that a late request
 receives a framebuffer update, while the previously armed receive can still
-deliver text to the local account.
+deliver text to the local account. It also verifies that a local five-minute
+limit shortens a 15-minute grant and revokes pending transfers when the new
+deadline closes the original viewer connection.
 
 The audio fixture rejects a different UID, revokes a partial upload and
 checks that an upload connection closing during playback retires the worker.

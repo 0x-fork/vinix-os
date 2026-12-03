@@ -13,6 +13,7 @@ const consent_ms = 30_000
 const handshake_ms = 10_000
 const control_grant_ms = 5 * 60_000
 const timed_view_ms = 15 * 60_000
+pub const short_view_seconds = 5 * 60
 const write_timeout_ms = 10_000
 const write_budget = 128 * 1024
 const input_capacity = 8
@@ -649,7 +650,18 @@ fn (mut s Server) read_client(now i64) bool {
 
 // A local decision can put a deadline on an existing view-only grant once.
 pub fn (mut s Server) limit_view(now i64) bool {
-	if s.expire_view(now) || !s.can_limit_view() || (s.deadline != 0 && now >= s.deadline) {
+	if s.expire_view(now) || !s.can_limit_view() { return false }
+	return s.set_view_deadline(now, now + timed_view_ms)
+}
+
+// Apply a five-minute limit to an untimed view or shorten its existing grant.
+pub fn (mut s Server) shorten_view(now i64) bool {
+	if s.expire_view(now) || s.state != .sharing || s.access != .view_only { return false }
+	return s.set_view_deadline(now, now + short_view_seconds * 1000)
+}
+
+fn (mut s Server) set_view_deadline(now i64, deadline i64) bool {
+	if (s.view_deadline != 0 && deadline >= s.view_deadline) || (s.deadline != 0 && now >= s.deadline) {
 		return false
 	}
 	match s.peek_peer_input() {
@@ -660,7 +672,7 @@ pub fn (mut s Server) limit_view(now i64) bool {
 		.failed { return false }
 		.quiet, .data {}
 	}
-	s.view_deadline = now + timed_view_ms
+	s.view_deadline = deadline
 	return true
 }
 
