@@ -14,9 +14,10 @@ struct IndexArgument {
 }
 
 fn usage() {
-	println('Usage: alpine-resolve --index REPOSITORY APKINDEX [--index REPOSITORY APKINDEX ...] PACKAGE ...')
-	println('       alpine-resolve [--with-apk-identities] --signed-index REPOSITORY APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256 [...] PACKAGE ...')
+	println('Usage: alpine-resolve [--exact-packages] --index REPOSITORY APKINDEX [--index REPOSITORY APKINDEX ...] PACKAGE ...')
+	println('       alpine-resolve [--exact-packages] [--with-apk-identities] --signed-index REPOSITORY APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256 [...] PACKAGE ...')
 	println('Resolve an Alpine runtime dependency closure. Repeat an index option for each repository in search order.')
+	println('--exact-packages selects only the named packages in request order.')
 }
 
 fn index_argument(option string, values []string) !(IndexArgument, int) {
@@ -41,7 +42,7 @@ fn index_argument(option string, values []string) !(IndexArgument, int) {
 	}, count
 }
 
-fn manifest(indexes []IndexArgument, requests []string, with_identities bool) !string {
+fn manifest(indexes []IndexArgument, requests []string, with_identities bool, exact bool) !string {
 	mut packages := []alpinecore.Package{}
 	for index in indexes {
 		if index.signed {
@@ -51,11 +52,15 @@ fn manifest(indexes []IndexArgument, requests []string, with_identities bool) !s
 			packages << alpinecore.parse_index(index.path, index.repository)!
 		}
 	}
-	if !with_identities { return alpinecore.resolve_manifest(packages, requests) }
+	selected := if exact { alpinecore.select_exact(packages, requests)! } else { alpinecore.resolve(packages, requests)! }
 	mut result := ''
-	for package in alpinecore.resolve(packages, requests)! {
-		result += apkprovenance.signed_package_row(package.repository, '${package.name}-${package.version}.apk',
-			package.archive_identity)!
+	for package in selected {
+		filename := '${package.name}-${package.version}.apk'
+		result += if with_identities {
+			apkprovenance.signed_package_row(package.repository, filename, package.archive_identity)!
+		} else {
+			'${package.repository}\t${filename}\n'
+		}
 	}
 	return result
 }
@@ -66,6 +71,7 @@ fn run(args []string) int {
 	mut position := 0
 	mut positional := false
 	mut with_identities := false
+	mut exact := false
 	for position < args.len {
 		arg := args[position]
 		position++
@@ -83,6 +89,14 @@ fn run(args []string) int {
 				return 2
 			}
 			with_identities = true
+			continue
+		}
+		if !positional && arg == '--exact-packages' {
+			if exact {
+				eprintln('use --exact-packages once')
+				return 2
+			}
+			exact = true
 			continue
 		}
 		if !positional && arg.all_before('=') in ['--index', '--signed-index'] {
@@ -112,7 +126,7 @@ fn run(args []string) int {
 		eprintln('--with-apk-identities requires signed indexes')
 		return 2
 	}
-	output := manifest(indexes, requests, with_identities) or {
+	output := manifest(indexes, requests, with_identities, exact) or {
 		eprintln(err)
 		return 1
 	}

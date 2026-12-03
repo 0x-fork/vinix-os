@@ -17,6 +17,24 @@ pub:
 	path       string
 }
 
+// Select literal package names in caller order from the first repository
+// that contains them. Curated layers supply their complete package list.
+pub fn select_exact(packages []Package, names []string) ![]Package {
+	mut by_name := map[string]int{}
+	for index, package in packages {
+		if package.name != '' && package.name !in by_name { by_name[package.name] = index }
+	}
+	mut selected := map[string]bool{}
+	mut result := []Package{cap: names.len}
+	for name in names {
+		index := by_name[name] or { return error('unresolved Alpine package: ${name}') }
+		if name in selected { return error('duplicate Alpine package: ${name}') }
+		selected[name] = true
+		result << packages[index]
+	}
+	return result
+}
+
 // Repository order wins, real names take precedence over virtual provisions,
 // and conflicts and the shell's built-in provisions are ignored.
 pub fn resolve(packages []Package, requests []string) ![]Package {

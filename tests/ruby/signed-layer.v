@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+module main
+
+import alpinelayertest
+import os
+
+fn main() {
+	exit(alpinelayertest.run('ruby', os.args[1..]))
+}

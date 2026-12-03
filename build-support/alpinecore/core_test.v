@@ -82,6 +82,19 @@ fn test_repeated_names_are_deduplicated_even_across_virtual_providers() {
 	assert false, 'FIFO selection changed'
 }
 
+fn test_exact_selection_preserves_request_and_repository_order() ! {
+	packages := [
+		Package{'tool', '1', ['missing'], ['virtual'], 'main', 'signed-main'},
+		Package{'tool', '9', [], [], 'community', 'signed-community'},
+		Package{'helper', '3', [], [], 'community', 'signed-helper'},
+	]
+	assert select_exact(packages, ['helper', 'tool'])! == [packages[2], packages[0]]
+	for missing in ['virtual', 'tool=1', ''] {
+		if _ := select_exact(packages, [missing]) { assert false, 'accepted ${missing}' }
+	}
+	if _ := select_exact(packages, ['tool', 'tool']) { assert false, 'accepted duplicate package' }
+}
+
 fn test_large_closure_unicode_sort_and_empty_package_name() {
 	mut packages := []Package{}
 	for index in 0 .. 1000 {
@@ -120,16 +133,21 @@ fn test_native_cli_manifest_arguments_and_errors() {
 		assert result.code == 0 && result.stderr == ''
 		assert result.stdout == 'main\ta-2.apk\ncommunity\tother-3.apk\nmain\troot-1.apk\n'
 	}
+	exact := hosttest.capture([tool, '--exact-packages', '--index', 'main', first, '--index',
+		'community', second, 'root', 'a'], '', 30, os.environ())!
+	assert exact.code == 0 && exact.stderr == '' && exact.stdout == 'main\troot-1.apk\nmain\ta-2.apk\n'
 	for argv in [[]string{}, ['--index'], ['--index', 'main'], ['--index', 'main', first], ['root'],
 		['--unknown'], ['--index', 'main', '--help', 'root'],
-		['--with-apk-identities', '--index', 'main', first, 'root']] {
+		['--with-apk-identities', '--index', 'main', first, 'root'],
+		['--exact-packages', '--exact-packages', '--index', 'main', first, 'root']] {
 		mut command := [tool]
 		command << argv
 		result := hosttest.capture(command, '', 30, os.environ())!
 		assert result.code == 2 && result.stdout == '' && result.stderr != ''
 	}
 	for argv in [['--index', 'main', first, 'root', 'missing=4'],
-		['--index', 'main', work + '/absent', 'root']] {
+		['--index', 'main', work + '/absent', 'root'],
+		['--exact-packages', '--index', 'main', first, 'root', 'virtual']] {
 		mut command := [tool]
 		command << argv
 		result := hosttest.capture(command, '', 30, os.environ())!

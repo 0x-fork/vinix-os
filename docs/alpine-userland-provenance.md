@@ -214,6 +214,15 @@ The receipt gives each archive's SHA-256, declared license, available aports
 metadata and regular payload file digests. When the full AArch64 userland
 merges the staged Ruby runtime, it carries this receipt with the layer.
 
+The builder verifies the signed Alpine 3.21 `main` and `community` indexes
+and every APK in its curated 17-package selection before extracting payloads.
+Selection keeps the listed package order and checks `main` first. The build
+publishes the new stage and package list only after verification and staging
+complete. A signed cache can rebuild offline. To recover from a rejected
+cached input, remove that archive from the Ruby build's `downloads` directory
+and rerun the builder. To refresh the indexes, remove `main_APKINDEX.tar.gz`
+and `community_APKINDEX.tar.gz` together before rebuilding.
+
 The ISO manifest's optional `alpine_ruby` field binds the receipt by SHA-256.
 It reports regular files whose final path and contents match the source APK.
 Rebuild the Ruby stage with `./scripts/build-ruby-aarch64.sh` before rebuilding
