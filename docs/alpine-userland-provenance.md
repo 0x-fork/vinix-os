@@ -892,3 +892,35 @@ proof were checked against their durable archives in
 | --- | --- |
 | `minecraft-complete.tar.gz` | `ad996600a834ba42c2439ccc05b32043e9d3064fc1881d36f651ad6abc3ed54d` |
 | `minecraft-qualification.tar.gz` | `b277e424c044bdb7080ee91b84000a7017776f77dd836ad9d5b660a377c9bde0` |
+
+### Signed repository index verification
+
+Revision `650440da6` verified the original v3.21 AArch64 main and community
+indexes retained from the Minecraft support build. Their signatures use
+Alpine's `RSA` scheme with SHA-1. The key from the packaged keyring matched
+the Alpine 3.21 aports PEM byte for byte, with SHA-256
+`d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d`.
+[Official Alpine 3.21 AArch64 key](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/alpine-devel%40lists.alpinelinux.org-616ae350.rsa.pub)
+
+Ten cases each passed on OpenSSL 4.1.0 and LibreSSL 3.3.6. The positive
+receipts matched the original compressed files and both independently
+unpacked indexes. The verifier refused a change to the signed gzip header
+even though the unpacked index was identical. It also refused an unsigned
+index, a missing payload, an extra gzip member, a wrong pin, and an
+unrelated key both under its original name and under the signer's name. The
+temporary workspace with spaces was empty after both runs. All four
+native provenance, resolver and archive test files passed. Replaying the
+existing Minecraft stage reproduced its package receipt byte for byte.
+
+```sh
+v -cc cc -o "$alpine_tool" build-support/alpine-provenance.v
+v -cc cc -path '@vlib|@vmodules|build-support' run tests/alpine-index-signature \
+  "$alpine_tool" "$saved_inputs" "$alpine_key_path" "$other_key_path" "$fresh_work"
+```
+
+The typed archive comparison passed over the full retained proof, including
+both original indexes, public keys, receipt and refusal outputs, test logs
+and input hashes. It is stored at
+`~/.local/state/vinix/section18-alpine-signed-index.JmGXeq/alpine-index-qualification.tar.gz`
+with SHA-256
+`1757900b0df1a73ee6ec06084e9c29ec08b4eeca8b6de13345f5a8fc6348e3d4`.
