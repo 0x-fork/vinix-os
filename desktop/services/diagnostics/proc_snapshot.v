@@ -8,7 +8,7 @@ $if linux {
 	#include <sys/vfs.h>
 	fn C.fstatfs(int, &C.statfs) int
 	struct C.statfs {
-		f_type isize
+		f_type i64
 	}
 }
 
