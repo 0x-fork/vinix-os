@@ -28,6 +28,17 @@ the action, caller and exit status in the authentication log. The fingerprint
 covers the complete starting file and the proposed result. If another writer
 changes the file before application, review the operation again.
 
+Each authorized set or remove attempt also records a success or failure in
+the private system journal under `hosts-mapping`. The records omit hosts,
+addresses, review fingerprints and account identity. Inventory and review
+commands, denied requests, and direct calls to `vinix-system` emit no apply
+outcome. Root can inspect the records or export just the outcome counts.
+
+```sh
+vinix-diagnostics show --system --component hosts-mapping
+vinix-diagnostics export --system --component hosts-mapping
+```
+
 The privileged action publishes the new file with an atomic rename. An existing
 `/etc/hosts` must be a root-owned regular file with mode `0644`. Removing the
 last map removes the managed section. The mappings survive a reboot on an

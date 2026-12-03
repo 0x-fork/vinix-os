@@ -3,29 +3,43 @@ module authcore
 
 import desktop.diagnosticlog
 
-fn dns_action_kind(action Action, result RunResult) ?diagnosticlog.Kind {
-	if action.auth != .admin || action.exec != '/usr/sbin/vinix-system' || action.args.len != 2
-		|| action.args[0] != 'dns' {
+struct ActionOutcome {
+	component string
+	applied   diagnosticlog.Kind
+	failed    diagnosticlog.Kind
+}
+
+fn action_outcome(action Action) ?ActionOutcome {
+	if action.auth != .admin || action.exec != '/usr/sbin/vinix-system' || action.args.len != 2 {
 		return none
 	}
-	succeeded := result.started && result.status == 0
-	if action.name == 'network-dns-static' && action.args[1] == 'apply-static' {
-		return if succeeded {
-			diagnosticlog.Kind.dns_static_applied
-		} else {
-			.dns_static_apply_failed
+	if action.args[0] == 'dns' {
+		if action.name == 'network-dns-static' && action.args[1] == 'apply-static' {
+			return ActionOutcome{'dns-profile', .dns_static_applied, .dns_static_apply_failed}
+		}
+		if action.name == 'network-dns-dhcp' && action.args[1] == 'apply-dhcp' {
+			return ActionOutcome{'dns-profile', .dns_dhcp_applied, .dns_dhcp_apply_failed}
 		}
 	}
-	if action.name == 'network-dns-dhcp' && action.args[1] == 'apply-dhcp' {
-		return if succeeded { diagnosticlog.Kind.dns_dhcp_applied } else { .dns_dhcp_apply_failed }
+	if action.args[0] == 'hosts' {
+		if action.name == 'network-hosts-set' && action.args[1] == 'apply-set' {
+			return ActionOutcome{'hosts-mapping', .hosts_set_applied, .hosts_set_apply_failed}
+		}
+		if action.name == 'network-hosts-remove' && action.args[1] == 'apply-remove' {
+			return ActionOutcome{'hosts-mapping', .hosts_remove_applied, .hosts_remove_apply_failed}
+		}
 	}
 	return none
+}
+
+fn (outcome ActionOutcome) kind(result RunResult) diagnosticlog.Kind {
+	return if result.started && result.status == 0 { outcome.applied } else { outcome.failed }
 }
 
 // Record an attempted, authorized apply without copying request data or the action's output.
 fn (env Env) report_action_result(action Action, result RunResult) {
 	if !env.journal_actions { return }
-	if kind := dns_action_kind(action, result) {
-		diagnosticlog.report_system(diagnosticlog.event(kind, 'dns-profile', 0, 0))
+	if outcome := action_outcome(action) {
+		diagnosticlog.report_system(diagnosticlog.event(outcome.kind(result), outcome.component, 0, 0))
 	}
 }

@@ -67,9 +67,13 @@ pub enum Kind {
 	dns_static_apply_failed
 	dns_dhcp_applied
 	dns_dhcp_apply_failed
+	hosts_set_applied
+	hosts_set_apply_failed
+	hosts_remove_applied
+	hosts_remove_apply_failed
 }
 
-const kind_count = int(Kind.dns_dhcp_apply_failed) + 1
+const kind_count = int(Kind.hosts_remove_apply_failed) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

@@ -58,3 +58,18 @@ fn test_managed_dns_outcomes_preserve_existing_kind_ordinals() {
 		assert record.kind == kind && record.component == 'dns-profile' && record.pid == 0 && record.value == 0
 	}
 }
+
+fn test_managed_hosts_outcomes_preserve_existing_kind_ordinals() {
+	for index, kind in [Kind.dns_static_applied, .dns_static_apply_failed, .dns_dhcp_applied,
+		.dns_dhcp_apply_failed] {
+		legacy := stored_kind((54 + index).str()) or { panic('missing legacy DNS outcome kind') }
+		assert legacy == kind
+	}
+	for name in ['hosts_set_applied', 'hosts_set_apply_failed', 'hosts_remove_applied',
+		'hosts_remove_apply_failed'] {
+		kind := kind_named(name) or { panic('missing managed hosts outcome kind') }
+		line := json_line(event(kind, 'hosts-mapping', 0, 0))
+		record := decode_record(line, ScanOptions{}) or { panic('missing managed hosts outcome record') }
+		assert record.kind == kind && record.component == 'hosts-mapping' && record.pid == 0 && record.value == 0
+	}
+}
