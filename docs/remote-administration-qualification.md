@@ -53,6 +53,12 @@ cancellation and verified that video and a separately approved clipboard send
 could continue.
 [Clipboard receive cancellation qualification](remote-screen-sharing.md#clipboard-receive-cancellation-qualification)
 
+Graphical guests on both architectures verified incoming Extended Clipboard
+through packaged OpenSSH. The ordinary desktop account approved and copied
+one message, pasted its exact text into local search, and canceled a second
+receive. The same viewer continued to receive video until local lock.
+[Graphical OpenSSH clipboard qualification](remote-screen-sharing.md#graphical-openssh-clipboard-qualification)
+
 The private session journal records when an approved RFB viewer completes
 the handshake. The compositor records completion after writing the full
 server initialization message. The approval event records the user's
@@ -720,6 +726,14 @@ engines. Native fixtures checked positive rates and resets. Both guest
 architectures verified unavailable counters, and an isolated AArch64
 desktop installed the exact app build.
 [Process GPU engine usage qualification](../tests/activity-monitor/README.md#process-gpu-engine-usage-qualification)
+
+Activity Monitor History preserves completed intervals when an observation
+fails or the sampling clock goes backward. A native regression reproduced a
+rate calculated across a failed observation in the previous build and
+verified the gap in the new one. Both guest process-table checks passed.
+An isolated AArch64 desktop installed the build, and the shared package
+server returned the same executable and version.
+[History sampling gap qualification](../tests/activity-monitor/README.md#history-sampling-gap-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1868,6 +1882,13 @@ from two approved release caches offline. Replays for both architectures
 matched the retained application IDs, publisher pins, configuration digests,
 and deployment digests in both directions.
 [Signed package comparison qualification](system-update-review.md#signed-package-comparison-qualification)
+
+`vinix-system-update export-package-changes` rechecks both signed package
+selections and returns application and publisher counts with flags for
+configuration and deployment changes. Retained signed releases for both
+architectures verified the output and refusal of a wrong approval or edited
+receipt.
+[Signed package change export qualification](system-update-review.md#signed-package-change-export-qualification)
 
 `vinix-admin updates status-json` reports the installed and cached release
 tags, their channels and their comparison under the caller's read
