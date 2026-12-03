@@ -1334,3 +1334,36 @@ Its SHA-256 is
 The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
 the delta base. A fresh restoration from durable storage matched the
 original tar byte-for-byte and its complete typed inventory.
+
+### Graphical OpenSSH outgoing file qualification
+
+Fixture revision `42fdc3f20` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the retained `2618a06c5` compositor. An
+ordinary desktop user selected a file in the local picker. The owner’s
+pinned SSH client received zero bytes before opening the picker and again
+after selecting the file, before confirming the offer. A second authenticated
+UID was denied while the confirmed offer was active. The owner retrieved all
+27 bytes of the selected binary fixture once with HTTP 200. A replay, a request
+after the local user canceled a second offer, and a request after lock
+all received zero bytes.
+
+After cancellation the same RFB viewer matched all 307,200 local pixels
+on both guests, including 46,332 changed pixels on AArch64 and 46,380 on
+x86-64. Local lock retired the active seat, closed the viewer and returned
+to the greeter while all three SSH tunnels stayed connected. The owner-only
+journal recorded two approvals, one completion, one cancellation and one
+stop attributed to the session switch. The transfer records used fixed fields
+with zero numeric detail.
+
+All 38 native RFB transport cases and all 15 headless compositor cases
+passed. The AArch64 incoming-file regression passed on an isolated replay
+after an RFB EOF timeout and a separate early read of the active-seat marker.
+[Graphical outgoing file fixture](../tests/remote-screen-sharing/ssh/README.md#one-shot-outgoing-file)
+
+The complete evidence is in
+`~/.local/state/vinix/section18-graphical-file-send.42fdc3f20/graphical-file-send.zdelta`.
+Its SHA-256 is
+`99c2d6ac961ec3dd6a33d5dce246e928b2cf827d4af4cc712b2e71d64a008dc5`.
+The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
+the delta base. A fresh restoration from durable storage matched the
+original tar byte-for-byte and all 184 typed inventory entries.
