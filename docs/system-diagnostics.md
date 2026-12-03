@@ -345,6 +345,27 @@ are retained but no records match the filters, `events` is empty. If either
 boot is absent, the command names its position and exits with status 1. The
 report omits boot UUIDs, component names, timestamps and process details.
 
+### Export a count-only event timeline
+
+Use `export-timeline BUCKET_MS BUCKET_COUNT` to see when matching events
+cluster during one boot. Choose a bucket width of at least 1000 milliseconds
+and 1 to 128 buckets. The first begins at boot unless you set
+`--uptime-from-ms`. Each bucket includes its start and excludes the next
+bucket's start.
+
+```sh
+vinix-diagnostics export-timeline 60000 10 --kind service_start_failed
+vinix-diagnostics export-timeline 5000 12 --previous-boot --uptime-from-ms 120000
+```
+
+The command defaults to the current boot. Use `--previous-boot` or
+`--boot-id UUID` for retained boots. It takes the same scope, event kind,
+and component filters as `export`. The version 1 JSON contains
+`uptime_from_ms`, `bucket_ms`, and `buckets` in elapsed-time order. Each
+bucket is an array of event kinds and counts. A bucket with no matches is
+an empty array. The report omits boot and component identifiers, individual
+event times, process IDs, and numeric event details.
+
 ## Inspect a process or thread
 
 Use `inspect` for a single observation of a native, hosted or unsupervised

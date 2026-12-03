@@ -65,6 +65,64 @@ fn test_torn_and_invalid_rows_do_not_appear_in_snapshot() {
 	assert journal.summary()!.events == [Count{.boot_started, 1}, Count{.desktop_ready, 1}]
 }
 
+fn test_timeline_buckets_filter_one_boot_and_preserve_empty_intervals() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	old_boot := 'fedcba98-7654-4321-a234-56789abcdef0'
+	boot := '00112233-4455-4677-8899-aabbccddeeff'
+	base := Event{...event(.service_started, 'private-unit', 1529, 19), boot_id: boot, uptime_ms: 4049}
+	journal.append(base)!
+	dir := '${home}/.vinix-diagnostics'
+	active := '${dir}/${active_file}'
+	append_boot_status_fixture(active, base)!
+	append_boot_status_fixture(active, Event{...base, uptime_ms: 4050})!
+	append_boot_status_fixture(active, Event{...base, uptime_ms: 5049})!
+	append_boot_status_fixture(active, Event{...base, boot_id: old_boot, uptime_ms: 4050})!
+	os.rename(active, '${dir}/${previous_file}')!
+	journal.append(base)!
+	append_boot_status_fixture(active, Event{...base, kind: .service_exited, uptime_ms: 5050})!
+	append_boot_status_fixture(active, Event{...base, kind: .service_exited, uptime_ms: 6050, component: 'other'})!
+	append_boot_status_fixture(active, Event{...base, uptime_ms: 7050})!
+	append_boot_status_fixture(active, Event{...base, boot_id: '', uptime_ms: 5050})!
+	window := TimelineWindow{4050, 1000, 3}
+	result := journal.timeline(window, boot_id: boot, component: 'private-unit')!
+	defer { result.release() }
+	assert json2.encode(result) == '{"version":1,"uptime_from_ms":4050,"bucket_ms":1000,"buckets":[[{"kind":"service_started","count":2}],[{"kind":"service_exited","count":1}],[]]}'
+	previous := journal.timeline(window, previous_to_boot_id: boot, kind: .service_started)!
+	defer { previous.release() }
+	assert previous.buckets == [[Count{.service_started, 1}], [], []]
+	if _ := journal.timeline(window) { assert false, 'accepted a timeline without a boot' }
+	if _ := journal.timeline(window, boot_id: boot, uptime_to_ms: 4100) {
+		assert false, 'accepted independent bounds that would change the timeline window'
+	}
+}
+
+fn test_repeated_timeline_reads_release_each_bucket() ! {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		boot := '00112233-4455-4677-8899-aabbccddeeff'
+		base := Event{...event(.service_started, 'private-unit', 1529, 0), boot_id: boot, uptime_ms: 0}
+		journal.append(base)!
+		active := '${home}/.vinix-diagnostics/${active_file}'
+		os.write_file(active, '${json_line(base)}\n${json_line(Event{...base, uptime_ms: 2000})}\n')!
+		ignore_event := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 { journal.scan(ignore_event, boot_id: boot)! }
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			result := journal.timeline(TimelineWindow{0, 1000, 3}, boot_id: boot)!
+			assert result.buckets.len == 3 && result.buckets[0].len == 1 && result.buckets[1].len == 0
+			result.release()
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'timeline retained ${retained} bytes, scan retained ${parser_bytes}'
+	}
+}
+
 fn test_retention_counts_private_rows_and_distinguishes_absent_empty_and_torn_files() ! {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }

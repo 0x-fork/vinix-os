@@ -4,6 +4,30 @@ module main
 const sample_boot = '00112233-4455-4677-8899-aabbccddeeff'
 const second_boot = 'fedcba98-7654-4321-a234-56789abcdef0'
 
+fn test_timeline_requires_a_bounded_window_and_compatible_filters() {
+	assert help.contains('vinix-diagnostics ${timeline_syntax}')
+	valid := ['export-timeline', '1000', '1']
+	for args in [['export-timeline'], ['export-timeline', '1000'],
+		[...valid, '--current-boot', '--previous-boot'], [...valid, '--uptime-to-ms', '1000'],
+		[...valid, '--last', '1'], [...valid, '--uptime-from-ms', '0', '--uptime-from-ms', '1']] {
+		view_journal(args) or {
+			assert err.msg().starts_with('usage: vinix-diagnostics ${timeline_syntax}')
+			continue
+		}
+		assert false, 'accepted invalid timeline arguments ${args}'
+	}
+	for args in [['export-timeline', '-1', '1'], ['export-timeline', '999', '1'],
+		['export-timeline', '1000', '129'], ['export-timeline', '1000', '0'],
+		['export-timeline', '9223372036854775807', '2'],
+		[...valid, '--uptime-from-ms', '9223372036854775807']] {
+		view_journal(args) or {
+			assert err.msg().contains('uptime') || err.msg().contains('bucket')
+			continue
+		}
+		assert false, 'accepted unsupported timeline parameters ${args}'
+	}
+}
+
 fn test_boot_status_only_accepts_one_boot_selector() {
 	assert help.contains('vinix-diagnostics ${boot_status_usage}')
 	for args in [['boot-status', '--system'], ['boot-status', '--session'], ['boot-status', '--boot-id'],

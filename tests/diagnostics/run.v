@@ -58,6 +58,13 @@ fn main() {
 			ending:   .poweroff
 			timeout:  40
 		}, hwhost.Scenario{
+			name:     'journal-timeline'
+			about:    'count-only journal timeline for one boot under the journal owner'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START journal-timeline', 'HWTEST JOURNAL TIMELINE PASS', 'HWTEST PASS journal-timeline']
+			ending:   .poweroff
+			timeout:  40
+		}, hwhost.Scenario{
 			name:     'memory-report'
 			about:    'live memory and swap diagnostics as root and an ordinary account'
 			arches:   ['aarch64', 'x86_64']
