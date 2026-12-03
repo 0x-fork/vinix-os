@@ -1376,6 +1376,97 @@ fn qualify_audit_result(fleet string, work string, log string, env map[string]st
 	println('FLEET RESULT AUDIT PASS pinned unconfirmed host only, complete lock coverage, no-op and refusal controls')
 }
 
+fn qualify_review_remaining(fleet string, work string, log string, env map[string]string) ! {
+	config := work + '/inventory.tsv'
+	receipt := work + '/rollout'
+	review_text := os.read_file(receipt + '/review.tsv')!
+	approved := sha256.hexhash(review_text)
+	lock_file := work + '/lock.json'
+	lock_pin := sha256.hexhash(fixture_lock)
+	root := work + '/remaining-review'
+	os.mkdir(root, mode: 0o700)!
+	no_ssh := root + '/no-ssh'
+	os.mkdir(no_ssh, mode: 0o700)!
+	mut offline := env.clone()
+	offline['PATH'] = no_ssh
+	completed := work + '/saved-rollout-preflight-fit.jsonl'
+	unused := root + '/unused'
+	start := calls(log)!
+	result := capture(fleet, ['review-remaining', config, completed, receipt, approved, lock_file,
+		unused], offline)!
+	check(result.status == 0 && result.stderr == '' && result.stdout == 'No hosts remain in the saved rollout.\n'
+		&& calls(log)! == start && !os.exists(unused), 'completed rollout required SSH or saved a receipt')!
+	check(capture(fleet, ['--help'], offline)!.stdout.contains('review-remaining INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK NEW_RECEIPT_DIR'),
+		'remaining review is absent from help')!
+
+	remaining_inventory := root + '/remaining-inventory.tsv'
+	inventory := os.read_file(config)!
+	os.write_file(remaining_inventory, inventory.split_into_lines().filter(it.starts_with('second\t')).join('\n') + '\n')!
+	interrupted := root + '/interrupted.jsonl'
+	os.write_file(interrupted, os.read_file(work + '/saved-rollout-interrupt-result.jsonl')! + '{"format":')!
+	os.chmod(interrupted, 0o600)!
+	for index, checkpoint in [work + '/saved-rollout-failed-first.jsonl',
+		work + '/saved-rollout-failed-second.jsonl', interrupted, work + '/saved-rollout-preflight-incomplete.jsonl'] {
+		output := root + '/receipt-${index}'
+		before := calls(log)!
+		original := os.read_file(checkpoint)!
+		all_remaining := index in [0, 3]
+		expected := if all_remaining { ['first', 'second'] } else { ['second'] }
+		result_of_review := capture(fleet, ['review-remaining', if all_remaining { config } else { remaining_inventory },
+			checkpoint, receipt, approved, lock_file, output], env)!
+		saved := os.read_file(output + '/review.tsv')!
+		inspected := capture(fleet, ['inspect', output], offline)!
+		check(result_of_review.status == 0 && result_of_review.stderr == ''
+			&& result_of_review.stdout == 'Captured ${expected.len} host reviews. Receipt SHA-256 ${sha256.hexhash(saved)}\n'
+			&& inspected.status == 0 && inspected.stdout.contains('Deployment lock SHA-256 ${lock_pin}')
+			&& saved.split_into_lines()[2..].map(it.all_before('\t')) == expected
+			&& os.lstat(output)!.mode & 0o777 == 0o700 && os.read_file(checkpoint)! == original,
+			'remaining review selected the wrong hosts or changed the checkpoint')!
+		rows := os.read_lines(log)![before..]
+		check(rows.len == expected.len, 'remaining review made unexpected SSH calls')!
+		for position, row in rows {
+			call := json2.decode[[]string](row)!
+			check('HostKeyAlias=vinix-fleet-${expected[position]}' in call && call[call.len - 4..] ==
+				['--json', 'deployment-add-review', lock_location, lock_pin],
+				'remaining review did not use a pinned read-only command in alias order')!
+		}
+	}
+	check(os.read_file(receipt + '/review.tsv')! == review_text && os.read_file(lock_file)! == fixture_lock,
+		'remaining review changed the original approval or lock')!
+
+	checkpoint := work + '/saved-rollout-failed-second.jsonl'
+	invalid := root + '/invalid.jsonl'
+	os.write_file(invalid, os.read_file(checkpoint)! + '{}\n')!
+	os.chmod(invalid, 0o600)!
+	changed := root + '/changed-inventory.tsv'
+	os.write_file(changed, inventory.replace(public_key(`b`), public_key(`c`)))!
+	wrong_lock := root + '/changed-lock.json'
+	os.write_file(wrong_lock, fixture_lock + ' ')!
+	before_refusals := calls(log)!
+	for arguments in [
+		[changed, checkpoint, receipt, approved, lock_file, unused],
+		[config, checkpoint, receipt, approved, wrong_lock, unused],
+		[config, checkpoint, receipt, '0'.repeat(64), lock_file, unused],
+		[config, invalid, receipt, approved, lock_file, unused],
+		[config, checkpoint, receipt, approved, lock_file, no_ssh],
+	] {
+		refused := capture(fleet, ['review-remaining', ...arguments], env)!
+		check(refused.status == 1 && refused.stdout == '' && refused.stderr != '',
+			'remaining review accepted invalid local inputs')!
+	}
+	check(calls(log)! == before_refusals && !os.exists(unused), 'a local refusal reached SSH or published a review')!
+	for mode in ['refuse-review', 'preflight-incomplete'] {
+		mut bad := env.clone()
+		bad['VINIX_FLEET_FIXTURE_MODE'] = mode
+		failed := capture(fleet, ['review-remaining', config, work + '/saved-rollout-failed-first.jsonl',
+			receipt, approved, lock_file, unused], bad)!
+		check(failed.status == 1 && failed.stdout == '' && failed.stderr.contains('second')
+			&& !os.exists(unused), 'a failed or incomplete host published a partial review')!
+	}
+	check(calls(log)! == before_refusals + 4, 'remaining review retried a failed host')!
+	println('FLEET REMAINING REVIEW PASS checkpoint selection, pin and lock refusals, and atomic publication')
+}
+
 fn qualify(fleet string, work string) ! {
 	os.mkdir(work, mode: 0o700)!
 	bin := work + '/bin'
@@ -1473,6 +1564,7 @@ fn qualify(fleet string, work string) ! {
 	qualify_checked_rollout(fleet, work, inventory, log, mut env)!
 	qualify_saved_apply(fleet, work, log, mut env)!
 	qualify_audit_result(fleet, work, log, env)!
+	qualify_review_remaining(fleet, work, log, env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!
 	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review, checked rollout and saved rollout results')

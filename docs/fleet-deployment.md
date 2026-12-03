@@ -311,6 +311,30 @@ come from a rollout still in progress. The audit describes package state
 when queried. An interactive apply uses the approved review fingerprint
 and requires administrator approval.
 
+#### Prepare a fresh review for the remaining hosts
+
+Use `review-remaining` after an interrupted or failed rollout to review the
+hosts marked `skipped` or `unconfirmed` in its last complete checkpoint.
+
+```sh
+/tmp/vinix-fleet review-remaining inventory.tsv nightly-rollout.jsonl nightly-review \
+    "$approved_receipt_sha256" editor-lock.json recovery-review
+/tmp/vinix-fleet inspect recovery-review
+```
+
+Fleet validates the saved history, approval digest, and local deployment
+lock before contacting any hosts. It verifies the selected inventory entries
+against the prior review and requests a fresh proposal in ascending alias
+order. Each proposal must cover the full locked package set. Fleet saves a
+new private receipt only after all selected hosts return valid proposals.
+For a completed rollout, Fleet reports locally that all hosts finished.
+
+An unconfirmed host may already have installed some or all of the approved
+packages. The new proposal reflects its state when queried. Inspect and
+approve the new receipt and digest before applying it through the usual
+administrator prompt. Keep the original receipt and checkpoint as the record
+of the prior rollout.
+
 ### Check coverage
 
 ```sh

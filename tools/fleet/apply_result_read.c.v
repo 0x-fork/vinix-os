@@ -2,6 +2,7 @@
 module main
 
 import os
+import tools.fleet.fleetcore
 import x.json2
 
 #include <errno.h>
@@ -134,4 +135,21 @@ fn report_apply_result(path string, directory string, approved string, counts_on
 	} else {
 		println(json2.encode(result))
 	}
+}
+
+fn review_remaining(inventory string, result_path string, directory string, approved string,
+	lock_path string, destination string) ! {
+	receipt := load_approved_receipt(directory, approved)!
+	checkpoint := load_apply_checkpoint(result_path, approved, receipt)!
+	versions := checked_review_versions(lock_path, receipt)!
+	// A saved result is already in ascending alias order. Re-review every
+	// alias not confirmed in that snapshot, including one with an uncertain apply.
+	remaining := checkpoint.hosts.filter(it.status != 'confirmed').map(it.host)
+	if remaining.len == 0 {
+		fleetcore.read_inventory(inventory)!
+		println('No hosts remain in the saved rollout.')
+		return
+	}
+	hosts := reviewed_hosts(inventory, receipt, remaining)!
+	write_fleet_review(destination, hosts, receipt, versions)!
 }

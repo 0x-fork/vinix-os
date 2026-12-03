@@ -118,7 +118,8 @@ struct SavedGuestRollout {
 	hosts         []SavedGuestHost
 }
 
-fn require_saved_rollout(path string, digest string, preflight string, code int, statuses []string) ! {
+fn require_saved_rollout(path string, digest string, preflight string, code int, aliases []string,
+	statuses []string) ! {
 	info := os.lstat(path)!
 	if info.get_filetype() != .regular || info.mode & 0o777 != 0o600 {
 		return error('fleet result was not saved as a private regular file')
@@ -128,9 +129,9 @@ fn require_saved_rollout(path string, digest string, preflight string, code int,
 	initial := json2.decode[SavedGuestRollout](lines.first())!
 	final := json2.decode[SavedGuestRollout](lines.last())!
 	exit_status := final.exit_status or { return error('fleet result is missing its final exit status') }
-	if initial.exit_status != none || initial.hosts.map(it.status) != ['skipped', 'skipped']
+	if initial.exit_status != none || initial.hosts.len != aliases.len || initial.hosts.any(it.status != 'skipped')
 		|| final.format != 1 || final.review_sha256 != digest || final.preflight != preflight
-		|| exit_status != code || final.hosts.map(it.host) != ['first', 'second']
+		|| exit_status != code || final.hosts.map(it.host) != aliases
 		|| final.hosts.map(it.status) != statuses {
 		return error('saved rollout did not match the packaged OpenSSH result')
 	}
@@ -343,6 +344,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 		}
 	}
 	audit := ['audit', inventory, receipt, digest, first.name, second.name]
+	aliases := [first.name, second.name]
 	saved_audit := [inventory, receipt, digest, deployment_path]
 	apply_first := ['apply', inventory, receipt, digest, first.name]
 	rollout := ['apply-all', inventory, receipt, digest]
@@ -354,7 +356,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	denied_result := work + '/rollout-denied.jsonl'
 	require_status(fixture.apply([...rollout, '--save-result', denied_result], [wrong_password])!, 1, ['password was rejected',
 		'first unconfirmed', 'second skipped'])!
-	require_saved_rollout(denied_result, digest, 'not_requested', 1, ['unconfirmed', 'skipped'])!
+	require_saved_rollout(denied_result, digest, 'not_requested', 1, aliases, ['unconfirmed', 'skipped'])!
 	fixture.audit_result(denied_result, saved_audit, lock_digest, first.name, 'drift')!
 	fixture.audit(audit, lock_digest, [false, false])!
 	changed := work + '/changed-lock.json'
@@ -368,7 +370,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	blocked_result := work + '/rollout-blocked.jsonl'
 	require_status(fixture.apply([...checked_rollout, '--save-result', blocked_result], [])!, 1, ['first match, space sufficient',
 		'second unavailable', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
-	require_saved_rollout(blocked_result, digest, 'blocked', 1, ['skipped', 'skipped'])!
+	require_saved_rollout(blocked_result, digest, 'blocked', 1, aliases, ['skipped', 'skipped'])!
 	fixture.audit_result(blocked_result, saved_audit, lock_digest, '', 'no_unconfirmed')!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
@@ -384,8 +386,14 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	partial_result := work + '/rollout-partial.jsonl'
 	require_status(fixture.apply([...rollout, '--save-result', partial_result], [test_password, test_password])!, 1, ['first confirmed',
 		'second unconfirmed', 'SHA-256 differs'])!
-	require_saved_rollout(partial_result, digest, 'not_requested', 1, ['confirmed', 'unconfirmed'])!
+	require_saved_rollout(partial_result, digest, 'not_requested', 1, aliases, ['confirmed', 'unconfirmed'])!
 	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'unavailable')!
+	retry := work + '/retry-receipt'
+	remaining_review := ['review-remaining', inventory, partial_result, receipt, digest, deployment_path,
+		retry]
+	failed_retry := fixture.command('refuse remaining review with wrong remote lock', remaining_review)!
+	require_status(failed_retry, 1, ['second returned status', 'SHA-256 differs'])!
+	if failed_retry.stdout != '' || os.exists(retry) { return error('failed remaining review published output') }
 	second.stage_lock(work, env, deployment_path)!
 	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'drift')!
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['changed', 'match'])!
@@ -394,18 +402,29 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	fixture.audit(audit, lock_digest, [true, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'drift'])!
 	fixture.saved_audit(saved_audit, 'first', lock_digest, [true, false])!
-	retry := work + '/retry-receipt'
-	require_status(fixture.command('review after interrupted rollout', ['review', inventory,
-		deployment_path, retry, second.name, first.name])!, 0, ['Captured 2 host reviews.'])!
-	retry_digest := sha256.hexhash(os.read_file(retry + '/review.tsv')!)
+	// A broken lock on the confirmed guest proves the recovery does not contact it.
+	first.stage_lock(work, env, changed)!
+	checkpoint_text := os.read_file(partial_result)!
+	require_status(fixture.command('review remaining host after interrupted rollout', remaining_review)!,
+		0, ['Captured 1 host reviews.'])!
+	retry_text := os.read_file(retry + '/review.tsv')!
+	if retry_text.split_into_lines()[2..].map(it.all_before('\t')) != [second.name]
+		|| os.read_file(partial_result)! != checkpoint_text {
+		return error('remaining review included a confirmed host or changed the checkpoint')
+	}
+	retry_digest := sha256.hexhash(retry_text)
 	success_result := work + '/rollout-success.jsonl'
 	require_status(fixture.apply(['apply-all', inventory, retry, retry_digest, '--preflight', deployment_path,
 		'--save-result', success_result],
-		[test_password, test_password])!, 0, ['first match, space sufficient', 'second match, space sufficient',
-		'first confirmed', 'second confirmed'])!
-	require_saved_rollout(success_result, retry_digest, 'passed', 0, ['confirmed', 'confirmed'])!
+		[test_password])!, 0, ['second match, space sufficient', 'second confirmed'])!
+	require_saved_rollout(success_result, retry_digest, 'passed', 0, [second.name], ['confirmed'])!
 	fixture.audit_result(success_result, [inventory, retry, retry_digest, deployment_path], lock_digest,
 		'', 'no_unconfirmed')!
+	unused := work + '/complete-remaining-receipt'
+	require_status(fixture.command('completed rollout needs no review', ['review-remaining', inventory,
+		success_result, retry, retry_digest, deployment_path, unused])!, 0, ['No hosts remain'])!
+	if os.exists(unused) { return error('a completed rollout created another receipt') }
+	first.stage_lock(work, env, deployment_path)!
 	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'match')!
 	fixture.audit(audit, lock_digest, [true, true])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'match'])!

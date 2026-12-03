@@ -74,7 +74,7 @@ fn audit_apply_result(inventory string, result_file string, directory string, ap
 	lock_path string) !int {
 	receipt := load_approved_receipt(directory, approved)!
 	checkpoint := load_apply_checkpoint(result_file, approved, receipt)!
-	versions := checked_audit_review_versions(lock_path, receipt)!
+	versions := checked_review_versions(lock_path, receipt)!
 	for entry in checkpoint.hosts {
 		if entry.status != 'unconfirmed' { continue }
 		hosts := reviewed_hosts(inventory, receipt, [entry.host])!
@@ -256,7 +256,7 @@ fn reviewed_audit_entries(audit SavedAudit, receipt Receipt, review_pin string) 
 	return captured
 }
 
-fn checked_audit_review_versions(lock_path string, receipt Receipt) !map[string]string {
+fn checked_review_versions(lock_path string, receipt Receipt) !map[string]string {
 	versions := locked_versions(lock_path, receipt.lock_sha256, receipt.architecture, receipt.names)!
 	for approved in receipt.entries {
 		mut proposal := checked_locked_review(approved, versions)!
@@ -271,7 +271,7 @@ fn verify_audit(audit_directory string, audit_pin string, review_directory strin
 	audit := load_audit(audit_directory, audit_pin)!
 	receipt := load_approved_receipt(review_directory, review_pin)!
 	captured := reviewed_audit_entries(audit, receipt, review_pin)!
-	versions := checked_audit_review_versions(lock_path, receipt)!
+	versions := checked_review_versions(lock_path, receipt)!
 	mut hosts := []AuditHostStatus{cap: captured.len}
 	mut drifting_hosts := 0
 	mut matching_rows := 0

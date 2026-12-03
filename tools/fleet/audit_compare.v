@@ -132,7 +132,7 @@ fn export_audit_changes(args []string) !int {
 	receipt := load_approved_receipt(args[4], args[5])!
 	before := reviewed_audit_entries(previous, receipt, args[5]) or { return error('previous audit: ${err.msg()}') }
 	after := reviewed_audit_entries(current, receipt, args[5]) or { return error('current audit: ${err.msg()}') }
-	versions := checked_audit_review_versions(args[6], receipt)!
+	versions := checked_review_versions(args[6], receipt)!
 	mut counts := AuditChangeCounts{}
 	mut matches := true
 	for index, entry in before {

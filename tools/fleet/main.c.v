@@ -16,7 +16,7 @@ fn C.isatty(int) int
 const remote_tool = '/usr/bin/vinix-package'
 const ssh_report_limit = 512 * 1024
 const receipt_limit = 8 * 1024 * 1024
-const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet export-review-check INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-result INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 [--preflight LOCK] [--save-result NEW_RESULT_FILE]\n  vinix-fleet inspect-result RESULT_FILE REVIEW_DIR REVIEW_SHA256\n  vinix-fleet export-result RESULT_FILE REVIEW_DIR REVIEW_SHA256\n'
+const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet export-review-check INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-result INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet review-remaining INVENTORY RESULT_FILE REVIEW_DIR REVIEW_SHA256 LOCK NEW_RECEIPT_DIR\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 [--preflight LOCK] [--save-result NEW_RESULT_FILE]\n  vinix-fleet inspect-result RESULT_FILE REVIEW_DIR REVIEW_SHA256\n  vinix-fleet export-result RESULT_FILE REVIEW_DIR REVIEW_SHA256\n'
 
 fn read_ssh(args []string) !sourcecommand.Output {
 	return sourcecommand.capture(args, os.environ(), 120, ssh_report_limit, unsafe { nil })
@@ -61,32 +61,38 @@ fn review_fleet(args []string) ! {
 		|| document.architecture !in ['aarch64', 'x86_64']! {
 		return error('review requires a nonempty format-2 deployment lock for one architecture')
 	}
-	if os.exists(args[2]) || os.is_link(args[2]) { return error('choose a new receipt directory') }
-	digest := sha256.hexhash(lock_body)
 	mut names := document.packages.clone()
 	names.sort()
 	validate_names(names)!
+	write_fleet_review(args[2], hosts, Receipt{
+		architecture: document.architecture
+		lock_sha256:  sha256.hexhash(lock_body)
+		names:        names
+	}, map[string]string{})!
+}
+
+fn write_fleet_review(destination string, hosts []fleetcore.Host, scope Receipt,
+	versions map[string]string) ! {
+	if os.exists(destination) || os.is_link(destination) { return error('choose a new receipt directory') }
 	ssh := os.find_abs_path_of_executable('ssh')!
 	work := sourcecommand.temporary('vinix-fleet')!
 	defer { os.rmdir_all(work) or {} }
 	pins := fleetcore.ssh_pins(work, hosts)!
 	mut entries := []Entry{cap: hosts.len}
 	for host in hosts {
-		mut review := request_review(ssh, pins, host, document.architecture, names, digest)!
+		mut review := request_review(ssh, pins, host, scope.architecture, scope.names, scope.lock_sha256)!
+		defer { review.close() }
+		if versions.len != 0 && !review_covers_lock(review, versions) {
+			return error('${host.name} review differs from the complete locked package set')
+		}
 		report := json2.encode(review)
-		review.close()
 		if report.len > ssh_report_limit {
 			return error('${host.name} review exceeds the fleet report limit')
 		}
 		entries << Entry{ host: host, report: report }
 	}
-	text := receipt_text(Receipt{
-		architecture: document.architecture
-		lock_sha256:  digest
-		names:        names
-		entries:      entries
-	})!
-	fleetcore.write_receipt(args[2], text)!
+	text := receipt_text(Receipt{...scope, entries: entries})!
+	fleetcore.write_receipt(destination, text)!
 	println('Captured ${entries.len} host reviews. Receipt SHA-256 ${sha256.hexhash(text)}')
 }
 
@@ -262,6 +268,10 @@ fn run(args []string) !int {
 		'audit-result' {
 			if args.len != 6 { return error(usage) }
 			return audit_apply_result(args[1], args[2], args[3], args[4], args[5])
+		}
+		'review-remaining' {
+			if args.len != 7 { return error(usage) }
+			review_remaining(args[1], args[2], args[3], args[4], args[5], args[6])!
 		}
 		'audit-all' {
 			if args.len != 5 { return error(usage) }
