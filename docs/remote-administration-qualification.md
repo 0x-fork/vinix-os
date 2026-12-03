@@ -470,7 +470,8 @@ process's zero limits under the same verified accounting identity.
 The Activity Monitor Files inspector shows the verified filesystem UID and
 GID and file creation mask. Both QEMU architectures checked filesystem IDs
 that differed from the other identity fields, genuine zero masks, and
-protected access for ordinary callers.
+protected access for ordinary callers. An isolated AArch64 desktop verified
+installation of the exact published build.
 [Filesystem credential qualification](../tests/activity-monitor/README.md#filesystem-credential-qualification)
 
 The Activity Monitor Memory inspector shows the verified process's locked

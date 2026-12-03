@@ -199,6 +199,37 @@ ID before and after the sample. Each missing or malformed field shows
 **Unavailable**. The rows disappear when the process exits or its PID is
 reused.
 
+### Filesystem credential qualification
+
+Revision `869d95c9d` passed all 100 native integration tests. Tests checked
+independent malformed fields, genuine zero, four-digit octal formatting,
+PID reuse, and the labels in all six desktop languages. All 16 lifetime
+and heap cases passed. Repeated inspector rebuilds retained zero bytes.
+
+The process limits fixture passed with the pinned
+`14021c7db` kernels in 5.8 seconds on AArch64 HVF and 34.1 seconds on x86-64
+TCG. The replay recovered both kernels from retained boot media and verified
+their digests after a host restart. The root fixture set filesystem UID 2402
+and GID 2403 while the other UID and GID values remained zero. It verified
+`0027` and genuine zero against `umask`, including the kernel's raw
+`Umask: 00` spelling. UID 1000 verified
+its own IDs and `0077` and was refused the protected view of root's status.
+[Process limits fixture](#open-file-limits-qualification)
+
+The standard hook published AArch64 Activity Monitor version
+`3512784485 18523496`. An isolated AArch64 desktop installed the exact binary
+in 13.8 seconds and verified SHA-256
+`51c67dc85389fb1db75d172dcdf98b81c4b107e375add150058826c324adf62f`.
+The observer also checked the version marker, mode, owner, and packaged
+desktop checksum. QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, native logs, both guest runs, and the published binary and
+installation replay matched the complete retained inventory in
+`~/.local/state/vinix/section18-activity-filesystem-credentials.waUUq3/activity-filesystem-credentials.tar.gz`.
+Its SHA-256 is
+`1aee7265116d77fe98dcc60188bb3d31242ebe63e295d5c1753e47e4b5359fcc`.
+
 ## Inspector process memory limits
 
 The process inspector's **Memory** tab shows the live process's locked memory
