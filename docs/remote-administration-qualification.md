@@ -884,6 +884,13 @@ audit records intact. Both packaged account guests checked authorization,
 exact archive totals and unchanged log bytes.
 [Audit retention report qualification](administration.md#audit-retention-report-qualification)
 
+`vinix-admin services audit-flush-json` reports the saved watermark and the
+counts of event rows and overwritten sequences recorded by that flush.
+Both account guests compared the receipt with the private log and verified
+administrator authorization and caller attribution. Native tests checked
+duplicate flushes and rotation recovery.
+[Audit flush receipt qualification](administration.md#audit-flush-receipt-qualification)
+
 The process-inspection scenario for revision `c717b1d02` also passed on
 both architectures. It checked help discovery, sampling the caller's own
 process and denial for a foreign-owned process through `vinix-admin`.
@@ -1612,6 +1619,25 @@ Two small ISO fixtures matched the shipped Firefox executable to its APK
 and excluded a deliberately replaced configuration file from the match list.
 [Firefox ESR provenance](alpine-userland-provenance.md#firefox-esr-verification)
 
+The Firefox ESR builders authenticate both Alpine indexes and every selected
+APK before extraction on AArch64 and x86-64. Signed Alpine 3.22 indexes
+resolved to the same package lists as the retained builds. Both architectures
+replayed the signed cache offline and preserved the previous stage when
+publication failed. Both ISO fixtures attributed Firefox to its authenticated
+APK. The AArch64 browser runner mapped the Firefox window and observed the
+smoke page drawing.
+[Firefox ESR APK authentication qualification](alpine-userland-provenance.md#firefox-esr-apk-authentication-qualification)
+
+The shared publisher in `cea078a6e` also passed the Ruby and nested QEMU
+layer fixtures for corrupted-cache refusal, failed publication and offline
+rebuilds. The verified archive of these replays is
+`~/.local/state/vinix/section18-audit-flush-json.m3PMab/shared-publisher.tar.gz`
+with SHA-256 `b71e08da92b83d249e23baa8e44f7959cd2b4cf29ea231bfd576bf8107d0d078`.
+
+The shared browser and Activity Monitor runner also builds with the current
+macOS SDK's POSIX declarations.
+[Native host SDK qualification](../tests/native-vm-tools/README.md#native-host-sdk-qualification)
+
 The production Python runtime stages recorded 15 source APKs per
 architecture with their declared licenses. Independent receipt replay
 matched the staged receipts, and both small ISO fixtures matched the
@@ -1735,10 +1761,15 @@ The AArch64 nested QEMU system layer verifies both Alpine indexes and all
 56 selected APKs before extraction. The authenticated inputs reproduce the
 retained stage and receipt. The unbooted ISO attributed the QEMU binaries
 to Alpine and recorded the host-supplied UEFI firmware separately. A
-disposable AArch64 guest checked both binaries and a QCOW2 image. The
-full nested launcher hit the same outer init panic with both stages,
-before either run reached the packaged QEMU executable.
+disposable AArch64 guest checked both binaries and a QCOW2 image.
 [Nested QEMU system APK authentication qualification](alpine-userland-provenance.md#nested-qemu-system-apk-authentication-qualification)
+
+The full AArch64 nested runner boots plain USTAR on disposable media. The
+same retained kernel booted both the authenticated and legacy QEMU stages,
+and both inner guests reported success and shut down. Gzip-compressing the
+same outer archive reproduced the older kernel's startup panic. The runner
+also passed with a newer kernel.
+[Nested boot qualification](qemu-nested.md#nested-boot-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
