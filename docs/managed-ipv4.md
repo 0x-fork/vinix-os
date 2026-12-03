@@ -436,3 +436,27 @@ review. TFTP transfers completed at each address and after restoration.
 The source patch, input hashes, test logs and both guest workspaces matched
 the retained archive `~/.local/state/vinix/section18-live-ipv4-json.WJAbRo.tar.gz`.
 Its SHA-256 is `3f4985831b85b4998288dc6677fd6fe2b616bec28a1936b19a35ef1564fa26bb`.
+
+### Immediate IPv4 apply journal qualification
+
+Revision `6aacf0a86` passed 10 native test files, two focused sanitizer test
+files and all 24 journal cases with manual freeing and heap tracking.
+
+The gateway, profile and trial scenarios passed in both AArch64 HVF and
+x86-64 TCG guests using the pinned `e4fb8cbfc` kernels. The focused V
+runner linked the guest and authorization daemon from source and reused
+checksum-verified account, authentication, administrator and system tools.
+Each guest verified three gateway and four profile outcomes, including
+successes, failed stale or mismatched reviews, exact private records and
+the count-only export. Read-only and denied requests, direct root changes,
+and authorized trials left the immediate apply counts unchanged. The
+ordinary account could not open the system journal or read its raw file.
+[Focused IPv4 apply runner](../tests/accounts/run-ipv4-apply.v)
+
+The verified durable archive contains the source patch, pinned kernels,
+staged tools, guest logs and typed inventories of both complete workspaces.
+It is `~/.local/state/vinix/section18-ipv4-apply.fWaiNJ.tar.gz` with SHA-256
+`83f430d234bc18b53b86f9d732598f731b6610813be27a0683afac9845c9ff9b`.
+The full boot workspaces remain at `/Volumes/V18IPv4/v18ipv4-apply.JVcQiV/a`
+and `/Volumes/V18IPv4/v18ipv4-apply.JVcQiV/x`. Both matched their retained
+typed inventories.
