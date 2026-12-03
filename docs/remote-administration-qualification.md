@@ -343,6 +343,13 @@ snapshot. It reports a first-frame timing difference when both boots have
 a valid ready outcome.
 [Boot probe comparison qualification](system-diagnostics.md#boot-probe-comparison-qualification)
 
+`vinix-admin diagnostics boot-status-history N` reports outcomes for up to 32
+recent boots from one system journal snapshot. The AArch64 and x86-64 QEMU
+fixtures checked ordering and root-only access to the boot UUIDs and probe
+summaries. The native fixture checked an append and rotation after the
+snapshot opened.
+[Boot probe history qualification](system-diagnostics.md#boot-probe-history-qualification)
+
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
@@ -1029,6 +1036,14 @@ The workstation issuer signed initial and renewed certificates with a
 disposable local SSH agent. Packaged OpenSSH on AArch64 and x86-64 accepted
 both after Vinix preflight, allocated a terminal, and refused forwarding.
 [Workstation issuance qualification](remote-organization.md#qualification)
+
+`vinix-account ssh-renewal-status-json NAME HORIZON_SECONDS` checks a public
+certificate against the enrolled authority and exact principal. It reports
+the authenticated validity state and whether renewal is due within the
+requested window, using the host clock. The packaged OpenSSH fixtures on
+both QEMU architectures exercised the renewal reports and refused an
+ordinary SSH account.
+[Certificate renewal status qualification](remote-organization.md#certificate-renewal-status-qualification)
 
 The workstation LDAP client queried a disposable OpenLDAP directory over TLS
 and produced an enrollment review for an exact account. It refused wrong
@@ -1844,6 +1859,14 @@ The AArch64 developer-tools overlay records source hashes and declared
 licenses for its 77 Alpine APKs. A production replay reproduced its receipt,
 and an unbooted ISO check matched packaged developer tools to their APKs.
 [Developer-tools overlay verification](alpine-userland-provenance.md#developer-tools-verification)
+
+The AArch64 developer-tools builder authenticates both signed Alpine indexes
+and all 77 selected packages before extraction. The build reproduced the
+historical package selection and APK provenance receipt with a cold cache
+and again offline. A forced publication failure preserved the existing stage
+and selection. The unbooted production ISO verified the receipt and 8,043
+initramfs entries.
+[Developer-tools APK authentication qualification](alpine-userland-provenance.md#developer-tools-apk-authentication-qualification)
 
 The production AArch64 Hyprland stage recorded source hashes and declared
 licenses for 147 Alpine runtime APKs. The unbooted ISO fixture matched
