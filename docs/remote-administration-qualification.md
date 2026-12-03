@@ -217,6 +217,12 @@ Both graphical OpenSSH guests recorded one completion for the clip they
 played and omitted the second clip interrupted by local lock.
 [Viewer audio playback journal qualification](remote-screen-sharing.md#viewer-audio-playback-journal-qualification)
 
+The private sharing journal records an unsuccessful exit of an approved
+audio playback worker. The headless compositor checked one failure record,
+the viewer's continued connection, and silence for a locally cancelled clip.
+The record omits audio payload and worker details.
+[Viewer audio playback failure qualification](remote-screen-sharing.md#viewer-audio-playback-failure-qualification)
+
 The outbound file offer also passed through packaged OpenSSH on AArch64
 and x86-64. The ordinary account that owned the share downloaded the exact
 binary once with curl. OpenSSH reported filesystem permission denial for the
@@ -383,6 +389,12 @@ fixtures checked ordering and root-only access to the boot UUIDs and probe
 summaries. The native fixture checked an append and rotation after the
 snapshot opened.
 [Boot probe history qualification](system-diagnostics.md#boot-probe-history-qualification)
+
+`vinix-diagnostics export-boot-status N` counts the outcomes and missed
+checks of recent retained boots from one system journal snapshot. Native
+tests verified the fixed count-only schema and both QEMU guest architectures
+verified root-only access through the diagnostics and administrator commands.
+[Boot outcome count export qualification](system-diagnostics.md#boot-outcome-count-export-qualification)
 
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
@@ -1825,6 +1837,12 @@ and reports changes to their signed boot archive inventories. The retained
 x86-64 fixture identified the two changed release markers, reversed their
 before and after values, and refused modified assets and a mismatched approval.
 [Boot archive comparison qualification](system-update-review.md#boot-archive-comparison-qualification)
+
+`vinix-system-update export-image-changes` verifies both signed images and
+review pins before returning only the numbers of added, removed and changed
+archive members. A retained signed x86-64 replay verified exact counts and
+empty standard output for modified inputs or a mismatched approval.
+[Boot archive count export qualification](system-update-review.md#boot-archive-count-export-qualification)
 
 `vinix-system-update compare-packages` compares the signed package receipts
 from two approved release caches offline. Replays for both architectures
