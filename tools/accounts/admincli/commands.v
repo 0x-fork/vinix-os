@@ -131,6 +131,7 @@ pub const commands = [
 	Command{'diagnostics', 'retention', [], '/usr/bin/vinix-diagnostics', ['retention'], false},
 	Command{'diagnostics', 'memory-json', [], '/usr/bin/vinix-diagnostics', ['memory-json'], false},
 	Command{'diagnostics', 'cpu-json', ['SECONDS'], '/usr/bin/vinix-diagnostics', ['cpu-json'], false},
+	Command{'diagnostics', 'system-io-json', ['SECONDS'], '/usr/bin/vinix-diagnostics', ['system-io-json'], false},
 	Command{'diagnostics', 'boot-status', [], '/usr/bin/vinix-diagnostics', ['boot-status'], false},
 	Command{'diagnostics', 'compare-boots', ['BEFORE_UUID', 'AFTER_UUID'], '/usr/bin/vinix-diagnostics',
 		['compare-boots'], false},

@@ -355,6 +355,10 @@ kernel pressure counters under the caller's credentials.
 utilization for 1 to 10 seconds under the caller's credentials.
 [Live CPU utilization](system-diagnostics.md#sample-live-cpu-utilization)
 
+`vinix-admin diagnostics system-io-json SECONDS` measures completed disk
+and network payload bytes over 1 to 10 seconds.
+[System-wide I/O measurements](system-diagnostics.md#measure-system-disk-and-network-io)
+
 Run `vinix-admin diagnostics desktop-health` as the account that owns the
 desktop session, locally or over an authenticated SSH connection. The version
 1 JSON result contains a `state` field. The command exits successfully for

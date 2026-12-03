@@ -124,6 +124,23 @@ corresponding counters cannot be compared. A change in the visible CPU set
 also suppresses the aggregate percentage while leaving comparable cores in
 the report.
 
+### Measure system disk and network I/O
+
+`vinix-diagnostics system-io-json SECONDS` and `vinix-admin diagnostics
+system-io-json SECONDS` sample the kernel's system-wide I/O counters over a
+requested interval of 1 to 10 seconds. The version 1 report gives the actual
+monotonic `elapsed_ms` and four byte deltas. `disk_read_bytes` and
+`disk_write_bytes` count bytes from completed storage operations, including
+background I/O. `network_received_bytes` and `network_sent_bytes` count
+IPv4 and IPv6 socket payloads, including loopback. Unix sockets and protocol
+overhead are outside the kernel's network counters.
+
+An ordinary account can read the aggregate through `/proc/activity_io`.
+The report contains no process, storage device, interface, or address
+identifiers. A measured zero appears as `0`. Unavailable or malformed
+counters and backwards readings make the command fail with empty standard
+output. The samples stay outside the journal.
+
 ### Collect installed desktop readiness
 
 After the root boot probe observes the first frame, it publishes the current

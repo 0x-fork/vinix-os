@@ -4,6 +4,23 @@ module main
 import hwhost
 import os
 
+fn system_io_scenario(arch string) hwhost.Scenario {
+	name := 'system-io-report-${arch.replace('_', '-')}'
+	device := if arch == 'aarch64' { 'virtio-blk-device,drive=systemio' } else {
+		'ide-hd,drive=systemio,bus=ide.0'
+	}
+	return hwhost.Scenario{
+		name: name
+		about: 'system disk and network I/O under root and ordinary credentials'
+		arches: [arch]
+		qemu: ['-drive', 'file={state}/system-io.raw,if=none,format=raw,id=systemio', '-device', device]
+		disks: [hwhost.Disk{name: 'system-io.raw', size_mib: 8, header: 'VINIX-SYSTEM-IO-FIXTURE'}]
+		required: ['HWTEST START ${name}', 'HWTEST SYSTEM IO REPORT PASS', 'HWTEST PASS ${name}']
+		ending: .poweroff
+		timeout: 60
+	}
+}
+
 fn main() {
 	mut binaries := []hwhost.RootBinary{}
 	mut files := []hwhost.RootFile{}
@@ -78,7 +95,7 @@ fn main() {
 			required: ['HWTEST START cpu-report', 'HWTEST CPU REPORT PASS', 'HWTEST PASS cpu-report']
 			ending:   .poweroff
 			timeout:  85
-		}, hwhost.Scenario{
+		}, system_io_scenario('aarch64'), system_io_scenario('x86_64'), hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

@@ -35,6 +35,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'retention', '--system'], ['diagnostics', 'retention', '--session'],
 		['diagnostics', 'memory-json', '/tmp/meminfo'],
 		['diagnostics', 'cpu-json'], ['diagnostics', 'cpu-json', '1', '/tmp/stat'],
+		['diagnostics', 'system-io-json'], ['diagnostics', 'system-io-json', '1', '/tmp/activity_io'],
 		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
@@ -204,6 +205,13 @@ fn test_cpu_report_runs_with_the_callers_credentials() ! {
 	assert command.program == '/usr/bin/vinix-diagnostics'
 	assert command.argv(['1'], false) == ['cpu-json', '1']
 	assert command.argv(['1'], true) == ['cpu-json', '1']
+}
+
+fn test_system_io_report_runs_with_the_callers_credentials() ! {
+	command := find(['diagnostics', 'system-io-json', '1'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert command.argv(['1'], false) == ['system-io-json', '1']
+	assert command.argv(['1'], true) == ['system-io-json', '1']
 }
 
 fn test_journal_readers_run_with_the_callers_credentials() ! {
