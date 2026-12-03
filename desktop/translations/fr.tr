@@ -2503,7 +2503,7 @@ Disque principal en lecture
 activity.groups.disk_write_device
 Disque principal en écriture
 -----
-activity.groups.disk_ops_small_rate
+activity.rate.small_count
 <0,1
 -----
 activity.groups.disk_limit_devices
@@ -2709,6 +2709,9 @@ Reçus {0} o · Envoyés {1} o · Réveils sur événement {2}
 -----
 activity.inspector.idle_dispatches
 Sélections après inactivité {0}
+-----
+activity.inspector.history_rates
+Réveils sur événement {0} · Sélections après inactivité {1}
 -----
 activity.search.done
 Fermer la recherche

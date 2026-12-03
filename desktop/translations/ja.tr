@@ -2503,7 +2503,7 @@ activity.groups.disk_read_device
 activity.groups.disk_write_device
 書き込み最多のディスク
 -----
-activity.groups.disk_ops_small_rate
+activity.rate.small_count
 <0.1
 -----
 activity.groups.disk_limit_devices
@@ -2709,6 +2709,9 @@ activity.inspector.history_counters
 -----
 activity.inspector.idle_dispatches
 アイドルからの実行回数 {0}
+-----
+activity.inspector.history_rates
+イベントによる再開 {0} · アイドルからの実行 {1}
 -----
 activity.search.done
 検索を閉じる

@@ -29,6 +29,42 @@ fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	assert history.sample_at(0).idle_dispatches == none
 }
 
+fn test_activity_history_displays_rates_for_adjacent_verified_counters() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	row := ActivityRow{pid: 42, accounting_id: 300}
+	io := ActivityInspectorIoSnapshot{}
+
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, u64(4), u64(9))
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.contains('/s'))
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, u64(7), u64(9))
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, none, u64(11))
+	// Neither a missing counter nor a counter reset supplies a baseline.
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, u64(8), u64(9))
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, u64(9), u64(10))
+	inspector.rebuild_diagnostics()
+	expected := ['Event wakeups 1.0/s · Dispatches from idle 1.0/s',
+		'Event wakeups Unknown · Dispatches from idle 2.0/s',
+		'Event wakeups 1.5/s · Dispatches from idle 0/s']!
+	mut index := 0
+	for line in inspector.diagnostic_lines {
+		if !line.contains('/s') { continue }
+		assert index < expected.len
+		assert line == expected[index]
+		index++
+	}
+	assert index == expected.len
+}
+
+fn test_activity_history_rates_use_monotonic_nanoseconds() {
+	assert activity_diagnostic_rate(u64(5), u64(4), 500_000_000) == ?f64(2)
+	assert activity_diagnostic_rate(u64(5), u64(4), 500_000) == ?f64(2000)
+	assert activity_diagnostic_rate(u64(1), u64(2), 1) == none
+	assert activity_diagnostic_rate(u64(2), u64(1), 0) == none
+	assert activity_diagnostic_rate(none, u64(1), 1) == none
+}
+
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
 	mut app := ActivityApp{}
 	defer { app.close_app() }

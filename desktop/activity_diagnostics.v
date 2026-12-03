@@ -74,6 +74,35 @@ fn activity_diagnostic_counter(value ?u64) string {
 	return if count := value { count.str() } else { tr('activity.inspector.io.unknown').clone() }
 }
 
+fn activity_diagnostic_rate(current ?u64, previous ?u64, elapsed_ns u64) ?f64 {
+	count := current?
+	before := previous?
+	if elapsed_ns == 0 || count < before { return none }
+	return f64(count - before) * 1_000_000_000.0 / f64(elapsed_ns)
+}
+
+fn activity_diagnostic_rate_text(rate ?f64) string {
+	count := rate or { return tr('activity.inspector.io.unknown').clone() }
+	number := activity_count_rate_text(count)
+	text := tr_fill('activity.resources.rate', number)
+	unsafe { number.free() }
+	return text
+}
+
+fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
+	previous ActivityDiagnosticSample, columns int) {
+	if point.at_ns <= previous.at_ns { return }
+	elapsed := point.at_ns - previous.at_ns
+	wakeups := activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed)
+	dispatches := activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed)
+	if wakeups == none && dispatches == none { return }
+	wakeup_rate := activity_diagnostic_rate_text(wakeups)
+	dispatch_rate := activity_diagnostic_rate_text(dispatches)
+	line := tr_fill2('activity.inspector.history_rates', wakeup_rate, dispatch_rate)
+	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	unsafe { wakeup_rate.free() dispatch_rate.free() line.free() }
+}
+
 fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 	columns := if inspector.width > 160 { (inspector.width - 36) / 7 } else { 20 }
 	activity_inspector_free_lines(mut inspector.diagnostic_lines)
@@ -129,6 +158,9 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 				count.free()
 				line.free()
 			}
+		}
+		if index + 1 < inspector.diagnostics.count {
+			inspector.append_history_rates(point, inspector.diagnostics.sample_at(index + 1), columns)
 		}
 		unsafe {
 			at.free()

@@ -351,8 +351,8 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
 	assert activity_byte_rate_text(f64(max_u64) * 1000.0) == tr_fill('activity.resources.rate', human_size(max_u64))
-	assert activity_disk_ops_rate_text(f64(max_u64) * 1000.0) == u64(max_u64).str()
-	assert activity_disk_ops_rate_text(0.03) == '<0.1'
+	assert activity_count_rate_text(f64(max_u64) * 1000.0) == u64(max_u64).str()
+	assert activity_count_rate_text(0.03) == '<0.1'
 }
 
 fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
@@ -1129,6 +1129,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.resources.pressure.normal', 'activity.resources.pressure.high',
 			'activity.resources.pressure.critical',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write', 'activity.inspector.oom_adjustment',
+			'activity.inspector.history_rates',
 			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', 'activity.inspector.files.unlimited',
 			'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
 			'activity.inspector.files.umask',
@@ -1148,13 +1149,14 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 			'activity.groups.disk_read_ops_rate', 'activity.groups.disk_write_ops_rate',
 			'activity.groups.disk_read_device', 'activity.groups.disk_write_device',
-			'activity.groups.disk_ops_small_rate',
+			'activity.rate.small_count',
 			'activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
 			'activity.groups.disk_limit_byte_rate', 'activity.groups.disk_limit_operation_rate',
 			'activity.groups.disk_limit_both_rates', 'activity.groups.disk_limit_none']! {
 			text := table[key]
 			assert text != ''
 			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment',
+				'activity.inspector.history_rates',
 				'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit',
 				'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
 				'activity.inspector.files.umask',
@@ -1168,6 +1170,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				'activity.inspector.capabilities.ambient',
 				'activity.inspector.scheduling.policy', 'activity.inspector.scheduling.nice',
 				'activity.inspector.scheduling.realtime_priority']!)
+			assert text.contains('{1}') == (key == 'activity.inspector.history_rates')
 			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
 				'activity.groups.configured_cpus', 'activity.groups.configured_memory_nodes', 'activity.groups.inherited',
 				'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {

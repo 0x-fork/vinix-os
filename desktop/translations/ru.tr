@@ -2504,7 +2504,7 @@ activity.groups.disk_read_device
 activity.groups.disk_write_device
 Диск с максимумом записи
 -----
-activity.groups.disk_ops_small_rate
+activity.rate.small_count
 <0,1
 -----
 activity.groups.disk_limit_devices
@@ -2710,6 +2710,9 @@ activity.inspector.history_counters
 -----
 activity.inspector.idle_dispatches
 Запуски после простоя {0}
+-----
+activity.inspector.history_rates
+Пробуждения {0} · Запуски после простоя {1}
 -----
 activity.search.done
 Закрыть поиск

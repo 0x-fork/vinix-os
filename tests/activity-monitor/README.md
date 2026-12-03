@@ -66,6 +66,12 @@ state. The statistic describes scheduling activity. Hardware wakeups and
 energy need separate measurements. AArch64's idle-stack handoff to an
 already runnable thread leaves the counter alone.
 
+Where two adjacent samples have readings for the same process, History also
+shows event wakeups and idle dispatches per second. The rates use the elapsed
+monotonic time between the samples. A verified unchanged counter shows zero.
+A missing or decreasing counter leaves a gap for that rate, and the other
+rate can still be shown if its samples are valid.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

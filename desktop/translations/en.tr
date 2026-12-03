@@ -2504,7 +2504,7 @@ Top disk for reads
 activity.groups.disk_write_device
 Top disk for writes
 -----
-activity.groups.disk_ops_small_rate
+activity.rate.small_count
 <0.1
 -----
 activity.groups.disk_limit_devices
@@ -2710,6 +2710,9 @@ Received {0} B · Sent {1} B · Event wakeups {2}
 -----
 activity.inspector.idle_dispatches
 Dispatches from idle {0}
+-----
+activity.inspector.history_rates
+Event wakeups {0} · Dispatches from idle {1}
 -----
 activity.search.done
 Close search

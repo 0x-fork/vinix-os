@@ -110,6 +110,12 @@ fn activity_resource_rate(current u64, previous u64, elapsed_ms u64) ?f64 {
 	return activityhistory.rate(current, previous, elapsed_ms)
 }
 
+fn activity_count_rate_text(rate f64) string {
+	if rate >= f64(max_u64) { return u64(max_u64).str() }
+	if rate > 0 && rate < 0.05 { return tr('activity.rate.small_count').clone() }
+	return percent_text(rate)
+}
+
 fn activity_byte_rate_text(rate f64) string {
 	// Keep very large counters within the range of the size formatter.
 	bytes := if rate >= f64(max_u64) { u64(max_u64) } else { u64(rate) }

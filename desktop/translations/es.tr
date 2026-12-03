@@ -2504,7 +2504,7 @@ Disco con más lecturas
 activity.groups.disk_write_device
 Disco con más escrituras
 -----
-activity.groups.disk_ops_small_rate
+activity.rate.small_count
 <0,1
 -----
 activity.groups.disk_limit_devices
@@ -2710,6 +2710,9 @@ Recibidos {0} B · Enviados {1} B · Activaciones por eventos {2}
 -----
 activity.inspector.idle_dispatches
 Turnos tras inactividad {0}
+-----
+activity.inspector.history_rates
+Activaciones por eventos {0} · Turnos tras inactividad {1}
 -----
 activity.search.done
 Cerrar búsqueda

@@ -649,8 +649,8 @@ fn (mut row ActivityGroupRow) show_disk_rates(live ActivityGroupAccounting, prev
 	rates := activitygroupio.disk_rates(disk.totals, previous_io, elapsed_ms) or { return }
 	row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
 	row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
-	row.disk_read_ops_rate_text = activity_disk_ops_rate_text(rates.read_ops_per_second)
-	row.disk_write_ops_rate_text = activity_disk_ops_rate_text(rates.write_ops_per_second)
+	row.disk_read_ops_rate_text = activity_count_rate_text(rates.read_ops_per_second)
+	row.disk_write_ops_rate_text = activity_count_rate_text(rates.write_ops_per_second)
 }
 
 fn activity_group_disk_device_text(selected ?activitygroupio.DiskDevice) string {
@@ -665,12 +665,6 @@ fn activity_group_disk_device_text(selected ?activitygroupio.DiskDevice) string 
 		bytes.free()
 	}
 	return text
-}
-
-fn activity_disk_ops_rate_text(rate f64) string {
-	if rate >= f64(max_u64) { return u64(max_u64).str() }
-	if rate > 0 && rate < 0.05 { return tr('activity.groups.disk_ops_small_rate').clone() }
-	return percent_text(rate)
 }
 
 // Only the polling path consumes a baseline. Reuse the existing verified
