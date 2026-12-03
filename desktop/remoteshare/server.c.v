@@ -79,6 +79,7 @@ mut:
 	peer_fd       int = -1
 	state         Phase
 	access        Access
+	control_granted bool
 	deadline      i64
 	protocol      Protocol
 	handshake_write HandshakeWrite
@@ -114,6 +115,10 @@ mut:
 pub fn (s &Server) phase() Phase { return s.state }
 
 pub fn (s &Server) controlling() bool { return s.state == .sharing && s.access == .control }
+
+pub fn (s &Server) control_revoked() bool {
+	return s.state == .sharing && s.control_granted && s.access == .view_only
+}
 
 pub fn (s &Server) input_pending() bool { return s.input_count != 0 }
 
@@ -267,6 +272,7 @@ pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) b
 	s.format = default_format()
 	s.output = []u8{len: max(cut_text_header + extended_wire_limit, 16 + s.width * s.height * 4)}
 	s.access = access
+	s.control_granted = access == .control
 	s.state = .sharing
 	s.deadline = now + handshake_ms
 	for i, byte in version { s.output[i] = byte }

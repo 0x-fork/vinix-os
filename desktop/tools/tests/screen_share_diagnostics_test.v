@@ -5,6 +5,7 @@ import desktop.diagnosticlog
 import desktop.sessionipc
 import desktop.windowfb
 import os
+import ui2
 
 fn invite_screen_share_test_peer(mut desktop Desktop) !&windowfb.Connection {
 	desktop.tray.flyout = .share
@@ -38,11 +39,11 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		if manager := previous_manager { os.setenv('VINIX_SESSION_FD', manager, true) }
 		os.rmdir_all(home) or { panic(err) }
 	}
-	pixels := [u32(0), 0, 0, 0]!
+	pixels := [u32(0x123456), 0, 0, 0]!
 	mut desktop := Desktop{
 		home:    home
 		running: true
-		canvas:  Canvas{ width: 2, height: 2, physical_width: 2, physical_height: 2, stride: 2,
+		canvas:  Canvas{ width: 640, height: 480, physical_width: 2, physical_height: 2, stride: 2,
 			pixels: unsafe { &pixels[0] } }
 	}
 	defer { desktop.stop_screen_share() }
@@ -94,6 +95,22 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert journal.summary(kind: .screen_share_handshake_completed)!.events == [
 		diagnosticlog.Count{.screen_share_handshake_completed, 1},
 	]
+	// The viewer's pointer lands on the real sharing badge but does not
+	// dispatch its local action, even while the viewer controls app windows.
+	badge := desktop.screen_share_badge(306, 228, 30)
+	desktop.record_target(&badge, int(badge.frame.x), int(badge.frame.y), int(badge.frame.width),
+		int(badge.frame.height))
+	assert desktop.hit_action(320, 240) == action_screen_share
+	viewer_click := [u8(5), 1, 0, 1, 0, 1]!
+	assert desktop_write_all(controller.fd, &viewer_click[0], u64(viewer_click.len))
+	desktop.tick_screen_share(false)
+	assert desktop.tray.flyout == .none_ && desktop.screen_share.controlling()
+	assert desktop.screen_share_input.buttons == 1
+	queued_key := [u8(4), 1, 0, 0, 0, 0, 0, `a`]!
+	assert desktop_write_all(controller.fd, &queued_key[0], u64(queued_key.len))
+	desktop.screen_share.tick(desktop.screen_share_frame(), false, monotonic_millis())
+	assert desktop.screen_share.input_pending()
+
 	mut descriptors := [2]i32{}
 	assert C.pipe(&descriptors[0]) == 0
 	defer {
@@ -105,6 +122,37 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop_write_all(descriptors[1], c'private-input', 13)
 	desktop.pump_keyboard(mut keyboard)
 	assert desktop.screen_share.phase() == .sharing && !desktop.screen_share.controlling()
+	assert desktop.screen_share.control_revoked() && !desktop.screen_share.input_pending()
+	assert desktop.screen_share_input.buttons == 0 && desktop.buttons == 0
+	desktop.on_pointer_down(320, 240)
+	assert desktop.tray.flyout == .share
+	assert desktop.screen_share.control_revoked()
+	desktop.handle_screen_share_action(action_screen_share_control)
+	assert desktop.screen_share.control_revoked() && !desktop.screen_share.controlling()
+	assert journal.summary(kind: .screen_share_control_revoked)!.events == [
+		diagnosticlog.Count{.screen_share_control_revoked, 1},
+	]
+	assert journal.summary(kind: .screen_share_stopped)!.events.len == 0
+
+	desktop.handle_screen_share_action(action_screen_share_allow_audio)
+	assert desktop.screen_share.audio_phase() == .waiting
+	mut controls := []ui2.Element{}
+	_ = desktop.screen_share_controls(mut controls, 14, 236)
+	assert controls.any(it.text == tr('tray.share.control_revoked'))
+	assert controls.any(it.text == tr('tray.share.audio.waiting'))
+	assert controls.all(it.id != action_screen_share_control)
+
+	// A fresh request gets a frame on the existing connection after takeover.
+	update := [u8(3), 0, 0, 0, 0, 0, 0, 2, 0, 2]!
+	assert desktop_write_all(controller.fd, &update[0], u64(update.len))
+	desktop.tick_screen_share(true)
+	desktop.tick_screen_share(true)
+	sessionipc.session_read_exact(controller.fd, &response[0], 32, 100)!
+	assert response[..20] == [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 2,
+		0, 0, 0, 0, 0x56, 0x34, 0x12, 0]
+	assert journal.summary(kind: .screen_share_control_revoked)!.events == [
+		diagnosticlog.Count{.screen_share_control_revoked, 1},
+	]
 	desktop.switch_login_user()
 	assert desktop.screen_share.phase() == .off
 	desktop.stop_screen_share()
@@ -115,6 +163,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	mut viewer := invite_screen_share_test_peer(mut desktop)!
 	desktop.handle_screen_share_action(action_screen_share_approve)
 	assert desktop.screen_share.phase() == .sharing && !desktop.screen_share.controlling()
+	assert !desktop.screen_share.control_revoked()
 	viewer.close()
 	desktop.tick_screen_share(false)
 	desktop.tick_screen_share(false)
@@ -159,7 +208,8 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		seen.kinds << event.kind
 	})!
 	assert seen.kinds == [diagnosticlog.Kind.screen_share_started, .screen_share_control_granted,
-		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_stopped,
+		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_audio_receive_approved,
+		.screen_share_stopped,
 		.screen_share_stopped_session_switch, .screen_share_started, .screen_share_stopped,
 		.screen_share_viewer_disconnected, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,

@@ -369,7 +369,9 @@ fn session_test(ready_pipe int) ! {
 	if readable(viewer.fd, 0) { return error('viewer received data before consent') }
 	pixels := [u32(0x123456)]!
 	frame := remoteshare.Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
-	if !server.approve_with_access(frame, 130, .control) { return error('local control approval failed') }
+	if !server.approve_with_access(frame, 130, .control) || server.control_revoked() {
+		return error('local control approval failed')
+	}
 	server.tick(frame, true, 140)
 	if read_bytes(viewer.fd, version.len)!.bytestr() != version {
 		return error('server version mismatch')
@@ -409,7 +411,7 @@ fn session_test(ready_pipe int) ! {
 	server.revoke_control()
 	send_bytes(viewer.fd, [u8(4), 1, 0, 0, 0, 0, 0, 98])!
 	server.tick(frame, false, 230)
-	if server.input_pending() || server.controlling() || server.phase() != .sharing {
+	if server.input_pending() || server.controlling() || !server.control_revoked() {
 		return error('revoking control failed to preserve view-only sharing')
 	}
 	clipboard_test(mut server, viewer.fd, frame)!
@@ -422,7 +424,9 @@ fn session_test(ready_pipe int) ! {
 	mut partial := windowfb.connect(socket_path)!
 	defer { partial.close() }
 	server.tick(frame, false, 1001)
-	if !server.approve(frame, 1002) { return error('partial handshake approval failed') }
+	if !server.approve(frame, 1002) || server.control_revoked() {
+		return error('view-only approval failed or retained revocation from the previous share')
+	}
 	server.tick(frame, false, 1003)
 	if read_bytes(partial.fd, version.len)!.bytestr() != version {
 		return error('partial handshake server version mismatch')

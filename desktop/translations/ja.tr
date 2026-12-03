@@ -5388,6 +5388,9 @@ tray.share.control
 tray.share.control_active
 キーボードとポインタを操作できます。
 -----
+tray.share.control_revoked
+操作権を戻しました。画面は共有中。
+-----
 tray.share.control_short
 操作共有中
 -----

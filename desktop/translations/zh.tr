@@ -5388,6 +5388,9 @@ tray.share.control
 tray.share.control_active
 观看者可以操作键盘和指针。
 -----
+tray.share.control_revoked
+已收回控制，仍可查看屏幕。
+-----
 tray.share.control_short
 操控中
 -----

@@ -5388,6 +5388,9 @@ Partager avec contrôle
 tray.share.control_active
 Clavier et souris contrôlés à distance.
 -----
+tray.share.control_revoked
+Contrôle local. Partage en cours.
+-----
 tray.share.control_short
 Contrôle distant
 -----

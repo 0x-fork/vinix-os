@@ -25,8 +25,10 @@ login and encrypts the connection to the machine.
    invitation lasts two minutes. Once a viewer connects, the approval prompt
    expires after 30 seconds.
 4. Move the local pointer or press a local key to take control back while
-   keeping the viewer connected in view-only mode. To end sharing, select the
-   red taskbar badge and choose **Stop sharing**. **Super+L** or **Switch user**
+   keeping the viewer connected in view-only mode. Select the red taskbar badge
+   to see **Control returned. Still sharing.** The panel keeps this status visible
+   during audio transfers. Sharing with control again requires a new invitation.
+   To end sharing, choose **Stop sharing**. **Super+L** or **Switch user**
    also ends the share before handing the seat to the password greeter.
    Resuming the session requires its account password and a new invitation.
 

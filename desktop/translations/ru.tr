@@ -5389,6 +5389,9 @@ tray.share.control
 tray.share.control_active
 Зритель управляет мышью и клавиатурой.
 -----
+tray.share.control_revoked
+Управление у вас. Показ идёт.
+-----
 tray.share.control_short
 Управление
 -----
