@@ -311,6 +311,13 @@ when access was revoked during collection, and caller-scoped access through
 `vinix-admin diagnostics observe-summary`.
 [Count-only task observation qualification](system-diagnostics.md#count-only-task-observation-qualification)
 
+`vinix-admin diagnostics process-io-json PID` reports cumulative byte and
+event counters for an accessible live process. Both QEMU architectures
+matched the protected procfs counters and refused a foreign, non-dumpable or
+exited process. The physical M1 matched all eight counters over pinned SSH
+as UID 1000 and refused the root process.
+[Per-process I/O qualification](system-diagnostics.md#per-process-io-qualification)
+
 `vinix-admin diagnostics memory-json` reads live RAM, swap, and kernel
 pressure counters under the caller's credentials. Both QEMU architectures
 checked the report against `/proc/meminfo` as root and an ordinary user.
@@ -459,6 +466,12 @@ and hard open-file limits. Both guest architectures matched finite values
 to `getrlimit` for root and an ordinary user, then read a live ordinary
 process's zero limits under the same verified accounting identity.
 [Open-file limits qualification](../tests/activity-monitor/README.md#open-file-limits-qualification)
+
+The Activity Monitor Files inspector shows the verified filesystem UID and
+GID and file creation mask. Both QEMU architectures checked filesystem IDs
+that differed from the other identity fields, genuine zero masks, and
+protected access for ordinary callers.
+[Filesystem credential qualification](../tests/activity-monitor/README.md#filesystem-credential-qualification)
 
 The Activity Monitor Memory inspector shows the verified process's locked
 memory and the soft and hard locked-memory and address-space limits. Both
@@ -1107,6 +1120,7 @@ refused an ordinary account's lookup through a restricted directory.
 mount ID and device numbers on its open descriptor. Both QEMU architectures
 checked escaped paths, a read-only bind, zero procfs totals, and missing
 capacity for covered and inaccessible mounts in an ordinary caller's namespace.
+The physical M1 matched all eight live mounts as UID 1000 over pinned SSH.
 [Mount capacity inventory qualification](administration.md#mount-capacity-inventory-qualification)
 
 The x86-64 UEFI alternate-slot fixture installed an original ext2 system,
@@ -1575,6 +1589,13 @@ OpenSSL and LibreSSL it authenticated the retained Alpine 3.21 AArch64 `main`
 and `community` indexes and matched the unpacked `APKINDEX` digests. The tests
 rejected wrong keys, tampering, and unsigned indexes.
 [Signed Alpine index verification](alpine-userland-provenance.md#signed-repository-index-verification)
+
+The opt-in `alpine-resolve --signed-index` mode reads package metadata directly
+from authenticated APK v2 archive bytes. OpenSSL and LibreSSL runs checked
+both retained AArch64 repositories and reproduced the 55-package Minecraft
+selection byte for byte. The CLI rejected mixed signed and raw inputs and
+emitted no manifest after rejection of the second repository.
+[Signed Alpine resolution qualification](alpine-userland-provenance.md#signed-repository-resolution-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
