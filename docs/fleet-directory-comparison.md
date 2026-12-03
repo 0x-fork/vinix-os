@@ -433,3 +433,25 @@ The durable archive is at
 The fresh restore matched all 791 typed entries and passed selection again
 on both retained receipts. The durable archive SHA-256 is
 `9a194af3515e02f7c3421c37feb98762c9a10748748032ad747838ec7dd4bc1a`.
+
+### Repeated directory count export qualification
+
+Revision `23cb79e15` passed all three native test files and their
+AddressSanitizer and UndefinedBehaviorSanitizer replay. The local TLS LDAP
+regression passed all 36 cases.
+
+The retained AArch64 and x86-64 OpenSSH and TLS LDAP captures each produced
+four exact JSON reports with an empty executable search path. Reviewing an
+empty second host on either side preserved the verified host total and
+reduced the repeated findings. A case-only directory principal change
+removed its repeated drift. Both captures refused wrong digests, a different
+pinned host row, and truncated receipts with empty standard output.
+The previous comparison, list and selection workflows also passed.
+
+The durable archive is at
+`~/.local/state/vinix/section18-fleet-repeated-status.OnTmUO/repeated-directory-counts.tar.gz`.
+A fresh restoration matched all 859 typed entries and passed the
+count-only replay again on both retained inputs. The archive SHA-256 is
+`191275f0a77589858ea33e3b978f1eb5da0d4f96e629877ed11e1f15c5032068`.
+The inventory SHA-256 is
+`9fa8e0e1eb82442cad77f4ed6d50889f24390670852c560f4e46dbfed474dcbd`.
