@@ -101,10 +101,11 @@ The base minirootfs receipt records the pinned archive, declared package
 licenses and which regular files still match the archive in the ISO.
 Rebuild the AArch64 userland before preparing an ARM64 release so the cached
 base, developer-tools and sysroot inputs include the new receipts. The image
-verifier can still read earlier inventories. Alpine signature verification,
-coverage of remaining prebuilt layers, and external toolchain and layer pins
-remain open.
-[Alpine userland provenance](alpine-userland-provenance.md)
+verifier can still read earlier inventories. Release operators can authenticate
+a saved Alpine repository index against a pinned upstream key before resolving
+packages. Automatic checks in layer builders, per-APK signatures, coverage of
+remaining prebuilt layers, and external toolchain and layer pins remain open.
+[Offline Alpine index preflight](alpine-userland-provenance.md#check-a-signed-repository-index-offline)
 
 ### Native desktop source and licenses
 

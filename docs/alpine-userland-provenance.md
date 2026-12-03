@@ -74,7 +74,35 @@ can occur in both closures. The paths omitted from a match list include files
 trimmed for image size, files replaced by overlays or the rebuilt musl loader,
 and paths stored as links. The toolchain, utilities and network tools closures
 have their own receipts. Additional overlays and upstream signature
-verification remain open. [Verify the ISO and its inventory](release-management.md#verify-an-image-and-its-inventory)
+verification in the layer builders remain open. [Verify the ISO and its inventory](release-management.md#verify-an-image-and-its-inventory)
+
+### Check a signed repository index offline
+
+Run the host preflight against a saved Alpine APK v2 index. Supply the public
+key under its published filename, with the SHA-256 of the exact PEM bytes
+from a trusted source. The verification uses only the supplied files and the
+host's OpenSSL or LibreSSL command.
+
+```sh
+./build-support/run-v-tool.sh build-support/alpine-provenance.v verify-index \
+  main_APKINDEX.tar.gz "$alpine_key_path" "$alpine_key_sha256" > main-index-receipt.json
+```
+
+The preflight requires one signature and one signed gzip member. It verifies
+RSA or RSA256 over the original compressed member and checks the embedded key
+filename against the pinned key. The JSON receipt records the archive
+SHA-256, signed gzip member SHA-256, signer, key SHA-256, and the byte count
+and SHA-256 of the authenticated `APKINDEX` entry. For manual preflight before
+resolution, compare the SHA-256 of the exact unpacked file given to
+`alpine-resolve --index` against the receipt's `apkindex_sha256`. The command
+exits nonzero and emits no receipt on verification failure.
+[Alpine APK v2 format](https://github.com/alpinelinux/apk-tools/blob/master/doc/apk-v2.5.scd) ·
+[Alpine index signing implementation](https://github.com/alpinelinux/abuild/blob/master/abuild-sign.in)
+
+Use a trusted release input record for the desired branch, architecture and
+index revision. Existing build and ISO receipt paths continue to record
+provenance as before. Per-APK signature verification and automatic use of
+signed indexes by the layer builders remain open.
 
 ### AArch64 developer tools overlay
 

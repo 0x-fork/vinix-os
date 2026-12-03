@@ -3,6 +3,7 @@ module main
 
 import apkprovenance
 import cachecli
+import json2
 import os
 
 fn stage(staging string, member string, content string) ! {
@@ -15,6 +16,13 @@ fn stage(staging string, member string, content string) ! {
 }
 
 fn run(args []string) ! {
+	if args.len > 0 && args[0] == 'verify-index' {
+		if args.len != 4 {
+			return error_with_code('Usage: alpine-provenance verify-index APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256', 2)
+		}
+		println(json2.encode(apkprovenance.verify_signed_index(args[1], args[2], args[3])!))
+		return
+	}
 	if args.len == 4 {
 		print(apkprovenance.record(args[0], args[1], args[2], args[3])!)
 		return
@@ -25,7 +33,7 @@ fn run(args []string) ! {
 		return
 	}
 	if args.len != 7 || args[0] != 'stage' {
-		return error_with_code('Usage: alpine-provenance ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage toolchain|developer-tools|utilities|x11|x11-legacy-glx|ruby|go|java|firefox|python|chromium|libreoffice|qemu-system|qemu-user|tcc|hyprland|docker|minecraft STAGING ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage-minirootfs STAGING ARCH MIRROR ARCHIVE SHA256', 2)
+		return error_with_code('Usage: alpine-provenance ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage toolchain|developer-tools|utilities|x11|x11-legacy-glx|ruby|go|java|firefox|python|chromium|libreoffice|qemu-system|qemu-user|tcc|hyprland|docker|minecraft STAGING ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage-minirootfs STAGING ARCH MIRROR ARCHIVE SHA256\n       alpine-provenance verify-index APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256', 2)
 	}
 	member := match args[1] {
 		'toolchain' { apkprovenance.toolchain_receipt_path }
