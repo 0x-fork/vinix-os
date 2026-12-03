@@ -528,6 +528,30 @@ to resolve addresses to function names and offsets. With embedded DWARF,
 `--source-lines` adds file, line and column.
 [Kernel stack sampling](../tests/process-inspection/README.md#blocked-user-stack-samples) · [Offline symbolization](user-stack-symbolization.md)
 
+### Read final counters for recent process exits
+
+```sh
+vinix-admin diagnostics process-exits-json
+vinix-diagnostics process-exits-json
+```
+
+The version 1 JSON object contains an `exits` array in newest-first order.
+It includes successful exits, nonzero exits, and signal deaths. Each row
+contains the PID visible to the caller, a boot-local decimal `accounting_id`
+string that distinguishes reused PIDs, exit uptime in milliseconds, and
+either `exit_code` or `signal`.
+
+The final counters are `cpu_ns`, `gpu_ns`, `peak_rss_bytes`,
+`network_received_bytes`, `network_sent_bytes`, and `event_wakeups`.
+`gpu_ns` is omitted when kernel GPU accounting is unavailable. A reported
+zero means the process had no recorded GPU time. Network counters measure
+INET socket payload bytes.
+
+The kernel retains up to 256 process exits across the system during the
+current boot. The report uses the same caller credentials, namespace, and
+dumpability checks as `failures`. Both commands send the private records
+only to their standard output. Use `export-failures` for shareable counts.
+
 ### Review recent process failures
 
 ```sh

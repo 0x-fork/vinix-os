@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+module main
+
+import desktop.processexits
+import json2
+
+struct ObservedExitCounters {
+	pid                    i32 @[required]
+	accounting_id          string @[required]
+	uptime_ms              u64 @[required]
+	exit_code              ?int
+	signal                 ?int
+	cpu_ns                 u64 @[required]
+	gpu_ns                 ?u64
+	peak_rss_bytes         u64 @[required]
+	network_received_bytes u64 @[required]
+	network_sent_bytes     u64 @[required]
+	event_wakeups          u64 @[required]
+}
+
+struct ObservedExitCountersReport {
+	version int @[required]
+	exits   []ObservedExitCounters @[required]
+}
+
+fn check_exit_counters(executable string, args []string, required []int, hidden []int) !ObservedExitCountersReport {
+	mut kernel := processexits.Table{}
+	if !kernel.read() { return error('cannot read fixture exit table') }
+	result := run(executable, args)
+	if result.exit_code != 0 { return error('cannot collect exit counters: ${result.output}') }
+	view := json2.decode[ObservedExitCountersReport](result.output, strict: true)!
+	if view.version != 1 || view.exits.len < required.len || view.exits.len > 256 {
+		return error('invalid exit report v${view.version} with ${view.exits.len} rows, expected at least ${required.len}')
+	}
+	mut next := 0
+	for entry in view.exits {
+		if entry.pid in hidden { return error('exit report leaked an ineligible process') }
+		if entry.pid !in required { continue }
+		if next == required.len || entry.pid != required[next] {
+			return error('exit report did not preserve the kernel order')
+		}
+		raw := kernel.find(entry.accounting_id.u64()) or {
+			return error('exit report identity missing from kernel table')
+		}
+		expected_gpu := if raw.gpu_ns == max_u64 { none } else { ?u64(raw.gpu_ns) }
+		if entry.pid != raw.pid || entry.accounting_id != raw.accounting_id.str()
+			|| entry.uptime_ms != raw.at_ns / 1_000_000 || entry.cpu_ns != raw.cpu_ns
+			|| entry.gpu_ns != expected_gpu || entry.peak_rss_bytes != raw.peak_rss_bytes
+			|| entry.network_received_bytes != raw.received_bytes || entry.network_sent_bytes != raw.sent_bytes
+			|| entry.event_wakeups != raw.wakeups {
+			return error('exit metrics did not match the retained kernel record')
+		}
+		signal := int(raw.status & 0x7f)
+		if signal == 0 {
+			if entry.exit_code != ?int(raw.status >> 8) || entry.signal != none {
+				return error('exit report omitted the process exit code')
+			}
+		} else if entry.signal != ?int(signal) || entry.exit_code != none {
+			return error('exit report omitted the process signal')
+		}
+		next++
+	}
+	if next != required.len { return error('missing eligible fixture exit') }
+	return view
+}
+
+fn check_ordinary_exit_counters(foreign int) ! {
+	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000
+		|| C.prctl(C.PR_SET_DUMPABLE, 1, 0, 0, 0) != 0 {
+		return error('cannot switch to the ordinary fixture user')
+	}
+	worker := C.fork()
+	if worker == 0 {
+		system_io_network_transfer() or {
+			report(err.msg())
+			C._exit(2)
+			return
+		}
+		C._exit(0)
+		return
+	}
+	mut status := 0
+	if worker <= 0 || C.waitpid(worker, &status, 0) != worker || status != 0 {
+		return error('ordinary loopback worker failed')
+	}
+	private := reaped_exit(0, false)!
+	failed := reaped_exit(7, true)!
+	signaled := reaped_signal()!
+	view := check_exit_counters('/usr/bin/vinix-admin', ['diagnostics', 'process-exits-json'],
+		[signaled, failed, worker], [foreign, private])!
+	for entry in view.exits {
+		if entry.pid == worker && (entry.exit_code != ?int(0)
+			|| entry.network_received_bytes != system_io_udp_bytes || entry.network_sent_bytes != system_io_udp_bytes) {
+			return error('successful exit lost the worker loopback traffic')
+		}
+	}
+}
+
+fn test_process_exit_report_guest() ! {
+	foreign := reaped_exit(13, true)!
+	check_exit_counters(program, ['process-exits-json'], [foreign], [])!
+	for invalid in [run(program, ['process-exits-json', '/tmp/exits']),
+		run('/usr/bin/vinix-admin', ['diagnostics', 'process-exits-json', '--system'])] {
+		if invalid.exit_code == 0 || !invalid.output.contains('usage:') || invalid.output.contains('"exits"') {
+			return error('exit report accepted a path or scope override')
+		}
+	}
+	if !run('/usr/bin/vinix-admin', ['help', 'diagnostics']).output.contains('diagnostics process-exits-json')
+		|| !run(program, ['--help']).output.contains('vinix-diagnostics process-exits-json') {
+		return error('exit report is missing from command help')
+	}
+	child := C.fork()
+	if child == 0 {
+		check_ordinary_exit_counters(foreign) or {
+			report(err.msg())
+			C._exit(1)
+			return
+		}
+		C._exit(0)
+		return
+	}
+	mut status := 0
+	if child <= 0 || C.waitpid(child, &status, 0) != child || status != 0 {
+		return error('ordinary exit counters checks failed')
+	}
+	report('HWTEST PROCESS EXIT REPORT PASS successful and failed exits, kernel counters, loopback, and caller isolation')
+}

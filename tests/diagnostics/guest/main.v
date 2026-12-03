@@ -690,6 +690,7 @@ fn test_scenario(name string) ! {
 		'memory-report' { test_memory_report_guest()! }
 		'cpu-report' { test_cpu_report_guest()! }
 		'system-io-report-aarch64', 'system-io-report-x86-64' { test_system_io_report_guest()! }
+		'process-exit-report' { test_process_exit_report_guest()! }
 		'process-diagnostics' { test_process_guest()! }
 		'syscall-policy-crash' { test_syscall_policy_crash()! }
 		else { return error('unknown diagnostics scenario') }

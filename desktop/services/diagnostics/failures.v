@@ -19,23 +19,28 @@ struct FailureReport {
 	failures []Failure
 }
 
-struct FailureStatus {
+struct ProcessExitStatus {
 	signal    int
 	exit_code int
 }
 
-fn failure_status(record processexits.Record) ?FailureStatus {
-	if record.pid <= 0 || record.accounting_id == 0 || record.status <= 0 || record.status > 0xffff {
+fn process_exit_status(record processexits.Record) ?ProcessExitStatus {
+	if record.pid <= 0 || record.accounting_id == 0 || record.status < 0 || record.status > 0xffff {
 		return none
 	}
 	// Retained records use wait status encoding. Strip the core flag from
-	// signal deaths and omit normal, stopped or otherwise invalid statuses.
+	// signal deaths and omit stopped or otherwise invalid statuses.
 	signal := int(record.status & 0x7f)
 	code := int(record.status >> 8)
 	if signal > max_task_signal || (signal != 0 && code != 0) || (signal == 0 && record.status & 0x80 != 0) {
 		return none
 	}
-	return FailureStatus{signal, code}
+	return ProcessExitStatus{signal, code}
+}
+
+fn failure_status(record processexits.Record) ?ProcessExitStatus {
+	if record.status == 0 { return none }
+	return process_exit_status(record)
 }
 
 fn failure_from_exit(record processexits.Record) ?Failure {

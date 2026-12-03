@@ -27,6 +27,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['storage', 'review-remove-json', '/dev/mapper/vinix0', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
+		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'process-io-delta-json', '1'], ['diagnostics', 'process-io-delta-json', '1', '2', '--system'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
@@ -76,6 +77,14 @@ fn test_service_logs_json_uses_the_callers_session() ! {
 	command := find(['services', 'logs-json', 'clock-sync', '2'])!
 	assert command.program == '/usr/bin/vinix-session'
 	assert command.argv(['clock-sync', '2'], false) == ['--service-logs-json', 'clock-sync', '2']
+}
+
+fn test_process_exit_metrics_uses_the_callers_permissions() ! {
+	command := find(['diagnostics', 'process-exits-json'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert !command.approves
+	assert command.argv([], false) == ['process-exits-json']
+	assert command.argv([], true) == ['process-exits-json']
 }
 
 fn test_service_detailed_status_uses_the_callers_session() ! {

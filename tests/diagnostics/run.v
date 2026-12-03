@@ -96,6 +96,14 @@ fn main() {
 			ending:   .poweroff
 			timeout:  85
 		}, system_io_scenario('aarch64'), system_io_scenario('x86_64'), hwhost.Scenario{
+			name:     'process-exit-report'
+			about:    'caller-scoped final process resource counters, including successful exits'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START process-exit-report', 'HWTEST PROCESS EXIT REPORT PASS',
+				'HWTEST PASS process-exit-report']
+			ending:   .poweroff
+			timeout:  45
+		}, hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

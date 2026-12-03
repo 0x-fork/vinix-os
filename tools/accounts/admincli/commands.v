@@ -144,6 +144,7 @@ pub const commands = [
 		'--desktop-health-receipt'], false},
 	Command{'diagnostics', 'inspect', ['PID'], '/usr/bin/vinix-diagnostics', ['inspect'], false},
 	Command{'diagnostics', 'process-io-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-io-json'], false},
+	Command{'diagnostics', 'process-exits-json', [], '/usr/bin/vinix-diagnostics', ['process-exits-json'], false},
 	Command{'diagnostics', 'process-io-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [
 		'process-io-delta-json'], false},
 	Command{'diagnostics', 'observe', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', ['observe'], false},

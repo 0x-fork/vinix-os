@@ -339,6 +339,8 @@ Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
 counts and the longest run of sleeping samples at one syscall.
 `vinix-admin diagnostics stack PID` prints a private user-stack sample.
 Use `vinix-diagnostics stack PID --thread TID` to sample a specific thread.
+`vinix-admin diagnostics process-exits-json` reports final resource counters
+for recent exits visible under the caller's process-inspection permissions.
 `vinix-admin diagnostics failures` lists recent signal deaths and nonzero exits.
 `vinix-admin diagnostics export-failures` exports shareable counts from the
 same caller-scoped exit records.
