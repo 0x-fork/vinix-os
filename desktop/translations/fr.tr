@@ -2140,6 +2140,21 @@ Mappages mémoire :
 activity.inspector.memory
 Mémoire
 -----
+activity.inspector.memory.locked
+Mémoire verrouillée : {0}
+-----
+activity.inspector.memory.locked_soft
+Limite souple de mémoire verrouillée : {0}
+-----
+activity.inspector.memory.locked_hard
+Limite stricte de mémoire verrouillée : {0}
+-----
+activity.inspector.memory.address_soft
+Limite souple d'espace d'adressage : {0}
+-----
+activity.inspector.memory.address_hard
+Limite stricte d'espace d'adressage : {0}
+-----
 activity.inspector.memory_unavailable
 Mappages mémoire indisponibles (processus terminé ou accès refusé).
 -----

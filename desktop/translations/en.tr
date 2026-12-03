@@ -2141,6 +2141,21 @@ Memory maps:
 activity.inspector.memory
 Memory
 -----
+activity.inspector.memory.locked
+Locked memory: {0}
+-----
+activity.inspector.memory.locked_soft
+Soft locked-memory limit: {0}
+-----
+activity.inspector.memory.locked_hard
+Hard locked-memory limit: {0}
+-----
+activity.inspector.memory.address_soft
+Soft address-space limit: {0}
+-----
+activity.inspector.memory.address_hard
+Hard address-space limit: {0}
+-----
 activity.inspector.memory_unavailable
 Memory maps unavailable (process exited or access denied).
 -----

@@ -11,11 +11,12 @@ fn main() {
 		module_paths: ['.']
 		scenarios:    [hwhost.Scenario{
 			name:     'open-file-limits'
-			about:    'parse the live process limits exposed to Activity Monitor'
+			about:    'inspect open-file limits, memory limits and locked memory for live processes'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START open-file-limits',
 				'HWTEST CASE root and UID 1000 matched finite RLIMIT_NOFILE values to proc and accounting identity',
 				'HWTEST CASE parent observed a stable zero soft and hard limit on its live child',
+				'HWTEST CASE root and UID 1000 verified memory limits and the UID 1000 locked page returned to zero',
 				'HWTEST PASS open-file-limits']
 			ending:   .poweroff
 			timeout:  160

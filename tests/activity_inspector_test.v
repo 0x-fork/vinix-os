@@ -38,7 +38,9 @@ fn test_activity_inspector_wraps_utf8_details_and_bounds_keyboard_scroll() {
 }
 
 fn test_activity_inspector_reports_missing_proc_data_truthfully() {
-	mut inspector := ActivityInspector{oom_adjustment: 100, open_file_limits: activityproc.OpenFileLimits{}}
+	mut inspector := ActivityInspector{oom_adjustment: 100, limits: activityproc.ProcessLimits{
+		open_files: activityproc.ResourceLimits{}, address_space: activityproc.ResourceLimits{}
+	}, locked_bytes: 4096}
 	defer { inspector.close() }
 	inspector.sample(2147483647)
 	assert inspector.pid == 2147483647
@@ -47,7 +49,8 @@ fn test_activity_inspector_reports_missing_proc_data_truthfully() {
 	assert !inspector.memory_available
 	assert !inspector.files_available
 	assert inspector.oom_adjustment == none
-	assert inspector.open_file_limits == none
+	assert inspector.limits == activityproc.ProcessLimits{}
+	assert inspector.locked_bytes == none
 	assert inspector.error == tr('activity.inspector.unavailable')
 	assert inspector.command == '' && inspector.executable == ''
 	assert inspector.overview_lines.len > 0
@@ -60,20 +63,20 @@ fn test_activity_inspector_open_file_limits_parse_the_proc_columns() ! {
 		'Max processes             65535                65535                processes \n' +
 		'Max open files            1024                 1048576              files     \n' +
 		'Max locked memory         unlimited            unlimited            bytes     \n'
-	assert activityproc.open_file_limits(kernel_row)? == activityproc.OpenFileLimits{
-		soft: activityproc.OpenFileLimit{value: 1024}
-		hard: activityproc.OpenFileLimit{value: 1048576}
+	assert activityproc.process_limits(kernel_row).open_files? == activityproc.ResourceLimits{
+		soft: activityproc.ResourceLimit{value: 1024}
+		hard: activityproc.ResourceLimit{value: 1048576}
 	}
-	assert activityproc.open_file_limits('Max open files\t0\t0\tfiles\n')? == activityproc.OpenFileLimits{}
-	assert activityproc.open_file_limits('Max open files 18446744073709551615 unlimited files\n')? ==
-		activityproc.OpenFileLimits{
-		soft: activityproc.OpenFileLimit{value: max_u64}
-		hard: activityproc.OpenFileLimit{unlimited: true}
+	assert activityproc.process_limits('Max open files\t0\t0\tfiles\n').open_files? == activityproc.ResourceLimits{}
+	assert activityproc.process_limits('Max open files 18446744073709551615 unlimited files\n').open_files? ==
+		activityproc.ResourceLimits{
+		soft: activityproc.ResourceLimit{value: max_u64}
+		hard: activityproc.ResourceLimit{unlimited: true}
 	}
-	assert activityproc.open_file_limits('Max open files unlimited unlimited files\n')? ==
-		activityproc.OpenFileLimits{
-		soft: activityproc.OpenFileLimit{unlimited: true}
-		hard: activityproc.OpenFileLimit{unlimited: true}
+	assert activityproc.process_limits('Max open files unlimited unlimited files\n').open_files? ==
+		activityproc.ResourceLimits{
+		soft: activityproc.ResourceLimit{unlimited: true}
+		hard: activityproc.ResourceLimit{unlimited: true}
 	}
 	for malformed in ['', 'Max processes 2 3 processes\n', 'Max open files 1 2 files', 'Max open files\n',
 		'Max open files 1 files\n', 'Max open files +1 2 files\n', 'Max open files 1 -2 files\n',
@@ -82,7 +85,35 @@ fn test_activity_inspector_open_file_limits_parse_the_proc_columns() ! {
 		'Max open files 1 2 files\x00\n', 'Max open files 1 unlimitedfiles\n',
 		'Max open files 1 2 files\n\tMax open files bad\n', 'Max open files 1 2 files\nMax open files 1 2 files\n',
 		'Max open files 1 2 files\nMax processes'] {
-		assert activityproc.open_file_limits(malformed) == none, malformed
+		assert activityproc.process_limits(malformed).open_files == none, malformed
+	}
+}
+
+fn test_activity_inspector_memory_limits_are_independent_and_locked_bytes_are_exact() ! {
+	limits := activityproc.process_limits('Max open files 8 9 files\n' +
+		'Max locked memory 0 unlimited bytes\nMax address space 104857600 209715200 bytes\n')
+	assert (limits.open_files?).soft.value == 8
+	assert limits.locked_memory? == activityproc.ResourceLimits{
+		hard: activityproc.ResourceLimit{unlimited: true}
+	}
+	assert limits.address_space? == activityproc.ResourceLimits{
+		soft: activityproc.ResourceLimit{value: 104857600}
+		hard: activityproc.ResourceLimit{value: 209715200}
+	}
+	for locked_row in ['Max locked memory 0 0 bytes\nMax locked memory 1 1 bytes\n',
+		'Max locked memory 1 0 bytes\n', 'Max locked memory unlimited 1 bytes\n',
+		'Max locked memory 0 0 files\n', 'Max locked memory 0 0 bytes extra\n'] {
+		partial := activityproc.process_limits('Max open files 0 0 files\n${locked_row}Max address space 0 0 bytes\n')
+		assert partial.locked_memory == none, locked_row
+		assert partial.open_files? == activityproc.ResourceLimits{}
+		assert partial.address_space? == activityproc.ResourceLimits{}
+	}
+	assert activityproc.locked_memory_bytes('Name:\tworker\nVmLck:\t0 kB\n')? == 0
+	assert activityproc.locked_memory_bytes('VmLck:\t4 kB\nVmLckExtra:\t100 kB\n')? == 4096
+	for malformed in ['', 'VmLck: 1 kB', 'VmLck: 1\n', 'VmLck: 1 B\n', 'VmLck: 1 kb\n',
+		'VmLck: -1 kB\n', 'VmLck: 1 kB junk\n', 'VmLck: 18014398509481984 kB\n',
+		'VmLck: 1 kB\nVmLck: 0 kB\n', 'VmLck: invalid\nVmLck: 0 kB\n'] {
+		assert activityproc.locked_memory_bytes(malformed) == none, malformed
 	}
 }
 
@@ -98,20 +129,47 @@ fn test_activity_inspector_open_file_limits_show_only_live_verified_details() {
 	app.inspector.rebuild_lines()
 	assert app.inspector.file_lines[0] == 'Soft open-file limit: Unavailable'
 	assert app.inspector.file_lines[1] == 'Hard open-file limit: Unavailable'
-	app.inspector.open_file_limits = activityproc.OpenFileLimits{
-		hard: activityproc.OpenFileLimit{unlimited: true}
-	}
+	app.inspector.limits = activityproc.ProcessLimits{open_files: activityproc.ResourceLimits{
+		hard: activityproc.ResourceLimit{unlimited: true}
+	}}
 	app.inspector.rebuild_lines()
 	assert app.inspector.file_lines[0] == 'Soft open-file limit: 0'
 	assert app.inspector.file_lines[1] == 'Hard open-file limit: Unlimited'
 	assert app.inspector.file_lines[2] == '0: /dev/tty'
 
+	app.inspector.tab = .memory
+	app.inspector.memory_available = true
+	app.inspector.maps = '[heap]'.clone()
+	app.inspector.smaps = 'Rss: 4 kB'.clone()
+	assert app.inspector.memory_lines[0] == 'Locked memory: Unavailable'
+	app.inspector.locked_bytes = 0
+	app.inspector.limits = activityproc.process_limits('Max locked memory 4096 8192 bytes\n' +
+		'Max address space unlimited unlimited bytes\n')
+	app.inspector.rebuild_lines()
+	assert app.inspector.memory_lines[..5] == [
+		'Locked memory: 0 B',
+		'Soft locked-memory limit: 4096 B',
+		'Hard locked-memory limit: 8192 B',
+		'Soft address-space limit: Unlimited',
+		'Hard address-space limit: Unlimited',
+	]
+	assert '[heap]' in app.inspector.memory_lines
+	app.inspector.locked_bytes = 4096
+	app.inspector.limits = activityproc.process_limits('Max address space 0 0 bytes\nMax open files 0 unlimited files\n')
+	app.inspector.rebuild_lines()
+	assert app.inspector.memory_lines[0] == 'Locked memory: 4096 B'
+	assert app.inspector.memory_lines[1] == 'Soft locked-memory limit: Unavailable'
+	assert app.inspector.memory_lines[3] == 'Soft address-space limit: 0 B'
+	assert app.inspector.memory_lines[4] == 'Hard address-space limit: 0 B'
+
 	// A fresh process table has handed the same PID to a different process.
 	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
 	app.refresh_inspector()
 	assert app.inspector.exited
-	assert app.inspector.open_file_limits == none
+	assert app.inspector.limits == activityproc.ProcessLimits{}
+	assert app.inspector.locked_bytes == none
 	assert app.inspector.file_lines == ['0: /dev/tty']
+	assert app.inspector.memory_lines == ['Memory maps:', '[heap]', 'Memory details (kB):', 'Rss: 4 kB']
 }
 
 fn test_activity_inspector_oom_adjustment_accepts_only_in_range_proc_values() ! {
@@ -147,10 +205,9 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		smaps:      'Rss: 4 kB'.clone()
 		statm:      '1 1 0'.clone()
 		files:      '0: /dev/tty'.clone()
-		open_file_limits: activityproc.OpenFileLimits{
-			soft: activityproc.OpenFileLimit{value: 12345}
-			hard: activityproc.OpenFileLimit{value: 23456}
-		}
+		limits:     activityproc.process_limits('Max open files 12345 23456 files\n' +
+			'Max locked memory 34567 45678 bytes\nMax address space 56789 67890 bytes\n')
+		locked_bytes: 98304
 	}
 	defer { inspector.close() }
 	home := os.join_path(os.temp_dir(), 'vinix-activity-inspector-test')
@@ -170,5 +227,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert report.contains('Rss: 4 kB')
 	assert report.contains('0: /dev/tty')
 	assert !report.contains('12345') && !report.contains('23456')
+	assert !report.contains('34567') && !report.contains('45678')
+	assert !report.contains('56789') && !report.contains('67890') && !report.contains('98304')
 	assert inspector.export_status != ''
 }

@@ -102,8 +102,9 @@ fn activity_inspector_identity_verified(selected_id u64, first_id u64, last_id u
 	return last_readable && selected_id != 0 && first_id == selected_id && last_id == selected_id
 }
 
-fn activity_open_file_limit_text(limit activityproc.OpenFileLimit) string {
-	return if limit.unlimited { tr('activity.inspector.files.unlimited').clone() } else { limit.value.str() }
+fn activity_inspector_limit_text(limit activityproc.ResourceLimit, unit string) string {
+	if limit.unlimited { return tr('activity.inspector.files.unlimited').clone() }
+	return if unit == '' { limit.value.str() } else { '${limit.value} ${unit}' }
 }
 
 enum ActivityInspectTab {
@@ -132,7 +133,8 @@ mut:
 	diagnostic_lines  []string
 	cgroup            string
 	oom_adjustment    ?int
-	open_file_limits  ?activityproc.OpenFileLimits
+	limits            activityproc.ProcessLimits
+	locked_bytes      ?u64
 	exited            bool
 	final_usage       ?ActivityExitRecord
 	exit_reads        int
@@ -181,13 +183,13 @@ fn (mut inspector ActivityInspector) read_proc(entry string) (string, bool) {
 	return if length > 0 { unsafe { tos(inspector.buffer.data, length).clone() } } else { '' }, true
 }
 
-fn (mut inspector ActivityInspector) read_open_file_limits() ?activityproc.OpenFileLimits {
+fn (mut inspector ActivityInspector) read_limits() activityproc.ProcessLimits {
 	truncated := inspector.truncated
 	text, ok := inspector.read_proc('limits')
 	// Limit display is independent of the proc files included in reports.
 	inspector.truncated = truncated
 	defer { unsafe { text.free() } }
-	return if ok { activityproc.open_file_limits(text) } else { none }
+	return if ok { activityproc.process_limits(text) } else { activityproc.ProcessLimits{} }
 }
 
 fn (inspector &ActivityInspector) read_link(entry string) string {
@@ -249,11 +251,15 @@ fn activity_inspector_free_lines(mut lines []string) {
 // Wrap stored lines to the inspector's monospace-sized cells once per sample
 // or resize. This lets long commands and memory mappings be read by scrolling.
 fn activity_inspector_append_lines(mut lines []string, text string, columns int) {
+	activity_inspector_append_bounded_lines(mut lines, text, columns, activity_inspect_line_limit)
+}
+
+fn activity_inspector_append_bounded_lines(mut lines []string, text string, columns int, limit int) {
 	unsafe { lines.flags |= .noslices }
 	mut start := 0
 	mut index := 0
 	mut cells := 0
-	for index < text.len && lines.len < activity_inspect_line_limit {
+	for index < text.len && lines.len < limit {
 		byte := text[index]
 		if byte == `\n` {
 			lines << unsafe { tos(&u8(text.str) + start, index - start).clone() }
@@ -270,7 +276,7 @@ fn activity_inspector_append_lines(mut lines []string, text string, columns int)
 		}
 		index++
 	}
-	if start < index && lines.len < activity_inspect_line_limit {
+	if start < index && lines.len < limit {
 		lines << unsafe { tos(&u8(text.str) + start, index - start).clone() }
 	}
 }
@@ -331,9 +337,10 @@ fn (mut inspector ActivityInspector) sample(pid int) {
 }
 
 fn (mut inspector ActivityInspector) sample_details(pid int) {
-	if pid <= 0 { return }
 	inspector.oom_adjustment = none
-	inspector.open_file_limits = none
+	inspector.limits = activityproc.ProcessLimits{}
+	inspector.locked_bytes = none
+	if pid <= 0 { return }
 	if inspector.pid != pid {
 		inspector.pid = pid
 		inspector.pid_text = replace_activity_text(inspector.pid_text, pid.str())
@@ -387,12 +394,12 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	unsafe { group.free() }
 	first_accounting_id := activity_resource_field(inspector.status, 'VinixAccountingId') or { u64(0) }
 	mut oom_adjustment := ?int(none)
-	mut open_file_limits := ?activityproc.OpenFileLimits(none)
+	mut limits := activityproc.ProcessLimits{}
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
 		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
-		open_file_limits = inspector.read_open_file_limits()
+		limits = inspector.read_limits()
 	}
 	// A second read detects a PID handoff during the inspector's file reads.
 	// Older kernels keep the group view and ordinary I/O tab available.
@@ -412,7 +419,10 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	verified := activity_inspector_identity_verified(row.accounting_id, first_accounting_id,
 		accounting_id, identity_ok)
 	inspector.oom_adjustment = if verified { oom_adjustment } else { none }
-	inspector.open_file_limits = if verified { open_file_limits } else { none }
+	if verified && row.state != `Z` {
+		inspector.limits = limits
+		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
+	}
 	counter_source := if verified && inspector.io_available {
 		inspector.io_raw
 	} else {
@@ -430,10 +440,12 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.exited = true
 	inspector.oom_adjustment = none
-	inspector.open_file_limits = none
+	inspector.limits = activityproc.ProcessLimits{}
+	inspector.locked_bytes = none
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
 	inspector.exit_reads = 1
 	inspector.rebuild_file_lines(inspector.detail_columns())
+	inspector.rebuild_memory_lines(inspector.detail_columns())
 	inspector.rebuild_diagnostics()
 	inspector.clamp_scroll()
 }
@@ -463,28 +475,34 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.files_available = false
 	inspector.io_available = false
 	inspector.oom_adjustment = none
-	inspector.open_file_limits = none
+	inspector.limits = activityproc.ProcessLimits{}
+	inspector.locked_bytes = none
 }
 
 fn (inspector &ActivityInspector) detail_columns() int {
 	return if inspector.width > 160 { (inspector.width - 36) / 7 } else { 20 }
 }
 
+fn activity_inspector_append_limit_pair(mut lines []string, limits ?activityproc.ResourceLimits,
+	soft_key string, hard_key string, unit string, columns int) {
+	soft := if values := limits { activity_inspector_limit_text(values.soft, unit) } else {
+		tr('activity.inspector.not_available').clone()
+	}
+	hard := if values := limits { activity_inspector_limit_text(values.hard, unit) } else {
+		tr('activity.inspector.not_available').clone()
+	}
+	soft_line := tr_fill(soft_key, soft)
+	hard_line := tr_fill(hard_key, hard)
+	activity_inspector_append_lines(mut lines, soft_line, columns)
+	activity_inspector_append_lines(mut lines, hard_line, columns)
+	unsafe { soft.free() hard.free() soft_line.free() hard_line.free() }
+}
+
 fn (mut inspector ActivityInspector) rebuild_file_lines(columns int) {
 	activity_inspector_free_lines(mut inspector.file_lines)
 	if !inspector.exited {
-		limits := inspector.open_file_limits
-		soft := if values := limits { activity_open_file_limit_text(values.soft) } else {
-			tr('activity.inspector.not_available').clone()
-		}
-		hard := if values := limits { activity_open_file_limit_text(values.hard) } else {
-			tr('activity.inspector.not_available').clone()
-		}
-		soft_line := tr_fill('activity.inspector.files.soft_limit', soft)
-		hard_line := tr_fill('activity.inspector.files.hard_limit', hard)
-		activity_inspector_append_lines(mut inspector.file_lines, soft_line, columns)
-		activity_inspector_append_lines(mut inspector.file_lines, hard_line, columns)
-		unsafe { soft.free() hard.free() soft_line.free() hard_line.free() }
+		activity_inspector_append_limit_pair(mut inspector.file_lines, inspector.limits.open_files,
+			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', '', columns)
 	}
 	activity_inspector_append_lines(mut inspector.file_lines, if inspector.files_available {
 		inspector.files
@@ -494,10 +512,37 @@ fn (mut inspector ActivityInspector) rebuild_file_lines(columns int) {
 	if inspector.file_lines.len >= activity_inspect_line_limit { inspector.truncated = true }
 }
 
+fn (mut inspector ActivityInspector) rebuild_memory_lines(columns int) {
+	activity_inspector_free_lines(mut inspector.memory_lines)
+	if !inspector.exited {
+		locked := if value := inspector.locked_bytes { '${value} B' } else {
+			tr('activity.inspector.not_available').clone()
+		}
+		line := tr_fill('activity.inspector.memory.locked', locked)
+		activity_inspector_append_lines(mut inspector.memory_lines, line, columns)
+		unsafe { locked.free() line.free() }
+		activity_inspector_append_limit_pair(mut inspector.memory_lines, inspector.limits.locked_memory,
+			'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard', 'B', columns)
+		activity_inspector_append_limit_pair(mut inspector.memory_lines, inspector.limits.address_space,
+			'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard', 'B', columns)
+	}
+	// The raw map sections retain their existing line budget and truncation flag.
+	limit := inspector.memory_lines.len + activity_inspect_line_limit
+	if inspector.memory_available {
+		activity_inspector_append_bounded_lines(mut inspector.memory_lines, tr('activity.inspector.maps'), columns, limit)
+		activity_inspector_append_bounded_lines(mut inspector.memory_lines, inspector.maps, columns, limit)
+		activity_inspector_append_bounded_lines(mut inspector.memory_lines, tr('activity.inspector.smaps'), columns, limit)
+		activity_inspector_append_bounded_lines(mut inspector.memory_lines, inspector.smaps, columns, limit)
+	} else {
+		activity_inspector_append_bounded_lines(mut inspector.memory_lines,
+			tr('activity.inspector.memory_unavailable'), columns, limit)
+	}
+	if inspector.memory_lines.len >= limit { inspector.truncated = true }
+}
+
 fn (mut inspector ActivityInspector) rebuild_lines() {
 	columns := inspector.detail_columns()
 	activity_inspector_free_lines(mut inspector.overview_lines)
-	activity_inspector_free_lines(mut inspector.memory_lines)
 	activity_inspector_free_lines(mut inspector.io_lines)
 	activity_inspector_append_lines(mut inspector.overview_lines, tr('activity.inspector.executable'), columns)
 	activity_inspector_append_lines(mut inspector.overview_lines, if inspector.executable != '' {
@@ -517,14 +562,7 @@ fn (mut inspector ActivityInspector) rebuild_lines() {
 	} else {
 		tr('activity.inspector.status_unavailable')
 	}, columns)
-	if inspector.memory_available {
-		activity_inspector_append_lines(mut inspector.memory_lines, tr('activity.inspector.maps'), columns)
-		activity_inspector_append_lines(mut inspector.memory_lines, inspector.maps, columns)
-		activity_inspector_append_lines(mut inspector.memory_lines, tr('activity.inspector.smaps'), columns)
-		activity_inspector_append_lines(mut inspector.memory_lines, inspector.smaps, columns)
-	} else {
-		activity_inspector_append_lines(mut inspector.memory_lines, tr('activity.inspector.memory_unavailable'), columns)
-	}
+	inspector.rebuild_memory_lines(columns)
 	inspector.rebuild_file_lines(columns)
 	if !inspector.io_available {
 		activity_inspector_append_lines(mut inspector.io_lines, tr('activity.inspector.io.unavailable'), columns)
@@ -542,7 +580,7 @@ fn (mut inspector ActivityInspector) rebuild_lines() {
 		unsafe { total.free() rate.free() line.free() }
 	}
 	activity_inspector_append_lines(mut inspector.io_lines, tr('activity.inspector.io.scope'), columns)
-	if inspector.overview_lines.len >= activity_inspect_line_limit || inspector.memory_lines.len >= activity_inspect_line_limit {
+	if inspector.overview_lines.len >= activity_inspect_line_limit {
 		inspector.truncated = true
 	}
 	inspector.clamp_scroll()

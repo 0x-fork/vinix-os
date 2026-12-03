@@ -2141,6 +2141,21 @@ Mapas de memoria:
 activity.inspector.memory
 Memoria
 -----
+activity.inspector.memory.locked
+Memoria bloqueada: {0}
+-----
+activity.inspector.memory.locked_soft
+Límite blando de memoria bloqueada: {0}
+-----
+activity.inspector.memory.locked_hard
+Límite estricto de memoria bloqueada: {0}
+-----
+activity.inspector.memory.address_soft
+Límite blando del espacio de direcciones: {0}
+-----
+activity.inspector.memory.address_hard
+Límite estricto del espacio de direcciones: {0}
+-----
 activity.inspector.memory_unavailable
 Mapas no disponibles (proceso finalizado o permiso denegado).
 -----

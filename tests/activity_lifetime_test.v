@@ -59,11 +59,14 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	C.vinix_heap_begin()
 	for iteration in 0 .. 100 {
 		inspector.oom_adjustment = if iteration % 2 == 0 { iteration } else { none }
-		inspector.open_file_limits = if iteration % 2 == 0 {
-			activityproc.open_file_limits('Max open files 0 unlimited files\n')
+		inspector.limits = if iteration % 2 == 0 {
+			activityproc.process_limits('Max open files 0 unlimited files\n' +
+				'Max locked memory 0 unlimited bytes\nMax address space 65536 131072 bytes\n')
 		} else {
-			none
+			activityproc.ProcessLimits{}
 		}
+		inspector.locked_bytes = activityproc.locked_memory_bytes('VmLck:\t4 kB\n')
+		inspector.tab = if iteration % 2 == 0 { .memory } else { .diagnostics }
 		inspector.rebuild_lines()
 		begin_frame_elements()
 		tree := inspector.build(900, 540)

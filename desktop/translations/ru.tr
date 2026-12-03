@@ -2141,6 +2141,21 @@ activity.inspector.maps
 activity.inspector.memory
 Память
 -----
+activity.inspector.memory.locked
+Закреплённая память: {0}
+-----
+activity.inspector.memory.locked_soft
+Мягкий лимит закреплённой памяти: {0}
+-----
+activity.inspector.memory.locked_hard
+Жёсткий лимит закреплённой памяти: {0}
+-----
+activity.inspector.memory.address_soft
+Мягкий лимит адресного пространства: {0}
+-----
+activity.inspector.memory.address_hard
+Жёсткий лимит адресного пространства: {0}
+-----
 activity.inspector.memory_unavailable
 Карта памяти недоступна (процесс завершён или нет доступа).
 -----

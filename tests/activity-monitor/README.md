@@ -187,6 +187,27 @@ installation workspace are in
 The archive matched the complete retained inventory and has SHA-256
 `c49befe4a1b97da1d6a713c633a9242bd8ea0135e7d3318278ab7e921a93bf2c`.
 
+## Inspector process memory limits
+
+The process inspector's **Memory** tab shows the live process's locked memory
+and the soft and hard limits for locked memory and virtual address space. It
+shows exact bytes for finite values, including zero, and labels unlimited or
+unavailable values. Each limit is available independently.
+
+One `/proc/PID/limits` read supplies both memory limits and the Files tab's
+open-file limits. Locked memory comes from `VmLck` in the same sample's
+process status. The inspector checks the kernel accounting ID before and
+after reading the proc files and clears the values when the process exits.
+The existing process report and history keep their original fields.
+
+### Process memory limits qualification
+
+The [process limits fixture](#open-file-limits-qualification) also checks
+`RLIMIT_MEMLOCK` and `RLIMIT_AS` against `getrlimit` for root and UID 1000.
+The ordinary child locks and unlocks a real page and the same parser observes
+zero, one page, and zero bytes. The parent also verifies the child's locked
+memory while the child is live under the same accounting ID.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge
