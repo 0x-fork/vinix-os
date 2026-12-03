@@ -1303,6 +1303,48 @@ The inventory SHA-256 is
 `011babebabd3a033cce56d4969deef4fdfb8a1b9896a8e4456fa7eb5199f3de8`.
 The historical Docker provenance archive retains the original APKs.
 
+### Authenticated Docker runtime qualification
+
+Two AArch64 QEMU runs used the retained production stage from `1b19d37e1`
+with networking disabled. The boot ISOs matched the authenticated stage's
+engine, CLI, containerd, shim, runc, launcher, receipt and offline BusyBox
+tar byte for byte. In both guests, Docker 27.3.1 answered the packaged
+CLI's version query and imported and inspected the offline BusyBox image.
+
+The kernel from `14021c7db` returned `ETXTBSY` when runc 1.2.2 executed its
+sealed clone through `/proc/self/fd/6`. The kernel from `592f679ab` with the
+exact change in `746eac36b` reached container mount setup. That change lets
+native exec coexist with an older writable description only for a memfd
+with definitive write, shrink and grow seals and no live write-capable
+shared mapping. The older kernel reproduced `ETXTBSY` in the new probe.
+[runc sealed executable clone](https://github.com/opencontainers/runc/blob/v1.2.2/libcontainer/dmz/cloned_binary_linux.go)
+
+On both Vinix architectures, `memfdcreate` and `memfdseals` passed. The
+checks refused unsealed images, images sealed only against future writes
+and resizing, and images with an implicitly sealed write-capable mapping.
+They admitted execution once the image was permanently immutable. The
+sealing probe ran 64 races between sealing and writable mapping admission
+on each architecture. Separate private ext2 runs passed ordinary writer
+and executable exclusion through hard links and independent mount views,
+including truncation refusal and release after the last executable owner
+exited. Both ext2 images passed `e2fsck -fn`.
+
+The first BusyBox command still stops at runc's `/proc` mount setup. Its
+proc-root-relative `openat2` on `thread-self/fd/` uses
+`O_PATH|O_NOFOLLOW|O_CLOEXEC` with `RESOLVE_BENEATH|RESOLVE_NO_XDEV|RESOLVE_NO_MAGICLINKS`.
+Vinix returns `EOPNOTSUPP` because its supported `RESOLVE_BENEATH` subset
+also requires `RESOLVE_NO_SYMLINKS`. This lookup must permit the confined
+`thread-self` symlink while rejecting magic-link traversal and mount
+crossings. The existing container, TTY, PID namespace and cgroup smoke
+assertions remain unqualified for this signed stage.
+[runc procfs lookup](https://github.com/opencontainers/runc/blob/v1.2.2/vendor/github.com/cyphar/filepath-securejoin/procfs_linux.go#L213-L253)
+
+Both boot ISOs, the focused probes, checksums, serial logs and source pins
+are retained at
+`~/.local/state/vinix/section18-docker-runtime.V4A6pV/docker-runtime-qualification.tar.gz`.
+The archive and fresh restoration verified. Archive SHA-256 is
+`cb23c0f4649be89fc73e171dbcadd8d2a49d5a9a516519e6c4f5fcb1063862da`.
+
 ### Minecraft support library verification
 
 Revision `4ed57bbe7` staged 55 AArch64 Alpine v3.21 APKs through the
