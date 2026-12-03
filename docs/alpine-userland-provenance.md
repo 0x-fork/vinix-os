@@ -62,6 +62,29 @@ bytes for the startup script, source license and public notice, and records
 the result as `image.oh_my_zsh`. Historical images with the original shell
 tree and no receipt remain verifiable.
 
+### Oh My Zsh source qualification
+
+Revision `d510d66a5` passed production AArch64 base userland and x86-64
+Alpine-only archive builds using the retained inputs. AArch64 used the
+Alpine allocator and x86-64 included the prebuilt development toolchain.
+Both output archives contained a byte-identical receipt and the original
+startup script and MIT notice. Two native image-manifest test files passed.
+
+Separate cold and offline warm staging produced the same receipt. A damaged
+cached archive preserved both the previous stage and the cache bytes. The
+production manifest command recorded and verified unbooted fixtures built
+from both production archive excerpts, refused an altered public license
+notice, and verified the earlier X.Org fixture manifests. Both desktop
+selector scripts passed syntax checks. Full desktop assembly and boot remain
+open for this change.
+
+The pinned source archive, production archive excerpts and checksums, build
+logs, fixture images and manifests are in
+`~/.local/state/vinix/section18-oh-my-zsh-source.IdS9Zw/oh-my-zsh-source.tar.gz`.
+A fresh restoration matched the sealed inventory and both restored fixture
+manifests verified. The archive SHA-256 is
+`36549031c6739637d444266fb218efe2ea70cda899ae7ce34e7864b33ea3c801`.
+
 ## Alpine APK closures
 
 The AArch64 and amd64 userland builders record the APK closures they resolve
