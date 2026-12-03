@@ -386,6 +386,13 @@ fn (surface &XwdSurface) direct_pixel(x int, y int) u32 {
 // decision is taken per row: the rows clear of them are written straight into
 // the canvas, and the rest keep the general blend.
 fn (mut canvas Canvas) blit_direct_surface(surface &XwdSurface, x int, y int, width int, height int) {
+	window := gfx.Rect{x, y, width, height}
+	visible := canvas.surface_blit_clip(window)
+	if visible.is_empty() {
+		return
+	}
+	first_column := visible.x - x
+	end_column := first_column + visible.w
 	unscaled := width == surface.width && height == surface.height
 	// Runs of plain rows go to gfx as one copy or scale each: unscaled at any
 	// canvas scale, scaled on a 1x canvas. The rest blend a pixel at a time.
@@ -396,18 +403,18 @@ fn (mut canvas Canvas) blit_direct_surface(surface &XwdSurface, x int, y int, wi
 	mut run_rows := 0
 	step_x := if width > 1 { (surface.width - 1) * 65536 / (width - 1) } else { 0 }
 	step_y := if height > 1 { (surface.height - 1) * 65536 / (height - 1) } else { 0 }
-	for destination_y := 0; destination_y < height; destination_y++ {
-		if use_gfx && canvas.clip_is_plain(x, y + destination_y, width, 1) {
+	for destination_y in visible.y - y .. visible.y + visible.h - y {
+		if use_gfx && canvas.clip_is_plain(visible.x, y + destination_y, visible.w, 1) {
 			if run_rows == 0 {
 				run_start = destination_y
 			}
 			run_rows++
 			continue
 		}
-		canvas.flush_surface_run(&image, x, y, width, height, unscaled, run_start, run_rows)
+		canvas.flush_surface_run(&image, window, visible, unscaled, run_start, run_rows)
 		run_rows = 0
 		if unscaled {
-			for column := 0; column < width; column++ {
+			for column in first_column .. end_column {
 				canvas.blend_pixel(x + column, y + destination_y, surface.direct_pixel(column, destination_y), 255)
 			}
 			continue
@@ -421,8 +428,8 @@ fn (mut canvas Canvas) blit_direct_surface(surface &XwdSurface, x int, y int, wi
 		source_y := fixed_y >> 16
 		next_y := if source_y + 1 < surface.height { source_y + 1 } else { source_y }
 		fraction_y := u32(fixed_y & 0xffff) >> 8
-		mut fixed_x := 0
-		for destination_x := 0; destination_x < width; destination_x++ {
+		mut fixed_x := first_column * step_x
+		for destination_x in first_column .. end_column {
 			if destination_x + 1 == width {
 				fixed_x = (surface.width - 1) * 65536
 			}
@@ -434,16 +441,27 @@ fn (mut canvas Canvas) blit_direct_surface(surface &XwdSurface, x int, y int, wi
 			fixed_x += step_x
 		}
 	}
-	canvas.flush_surface_run(&image, x, y, width, height, unscaled, run_start, run_rows)
+	canvas.flush_surface_run(&image, window, visible, unscaled, run_start, run_rows)
+}
+
+// Intersect the rectangular bounds before testing which rows touch a rounded
+// corner. Damage beside the moving window can cut through another surface.
+fn (canvas &Canvas) surface_blit_clip(window gfx.Rect) gfx.Rect {
+	clip := canvas.clip
+	return window.intersect(gfx.Rect{clip.x, clip.y, clip.w, clip.h})
 }
 
 // flush_surface_run draws a run of plain rows of a surface window through gfx.
-fn (mut canvas Canvas) flush_surface_run(image &gfx.Texture, x int, y int, width int, height int,
+fn (mut canvas Canvas) flush_surface_run(image &gfx.Texture, window gfx.Rect, visible gfx.Rect,
 	unscaled bool, first int, count int) {
+	if count == 0 {
+		return
+	}
 	if unscaled {
-		canvas.copy_surface_rows(image, x, y, width, first, count)
+		canvas.copy_surface_rect(image, window.x, window.y,
+			gfx.Rect{visible.x - window.x, first, visible.w, count})
 	} else {
-		canvas.bilinear_surface_rows(image, x, y, width, height, first, count)
+		canvas.bilinear_surface_rect(image, window, gfx.Rect{visible.x, window.y + first, visible.w, count})
 	}
 }
 

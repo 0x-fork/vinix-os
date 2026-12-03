@@ -9,6 +9,7 @@
 @[has_globals]
 module main
 
+import desktop.windowfb
 import gfx
 import os
 import ui2
@@ -405,6 +406,49 @@ fn test_recorded_scenes_do_not_grow() {
 	canvas.release()
 	desktop_gfx_close()
 	desktop_select_renderer(.software, false)
+}
+
+fn test_clipped_client_surface_records_one_blit() {
+	directory := os.join_path(os.temp_dir(), 'vinix-clipped-client-${os.getpid()}-${desktop_monotonic_us()}')
+	os.mkdir(directory, mode: 0o700)!
+	defer { os.rmdir_all(directory) or {} }
+	path := os.join_path(directory, 'surface')
+	mut surface := windowfb.create_surface(path, 64, 64)!
+	for y in 0 .. surface.height {
+		for x in 0 .. surface.width {
+			unsafe { surface.back[y * surface.width + x] = 0xff123400 + u32(y * 64 + x) }
+		}
+	}
+	surface.copy_frame()
+	surface.close()
+	desktop_gfx_close()
+	desktop_gfx_use(gfx.recording_device())
+	defer {
+		desktop_gfx_close()
+		desktop_select_renderer(.software, false)
+	}
+	for scale in [1, 2] {
+		mut canvas := new_screen_canvas(64, 48, 64 * scale, 48 * scale, scale)
+		canvas.clear(0)
+		canvas.clip = Clip{x: 12, y: 9, w: 27, h: 13}
+		canvas.begin_scene()
+		assert canvas.draw_vinix_surface(path, 4, 3, 64, 64)
+		assert desktop_gfx_commands.pending() == 1
+		assert desktop_patches_open == 0
+		canvas.end_scene()
+		for y in 0 .. canvas.physical_height {
+			for x in 0 .. canvas.physical_width {
+				lx, ly := x / scale, y / scale
+				expected := if lx >= 12 && lx < 39 && ly >= 9 && ly < 22 {
+					u32(0x123400 + (ly - 3) * 64 + lx - 4)
+				} else {
+					u32(0)
+				}
+				assert unsafe { canvas.pixels[y * canvas.stride + x] } == expected
+			}
+		}
+		canvas.release()
+	}
 }
 
 // The pointer and everything else outside a scene is drawn at once.

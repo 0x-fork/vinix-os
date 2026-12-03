@@ -117,9 +117,16 @@ fn (mut canvas Canvas) draw_vinix_surface(path string, x int, y int, width int, 
 	defer {
 		surface.close()
 	}
+	window := gfx.Rect{x, y, width, height}
+	visible := canvas.surface_blit_clip(window)
+	if visible.is_empty() {
+		return true
+	}
+	first_column := visible.x - x
+	end_column := first_column + visible.w
 	unscaled := width == surface.width && height == surface.height
-	// Runs of rows clear of the clip's edges and corners go to gfx: unscaled
-	// at any canvas scale, scaled on a 1x canvas.
+	// Rows clear of rounded corners go to gfx. This includes rows with
+	// horizontal damage clipping.
 	image := gfx.wrap(surface.pixels, surface.width, surface.height, surface.stride / 4,
 		.xrgb8888)
 	use_gfx := surface.stride % 4 == 0 && (unscaled || canvas.scale == 1)
@@ -127,18 +134,18 @@ fn (mut canvas Canvas) draw_vinix_surface(path string, x int, y int, width int, 
 	mut run_rows := 0
 	step_x := if width > 1 { (surface.width - 1) * 65536 / (width - 1) } else { 0 }
 	step_y := if height > 1 { (surface.height - 1) * 65536 / (height - 1) } else { 0 }
-	for destination_y := 0; destination_y < height; destination_y++ {
-		if use_gfx && canvas.clip_is_plain(x, y + destination_y, width, 1) {
+	for destination_y in visible.y - y .. visible.y + visible.h - y {
+		if use_gfx && canvas.clip_is_plain(visible.x, y + destination_y, visible.w, 1) {
 			if run_rows == 0 {
 				run_start = destination_y
 			}
 			run_rows++
 			continue
 		}
-		canvas.flush_surface_run(&image, x, y, width, height, unscaled, run_start, run_rows)
+		canvas.flush_surface_run(&image, window, visible, unscaled, run_start, run_rows)
 		run_rows = 0
 		if unscaled {
-			for destination_x := 0; destination_x < width; destination_x++ {
+			for destination_x in first_column .. end_column {
 				canvas.blend_pixel(x + destination_x, y + destination_y,
 					surface.pixel(destination_x, destination_y), 255)
 			}
@@ -152,8 +159,8 @@ fn (mut canvas Canvas) draw_vinix_surface(path string, x int, y int, width int, 
 		source_y := fixed_y >> 16
 		next_y := if source_y + 1 < surface.height { source_y + 1 } else { source_y }
 		fraction_y := u32(fixed_y & 0xffff) >> 8
-		mut fixed_x := 0
-		for destination_x := 0; destination_x < width; destination_x++ {
+		mut fixed_x := first_column * step_x
+		for destination_x in first_column .. end_column {
 			if destination_x + 1 == width {
 				fixed_x = (surface.width - 1) * 65536
 			}
@@ -167,7 +174,7 @@ fn (mut canvas Canvas) draw_vinix_surface(path string, x int, y int, width int, 
 			fixed_x += step_x
 		}
 	}
-	canvas.flush_surface_run(&image, x, y, width, height, unscaled, run_start, run_rows)
+	canvas.flush_surface_run(&image, window, visible, unscaled, run_start, run_rows)
 	return true
 }
 

@@ -295,36 +295,28 @@ fn (c &Canvas) physical_rect_is_plain(r gfx.Rect) bool {
 	return inside_columns || inside_rows
 }
 
-// copy_surface_rows puts rows [first, first + count) of an unscaled window
-// surface at logical (x, y + first) on the canvas, expanded onto the backing
-// grid and with the surface's unused byte cleared. The rows must be plain.
-fn (mut c Canvas) copy_surface_rows(surface &gfx.Texture, x int, y int, width int, first int, count int) {
-	if count <= 0 {
-		return
-	}
+// copy_surface_rect places a plain part of a client surface into a window at
+// (x, y), expanding to the backing grid and clearing the unused byte.
+fn (mut c Canvas) copy_surface_rect(surface &gfx.Texture, x int, y int, from gfx.Rect) {
 	mut commands := desktop_gfx()
 	target := c.texture()
-	from := gfx.Rect{0, first, width, count}
+	left := x + from.x
+	top := y + from.y
 	if c.scale == 1 {
-		commands.copy_opaque(surface, from, &target, x, y + first)
+		commands.copy_opaque(surface, from, &target, left, top)
 	} else {
-		commands.scale_opaque(surface, from, &target, gfx.Rect{x * c.scale, (y + first) * c.scale, width * c.scale, count * c.scale}, .nearest)
+		commands.scale_opaque(surface, from, &target, gfx.Rect{left * c.scale, top * c.scale, from.w * c.scale, from.h * c.scale}, .nearest)
 	}
 	desktop_gfx_run(mut commands)
 }
 
-// bilinear_surface_rows scales a whole surface onto a width x height window
-// at (x, y) of a 1x canvas, writing only rows [first, first + count) of it.
-// Those rows must be plain.
-fn (mut c Canvas) bilinear_surface_rows(surface &gfx.Texture, x int, y int, width int, height int,
-	first int, count int) {
-	if count <= 0 {
-		return
-	}
+// bilinear_surface_rect scales a whole surface onto a 1x canvas, writing
+// only the plain portion inside clip. Sampling still uses the whole window.
+fn (mut c Canvas) bilinear_surface_rect(surface &gfx.Texture, window gfx.Rect, clip gfx.Rect) {
 	mut commands := desktop_gfx()
 	target := c.texture()
-	commands.set_scissor(gfx.Rect{x, y + first, width, count})
-	commands.scale(surface, surface.bounds(), &target, gfx.Rect{x, y, width, height}, .bilinear)
+	commands.set_scissor(clip)
+	commands.scale(surface, surface.bounds(), &target, window, .bilinear)
 	commands.clear_scissor()
 	desktop_gfx_run(mut commands)
 }
