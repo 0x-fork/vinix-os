@@ -91,6 +91,7 @@ fn usage() i32 {
 	C.printf(c'       vinix-volume backup-key KEYFILE RECOVERY_KEYFILE ENVELOPE\n       vinix-volume recover-key ENVELOPE RECOVERY_KEYFILE KEYFILE\n')
 	C.printf(c'       vinix-volume open-crypt DEVICE SLOT OFFSET_BYTES LENGTH_BYTES KEYFILE [ro]\n')
 	C.printf(c'usage: vinix-volume status DEVICE\n       vinix-volume health DEVICE\n       vinix-volume monitor DEVICE INTERVAL_SECONDS [SAMPLES]\n       vinix-volume create DEVICE SLOT OFFSET_BYTES LENGTH_BYTES [ro]\n       vinix-volume grow DEVICE LENGTH_BYTES\n       vinix-volume remove DEVICE\n       vinix-volume discard DEVICE OFFSET_BYTES LENGTH_BYTES\n       vinix-volume save DEVICE PLAN\n       vinix-volume restore DEVICE PLAN\n       vinix-volume discover PLAN\n       vinix-volume restore-auto PLAN\n       vinix-volume restore-set DIRECTORY\n       vinix-volume boot-restore\n')
+	C.printf(c'       vinix-volume status-json DEVICE\n')
 	C.printf(c'       vinix-volume save-set BUNDLE DEVICE [DEVICE ...]\n       vinix-volume plan-grow BUNDLE SLOT LENGTH_BYTES\n       vinix-volume restore-bundle BUNDLE [grow]\n')
 	C.printf(c'       vinix-volume show-bundle BUNDLE\n       vinix-volume check-bundle BUNDLE [grow]\n')
 	C.printf(c'       vinix-volume hash-bundle BUNDLE MANIFEST DISK_INDEX DEVICE [...]\n       vinix-volume verify-data MANIFEST DISK_INDEX DEVICE [...]\n       vinix-volume show-data MANIFEST\n')
@@ -691,6 +692,11 @@ pub fn run(argc i32, argv &&char) i32 {
 			return monitor_device(argv[2], u32(interval), samples)
 		}
 		if argc == 3 && C.strcmp(argv[1], c'health') == 0 { return query_health(argv[2]) }
+		if argc == 3 && C.strcmp(argv[1], c'status') == 0 { return report_device_status(argv[2], false) }
+		if argc >= 2 && C.strcmp(argv[1], c'status-json') == 0 {
+			if argc != 3 || argv[2][0] == 0 { return status_json_usage() }
+			return report_device_status(argv[2], true)
+		}
 		if argc == 2 && C.strcmp(argv[1], c'boot-restore') == 0 { return boot_restore() }
 		if argc == 3 && C.strcmp(argv[1], c'discover') == 0 { return automatic_plan(argv[2], false) }
 		if argc == 3 && C.strcmp(argv[1], c'restore-auto') == 0 { return automatic_plan(argv[2], true) }
@@ -705,9 +711,7 @@ pub fn run(argc i32, argv &&char) i32 {
 	mut data := Request{}
 	mut range := [2]u64{}
 	unsafe {
-		if C.strcmp(argv[1], c'status') == 0 && argc == 3 {
-			request = 0x56560004
-		} else if C.strcmp(argv[1], c'remove') == 0 && argc == 3 {
+		if C.strcmp(argv[1], c'remove') == 0 && argc == 3 {
 			request = 0x56560003
 		} else if C.strcmp(argv[1], c'grow') == 0 && argc == 4 {
 			request = 0x56560002
@@ -738,22 +742,7 @@ pub fn run(argc i32, argv &&char) i32 {
 		return 1
 	}
 	defer { C.close(fd) }
-	if request == 0x56560004 {
-		mut result := Status{}
-		if C.ioctl(fd, request, &result) != 0 {
-			C.perror(c'vinix-volume: status')
-			return 1
-		}
-		if result.version != 1 || result.reserved != 0 {
-			C.printf(c'vinix-volume: unsupported status version\n')
-			return 1
-		}
-		C.printf(c'bytes=%lu sector=%lu readonly=%lu offline=%lu flush=%lu discard=%lu encrypted=%lu\nreads=%lu writes=%lu read_bytes=%lu write_bytes=%lu flushes=%lu\nerrors=%lu last_error=%lu disk=%lu offset=%lu slot=%lu generation=%lu\n',
-			result.bytes, result.sector, result.flags & 1, (result.flags >> 1) & 1, (result.flags >> 2) & 1,
-			(result.flags >> 5) & 1, (result.flags >> 6) & 1,
-			result.reads, result.writes, result.read_bytes, result.write_bytes, result.flushes,
-			result.errors, result.last_error, result.disk_id, result.start, result.slot, result.generation)
-	} else if request == 0x1277 {
+	if request == 0x1277 {
 		if C.ioctl(fd, request, &range[0]) != 0 {
 			C.perror(c'vinix-volume: discard')
 			return 1

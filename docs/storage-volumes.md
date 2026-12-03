@@ -2805,6 +2805,23 @@ real-hardware qualification remain future work. Unsupported status backends retu
 `ENOTTY`. Geometry also supports `BLKGETSIZE64`, `BLKGETSIZE`, `BLKSSZGET`, and
 `BLKROGET` without allowing destructive ioctl passthrough.
 
+### Block status JSON
+
+`vinix-admin storage status-json DEVICE` and `vinix-volume status-json DEVICE`
+print one version 1 JSON object from the block status ioctl. The command opens
+the device read-only and applies the caller's existing read and ioctl permissions.
+
+| Fields | Meaning |
+| --- | --- |
+| `size_bytes`, `sector_bytes`, `disk_id`, `offset_bytes` | Capacity, logical sector size, kernel disk identity and start on the backing disk |
+| `slot`, `generation` | Mapper slot and generation. For a device without a mapping, `slot` is `null` and `generation` is `0` |
+| `read_only`, `offline`, `supports_flush`, `logical_volume`, `uses_parent_counters`, `supports_discard`, `encrypted` | Boolean flags from the block status report. A partition can share its parent's counters |
+| `reads`, `writes`, `read_bytes`, `write_bytes`, `flushes`, `errors`, `last_error` | Cumulative backend operations and bytes, successful flushes, failed operations and the latest errno. `last_error` is zero before any recorded error |
+
+Counters and disk identities use unsigned 64-bit JSON integers. A valid
+snapshot, including an offline snapshot, returns status 0. A failed query
+returns status 1 and emits no JSON. Missing or extra operands return status 2.
+
 ## Periodic storage monitoring
 
 ```sh

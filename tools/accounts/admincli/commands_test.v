@@ -16,7 +16,8 @@ fn test_fixed_arguments_for_reviewed_changes() ! {
 fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 	for args in [['users'], ['users', 'sudo', 'id'], ['services', 'list', 'service.enable'],
 		['storage', 'create', '/dev/vda'], ['network', 'hostname', 'a', 'b'],
-		['storage', 'mounts-json', '/proc/1/mountinfo'],
+		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
+		['storage', 'status-json', '/dev/vda', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
@@ -58,6 +59,14 @@ fn test_mount_inventory_runs_with_the_callers_credentials() ! {
 	assert mounts.program == '/usr/sbin/vinix-system'
 	assert mounts.argv([], false) == ['mounts-json']
 	assert mounts.argv([], true) == ['mounts-json']
+}
+
+fn test_block_status_json_runs_with_the_callers_credentials() ! {
+	device := '/dev/mapper/vinix3'
+	command := find(['storage', 'status-json', device])!
+	assert command.program == '/usr/sbin/vinix-volume'
+	assert command.argv([device], false) == ['status-json', device]
+	assert command.argv([device], true) == ['status-json', device]
 }
 
 fn test_ssh_check_uses_the_fixed_administrator_action() ! {

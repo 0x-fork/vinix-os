@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import json2
 import os
 import time
 
@@ -69,6 +70,58 @@ fn denied_ordinary(args []string) ! {
 	}
 }
 
+fn status_json_device(disk string, bytes u64) !map[string]json2.Any {
+	report := checked([admin, 'storage', 'status-json', disk])!
+	if report != checked([volume, 'status-json', disk])! {
+		return error('admin and direct JSON differ')
+	}
+	fields := json2.decode[map[string]json2.Any](report)!
+	if fields['version']!.int() != 1 || fields['size_bytes']!.u64() != bytes
+		|| fields['sector_bytes']!.int() != 512 || fields['offline']!.bool() {
+		return error('unexpected block status JSON: ${report}')
+	}
+	return fields
+}
+
+fn status_json_as_ordinary(disk string, hidden string) ! {
+	disk_fields := status_json_device(disk, 8 * 1024 * 1024)!
+	if disk_fields['slot']! !is json2.Null || disk_fields['logical_volume']!.bool() {
+		return error('physical block device reported a mapper slot')
+	}
+	result := capture([admin, 'storage', 'status-json', hidden])
+	if result.exit_code != 1 || result.output.contains('{') || !result.output.contains('Permission denied') {
+		return error('device path permission did not control the JSON report: ${result.output}')
+	}
+}
+
+fn check_status_json_permissions(disk string) ! {
+	mode := int(os.stat(disk)!.mode & 0o777)
+	os.chmod(disk, 0o644)!
+	defer { os.chmod(disk, mode) or {} }
+	hidden := '/root/status-disk'
+	os.symlink(disk, hidden)!
+	defer { os.rm(hidden) or {} }
+	child := C.fork()
+	if child == 0 {
+		if C.setgid(1000) != 0 || C.setuid(1000) != 0 { exit(2) }
+		status_json_as_ordinary(disk, hidden) or {
+			eprintln(err)
+			exit(1)
+		}
+		exit(0)
+	}
+	mut status := i32(0)
+	if child < 0 || C.waitpid(child, &status, 0) != child || status != 0 {
+		return error('ordinary block status JSON check failed')
+	}
+	for device in ['/dev/null', '/root/missing-device'] {
+		result := capture([volume, 'status-json', device])
+		if result.exit_code != 1 || result.output.contains('{') {
+			return error('invalid block device produced JSON: ${result.output}')
+		}
+	}
+}
+
 fn check_record(device string, slot string, offset string, mode string) ! {
 	args := [device, slot, offset, '4096', mode]
 	review := checked([admin, 'storage', 'review-map', ...args])!
@@ -92,6 +145,12 @@ fn check_record(device string, slot string, offset string, mode string) ! {
 	if !status.contains('bytes=4096 sector=512 readonly=${expected_readonly}')
 		|| !status.contains('offset=${offset} slot=${slot}') {
 		return error('unexpected mapping status: ${status}')
+	}
+	fields := status_json_device(path, 4096)!
+	if fields['offset_bytes']!.u64() != offset.u64() || fields['slot']!.int() != slot.int()
+		|| !fields['logical_volume']!.bool() || fields['read_only']!.bool() != (mode == 'ro')
+		|| fields['generation']!.u64() == 0 || fields['disk_id']!.u64() == 0 {
+		return error('JSON did not report the live mapping geometry: ${fields}')
 	}
 	if capture(apply).exit_code == 0 { return error('occupied slot was replaced') }
 	if checked([admin, 'storage', 'status', path])! != status {
@@ -150,6 +209,10 @@ fn check_growth() ! {
 		|| !status.contains('generation=${snapshot[11]}') {
 		return error('new mapping geometry or generation differs: ${status}')
 	}
+	fields := status_json_device(path, 8192)!
+	if fields['generation']!.u64() != snapshot[11] {
+		return error('JSON generation changed on growth')
+	}
 }
 
 fn check_removal(disk string) ! {
@@ -190,12 +253,14 @@ fn exercise() ! {
 		time.sleep(30 * time.millisecond)
 	}
 	disk := find_disk()!
+	check_status_json_permissions(disk)!
 	denied([admin, 'storage', 'review-map', '/dev/null', '3', '1048576', '4096', 'ro'], 'block device')!
 	denied([admin, 'storage', 'review-map', disk, '3', '3', '4096', 'ro'], 'mapping geometry')!
 	check_record(disk, '3', '1048576', 'ro')!
 	check_record(disk, '4', '2097152', 'rw')!
 	check_growth()!
 	check_removal(disk)!
+	println('Block status JSON matched text geometry, preserved identity on growth and followed device read permissions')
 	audit := os.read_file('/var/log/vinix/auth.log')!
 	for action in ['storage-map-apply', 'storage-grow-apply', 'storage-remove-apply'] {
 		if !audit.contains('uid=0 run ${action} as root: exit 0')
