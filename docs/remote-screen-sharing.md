@@ -921,3 +921,25 @@ matched the archived evidence at
 `~/.local/state/vinix/section18-share-timed-view.QsoA45/timed-view.tar.gz`.
 Its SHA-256 is
 `2b4f7ec0a143d693080eda9e002f921e58898f97e029fd18472a2a71096073be`.
+
+### Sharing deadline display qualification
+
+Revision `94a24d628` passed all 29 native transport cases in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds. Ordinary-account
+transport guests on AArch64 HVF and x86-64 TCG matched the countdown to both
+server deadlines, including the last millisecond and the deadline itself.
+The full transport suites passed in 6.0 and 27.1 seconds.
+
+The three headless compositor suites passed. They checked that the badge
+showed the control countdown without opening the panel, that local takeover
+cleared it, and that timed viewing displayed the remaining time in the
+panel. Unlimited and closed-panel viewing showed no countdown. A second
+boundary invalidated the display, while repeated checks within the same
+second left it intact. Both labels fit at two display scales in all six
+languages. The heap replay retained zero bytes from 100 badge and 100 panel
+frames. The production AArch64 compositor built as a static executable.
+
+The complete evidence archive matched its source, host logs, pinned kernels,
+ordinary-account QEMU workspaces and the production AArch64 binary. It is
+`~/.local/state/vinix/section18-share-deadline.eNkE7w/sharing-deadline.tar.gz`
+with SHA-256 `def056221993df9af4c4e652f22a3118be6b7d03ee315a40671d4ea398c9cad8`.
