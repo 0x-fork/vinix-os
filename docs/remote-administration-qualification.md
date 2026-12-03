@@ -89,6 +89,13 @@ refuses to close leaves the share active and that an accepted close or
 handoff disconnects the viewer without recording an application path.
 [Approved desktop teardown qualification](remote-screen-sharing.md#approved-desktop-teardown-qualification)
 
+An approved remote-control grant expires after five minutes. The viewer's
+held input is released and the connection returns to view-only. Starting
+another grant requires a fresh invitation and local approval. Both guest
+architectures verified continued video after expiry. The headless compositor
+checked held-input cleanup and the private journal record.
+[Remote control expiry qualification](remote-screen-sharing.md#remote-control-expiry-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -310,6 +317,12 @@ checked the report against `/proc/meminfo` as root and an ordinary user.
 The output omits unavailable fields and preserves reported zeroes.
 [Live memory report qualification](system-diagnostics.md#live-memory-report-qualification)
 
+`vinix-admin diagnostics cpu-json SECONDS` measures system and per-CPU
+utilization under the caller's credentials. Two guest architectures
+verified a worker pinned to CPU 0 and matched the reported CPU IDs to
+the kernel's inventory.
+[Live CPU utilization qualification](system-diagnostics.md#live-cpu-utilization-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -458,6 +471,13 @@ no-new-privileges state, seccomp mode and installed filter count. Both guest
 architectures checked disabled and strict seccomp modes and an ordinary
 process with two installed filters.
 [Process security qualification](../tests/activity-monitor/README.md#process-security-qualification)
+
+The Activity Monitor Overview inspector displays verified Linux capability
+masks for the selected leader. Both guest architectures checked a live
+capability drop, reported zero masks, and enforced foreign-process denial.
+An isolated AArch64 desktop installed the exact build published through the
+normal app hook.
+[Process capability qualification](../tests/activity-monitor/README.md#process-capability-qualification)
 
 The Activity Monitor Overview inspector shows the selected process leader's
 CPU affinity under the existing process-inspection permissions and accounting
