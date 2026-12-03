@@ -626,3 +626,26 @@ The archive matched the source patch, input hashes, native and headless
 compositor logs, and the rebuilt diagnostics command. It is
 `~/.local/state/vinix/section18-share-stop.0Y3L44.tar.gz` with SHA-256
 `cbb9f0d1d61bf8fea3a3727903e1b81e3bdf7c8d53047e883f36d1b8c3876e33`.
+
+### Transfer expiry qualification
+
+Revision `715238086` passed 22 native RFB transport cases, 21 heap-tracked
+journal cases and four event compatibility cases. The transport fixture
+checked exact deadlines, viewer and file socket closure at a deadline, and
+expiry of a received file before a late save. The diagnostics CLI listed
+all four expiry kinds.
+
+All 12 stock headless compositor cases passed. The expiry case checked one
+record per approved transfer, continued view-only sharing, and owner-only
+journal access. Local text, file paths and contents stayed private, and the
+aggregate export contained only event counts.
+
+The ordinary-account transport fixtures passed on AArch64 HVF and x86-64
+TCG using the retained handshake kernels. The corrected x86-64 runner
+prints the expiry marker from the parent after checking the ordinary
+account's exit status.
+
+The archive matched the source patch, native tests, compositor logs, input
+pins and guest workspaces. It is
+`~/.local/state/vinix/section18-screen-share-transfer-expiry.0aeMjm.tar.gz`
+with SHA-256 `7b893d42fed26e0f49dec782a25407c8e304aaaef48bdcad131c08cb40ba8f6e`.
