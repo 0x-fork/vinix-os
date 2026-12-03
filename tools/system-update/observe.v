@@ -74,9 +74,9 @@ fn read_ssh_health(output sourcecommand.Output, ready trialboot.InstalledReadyRe
 	return health
 }
 
-fn observe_installed_health(request Request, fingerprint string, challenge string, expected_esp string,
+fn observe_installed_health(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, ready_path string, inventory string, host_name string) !InstalledHealthObservation {
-	return observe_installed_health_before(request, fingerprint, challenge, expected_esp, previous_boot,
+	return observe_installed_health_before(request, fingerprint, target, previous_boot,
 		ready_path, inventory, host_name, 0)
 }
 
@@ -90,12 +90,12 @@ fn health_window_timeout(deadline u64, reserved time.Duration) !f64 {
 	return if available < health_ssh_timeout { available } else { health_ssh_timeout }
 }
 
-fn observe_installed_health_before(request Request, fingerprint string, challenge string, expected_esp string,
+fn observe_installed_health_before(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, ready_path string, inventory string, host_name string, deadline u64) !InstalledHealthObservation {
 	health_window_timeout(deadline, health_sample_window)!
 	selected := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, [host_name])!
 	host := selected[0]
-	checked := check_installed_ready(request, fingerprint, challenge, expected_esp,
+	checked := check_installed_ready(request, fingerprint, target,
 		previous_boot, ready_path)!
 	work := sourcecommand.temporary('vinix-installed-health')!
 	defer { os.rmdir_all(work) or {} }

@@ -60,6 +60,10 @@ workstation. [Signed system image review](system-update-review.md)
    a distinct boot entry for each partition. Choose **Vinix Boot** again to
    return to the original release.
 
+Record the GPT disk UUID and both candidate partition UUIDs in your
+partitioning tool before booting the candidate. The workstation can use
+all three to [verify the exact installed slot](system-update-review.md#verify-an-installed-uefi-slot).
+
 Each EFI partition loads its own kernel and binds the boot to its corresponding
 system partition. The two roots have independent accounts, applications, and
 data. Back up and transfer the files you want to use in the new installation.

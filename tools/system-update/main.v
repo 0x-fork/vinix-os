@@ -9,7 +9,7 @@ import tools.releasesignature
 import tools.releaseversion
 
 const repository = 'vlang/vinix'
-const usage = 'Usage\n  vinix-system-update review DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update check FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update stage FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT NEW_CACHE_DIR\n  vinix-system-update select-media FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update boot-challenge\n  vinix-system-update check-boot FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE RECEIPT\n  vinix-system-update check-installed FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID RECEIPT\n  vinix-system-update check-installed-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID FLEET_INVENTORY HOST\n  vinix-system-update check-installed-ready FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID RECEIPT\n  vinix-system-update check-installed-ready-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update check-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT HEALTH_CHALLENGE HEALTH_RECEIPT\n  vinix-system-update observe-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update observe-installed-health-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update confirm-managed-trial FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update confirm-managed-trial-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE FLEET_INVENTORY HOST\n  vinix-system-update stage-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT OVMF_VARS CURRENT_ESP NEW_VARS\n  vinix-system-update select-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT TEMPLATE_BANK EXPECTED_TEMPLATE_SHA256 CURRENT_ESP\n  vinix-system-update compare-images ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update compare-packages ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n'
+const usage = 'Usage\n  vinix-system-update review DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update check FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update stage FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT NEW_CACHE_DIR\n  vinix-system-update select-media FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update boot-challenge\n  vinix-system-update check-boot FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE RECEIPT\n  vinix-system-update check-installed FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID FLEET_INVENTORY HOST [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ready FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ready-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT HEALTH_CHALLENGE HEALTH_RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update observe-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update observe-installed-health-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update confirm-managed-trial FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update confirm-managed-trial-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE FLEET_INVENTORY HOST\n  vinix-system-update stage-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT OVMF_VARS CURRENT_ESP NEW_VARS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update select-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT TEMPLATE_BANK EXPECTED_TEMPLATE_SHA256 CURRENT_ESP [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update compare-images ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update compare-packages ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n'
 
 struct Request {
 	directory     string
@@ -174,6 +174,11 @@ fn confirm_review(result Review, fingerprint string) ! {
 	}
 }
 
+const explicit_installed_target_commands = ['check-installed', 'check-installed-ssh',
+	'check-installed-ready', 'check-installed-ready-ssh', 'check-installed-health',
+	'observe-installed-health', 'observe-installed-health-ssh', 'stage-healthy-promotion',
+	'select-healthy-promotion']!
+
 fn run(args []string) ! {
 	if args.len == 0 || args == ['--help'] {
 		print(usage)
@@ -206,13 +211,19 @@ fn run(args []string) ! {
 		'stage-healthy-promotion', 'select-healthy-promotion' { 18 }
 		else { return error(usage) }
 	}
-	if args.len != count { return error(usage) }
+	explicit_target := args[0] in explicit_installed_target_commands
+	if args.len < count || (!explicit_target && args.len != count) { return error(usage) }
 	approving := args[0] != 'review'
 	if approving && !pkgcore.digest_valid(args[1]) {
 		return error('invalid update review fingerprint')
 	}
-	values := args[if approving { 2 } else { 1 }..]
+	values := args[if approving { 2 } else { 1 }..count]
 	request := Request{values[0], values[1], values[2], values[3], values[4], values[5]}
+	target := if explicit_target {
+		parse_installed_target(values[6], values[7], args[count..])!
+	} else {
+		InstalledTarget{}
+	}
 	if args[0] in ['stage', 'select-media', 'check-installed-ssh', 'check-installed-ready-ssh', 'observe-installed-health', 'observe-installed-health-ssh', 'confirm-managed-trial', 'confirm-managed-trial-ssh', 'stage-healthy-promotion', 'select-healthy-promotion'] {
 		os.signal_opt(.int, stop_update_stage)!
 		os.signal_opt(.term, stop_update_stage)!
@@ -222,31 +233,31 @@ fn run(args []string) ! {
 		return
 	}
 	if args[0] == 'check-installed' {
-		println(json2.encode(check_installed(request, args[1], values[6], values[7], values[8])!))
+		println(json2.encode(check_installed(request, args[1], target, values[8])!))
 		return
 	}
 	if args[0] == 'check-installed-ssh' {
-		println(json2.encode(check_installed_ssh(request, args[1], values[6], values[7],
+		println(json2.encode(check_installed_ssh(request, args[1], target,
 			values[8], values[9])!))
 		return
 	}
 	if args[0] == 'check-installed-ready' {
-		println(json2.encode(check_installed_ready(request, args[1], values[6], values[7],
+		println(json2.encode(check_installed_ready(request, args[1], target,
 			values[8], values[9])!))
 		return
 	}
 	if args[0] == 'check-installed-ready-ssh' {
-		println(json2.encode(check_installed_ready_ssh(request, args[1], values[6], values[7],
+		println(json2.encode(check_installed_ready_ssh(request, args[1], target,
 			values[8], values[9], values[10], values[11])!))
 		return
 	}
 	if args[0] == 'check-installed-health' {
-		println(json2.encode(check_installed_health(request, args[1], values[6], values[7],
+		println(json2.encode(check_installed_health(request, args[1], target,
 			values[8], values[9], values[10], values[11])!))
 		return
 	}
 	if args[0] == 'observe-installed-health' {
-		println(json2.encode(observe_installed_health(request, args[1], values[6], values[7],
+		println(json2.encode(observe_installed_health(request, args[1], target,
 			values[8], values[9], values[10], values[11])!))
 		return
 	}
@@ -256,7 +267,7 @@ fn run(args []string) ! {
 		return
 	}
 	if args[0] == 'observe-installed-health-ssh' {
-		println(json2.encode(observe_installed_health_ssh(request, args[1], values[6], values[7],
+		println(json2.encode(observe_installed_health_ssh(request, args[1], target,
 			values[8], values[9], values[10], values[11])!))
 		return
 	}
@@ -266,13 +277,13 @@ fn run(args []string) ! {
 	}
 	if args[0] == 'stage-healthy-promotion' {
 		firmware := PromotionRequest{values[12], values[13], values[14], values[15]}
-		println(json2.encode(stage_healthy_promotion(request, args[1], values[6], values[7],
+		println(json2.encode(stage_healthy_promotion(request, args[1], target,
 			values[8], values[9], values[10], values[11], firmware)!))
 		return
 	}
 	if args[0] == 'select-healthy-promotion' {
 		firmware := PromotionSelectionRequest{values[12], values[13], values[14], values[15]}
-		println(json2.encode(select_healthy_promotion(request, args[1], values[6], values[7],
+		println(json2.encode(select_healthy_promotion(request, args[1], target,
 			values[8], values[9], values[10], values[11], firmware)!))
 		return
 	}

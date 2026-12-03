@@ -313,6 +313,20 @@ the original ISO marker in `/.vinix-source-image-id` for this comparison.
 The receipt depends on trusted access to the running guest. It covers these
 three files and the reported slot identity.
 
+To require all three GPT identifiers, record the disk UUID and the partition
+UUID of **Vinix System B** in your partitioning tool before booting the
+candidate. Append `--slot-uuids "$disk_uuid" "$root_partuuid"` after the
+receipt path. The existing `esp_partuuid` argument identifies **Vinix Boot B**.
+Use the root partition's UUID from the GPT table. The workstation refuses a
+receipt if any pinned identifier differs. Without the option it requires the
+expected EFI UUID and validates the other UUIDs as part of the reported slot.
+
+The option has the same trailing position on the local and SSH installed
+checks, the desktop health observers, and the two health-gated promotion
+commands. A mismatched slot prevents subsequent health requests and
+publication of promoted firmware. Managed trial confirmations use the EFI
+UUID recorded in their trial ticket.
+
 This command requires a disk boot of a prepared ext2 slot with the retained
 source marker. When rolling back to a slot installed with this feature, use
 a new challenge, the older release's reviewed cache and that slot's EFI UUID.
@@ -329,7 +343,8 @@ The named account must be able to read the installed receipt.
 /tmp/vinix-system-update check-installed-ssh "$approved_fingerprint" \
     "$new_cache_dir" "$allowed_signers" \
     x86_64 "$review_base_tag" "$expected_tag" "$expected_commit" \
-    "$challenge" "$esp_partuuid" fleet.tsv desktop-host
+    "$challenge" "$esp_partuuid" fleet.tsv desktop-host \
+    --slot-uuids "$disk_uuid" "$root_partuuid"
 ```
 
 Generate a fresh `boot-challenge` before running the check. The workstation

@@ -16,6 +16,7 @@ import tools.sourcecommand
 const probe = '/usr/bin/vinix-admin diagnostics desktop-health-receipt '
 const readiness_probe = '/usr/bin/vinix-diagnostics installed-ready '
 const installed_probe = '/usr/bin/vinix-admin updates installed-receipt '
+const wrong_slot_uuid = '1337aa00-1111-4111-8111-aabbccddeeff'
 
 struct ReviewFixture {
 	fingerprint string @[required]
@@ -231,6 +232,10 @@ fn run_case(work string, mode string, command []string, environment map[string]s
 	return result
 }
 
+fn slot_pins(slot trialboot.InstalledSlot) []string {
+	return ['--slot-uuids', slot.disk_guid, slot.root_guid]
+}
+
 fn qualify_installed_only(update string, arguments []string, ready trialboot.InstalledReadyReceipt,
 	work string, host fleetcore.Host, wrong_pin []string, environment map[string]string) ! {
 	challenge := tool([update, 'boot-challenge'], environment)!.trim_space()
@@ -241,15 +246,19 @@ fn qualify_installed_only(update string, arguments []string, ready trialboot.Ins
 		measurement: trialboot.Receipt{...ready.installed.measurement, challenge: challenge}
 	}
 	os.write_file(local_receipt, installed.encode() + '\n')!
-	local := tool([update, 'check-installed', ...arguments[1..8], challenge, arguments[9], local_receipt], environment)!
+	local_command := [update, 'check-installed', ...arguments[1..8], challenge, arguments[9], local_receipt]
+	local := tool(local_command, environment)!
+	pins := slot_pins(installed.slot)
+	require(tool([...local_command, ...pins], environment)! == local,
+		'complete slot pins changed the local verification output')!
 	command := [update, 'check-installed-ssh', ...arguments[1..8], challenge, arguments[9], arguments[12], arguments[13]]
-	result := run_case(work, 'installed-healthy', command, environment)!
+	result := run_case(work, 'installed-healthy', [...command, ...pins], environment)!
 	require(result.status == 0 && result.stderr == '' && result.stdout == local,
 		'SSH installed verification differs from local verification: ${result.stderr}')!
 	require_installed_invocations(work, 'installed-healthy', [challenge])!
 
 	mut wrong_slot := command.clone()
-	wrong_slot[10] = '1337aa00-1111-4111-8111-aabbccddeeff'
+	wrong_slot[10] = wrong_slot_uuid
 	mut wrong_approval := command.clone()
 	wrong_approval[2] = '0'.repeat(64)
 	mut replaced_cache := command.clone()
@@ -263,12 +272,18 @@ fn qualify_installed_only(update string, arguments []string, ready trialboot.Ins
 		['installed-multiline', 'expected one SSH installed boot receipt'],
 		['installed-command-failed', 'exited with status 1'],
 		['installed-wrong-slot', 'does not identify the expected EFI partition'],
+		['installed-wrong-disk', 'expected GPT disk UUID'],
+		['installed-wrong-root', 'expected GPT root partition UUID'],
+		['installed-invalid-pins', 'expected distinct GPT disk'],
 		['installed-unapproved', 'review fingerprint differs'],
 		['installed-cache-replaced', 'staged cache changed during installed boot verification'],
 	] {
 		mode := item[0]
 		argv := match mode {
 			'installed-wrong-slot' { wrong_slot }
+			'installed-wrong-disk' { [...command, '--slot-uuids', wrong_slot_uuid, installed.slot.root_guid] }
+			'installed-wrong-root' { [...command, '--slot-uuids', installed.slot.disk_guid, wrong_slot_uuid] }
+			'installed-invalid-pins' { [...command, '--slot-uuids', installed.slot.disk_guid, installed.slot.esp_guid] }
 			'installed-unapproved' { wrong_approval }
 			'installed-cache-replaced' { replaced_cache }
 			else { command }
@@ -276,7 +291,9 @@ fn qualify_installed_only(update string, arguments []string, ready trialboot.Ins
 		refused := run_case(work, mode, argv, environment)!
 		require(refused.status != 0 && refused.stdout == '' && refused.stderr.contains(item[1]),
 			'${mode} got an unexpected verdict: ${refused.stderr}')!
-		require_installed_invocations(work, mode, if mode == 'installed-unapproved' { []string{} } else { [challenge] })!
+		require_installed_invocations(work, mode, if mode in ['installed-unapproved', 'installed-invalid-pins'] {
+			[]string{}
+		} else { [challenge] })!
 	}
 	os.write_file(arguments[12], wrong_pin.join('\t') + '\n')!
 	wrong_host := run_case(work, 'installed-wrong-pin', command, environment)!
@@ -294,11 +311,11 @@ fn require_installed_invocations(work string, mode string, challenges []string) 
 		'${mode} used an unexpected remote command or challenge')!
 }
 
-fn qualify_readiness_only(update string, arguments []string, work string, host fleetcore.Host,
+fn qualify_readiness_only(update string, arguments []string, slot trialboot.InstalledSlot, work string, host fleetcore.Host,
 	wrong_pin []string, environment map[string]string) ! {
-	local := tool([update, 'check-installed-ready', ...arguments[1..12]], environment)!
+	local := tool([update, 'check-installed-ready', ...arguments[1..12], ...slot_pins(slot)], environment)!
 	command := [update, 'check-installed-ready-ssh', ...arguments[1..11], arguments[12], arguments[13], '10']
-	pending := run_case(work, 'readiness-only-pending', command, environment)!
+	pending := run_case(work, 'readiness-only-pending', [...command, ...slot_pins(slot)], environment)!
 	require(pending.status == 0 && pending.stderr == '' && pending.stdout == local,
 		'SSH readiness did not match local verification: ${pending.stderr}')!
 	require(os.read_lines(work + '/readiness-only-pending.readiness-challenges')! == [arguments[8], arguments[8]]
@@ -309,13 +326,17 @@ fn qualify_readiness_only(update string, arguments []string, work string, host f
 	timeout[timeout.len - 1] = '1'
 	mut unapproved := command.clone()
 	unapproved[2] = '0'.repeat(64)
+	wrong_root := [...command, '--slot-uuids', slot.disk_guid, wrong_slot_uuid]
 	for mode, argv in {'readiness-only-expired': timeout, 'readiness-only-bad-measurement': command,
-		'readiness-only-unapproved': unapproved} {
+		'readiness-only-unapproved': unapproved, 'readiness-only-wrong-root': wrong_root} {
 		result := run_case(work, mode, argv, environment)!
 		readiness_requested := os.read_lines(work + '/${mode}.readiness-challenges')!.len > 0
 		require(result.status != 0 && result.stdout == '' && os.read_lines(work + '/${mode}.challenges')!.len == 0
 			&& readiness_requested == (mode != 'readiness-only-unapproved'),
 			'${mode} produced an observation or did not apply the expected SSH boundary: ${result.stderr}')!
+		if mode == 'readiness-only-wrong-root' {
+			require(result.stderr.contains('expected GPT root partition UUID'), 'wrong root pin failed for the wrong reason')!
+		}
 	}
 	os.write_file(arguments[12], wrong_pin.join('\t') + '\n')!
 	wrong_host := run_case(work, 'readiness-only-wrong-pin', command, environment)!
@@ -331,15 +352,29 @@ fn qualify_ssh_readiness(update string, arguments []string, ready trialboot.Inst
 	work string, host fleetcore.Host, wrong_pin []string, environment map[string]string) ! {
 	os.write_file(work + '/fixture-ready.json', json2.encode(ready) + '\n')!
 	os.write_file(work + '/previous-boot-id', arguments[10])!
+	slot := ready.installed.slot
 	qualify_installed_only(update, arguments, ready, work, host, wrong_pin, environment)!
-	qualify_readiness_only(update, arguments, work, host, wrong_pin, environment)!
+	qualify_readiness_only(update, arguments, slot, work, host, wrong_pin, environment)!
 	command := [update, 'observe-installed-health-ssh', ...arguments[1..11], arguments[12], arguments[13], '10']
-	observed := run_case(work, 'ready-pending', command, environment)!
+	observed := run_case(work, 'ready-pending', [...command, ...slot_pins(slot)], environment)!
 	require(observed.status == 0 && observed.stderr == '', 'SSH readiness and health observation failed: ${observed.stderr}')!
 	proof := json2.decode[Observation](observed.stdout)!
 	verify_responsive(proof, host, ready.boot_id, work + '/ready-pending.challenges')!
 	require(proof.receipt == ready && os.read_lines(work + '/ready-pending.readiness-challenges')! == [arguments[8], arguments[8]],
 		'SSH readiness did not retry exactly once with the expected boot challenge')!
+	wrong_disk := run_case(work, 'ready-wrong-disk', [...command, '--slot-uuids', wrong_slot_uuid,
+		slot.root_guid], environment)!
+	require(wrong_disk.status != 0 && wrong_disk.stdout == '' && wrong_disk.stderr.contains('expected GPT disk UUID')
+		&& os.read_lines(work + '/ready-wrong-disk.readiness-challenges')! == [arguments[8]]
+		&& os.read_lines(work + '/ready-wrong-disk.challenges')!.len == 0,
+		'wrong GPT disk pin reached the health sampler or returned evidence')!
+	health := proof.samples[0].receipt
+	health_path := work + '/fixture-health.json'
+	os.write_file(health_path, json2.encode(health) + '\n')!
+	local_health := [update, 'check-installed-health', ...arguments[1..12], health.challenge, health_path]
+	require(tool([...local_health, ...slot_pins(slot)], environment)! == tool(local_health, environment)!,
+		'complete slot pins changed the local health verification output')!
+	println('SSH GPT SLOT PINS PASS matching disk and root, early refusal, and no health request on mismatch')
 
 	mut timeout := command.clone()
 	timeout[timeout.len - 1] = '1'
@@ -408,6 +443,9 @@ fn qualify_promotion(update string, arguments []string, live string, work string
 	host fleetcore.Host, boot_id string, environment map[string]string) ! {
 	previous := json2.decode[trialboot.InstalledReadyReceipt](os.read_file(live +
 		'/boot-default.ready.json')!)!
+	ready := json2.decode[trialboot.InstalledReadyReceipt](os.read_file(arguments[11])!)!
+	pins := slot_pins(ready.installed.slot)
+	wrong_root := ['--slot-uuids', ready.installed.slot.disk_guid, wrong_slot_uuid]
 	current, candidate := previous.installed.slot.esp_guid, arguments[9]
 	source := live + '/one-shot-vars.fd'
 	input_hash := pkgcore.hash_file(source)!
@@ -419,7 +457,7 @@ fn qualify_promotion(update string, arguments []string, live string, work string
 
 	command := [update, 'stage-healthy-promotion', ...arguments[1..]]
 	output := work + '/promoted.fd'
-	result := run_case(work, 'promote', [...command, plan.fingerprint, source, current, output],
+	result := run_case(work, 'promote', [...command, plan.fingerprint, source, current, output, ...pins],
 		environment)!
 	require(result.status == 0 && result.stderr == '', 'healthy staging failed: ${result.stderr}')!
 	promotion := json2.decode[PromotionOutcome](result.stdout)!
@@ -430,6 +468,12 @@ fn qualify_promotion(update string, arguments []string, live string, work string
 	verify_responsive(promotion.health, host, boot_id, work + '/promote.challenges')!
 
 	rejected := work + '/unexpected.fd'
+	wrong_promotion := run_case(work, 'promote-wrong-root', [...command, plan.fingerprint, source, current,
+		rejected, ...wrong_root], environment)!
+	require(wrong_promotion.status != 0 && wrong_promotion.stdout == '' && !os.exists(rejected)
+		&& wrong_promotion.stderr.contains('expected GPT root partition UUID')
+		&& os.read_lines(work + '/promote-wrong-root.challenges')!.len == 0,
+		'wrong GPT root pin reached health or staged firmware')!
 	for mode, reason in {'promotion-stall': 'desktop health reported stalled',
 		'wrong-firmware-review': 'differs from review', 'pending-boot-next': 'pending BootNext',
 		'changed-firmware': 'differs from review'} {
@@ -457,6 +501,12 @@ fn qualify_promotion(update string, arguments []string, live string, work string
 	tool([...select_template, 'none', source, input_hash, current], environment)!
 	select_command := [update, 'select-healthy-promotion', ...arguments[1..], plan.fingerprint,
 		bank, input_hash, current]
+	wrong_selection := run_case(work, 'selection-wrong-root', [...select_command, ...wrong_root], environment)!
+	require(wrong_selection.status != 0 && wrong_selection.stdout == ''
+		&& wrong_selection.stderr.contains('expected GPT root partition UUID')
+		&& os.read_lines(work + '/selection-wrong-root.challenges')!.len == 0
+		&& json2.decode[TemplateObservation](tool(query, environment)!)!.sha256 == input_hash,
+		'wrong GPT root pin reached health or changed firmware selection')!
 	refused := run_case(work, 'selection-stall', select_command, environment)!
 	require(refused.status != 0 && refused.stdout == '' && refused.stderr.contains('reported stalled')
 		&& json2.decode[TemplateObservation](tool(query, environment)!)!.sha256 == input_hash,
@@ -476,7 +526,7 @@ fn qualify_promotion(update string, arguments []string, live string, work string
 		'stale firmware selection reached SSH')!
 
 	tool([...select_template, alternate_sha, source, input_hash, current], environment)!
-	accepted := run_case(work, 'select-promote', select_command, environment)!
+	accepted := run_case(work, 'select-promote', [...select_command, ...pins], environment)!
 	require(accepted.status == 0 && accepted.stderr == '', 'selection failed: ${accepted.stderr}')!
 	selection := json2.decode[SelectedPromotionOutcome](accepted.stdout)!
 	require(selection.format == 1 && selection.firmware == promotion.firmware

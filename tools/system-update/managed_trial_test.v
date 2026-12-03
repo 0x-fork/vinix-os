@@ -73,7 +73,8 @@ fn test_ssh_readiness_is_bound_to_exact_trial() ! {
 	ready := trialboot.InstalledReadyReceipt{format: 1, installed: installed,
 		boot_id: '66666666-7777-4888-9999-aaaaaaaaaaaa', condition: trialboot.desktop_ready_condition}
 	text := json2.encode(ready)
-	target := ReadinessTarget{ticket.challenge, ticket.candidate_esp, ticket.previous_boot_id}
+	target := ReadinessTarget{parse_installed_target(ticket.challenge, ticket.candidate_esp, [])!,
+		ticket.previous_boot_id}
 	assert decode_ssh_ready(text + '\n', target)! == ready
 	for invalid in [text + '\n' + text,
 		text.replace(ticket.challenge, 'c'.repeat(64)), text.replace(ticket.candidate_esp, ticket.current_esp),

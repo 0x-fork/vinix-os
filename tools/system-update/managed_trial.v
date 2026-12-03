@@ -12,7 +12,8 @@ struct ManagedTrialConfirmation {
 fn confirm_managed_trial(request Request, fingerprint string, state string, ready_path string,
 	inventory string, host_name string) !ManagedTrialConfirmation {
 	ticket := read_managed_trial(request.architecture, state)!
-	health := observe_installed_health_before(request, fingerprint, ticket.challenge, ticket.candidate_esp,
+	target := parse_installed_target(ticket.challenge, ticket.candidate_esp, [])!
+	health := observe_installed_health_before(request, fingerprint, target,
 		ticket.previous_boot_id, ready_path, inventory, host_name, ticket.deadline_ns)!
 	commit_managed_confirmation(state, ticket, health)!
 	return ManagedTrialConfirmation{ ticket: ticket, health: health }

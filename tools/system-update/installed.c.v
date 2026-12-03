@@ -26,36 +26,58 @@ struct InstalledHealthCheck {
 	health  diagnosticlog.DesktopHealthReceipt
 }
 
-fn verify_installed_receipt(receipt trialboot.InstalledReceipt, challenge string, esp string,
+struct InstalledTarget {
+	challenge string
+	esp       string
+	disk      string
+	root      string
+}
+
+fn verify_installed_receipt(receipt trialboot.InstalledReceipt, target InstalledTarget,
 	architecture string, tag string, inventory string) ! {
 	measurement := receipt.measurement
-	if measurement.format != 1 || measurement.challenge != challenge {
+	if measurement.format != 1 || measurement.challenge != target.challenge {
 		return error('installed boot receipt format or challenge differs')
 	}
 	if measurement.root != 'ext2' || measurement.architecture != architecture || measurement.release != tag {
 		return error('installed boot receipt does not report the approved release and architecture')
 	}
-	if !trialboot.valid_guid(receipt.slot.disk_guid) || !trialboot.valid_guid(receipt.slot.root_guid)
-		|| receipt.slot.esp_guid != esp || receipt.slot.disk_guid == esp || receipt.slot.root_guid == esp
-		|| receipt.slot.disk_guid == receipt.slot.root_guid {
+	slot := receipt.slot
+	if !trialboot.valid_guid(slot.disk_guid) || !trialboot.valid_guid(slot.root_guid)
+		|| slot.esp_guid != target.esp || slot.disk_guid == target.esp || slot.root_guid == target.esp
+		|| slot.disk_guid == slot.root_guid {
 		return error('installed boot receipt does not identify the expected EFI partition and prepared root')
+	}
+	if target.disk != '' && slot.disk_guid != target.disk {
+		return error('installed boot receipt differs from the expected GPT disk UUID')
+	}
+	if target.root != '' && slot.root_guid != target.root {
+		return error('installed boot receipt differs from the expected GPT root partition UUID')
 	}
 	verify_boot_members(measurement, inventory, 'installed boot')!
 }
 
-fn check_installed_measurement(request Request, fingerprint string, challenge string, expected_esp string,
+fn check_installed_measurement(request Request, fingerprint string, target InstalledTarget,
 	receipt trialboot.InstalledReceipt) !InstalledCheck {
-	esp := installed_target_esp(challenge, expected_esp)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
-	return verify_installed_measurement(request, media, challenge, esp, receipt)
+	return verify_installed_measurement(request, media, target, receipt)
 }
 
-fn installed_target_esp(challenge string, expected_esp string) !string {
+fn parse_installed_target(challenge string, expected_esp string, options []string) !InstalledTarget {
 	if !pkgcore.digest_valid(challenge) { return error('invalid expected installed boot challenge') }
 	esp := expected_esp.to_lower()
 	if !trialboot.valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
-	return esp
+	if options.len == 0 { return InstalledTarget{challenge: challenge, esp: esp} }
+	if options.len != 3 || options[0] != '--slot-uuids' {
+		return error('expected --slot-uuids DISK_UUID ROOT_PARTUUID after the command arguments')
+	}
+	disk := options[1].to_lower()
+	root := options[2].to_lower()
+	if !trialboot.valid_guid(disk) || !trialboot.valid_guid(root) || disk == root || disk == esp || root == esp {
+		return error('expected distinct GPT disk, EFI partition and root partition UUIDs')
+	}
+	return InstalledTarget{challenge: challenge, esp: esp, disk: disk, root: root}
 }
 
 fn open_installed_media(request Request, fingerprint string) !ReviewedMedia {
@@ -68,9 +90,9 @@ fn open_installed_media(request Request, fingerprint string) !ReviewedMedia {
 	return review_staged_cache(directory, request.directory, request, fingerprint)
 }
 
-fn verify_installed_measurement(request Request, media ReviewedMedia, challenge string, esp string,
+fn verify_installed_measurement(request Request, media ReviewedMedia, target InstalledTarget,
 	receipt trialboot.InstalledReceipt) !InstalledCheck {
-	verify_installed_receipt(receipt, challenge, esp, request.architecture, request.expected_tag,
+	verify_installed_receipt(receipt, target, request.architecture, request.expected_tag,
 		media.inventory)!
 	check_installed_media_stamp(media, request.directory)!
 	return InstalledCheck{review: media.review, receipt: receipt}
@@ -85,12 +107,12 @@ fn check_installed_media_stamp(media ReviewedMedia, cache string) ! {
 	}
 }
 
-fn check_installed(request Request, fingerprint string, challenge string, expected_esp string,
+fn check_installed(request Request, fingerprint string, target InstalledTarget,
 	path string) !InstalledCheck {
 	receipt := json2.decode[trialboot.InstalledReceipt](read_receipt_bytes(path)!) or {
 		return error('invalid installed boot receipt')
 	}
-	return check_installed_measurement(request, fingerprint, challenge, expected_esp, receipt)
+	return check_installed_measurement(request, fingerprint, target, receipt)
 }
 
 fn verify_ready_boot(receipt trialboot.InstalledReadyReceipt, previous_boot string) ! {
@@ -114,10 +136,10 @@ fn read_installed_ready(path string, previous_boot string) !trialboot.InstalledR
 	return receipt
 }
 
-fn check_installed_ready(request Request, fingerprint string, challenge string, expected_esp string,
+fn check_installed_ready(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, path string) !InstalledReadyCheck {
 	receipt := read_installed_ready(path, previous_boot)!
-	checked := check_installed_measurement(request, fingerprint, challenge, expected_esp,
+	checked := check_installed_measurement(request, fingerprint, target,
 		receipt.installed)!
 	return InstalledReadyCheck{review: checked.review, receipt: receipt}
 }
@@ -140,13 +162,13 @@ fn verify_installed_health(receipt diagnosticlog.DesktopHealthReceipt, ready tri
 	}
 }
 
-fn check_installed_health(request Request, fingerprint string, challenge string, expected_esp string,
+fn check_installed_health(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, ready_path string, health_challenge string, health_path string) !InstalledHealthCheck {
 	ready := read_installed_ready(ready_path, previous_boot)!
 	health := json2.decode[diagnosticlog.DesktopHealthReceipt](read_receipt_bytes(health_path)!) or {
 		return error('invalid desktop health receipt')
 	}
 	verify_installed_health(health, ready, health_challenge)!
-	checked := check_installed_measurement(request, fingerprint, challenge, expected_esp, ready.installed)!
+	checked := check_installed_measurement(request, fingerprint, target, ready.installed)!
 	return InstalledHealthCheck{review: checked.review, receipt: ready, health: health}
 }

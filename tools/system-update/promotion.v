@@ -42,14 +42,14 @@ fn validate_promotion(architecture string, fingerprint string) ! {
 	}
 }
 
-fn stage_healthy_promotion(request Request, fingerprint string, challenge string, candidate_esp string,
+fn stage_healthy_promotion(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, ready_path string, inventory string, host_name string, firmware PromotionRequest) !InstalledPromotion {
 	validate_promotion(request.architecture, firmware.fingerprint)!
-	reviewed := ovmfboot.review_promotion(firmware.source, firmware.current_esp, candidate_esp)!
+	reviewed := ovmfboot.review_promotion(firmware.source, firmware.current_esp, target.esp)!
 	if reviewed.fingerprint != firmware.fingerprint {
 		return error('firmware image or boot promotion differs from review')
 	}
-	observed := observe_installed_health(request, fingerprint, challenge, candidate_esp,
+	observed := observe_installed_health(request, fingerprint, target,
 		previous_boot, ready_path, inventory, host_name)!
 	if update_stage_stopped() { return error('installed promotion interrupted') }
 	output := os.abs_path(firmware.output)
@@ -58,12 +58,12 @@ fn stage_healthy_promotion(request Request, fingerprint string, challenge string
 	return InstalledPromotion{health: observed, firmware: staged, variables: output}
 }
 
-fn select_healthy_promotion(request Request, fingerprint string, challenge string, candidate_esp string,
+fn select_healthy_promotion(request Request, fingerprint string, target InstalledTarget,
 	previous_boot string, ready_path string, inventory string, host_name string, firmware PromotionSelectionRequest) !InstalledPromotionSelection {
 	validate_promotion(request.architecture, firmware.fingerprint)!
 	pending := ovmfboot.begin_template_promotion(firmware.bank, firmware.expected,
-		firmware.fingerprint, firmware.current_esp, candidate_esp)!
-	observed := observe_installed_health(request, fingerprint, challenge, candidate_esp,
+		firmware.fingerprint, firmware.current_esp, target.esp)!
+	observed := observe_installed_health(request, fingerprint, target,
 		previous_boot, ready_path, inventory, host_name)!
 	if update_stage_stopped() { return error('installed promotion interrupted') }
 	if observed.receipt.installed.slot.esp_guid != pending.review.selection.next_esp {

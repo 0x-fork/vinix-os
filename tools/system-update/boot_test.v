@@ -77,14 +77,25 @@ fn test_installed_boot_receipt_binds_slot_and_signed_source_marker() ! {
 		BootMember{trialboot.image_id_path, 'file', digest},
 		BootMember{trialboot.init_path, 'file', digest}]
 	inventory := json2.encode(BootInventory{BootInventoryImage{members}})
-	verify_installed_receipt(receipt, challenge, slot.esp_guid, 'x86_64', tag, inventory)!
+	esp_only := parse_installed_target(challenge, slot.esp_guid, [])!
+	verify_installed_receipt(receipt, esp_only, 'x86_64', tag, inventory)!
+	full_slot := parse_installed_target(challenge, slot.esp_guid,
+		['--slot-uuids', slot.disk_guid.to_upper(), slot.root_guid])!
+	verify_installed_receipt(receipt, full_slot, 'x86_64', tag, inventory)!
+	for altered in [trialboot.InstalledSlot{...slot, disk_guid: '20000000-0000-4000-8000-000000000002'},
+		trialboot.InstalledSlot{...slot, root_guid: '30000000-0000-4000-8000-000000000002'}] {
+		wrong := trialboot.InstalledReceipt{measurement, altered}
+		verify_installed_receipt(wrong, esp_only, 'x86_64', tag, inventory)!
+		verify_installed_receipt(wrong, full_slot, 'x86_64', tag, inventory) or { continue }
+		return error('accepted an installed boot that mismatched a pinned GPT UUID')
+	}
 	for altered in [trialboot.InstalledReceipt{...receipt, slot: trialboot.InstalledSlot{
 		...slot, esp_guid: slot.root_guid
 	}}, trialboot.InstalledReceipt{...receipt, measurement: trialboot.Receipt{...measurement, root: 'tmpfs'}},
 		trialboot.InstalledReceipt{...receipt, measurement: trialboot.Receipt{
 			...measurement, image_id_sha256: 'c'.repeat(64)
 		}}] {
-		verify_installed_receipt(altered, challenge, slot.esp_guid, 'x86_64', tag, inventory) or { continue }
+		verify_installed_receipt(altered, esp_only, 'x86_64', tag, inventory) or { continue }
 		return error('accepted a mismatched installed boot measurement')
 	}
 	previous := '11111111-2222-4333-8444-555555555555'
@@ -105,6 +116,20 @@ fn test_installed_boot_receipt_binds_slot_and_signed_source_marker() ! {
 	}
 	if _ := verify_ready_boot(ready, '') { return error('accepted a missing baseline boot UUID') }
 	exercise_installed_health_binding(ready)!
+}
+
+fn test_installed_target_refuses_partial_invalid_or_duplicate_gpt_pins() ! {
+	challenge := 'a'.repeat(64)
+	esp := '20000000-0000-4000-8000-000000000001'
+	disk := '30000000-0000-4000-8000-000000000001'
+	root := '40000000-0000-4000-8000-000000000001'
+	for options in [['--slot-uuids', disk], ['--slot-uuids', '', root],
+		['--slot-uuids', disk, '00000000-0000-0000-0000-000000000000'],
+		['--slot-uuids', disk, disk], ['--slot-uuids', esp, root], ['--slot-uuids', disk, esp],
+		['--slot-uuids', disk, root, '--slot-uuids'], ['--unknown', disk, root]] {
+		parse_installed_target(challenge, esp, options) or { continue }
+		return error('accepted invalid installed slot pin options')
+	}
 }
 
 fn exercise_installed_health_binding(ready trialboot.InstalledReadyReceipt) ! {

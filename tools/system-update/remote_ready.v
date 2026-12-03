@@ -17,8 +17,7 @@ const readiness_pending_status = 75
 const max_readiness_seconds = 120
 
 struct ReadinessTarget {
-	challenge string
-	esp string
+	installed     InstalledTarget
 	previous_boot string
 }
 
@@ -41,7 +40,8 @@ fn confirm_managed_trial_ssh(request Request, fingerprint string, state string,
 	health_window_timeout(ticket.deadline_ns, readiness_reserve)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
-	target := ReadinessTarget{ticket.challenge, ticket.candidate_esp, ticket.previous_boot_id}
+	installed := parse_installed_target(ticket.challenge, ticket.candidate_esp, [])!
+	target := ReadinessTarget{installed, ticket.previous_boot_id}
 	window := ReadinessWindow{
 		trial_deadline: ticket.deadline_ns
 		before_attempt: fn [state, ticket] () ! {
@@ -66,17 +66,16 @@ fn parse_readiness_budget(value string) !time.Duration {
 	return time.Duration(seconds) * time.second
 }
 
-fn parse_ssh_readiness_request(challenge string, expected_esp string, previous_boot string,
+fn parse_ssh_readiness_request(installed InstalledTarget, previous_boot string,
 	seconds string) !(ReadinessTarget, ReadinessWindow) {
-	esp := installed_target_esp(challenge, expected_esp)!
 	if !diagnosticlog.valid_boot_id(previous_boot) { return error('expected the previous kernel boot UUID') }
 	window := ReadinessWindow{budget: parse_readiness_budget(seconds)!, before_attempt: fn () ! {}}
-	return ReadinessTarget{challenge, esp, previous_boot}, window
+	return ReadinessTarget{installed, previous_boot}, window
 }
 
-fn check_installed_ready_ssh(request Request, fingerprint string, challenge string, expected_esp string,
+fn check_installed_ready_ssh(request Request, fingerprint string, installed InstalledTarget,
 	previous_boot string, inventory string, host_name string, seconds string) !InstalledReadyCheck {
-	target, window := parse_ssh_readiness_request(challenge, expected_esp, previous_boot, seconds)!
+	target, window := parse_ssh_readiness_request(installed, previous_boot, seconds)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
 	work := sourcecommand.temporary('vinix-ssh-ready')!
@@ -86,9 +85,9 @@ fn check_installed_ready_ssh(request Request, fingerprint string, challenge stri
 	return checked
 }
 
-fn observe_installed_health_ssh(request Request, fingerprint string, challenge string, expected_esp string,
+fn observe_installed_health_ssh(request Request, fingerprint string, installed InstalledTarget,
 	previous_boot string, inventory string, host_name string, seconds string) !InstalledHealthObservation {
-	target, window := parse_ssh_readiness_request(challenge, expected_esp, previous_boot, seconds)!
+	target, window := parse_ssh_readiness_request(installed, previous_boot, seconds)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
 	health, _ := observe_pinned_boot(request, media, target, inventory, host_name, window)!
@@ -117,7 +116,7 @@ fn check_pinned_readiness(request Request, media ReviewedMedia, target Readiness
 	deadline := if window.trial_deadline != 0 { window.trial_deadline } else { vmtrial.now() + u64(window.budget) }
 	reserve := if window.trial_deadline != 0 { readiness_reserve } else { time.Duration(0) }
 	ready, attempts := collect_ssh_readiness(target, endpoint, deadline, reserve, window.before_attempt)!
-	checked := verify_installed_measurement(request, media, target.challenge, target.esp,
+	checked := verify_installed_measurement(request, media, target.installed,
 		ready.installed)!
 	return InstalledReadyCheck{review: checked.review, receipt: ready}, attempts
 }
@@ -134,7 +133,7 @@ fn collect_ssh_readiness(target ReadinessTarget, endpoint HealthEndpoint, deadli
 		before_attempt()!
 		timeout := ssh_readiness_timeout(deadline, reserve)!
 		attempts++
-		result := endpoint.capture(['/usr/bin/vinix-diagnostics', 'installed-ready', target.challenge], timeout) or {
+		result := endpoint.capture(['/usr/bin/vinix-diagnostics', 'installed-ready', target.installed.challenge], timeout) or {
 			return error('${endpoint.host.name} installed readiness: ${err.msg()}')
 		}
 		if result.status == 0 {
@@ -157,7 +156,8 @@ fn decode_ssh_ready(output string, target ReadinessTarget) !trialboot.InstalledR
 		return error('invalid SSH installed readiness receipt')
 	}
 	verify_ready_boot(ready, target.previous_boot)!
-	if ready.installed.measurement.challenge != target.challenge || ready.installed.slot.esp_guid != target.esp {
+	if ready.installed.measurement.challenge != target.installed.challenge
+		|| ready.installed.slot.esp_guid != target.installed.esp {
 		return error('SSH installed readiness receipt differs from the expected challenge or EFI partition')
 	}
 	return ready
