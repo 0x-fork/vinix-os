@@ -9,15 +9,15 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${VINIX_HYPRLAND_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-hyprland}"
 DOWNLOADS="$BUILD_DIR/downloads"
-SYSROOT="$BUILD_DIR/sysroot"
-SOURCE="$BUILD_DIR/aquamarine-0.12.0"
-TARGET_BUILD="$BUILD_DIR/aquamarine-build"
-CUSTOM_INSTALL="$BUILD_DIR/aquamarine-install"
-STAGING="$BUILD_DIR/staging"
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/edge}"
 ALPINE_ARCH=aarch64
+ALPINE_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
+ALPINE_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
+# This older noarch package still carries Alpine's previous AArch64 signature.
+CURSOR_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub"
+CURSOR_KEY_SHA256=73867d92083f2f8ab899a26ccda7ef63dfaa0032a938620eda605558958a8041
 AQUAMARINE_VERSION=0.12.0
-AQUAMARINE_ARCHIVE="$DOWNLOADS/aquamarine-v$AQUAMARINE_VERSION.tar.gz"
+AQUAMARINE_TARBALL="aquamarine-v$AQUAMARINE_VERSION.tar.gz"
 AQUAMARINE_URL="https://github.com/hyprwm/aquamarine/archive/v$AQUAMARINE_VERSION/aquamarine-v$AQUAMARINE_VERSION.tar.gz"
 AQUAMARINE_SHA512=14eea03cba498ed398f90933bebd987e6d3f319f5223efdeb808e194b4237486d2b05334799415930821b0e17d9478709bea8ab4f9d6c8aaf297e95f251b0b84
 NPROC="${NPROC:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
@@ -27,7 +27,7 @@ if [ "$(uname -m)" != aarch64 ] && [ "$(uname -m)" != arm64 ]; then
     exit 1
 fi
 
-for tool in curl tar patch cmake ninja pkg-config clang clang++ ld.lld \
+for tool in curl openssl tar patch cmake ninja pkg-config clang clang++ ld.lld \
     file install; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool" >&2
@@ -53,51 +53,71 @@ for tool in "$TARGET_CLANG" "$TARGET_CLANGXX" "$TARGET_READELF"; do
     fi
 done
 
-download_index() {
-    local repository="$1"
-    local index="$DOWNLOADS/${repository}_APKINDEX"
-    echo "==> Fetching Alpine edge $repository index"
-    curl -fsSL --retry 3 "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz" \
-        | tar xzOf - APKINDEX > "$index"
+work=$(mktemp -d "$BUILD_DIR/.alpine-hyprland.XXXXXX")
+retain_work=false
+cleanup() {
+    if [ "$retain_work" = true ]; then
+        echo "Hyprland workspace retained at $work" >&2
+    else
+        rm -rf "$work"
+    fi
+}
+trap cleanup EXIT
+mkdir "$work/archives"
+SYSROOT="$work/sysroot"
+SOURCE="$work/aquamarine-$AQUAMARINE_VERSION"
+TARGET_BUILD="$work/aquamarine-build"
+CUSTOM_INSTALL="$work/aquamarine-install"
+STAGING="$work/staging"
+AQUAMARINE_ARCHIVE="$work/archives/$AQUAMARINE_TARBALL"
+
+snapshot_download() {
+    local name="$1" destination="$2" url="$3"
+    local cached="$DOWNLOADS/$name"
+    if [ -e "$cached" ] || [ -L "$cached" ]; then
+        if [ ! -f "$cached" ] || [ -L "$cached" ]; then
+            echo "ERROR: cached Hyprland input is not a regular file: $cached" >&2
+            return 1
+        fi
+        cp "$cached" "$destination"
+    else
+        echo "  fetching $name"
+        curl -fsSL --retry 3 -o "$destination" "$url"
+    fi
 }
 
 resolve_closure() {
-    local output="$1"
-    shift
     "$SCRIPT_DIR/build-support/alpine-resolve" \
-        --index main "$DOWNLOADS/main_APKINDEX" \
-        --index community "$DOWNLOADS/community_APKINDEX" \
-        "$@" > "$output"
+        --with-apk-identities --legacy-cache "$DOWNLOADS" \
+        --signed-index main "$work/main_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+        --signed-index community "$work/community_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+        "$@"
 }
 
-download_and_extract() {
-    local list="$1" destination="$2"
-    local repository filename archive
-    mkdir -p "$destination"
-    while IFS=$'\t' read -r repository filename; do
-        [ -n "$filename" ] || continue
-        archive="$DOWNLOADS/$filename"
-        if [ ! -f "$archive" ]; then
-            echo "    $filename"
-            curl -fsSL --retry 3 -o "$archive" \
-                "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
-        fi
-        # APFS cannot contain Alpine's separate Hyprland and hyprland names.
+extract_packages() {
+    local list="$1" destination="$2" filename
+    mkdir "$destination"
+    while IFS=$'\t' read -r _ filename; do
+        echo "  extracting $filename"
+        # Case-insensitive volumes cannot contain both Hyprland and hyprland.
         # Vinix starts the canonical executable, so the lowercase alias is
         # unnecessary on every host.
-        tar xzf "$archive" -C "$destination" \
-            --exclude='./usr/bin/hyprland' --exclude='usr/bin/hyprland' \
-            2>/dev/null || true
-        rm -f "$destination/.PKGINFO" "$destination"/.SIGN* "$destination"/.trigger*
+        tar xzf "$work/payloads/$filename.tar.gz" -C "$destination" \
+            --exclude='./usr/bin/hyprland' --exclude='usr/bin/hyprland'
     done < "$list"
 }
 
-download_index main
-download_index community
+for repository in main community; do
+    index="${repository}_APKINDEX.tar.gz"
+    snapshot_download "$index" "$work/$index" \
+        "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz"
+done
 
-RUNTIME_LIST="$BUILD_DIR/runtime-packages.txt"
-resolve_closure "$RUNTIME_LIST" \
-    hyprland foot font-dejavu capitaine-cursors xkeyboard-config mesa-dri-gallium
+RUNTIME_LIST="$work/runtime-packages.txt"
+BUILD_LIST="$work/build-packages.txt"
+resolve_closure hyprland foot font-dejavu capitaine-cursors xkeyboard-config mesa-dri-gallium \
+    > "$work/runtime-with-identities"
+cut -f1,2 "$work/runtime-with-identities" > "$RUNTIME_LIST"
 
 if ! grep -q $'community\thyprland-0.54.3-r0.apk' "$RUNTIME_LIST" || \
    ! grep -q $'community\taquamarine-0.12.0-r0.apk' "$RUNTIME_LIST"; then
@@ -106,20 +126,33 @@ if ! grep -q $'community\thyprland-0.54.3-r0.apk' "$RUNTIME_LIST" || \
     exit 1
 fi
 
-echo "==> Staging the Hyprland runtime closure"
-rm -rf "$STAGING"
-download_and_extract "$RUNTIME_LIST" "$STAGING"
-
-BUILD_LIST="$BUILD_DIR/build-packages.txt"
-resolve_closure "$BUILD_LIST" \
-    musl-dev linux-headers libstdc++-dev libgcc libgcc-static \
+resolve_closure musl-dev linux-headers libstdc++-dev libgcc libgcc-static \
     eudev-dev hwdata-dev hyprutils-dev hyprwayland-scanner \
     libdisplay-info-dev libinput-dev libseat-dev mesa-dev pixman-dev \
-    wayland-dev wayland-protocols
+    wayland-dev wayland-protocols > "$work/build-with-identities"
+cut -f1,2 "$work/build-with-identities" > "$BUILD_LIST"
+
+LC_ALL=C sort -u "$work/runtime-with-identities" "$work/build-with-identities" \
+    > "$work/selected-with-identities"
+while IFS=$'\t' read -r repository filename _; do
+    snapshot_download "$filename" "$work/archives/$filename" \
+        "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
+done < "$work/selected-with-identities"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$work/selected-with-identities" "$work/archives" "$work/payloads" \
+    "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    --package-key capitaine-cursors-4-r1.apk "$CURSOR_KEY" "$CURSOR_KEY_SHA256"
+
+snapshot_download "$AQUAMARINE_TARBALL" "$AQUAMARINE_ARCHIVE" "$AQUAMARINE_URL"
+"$SCRIPT_DIR/build-support/graphics-tools/run" checksum sha512 \
+    "$AQUAMARINE_ARCHIVE" "$AQUAMARINE_SHA512" 'Aquamarine archive'
+
+echo "==> Staging the Hyprland runtime closure"
+extract_packages "$RUNTIME_LIST" "$STAGING"
 
 echo "==> Preparing the Alpine musl build sysroot"
-rm -rf "$SYSROOT"
-download_and_extract "$BUILD_LIST" "$SYSROOT"
+extract_packages "$BUILD_LIST" "$SYSROOT"
 ln -sf libgcc_s.so.1 "$SYSROOT/usr/lib/libgcc_s.so"
 
 CXX_VERSION="$(basename "$(find "$SYSROOT/usr/include/c++" -mindepth 1 -maxdepth 1 -type d | head -n1)")"
@@ -131,18 +164,12 @@ if [ -z "$CXX_VERSION" ] || [ ! -d "$CXX_ARCH_INCLUDE" ] || \
     exit 1
 fi
 
-if [ ! -f "$AQUAMARINE_ARCHIVE" ]; then
-    echo "==> Downloading Aquamarine $AQUAMARINE_VERSION"
-    curl -fL --retry 3 -o "$AQUAMARINE_ARCHIVE" "$AQUAMARINE_URL"
-fi
-"$SCRIPT_DIR/build-support/graphics-tools/run" checksum sha512 \
-    "$AQUAMARINE_ARCHIVE" "$AQUAMARINE_SHA512" 'Aquamarine archive'
-
-rm -rf "$SOURCE"
-tar xzf "$AQUAMARINE_ARCHIVE" -C "$BUILD_DIR"
+tar xzf "$AQUAMARINE_ARCHIVE" -C "$work"
 patch -p1 -d "$SOURCE" < "$SCRIPT_DIR/patches/aquamarine/vinix-backend.patch"
 
-TOOLCHAIN="$BUILD_DIR/aarch64-vinix.cmake"
+TOOLCHAIN="$work/aarch64-vinix.cmake"
+# Aquamarine records source paths in assertions and debug information.
+# Use one source prefix across private workspaces.
 cat > "$TOOLCHAIN" <<EOF
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
@@ -151,8 +178,8 @@ set(CMAKE_C_COMPILER "$TARGET_CLANG")
 set(CMAKE_C_COMPILER_TARGET aarch64-linux-musl)
 set(CMAKE_CXX_COMPILER "$TARGET_CLANGXX")
 set(CMAKE_CXX_COMPILER_TARGET aarch64-linux-musl)
-set(CMAKE_C_FLAGS_INIT "-O2 -fPIC -D__vinix__ --gcc-install-dir=$GCC_INSTALL_DIR")
-set(CMAKE_CXX_FLAGS_INIT "-O2 -fPIC -D__vinix__ --gcc-install-dir=$GCC_INSTALL_DIR -nostdinc++ -isystem $SYSROOT/usr/include/c++/$CXX_VERSION -isystem $CXX_ARCH_INCLUDE")
+set(CMAKE_C_FLAGS_INIT "-O2 -fPIC -D__vinix__ --gcc-install-dir=$GCC_INSTALL_DIR -ffile-prefix-map=$work=/usr/src/vinix/hyprland")
+set(CMAKE_CXX_FLAGS_INIT "-O2 -fPIC -D__vinix__ --gcc-install-dir=$GCC_INSTALL_DIR -nostdinc++ -isystem $SYSROOT/usr/include/c++/$CXX_VERSION -isystem $CXX_ARCH_INCLUDE -ffile-prefix-map=$work=/usr/src/vinix/hyprland")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld --rtlib=libgcc --unwindlib=libgcc")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld --rtlib=libgcc --unwindlib=libgcc")
 set(CMAKE_FIND_ROOT_PATH "$SYSROOT")
@@ -163,7 +190,6 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 EOF
 
 echo "==> Building Aquamarine $AQUAMARINE_VERSION for Vinix"
-rm -rf "$TARGET_BUILD" "$CUSTOM_INSTALL"
 export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
 export PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig"
 cmake -S "$SOURCE" -B "$TARGET_BUILD" -G Ninja \
@@ -252,8 +278,22 @@ printf '%s\n' \
     > "$STAGING/usr/share/vinix/hyprland"
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage hyprland "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$RUNTIME_LIST" "$DOWNLOADS"
+    stage hyprland "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$RUNTIME_LIST" "$work/archives"
 
+# Keep the previous files available for recovery if publication is interrupted.
+retain_work=true
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-alpine-layer.v" \
+    hyprland "$BUILD_DIR" "$work"; then
+    retain_work=false
+else
+    status=$?
+    if [ "$status" -ne 75 ] && [ "$status" -lt 128 ]; then
+        retain_work=false
+    fi
+    exit "$status"
+fi
+
+STAGING="$BUILD_DIR/staging"
 echo "==> Hyprland staging ready: $STAGING"
 du -sh "$STAGING"
 file "$STAGING/usr/bin/Hyprland" "$STAGING/usr/lib/libaquamarine.so.11"

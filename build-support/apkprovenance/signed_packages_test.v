@@ -60,3 +60,41 @@ fn test_real_alpine_package_requires_its_own_valid_signature() ! {
 	}
 	assert !os.exists(work + '/refused')
 }
+
+fn test_real_alpine_package_key_override_only_applies_to_its_named_archive() ! {
+	retained := os.getenv('VINIX_ALPINE_APK_TEST_INPUT')
+	if retained == '' { return }
+	key := os.getenv('VINIX_ALPINE_APK_TEST_KEY')
+	pin := os.getenv('VINIX_ALPINE_APK_TEST_PIN')
+	filename := os.file_name(retained)
+	work := os.abs_path(sourcecommand.temporary('vinix-apk-key-test')!)
+	defer { os.rmdir_all(work) or {} }
+	archive := os.read_bytes(retained)!
+	sig_size := gzip_member_size(archive, max_signature_tar)!
+	control_size := gzip_member_size(archive[sig_size..], max_apk_control)!
+	identity := 'Q1' + base64.encode(sha1.sum(archive[sig_size..sig_size + control_size]))
+	selection := work + '/selection.tsv'
+	os.write_file(selection, signed_package_row('main', filename, identity)!)!
+	os.write_file_array(work + '/' + filename, archive)!
+	different_key_name := work + '/test-different-signer.rsa.pub'
+	os.cp(key, different_key_name)!
+	override := PackageKey{filename, key, pin}
+	assert verify_packages('aarch64', selection, work, work + '/verified', different_key_name, pin,
+		package_keys: [override],
+	)! == 1
+	other := PackageKey{'other.apk', key, pin}
+	if _ := verify_packages('aarch64', selection, work, work + '/refused', different_key_name, pin,
+		package_keys: [other],
+	) {
+		assert false, 'accepted a signer pinned for a different archive'
+	} else {
+		assert err.msg().contains('does not name the pinned public key')
+	}
+	assert !os.exists(work + '/refused')
+	if _ := verify_packages('aarch64', selection, work, work + '/repeated', different_key_name, pin,
+		package_keys: [override, override],
+	) {
+		assert false, 'accepted two key pins for one archive'
+	}
+	assert !os.exists(work + '/repeated')
+}

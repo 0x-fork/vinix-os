@@ -91,8 +91,13 @@ fn apk_payload_hash(control_path string, package SignedPackage, architecture str
 	return expected
 }
 
+struct PackageVerifier {
+	name string
+	path string
+}
+
 fn verify_package(package SignedPackage, architecture string, archive_path string, payload_path string,
-	work string, key_name string) ! {
+	work string, key PackageVerifier) ! {
 	// Keep the compressed input in one snapshot. Cache files are never reopened
 	// after verification, and only the authenticated data member is extracted.
 	archive := index_snapshot(archive_path, max_apk_archive, 'selected Alpine APK')!
@@ -107,8 +112,8 @@ fn verify_package(package SignedPackage, architecture string, archive_path strin
 	signature_archive := os.join_path(work, 'signature.tar.gz')
 	os.write_file_array(control_path, control)!
 	os.write_file_array(signature_archive, archive[..signature_size])!
-	signature := alpine_signature(signature_archive, key_name, 'Alpine package')!
-	verify_alpine_rsa(signature, os.join_path(work, 'key.pem'), os.join_path(work, 'signature'),
+	signature := alpine_signature(signature_archive, key.name, 'Alpine package')!
+	verify_alpine_rsa(signature, key.path, os.join_path(work, 'signature'),
 		control_path, 'Alpine package')!
 	payload := rest[control_size..]
 	expected := apk_payload_hash(control_path, package, architecture)!
@@ -119,10 +124,18 @@ fn verify_package(package SignedPackage, architecture string, archive_path strin
 	os.write_file_array(payload_path, payload)!
 }
 
+pub struct PackageKey {
+pub:
+	filename string
+	path     string
+	sha256   string
+}
+
 @[params]
 pub struct VerifyPackageOptions {
 pub:
 	arch_prefixed_cache bool
+	package_keys        []PackageKey
 }
 
 // selection is the private TSV emitted by alpine-resolve --with-apk-identities
@@ -136,15 +149,29 @@ pub fn verify_packages(architecture string, selection string, archives string, p
 	key_name, key := pinned_alpine_key(key_path, key_sha256)!
 	work := os.abs_path(sourcecommand.temporary('vinix-alpine-apk')!)
 	defer { os.rmdir_all(work) or {} }
-	os.write_file_array(os.join_path(work, 'key.pem'), key)!
+	default_key := PackageVerifier{key_name, os.join_path(work, 'key.pem')}
+	os.write_file_array(default_key.path, key)!
+	// An older official signer can be pinned for a specific selected archive
+	// without extending trust to other packages or to repository indexes.
+	mut package_keys := map[string]PackageVerifier{}
+	for index, override in options.package_keys {
+		if !override.filename.ends_with('.apk') || !token(override.filename) || override.filename in package_keys {
+			return error('invalid or repeated Alpine package signing key override')
+		}
+		name, content := pinned_alpine_key(override.path, override.sha256)!
+		alternate := PackageVerifier{name, os.join_path(work, 'package-key-${index}.pem')}
+		os.write_file_array(alternate.path, content)!
+		package_keys[override.filename] = alternate
+	}
 	payload_directory := os.abs_path(payloads)
 	os.mkdir(payload_directory, mode: 0o700)!
 	mut complete := false
 	defer { if !complete { os.rmdir_all(payload_directory) or {} } }
 	for package in packages {
 		cache_name := if options.arch_prefixed_cache { '${architecture}_${package.filename}' } else { package.filename }
+		verifier := package_keys[package.filename] or { default_key }
 		verify_package(package, architecture, os.join_path(archives, cache_name),
-			os.join_path(payload_directory, package.filename + '.tar.gz'), work, key_name) or {
+			os.join_path(payload_directory, package.filename + '.tar.gz'), work, verifier) or {
 			return error('${package.filename}: ${err}')
 		}
 	}

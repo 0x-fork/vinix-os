@@ -6,6 +6,8 @@ import cachecli
 import json2
 import os
 
+const verify_packages_usage = 'alpine-provenance verify-packages ARCH SIGNED_SELECTION APK_DIRECTORY NEW_PAYLOAD_DIRECTORY ALPINE_KEY.rsa.pub KEY_SHA256 [--package-key APK KEY SHA256 ...]'
+
 fn stage(staging string, member string, content string) ! {
 	if staging == '' || !os.is_dir(staging) {
 		return error('expected an existing staging directory')
@@ -17,10 +19,16 @@ fn stage(staging string, member string, content string) ! {
 
 fn run(args []string) ! {
 	if args.len > 0 && args[0] == 'verify-packages' {
-		if args.len != 7 {
-			return error_with_code('Usage: alpine-provenance verify-packages ARCH SIGNED_SELECTION APK_DIRECTORY NEW_PAYLOAD_DIRECTORY ALPINE_KEY.rsa.pub KEY_SHA256', 2)
+		if args.len < 7 || (args.len - 7) % 4 != 0 {
+			return error_with_code('Usage: ${verify_packages_usage}', 2)
 		}
-		count := apkprovenance.verify_packages(args[1], args[2], args[3], args[4], args[5], args[6])!
+		mut package_keys := []apkprovenance.PackageKey{}
+		for position := 7; position < args.len; position += 4 {
+			if args[position] != '--package-key' { return error_with_code('Usage: ${verify_packages_usage}', 2) }
+			package_keys << apkprovenance.PackageKey{args[position + 1], args[position + 2], args[position + 3]}
+		}
+		count := apkprovenance.verify_packages(args[1], args[2], args[3], args[4], args[5], args[6],
+			package_keys: package_keys)!
 		println('verified ${count} selected Alpine packages')
 		return
 	}
@@ -41,7 +49,7 @@ fn run(args []string) ! {
 		return
 	}
 	if args.len != 7 || args[0] != 'stage' {
-		return error_with_code('Usage: alpine-provenance ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage network|toolchain|developer-tools|utilities|x11|x11-legacy-glx|ruby|go|java|firefox|python|chromium|libreoffice|qemu-system|qemu-user|tcc|hyprland|docker|minecraft STAGING ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage-minirootfs STAGING ARCH MIRROR ARCHIVE SHA256\n       alpine-provenance verify-index APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256\n       alpine-provenance verify-packages ARCH SIGNED_SELECTION APK_DIRECTORY NEW_PAYLOAD_DIRECTORY ALPINE_KEY.rsa.pub KEY_SHA256', 2)
+		return error_with_code('Usage: alpine-provenance ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage network|toolchain|developer-tools|utilities|x11|x11-legacy-glx|ruby|go|java|firefox|python|chromium|libreoffice|qemu-system|qemu-user|tcc|hyprland|docker|minecraft STAGING ARCH MIRROR PACKAGE_SELECTION DOWNLOAD_DIRECTORY\n       alpine-provenance stage-minirootfs STAGING ARCH MIRROR ARCHIVE SHA256\n       alpine-provenance verify-index APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256\n       ${verify_packages_usage}', 2)
 	}
 	member := match args[1] {
 		'network' { apkprovenance.network_receipt_path }

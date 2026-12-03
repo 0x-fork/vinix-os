@@ -640,6 +640,25 @@ dependencies in `/usr/share/vinix/provenance/alpine-hyprland.json`. The stage
 retains `runtime-packages.txt` and the downloaded APKs. The receipt records
 each archive's SHA-256, declared license and available Alpine recipe metadata.
 
+The builder authenticates both Alpine edge indexes and the full runtime and
+build selections before extracting either closure. Each APK's control hash
+must match its signed index entry, its signature must match the pinned
+package key, and its compressed payload must match the control digest.
+The pinned `capitaine-cursors-4-r1.apk` archive carries Alpine's previous
+AArch64 signature. That key is accepted only for that archive.
+[Alpine AArch64 key](https://github.com/alpinelinux/aports/blob/master/main/alpine-keys/alpine-devel%40lists.alpinelinux.org-58199dcc.rsa.pub)
+
+Signed indexes and packages stay in `downloads` for offline builds. If the
+legacy unpacked indexes are present, migration checks that their resolved
+names, repositories, versions and control identities match the signed
+selection. Unrelated index updates can pass this comparison. Invalid
+inputs leave the existing stage and both selection files intact. The
+publisher rolls back those files when publication fails. An interrupted
+publication or incomplete rollback retains its private workspace for recovery.
+Aquamarine still builds from the separately pinned source archive and the
+authenticated Alpine sysroot. The compiler uses a fixed source prefix for
+assertions and debug information across private build directories.
+
 The image manifest's optional `alpine_hyprland` field binds the receipt and
 lists regular files whose original paths and bytes match the selected APKs.
 Vinix replaces the Aquamarine library with its rebuilt framebuffer backend
