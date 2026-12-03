@@ -146,6 +146,27 @@ The durable archive was compared with the complete retained workspace.
 Its SHA-256 is
 `dcd849881beb64824f4a5903f3bf6bb4e2f8d909c0b1a0e8cac9a5eceafce443`.
 
+### Service log count qualification
+
+Revision `795c701d9` passed four focused native test files, two files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and the full native session
+service integration suite. The broker retained zero bytes across 100 requests
+in each of its three log formats. Native cases covered blank lines and
+malformed broker replies.
+
+The `service-admin` scenario passed with kernel revision `14021c7db` on
+AArch64 HVF in 8.9 seconds and x86-64 TCG in 49.9 seconds. Both guests
+matched the direct command and admin alias for the ordinary account, counted
+an unterminated line, reported an empty log and a byte-limited tail,
+and refused requests from root and the other ordinary account. The JSON
+matched its count-only schema exactly. The existing text and structured tails
+and the service lifecycle tests also passed.
+
+The source patch, native checks, pinned kernels and full guest workspaces are
+in `~/.local/state/vinix/section18-service-log-counts.81gv2e/service-log-counts.tar.gz`.
+Complete byte and metadata comparison passed. Its SHA-256 is
+`d51aa6772addf4f6cf17ee59394ac383342fc1edb2bfa31e3ac7ae388c8747eb`.
+
 ### Detailed service status qualification
 
 Revision `1c050d09e` passed all six focused native test files, including the
