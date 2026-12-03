@@ -346,6 +346,14 @@ the AArch64 build published to the local guest-sync store. The tests cover
 the history window, permission checks, clear and disable, and a second app
 instance. [Activity Monitor verification](../tests/activity-monitor/README.md)
 
+The Activity Monitor inspector shows the live process's out-of-memory
+adjustment after verifying its accounting identity. A real zero is distinct
+from an unavailable value. Both guest architectures checked the kernel value
+at zero and at the signed bounds, including access by an ordinary user to
+its own setting. An isolated AArch64 desktop installed the exact build
+published by the normal app hook.
+[Process OOM adjustment qualification](../tests/activity-monitor/README.md#process-oom-adjustment-qualification)
+
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
 The cases cover full cgroup paths, unavailable accounting, and changing
@@ -769,6 +777,13 @@ by the existing authorized apply commands. Both guest architectures
 verified permissions and applied both profile types using JSON fingerprints.
 [Managed DNS JSON qualification](managed-dns.md#json-status-and-review-qualification)
 
+Authorized static and DHCP resolver applies record their outcomes in the
+private system journal. The fixed events omit addresses and request data.
+Both guest architectures checked all four outcomes, count-only export, and
+the ordinary account's journal boundary. Read-only reviews and denied requests
+left no apply event.
+[DNS apply journal qualification](managed-dns.md#dns-apply-journal-qualification)
+
 The installed-root DNS fixture passed three boots on each architecture.
 It applied a static profile on a disposable journaled ext2 root, kept the
 same static file across fresh DHCP publication, restored the DHCP profile,
@@ -965,6 +980,12 @@ readiness and three health samples in one read-only observation of an
 installed slot. The loopback OpenSSH run used retained signed x86-64 inputs
 and checked readiness retries, expiry, host pinning and boot changes.
 [SSH-only readiness qualification](../tests/installed-health-ssh/README.md#ssh-only-readiness-and-health-qualification)
+
+`vinix-system-update check-installed-ready-ssh` verifies the first-frame
+receipt from a pinned SSH host. The loopback OpenSSH fixture replayed signed
+installation evidence, retried a pending first frame, and matched the local
+verifier's JSON byte for byte with zero desktop health requests.
+[SSH first-frame qualification](../tests/installed-health-ssh/README.md#readiness-only-ssh-qualification)
 
 Both QEMU architectures also exercised packaged PAM OpenSSH with two
 ordinary UIDs. The production admin and session helpers returned fresh
