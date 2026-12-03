@@ -123,6 +123,9 @@ fn fake_ssh(args []string) !int {
 							pkgprotocol.Review{...review, rows: [changed, review.rows[1]]}
 						}
 						'preflight-insufficient' { pkgprotocol.Review{...review, disk_available: 1024} }
+						'preflight-changed-insufficient' {
+							pkgprotocol.Review{...review, fingerprint: 'c'.repeat(64), disk_available: 1024}
+						}
 						'preflight-incomplete' { pkgprotocol.Review{...review, rows: review.rows[..1]} }
 						else { review }
 					}
@@ -802,26 +805,34 @@ fn qualify_check_review(fleet string, work string, inventory string, log string,
 	proposal := os.read_file(path)!
 	approved := sha256.hexhash(proposal)
 	deployment := work + '/lock.json'
-	args := ['check-review', config, receipt, approved, deployment]
+	args := [config, receipt, approved, deployment]
+	verbs := ['check-review', 'export-review-check']
 	initial := calls(log)!
 	help := capture(fleet, ['--help'], env)!
-	check(help.status == 0 && help.stdout.contains('vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK'),
-		'live check was missing from help')!
-	check(capture(fleet, [...args, 'first'], env)!.status == 1, 'live check accepted an alias override')!
-	wrong_digest := capture(fleet, ['check-review', config, receipt, '0'.repeat(64), deployment], env)!
-	check(wrong_digest.status == 1 && wrong_digest.stdout == '' && wrong_digest.stderr.contains('approved SHA-256'),
-		'live check ignored the approved receipt digest')!
+	for verb in verbs {
+		check(help.status == 0 && help.stdout.contains('vinix-fleet ${verb} INVENTORY RECEIPT_DIR SHA256 LOCK'),
+			'${verb} was missing from help')!
+		extra := capture(fleet, [verb, ...args, 'first'], env)!
+		check(extra.status == 1 && extra.stdout == '', '${verb} accepted an alias override')!
+		wrong_digest := capture(fleet, [verb, config, receipt, '0'.repeat(64), deployment], env)!
+		check(wrong_digest.status == 1 && wrong_digest.stdout == '' && wrong_digest.stderr.contains('approved SHA-256'),
+			'${verb} ignored the approved receipt digest')!
+	}
 	os.write_file(deployment, fixture_lock + ' ')!
-	wrong_lock := capture(fleet, args, env)!
+	for verb in verbs {
+		wrong_lock := capture(fleet, [verb, ...args], env)!
+		check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
+			'${verb} ignored the approved lock digest')!
+	}
 	os.write_file(deployment, fixture_lock)!
-	check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
-		'live check ignored the approved lock digest')!
 	lines := inventory.split_into_lines()
 	for changed in [inventory.replace(public_key(`b`), public_key(`c`)), lines[0] + '\n'] {
 		os.write_file(config, changed)!
-		refused := capture(fleet, args, env)!
-		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('second'),
-			'live check accepted a changed or missing reviewed pin')!
+		for verb in verbs {
+			refused := capture(fleet, [verb, ...args], env)!
+			check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('second'),
+				'${verb} accepted a changed or missing reviewed pin')!
+		}
 	}
 	os.write_file(config, lines[1] + '\n' + lines[0] + '\n' +
 		'unreviewed\t127.0.0.3\t2203\talex\t${public_key(`c`)}\t${lock_location}\n')!
@@ -832,27 +843,30 @@ fn qualify_check_review(fleet string, work string, inventory string, log string,
 		pkgprotocol.Review{...incomplete, rows: incomplete.rows[..1]}))
 	edited := rows.join('\n') + '\n'
 	os.write_file(path, edited)!
-	bad_rows := capture(fleet, ['check-review', config, receipt, sha256.hexhash(edited), deployment], env)!
+	for verb in verbs {
+		bad_rows := capture(fleet, [verb, config, receipt, sha256.hexhash(edited), deployment], env)!
+		check(bad_rows.status == 1 && bad_rows.stdout == '' && bad_rows.stderr.contains('complete locked package set')
+			&& calls(log)! == initial, 'invalid local inputs or incomplete approved proposal reached SSH through ${verb}')!
+	}
 	os.write_file(path, proposal)!
-	check(bad_rows.status == 1 && bad_rows.stdout == '' && bad_rows.stderr.contains('complete locked package set')
-		&& calls(log)! == initial, 'invalid local inputs or incomplete approved proposal reached SSH')!
 	for mode, expected in {
 		'preflight-fit':          ['match', 'match']
 		'preflight-fingerprint': ['match', 'changed']
 		'preflight-terms':       ['match', 'changed']
 		'preflight-insufficient': ['match', 'match']
+		'preflight-changed-insufficient': ['match', 'changed']
 		'preflight-incomplete':   ['match', 'unavailable']
 		'preflight-mixed':        ['unavailable', 'changed']
 	} {
 		env['VINIX_FLEET_FIXTURE_MODE'] = mode
 		start := calls(log)!
-		result := capture(fleet, args, env)!
+		result := capture(fleet, ['check-review', ...args], env)!
 		attempted := os.read_lines(log)![start..]
 		check(attempted.len == 2 && attempted[0].contains('HostKeyAlias=vinix-fleet-first')
 			&& attempted[1].contains('HostKeyAlias=vinix-fleet-second')
 			&& attempted.all(it.contains('"deployment-add-review"')), 'live check used an unexpected SSH command or host order')!
-		code := if 'unavailable' in expected { 1 } else if 'changed' in expected
-			|| mode == 'preflight-insufficient' { 3 } else { 0 }
+		insufficient := mode in ['preflight-insufficient', 'preflight-changed-insufficient']!
+		code := if 'unavailable' in expected { 1 } else if 'changed' in expected || insufficient { 3 } else { 0 }
 		check(result.status == code && (result.stderr != '') == (code == 1),
 			'live check returned the wrong result for ${mode}: ${result.status} ${result.stdout}${result.stderr}')!
 		report := json2.decode[CheckedReview](result.stdout)!
@@ -865,11 +879,25 @@ fn qualify_check_review(fleet string, work string, inventory string, log string,
 				continue
 			}
 			space := host.space or { return error('live check omitted a fresh space sample') }
-			insufficient := index == 1 && mode == 'preflight-insufficient'
-			expected_available := if insufficient { u64(1024) } else { u64(8192) }
+			host_short := index == 1 && insufficient
+			expected_available := if host_short { u64(1024) } else { u64(8192) }
 			check(space.needed_bytes == 2048 && space.available_bytes == expected_available
-				&& space.reserve_bytes == 0 && space.sufficient == !insufficient,
+				&& space.reserve_bytes == 0 && space.sufficient == !host_short,
 				'incorrect fresh space result for ${mode}: ${result.stdout}')!
+		}
+		exported := capture(fleet, ['export-review-check', ...args], env)!
+		ready := int(expected[0] == 'match') + int(expected[1] == 'match' && !insufficient)
+		changed := expected.filter(it == 'changed').len
+		unavailable := expected.filter(it == 'unavailable').len
+		counts := '{"format":1,"hosts":2,"ready":${ready},"changed":${changed},"insufficient_space":${int(insufficient)},"unavailable":${unavailable}}\n'
+		check(exported.status == code && exported.stdout == counts && exported.stderr == '',
+			'incorrect count-only live result for ${mode}: ${exported.status} ${exported.stdout}${exported.stderr}')!
+		export_attempted := os.read_lines(log)![start + attempted.len..]
+		check(export_attempted.len == attempted.len, 'count-only live check changed the number of SSH requests')!
+		for index, line in export_attempted {
+			expected_request := json2.decode[[]string](attempted[index])!.filter(!it.starts_with('UserKnownHostsFile='))
+			export_request := json2.decode[[]string](line)!.filter(!it.starts_with('UserKnownHostsFile='))
+			check(export_request == expected_request, 'count-only live check changed the SSH requests or their order')!
 		}
 	}
 	os.write_file(config, inventory)!

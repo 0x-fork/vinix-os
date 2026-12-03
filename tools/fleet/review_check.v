@@ -28,6 +28,39 @@ struct FleetReviewCheck {
 	hosts         []ReviewHostCheck
 }
 
+enum ReviewCheckMode {
+	detailed
+	counts
+	rollout
+}
+
+struct ReviewCheckCounts {
+	format int = 1
+	hosts  int
+mut:
+	ready              int
+	changed            int
+	insufficient_space int
+	unavailable        int
+}
+
+fn summarize_review_checks(statuses []ReviewHostCheck) ReviewCheckCounts {
+	mut counts := ReviewCheckCounts{ hosts: statuses.len }
+	for check in statuses {
+		space := check.space or {
+			counts.unavailable++
+			continue
+		}
+		if check.status == 'changed' {
+			counts.changed++
+		} else if space.sufficient {
+			counts.ready++
+		}
+		if !space.sufficient { counts.insufficient_space++ }
+	}
+	return counts
+}
+
 fn same_review_terms(approved pkgprotocol.Review, current pkgprotocol.Review) bool {
 	// Available bytes and the cache-dependent estimate are sampled separately
 	// from the deployment terms. The reserve is part of the approved policy.
@@ -52,9 +85,9 @@ fn check_review_host(ssh string, pins string, receipt Receipt, host fleetcore.Ho
 	}
 }
 
-fn live_review_operation(args []string, rollout bool) !int {
+fn live_review_operation(args []string, mode ReviewCheckMode) !int {
 	receipt, hosts := approved_hosts(args[0], args[1], args[2], [])!
-	if rollout { require_apply_terminal('apply-all')! }
+	if mode == .rollout { require_apply_terminal('apply-all')! }
 	versions := locked_versions(args[3], receipt.lock_sha256, receipt.architecture, receipt.names)!
 	mut entries := receipt.entries.clone()
 	entries.sort(a.host.name < b.host.name)
@@ -73,20 +106,22 @@ fn live_review_operation(args []string, rollout bool) !int {
 	defer { os.rmdir_all(work) or {} }
 	pins := fleetcore.ssh_pins(work, hosts)!
 	mut statuses := []ReviewHostCheck{cap: hosts.len}
-	mut code := 0
 	for index, host in hosts {
 		status, space := check_review_host(ssh, pins, receipt, host, approved[index], versions) or {
-			eprintln('vinix-fleet: ${err}')
+			if mode != .counts { eprintln('vinix-fleet: ${err}') }
 			statuses << ReviewHostCheck{ host: host.name, status: 'unavailable' }
-			code = 1
 			continue
-		}
-		if code == 0 && (status == 'changed' || !space.sufficient) {
-			code = 3
 		}
 		statuses << ReviewHostCheck{ host: host.name, status: status, space: space }
 	}
-	if rollout {
+	counts := summarize_review_checks(statuses)
+	code := if counts.unavailable != 0 { 1 } else if counts.ready != counts.hosts { 3 } else { 0 }
+	if mode == .counts {
+		println(json2.encode(counts))
+		return code
+	}
+
+	if mode == .rollout {
 		println('Fleet rollout preflight')
 		for check in statuses {
 			if space := check.space {

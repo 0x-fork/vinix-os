@@ -111,6 +111,31 @@ precedence if any host was unavailable. A failed local preflight returns 1
 before writing any JSON. Each apply still verifies the approved fingerprint
 against the host's current package state.
 
+### Export shareable live preflight counts
+
+`export-review-check` takes the same arguments and checks the same approved
+hosts over pinned SSH.
+
+```sh
+/tmp/vinix-fleet export-review-check inventory.tsv nightly-review \
+    "$approved_receipt_sha256" editor-lock.json
+```
+
+The format-1 JSON result contains `hosts`, the number of reviewed hosts,
+and four counts. `ready` counts verified matching proposals with sufficient
+space. `changed` counts verified proposals that differ from the approved
+review. `insufficient_space` counts verified replies that fail the fresh
+space check. `unavailable` counts hosts that did not return a verifiable
+reply. A host can count as both changed and short of space. All four counts
+include zero values.
+
+The report omits architecture, host and package identifiers, approval
+digests and exact disk figures. The command reports remote failures through
+the unavailable count.
+It uses the same exit statuses as `check-review`. Local validation failure
+returns 1 before SSH or any JSON output. Use `check-review` for per-host
+details.
+
 ### Compare two fleet proposals
 
 Pass each proposal's receipt digest from `inspect` and the original deployment

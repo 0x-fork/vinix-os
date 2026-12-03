@@ -191,6 +191,14 @@ fn (fixture &Fixture) check_review(arguments []string, architecture string, lock
 			return error('missing disk-space result for ${host.host}')
 		}
 	}
+	exported := fixture.command('export-review-check ${expected.join(" ")}', ['export-review-check', ...arguments])!
+	ready := expected.filter(it == 'match').len
+	changed := expected.filter(it == 'changed').len
+	unavailable := expected.filter(it == 'unavailable').len
+	counts := '{"format":1,"hosts":2,"ready":${ready},"changed":${changed},"insufficient_space":0,"unavailable":${unavailable}}\n'
+	if exported.status != status || exported.stdout != counts || exported.stderr != '' {
+		return error('unexpected count-only live review report: ${exported.status} ${exported.stdout}${exported.stderr}')
+	}
 }
 
 fn review_terms(directory string) ![]string {
