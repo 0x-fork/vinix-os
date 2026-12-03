@@ -217,6 +217,36 @@ The archive and a fresh restoration matched the complete byte and metadata
 inventory. The archive SHA-256 is
 `dda6676ad7c16cb8abe012dbc5b39a0b9a4dfd2aa9a1e59eb7a92915d04ee5c9`.
 
+### Process network rate qualification
+
+Revision `b61dcf1d9` passed 104 native integration checks and 16 heap
+and lifetime checks. The tests covered measured zero, independent missing
+or reset counters, unverified sample boundaries, and retained History
+after exit and PID reuse. All six translations passed the font and
+placeholder checks. History retained zero bytes over 100 rebuilds with
+the frame pool warmed.
+
+The `tests/activity-monitor/process-network-io/run.v` fixture passed on
+AArch64 HVF and x86-64 TCG with kernels from `14021c7db`. On both guests
+a UID 1000 worker received and sent exactly 384 bytes with one IPv4
+loopback UDP datagram under the same accounting ID. The worker's counters
+stayed unchanged while idle, its parent received no charges, and the
+worker could not read PID 1's I/O counters. The x86-64 staging disk used
+RAM-backed APFS.
+
+The normal app hook published AArch64 version `1650712097 18551992`.
+An isolated desktop completed the installation check in 13.5 seconds and
+verified SHA-256
+`123aa24f3af460623809a8233b377e7997ba717c60848152415d2014f49a4822`,
+ownership, mode and version. The packaged desktop checksum matched and
+QMP recorded a guest-initiated shutdown. [Live installation fixture](live-sync/README.md)
+
+The source patch, native and guest logs, input pins, and published app
+are in `~/.local/state/vinix/section18-activity-network-rates.rkXOcD/network-rates.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. The archive SHA-256 is
+`327a1658b3d535b9b8ed2615f7b34b6c7baf4abc980e39b3648af4cbec975b83`.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
