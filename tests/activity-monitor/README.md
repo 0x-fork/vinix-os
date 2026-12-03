@@ -198,7 +198,6 @@ One `/proc/PID/limits` read supplies both memory limits and the Files tab's
 open-file limits. Locked memory comes from `VmLck` in the same sample's
 process status. The inspector checks the kernel accounting ID before and
 after reading the proc files and clears the values when the process exits.
-The existing process report and history keep their original fields.
 
 ### Process memory limits qualification
 
@@ -207,6 +206,25 @@ The [process limits fixture](#open-file-limits-qualification) also checks
 The ordinary child locks and unlocks a real page and the same parser observes
 zero, one page, and zero bytes. The parent also verifies the child's locked
 memory while the child is live under the same accounting ID.
+
+Revision `66e9c612b` passed 89 native integration cases and 16 heap and
+lifetime cases. The inspector retained zero bytes across 100 repeated line
+rebuilds while alternating the Memory and Diagnostics tabs. The native
+cases checked all six desktop locales, independent resource availability,
+zero and unlimited values, PID reuse, and the original report format.
+Both guests passed using pinned `14021c7db` kernels under AArch64 HVF and
+x86-64 TCG.
+
+The normal Activity Monitor hook published AArch64 version
+`1100335642 18489912`. An isolated desktop installed the published executable
+with SHA-256 `abe57f85914694a4922afaf77a2dfe97c6be794d94862fbdfd598cc79c60c48a`.
+QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The verified archive contains the source patch, kernel pins, native logs,
+both kernel guests and the installed desktop workspace. It is
+`~/.local/state/vinix/section18-activity-memory-limits.7PbAIy.tar.gz` with SHA-256
+`c09af5ea2954f29b13043142e61b5448add546bf882daed7b44936fa01b96fe5`.
 
 ## Energy
 
