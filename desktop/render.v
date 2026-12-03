@@ -403,20 +403,26 @@ fn (mut d Desktop) render_element(el &ui2.Element, off_x int, off_y int, depth i
 			d.draw_button(el, x, y, w, h)
 		}
 		.image {
+			// The tag and its suffix share the element's storage. Rendering
+			// consumes the suffix synchronously, and the preview cache copies it.
 			if el.image_path.starts_with(window_thumbnail_image_prefix) {
-				d.draw_window_thumbnail(el.image_path[window_thumbnail_image_prefix.len..].int(),
-					x, y, w, h)
+				id := el.image_path.substr_unsafe(window_thumbnail_image_prefix.len, el.image_path.len).int()
+				d.draw_window_thumbnail(id, x, y, w, h)
 			} else if el.image_path.starts_with(vinix_preview_image_prefix) {
-				d.preview_cache.draw(mut d.canvas, el.image_path[vinix_preview_image_prefix.len..], x, y, w, h)
+				path := el.image_path.substr_unsafe(vinix_preview_image_prefix.len, el.image_path.len)
+				d.preview_cache.draw(mut d.canvas, path, x, y, w, h)
 			} else if el.image_path.starts_with(vinix_surface_image_prefix) {
-				d.canvas.draw_vinix_surface(el.image_path[vinix_surface_image_prefix.len..], x, y, w, h)
+				path := el.image_path.substr_unsafe(vinix_surface_image_prefix.len, el.image_path.len)
+				d.canvas.draw_vinix_surface(path, x, y, w, h)
 			} else if el.image_path.starts_with(office_xwd_image_prefix) {
-				drawn, has_ribbon := d.canvas.draw_office_xwd_surface(el.image_path[office_xwd_image_prefix.len..], x, y, w, h)
+				path := el.image_path.substr_unsafe(office_xwd_image_prefix.len, el.image_path.len)
+				drawn, has_ribbon := d.canvas.draw_office_xwd_surface(path, x, y, w, h)
 				if drawn && has_ribbon {
 					d.draw_office2013_tab_labels(x, y, w, h)
 				}
 			} else if el.image_path.starts_with(xwd_image_prefix) {
-				d.canvas.draw_xwd_surface(el.image_path[xwd_image_prefix.len..], x, y, w, h)
+				path := el.image_path.substr_unsafe(xwd_image_prefix.len, el.image_path.len)
+				d.canvas.draw_xwd_surface(path, x, y, w, h)
 			} else if !d.draw_app_icon(el.image_path, x, y, w, h) {
 				d.draw_builtin_glyph(el.image_path, x, y, w, h, el.text_style.color)
 			}

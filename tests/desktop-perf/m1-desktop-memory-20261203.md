@@ -46,3 +46,27 @@ the sum of mapping RSS in `smaps`. Peak sampled RSS was 73.9 MiB.
 The live evidence archive is
 `~/.local/state/vinix/m1-desktop-rss.AAdriu/m1-live-reload.tar.gz`.
 Its SHA-256 is `9403a54e3eaa49a63d88e2ade2eceaa552cf42961bb49a811a2f1f9b48296c48`.
+
+## Surface redraws with Vox open
+
+The same compositor later reached 155.11 MiB with Vox, Witty, Settings and
+Activity Monitor running. A read-only sample of its 64 KiB anonymous mappings
+found 514,663 live copies of untagged Vox surface paths. The renderer allocated
+them while stripping the image prefix on each redraw. It now borrows the
+suffix from the element. The Quick Look cache continues to own its copy.
+
+The framebuffer test checked the rendered pixels and measured 4,800 bytes
+retained over 100 redraws with the old renderer and zero with the fix. The
+ARM64 build used the deployed `a486039a5140` source base with the earlier
+`3f57ed19a` changes and this renderer patch. Its installed and running
+executable SHA-256 was
+`da24eb4894807ac49dd202281010fb66ef482ebeac68bc51a826c2acf4f0bc6c`.
+
+The standard live reload restored the four applications with the software
+renderer. Seven samples over 90 seconds measured 74.25 to 75.77 MiB RSS.
+The first reading agreed with the sum of `smaps` RSS. Sampling the same
+mapping class found zero retained untagged Vox paths after reload.
+
+The evidence is archived at
+`~/.local/state/vinix/m1-desktop-memory.J4BrP6/surface-redraw-evidence.tar.gz`.
+Its SHA-256 is `04fdad1b4b246cde8156eca959a7444bdfc5bfe81b1ca8cf5a010cc96c4bb3be`.

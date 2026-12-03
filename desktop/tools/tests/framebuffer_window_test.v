@@ -3,6 +3,7 @@ module main
 
 import desktop.windowfb
 import os
+import ui2
 
 #include "@VMODROOT/heap_tracker.h"
 
@@ -65,6 +66,32 @@ fn test_framebuffer_poll_and_pointer_damage_keep_no_heap() {
 	}
 	kept := C.vinix_heap_end()
 	assert kept == 0, 'Framebuffer polling and pointer damage retained ${kept} bytes'
+}
+
+fn test_render_live_surface_repeatedly_without_retaining_paths() {
+	directory := os.join_path(os.temp_dir(), 'vinix-paint-surface-${os.getpid()}')
+	os.mkdir(directory)!
+	path := directory + '/vox-icon.surface'
+	mut surface := windowfb.create_surface(path, 64, 64)!
+	mut desktop := Desktop{ canvas: new_canvas(64, 64) }
+	mut element := ui2.image('', vinix_surface_image_prefix + path, ui2.rect(0, 0, 64, 64))
+	defer {
+		surface.close()
+		free_tree(element)
+		os.rm(path) or {}
+		os.rmdir(directory) or {}
+		unsafe { element.image_path.free(); free(desktop.canvas.pixels); path.free(); directory.free() }
+	}
+	unsafe { surface.back[0] = 0x123456 }
+	surface.copy_frame()
+	desktop.render_element(&element, 0, 0, 0)
+	assert unsafe { desktop.canvas.pixels[0] } == 0x123456
+	C.vinix_heap_begin()
+	for _ in 0 .. 100 {
+		desktop.render_element(&element, 0, 0, 0)
+	}
+	kept := C.vinix_heap_end()
+	assert kept == 0, 'Drawing a live surface retained ${kept} bytes'
 }
 
 fn test_resize_handoff_with_pending_frame_coalescing_and_title() {
