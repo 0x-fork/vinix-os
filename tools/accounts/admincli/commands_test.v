@@ -28,6 +28,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'process-io-json'], ['diagnostics', 'process-io-json', '1', '2'],
 		['diagnostics', 'process-group-json'], ['diagnostics', 'process-group-json', '1', '/tmp/cgroup'],
+		['diagnostics', 'process-group-delta-json', '1'], ['diagnostics', 'process-group-delta-json', '1', '1', '/tmp'],
 		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'export-process-exits', '--system'],
 		['diagnostics', 'export-process-exits', '--uptime-from-ms', '1'],
@@ -100,6 +101,10 @@ fn test_process_group_uses_the_callers_permissions() ! {
 	assert !command.approves
 	assert command.argv(['42'], false) == ['process-group-json', '42']
 	assert command.argv(['42'], true) == ['process-group-json', '42']
+	interval := find(['diagnostics', 'process-group-delta-json', '42', '2'])!
+	assert interval.program == command.program
+	assert !interval.approves
+	assert interval.argv(['42', '2'], false) == ['process-group-delta-json', '42', '2']
 }
 
 fn test_service_detailed_status_uses_the_callers_session() ! {

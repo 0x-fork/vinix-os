@@ -337,6 +337,8 @@ event counts in your default journal. Get the two UUIDs from
 Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
 `vinix-admin diagnostics process-group-json PID` reads verified counters for
 the process's resource group under the caller's inspection permissions.
+`vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
+changes in that group's CPU, task quota denials and completed disk I/O.
 `vinix-admin diagnostics observe-summary PID SECONDS` collects scheduling-state
 counts and the longest run of sleeping samples at one syscall.
 `vinix-admin diagnostics stack PID` prints a private user-stack sample.

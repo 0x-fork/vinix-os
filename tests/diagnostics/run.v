@@ -5,20 +5,30 @@ import hwhost
 import os
 
 fn system_io_scenario(arch string) hwhost.Scenario {
-	name := 'system-io-report-${arch.replace('_', '-')}'
+	return disk_fixture_scenario(arch, 'system-io-report', 'system disk and network I/O under root and ordinary credentials',
+		'HWTEST SYSTEM IO REPORT PASS')
+}
+
+fn disk_fixture_scenario(arch string, scenario string, about string, success string) hwhost.Scenario {
+	name := '${scenario}-${arch.replace('_', '-')}'
 	device := if arch == 'aarch64' { 'virtio-blk-device,drive=systemio' } else {
 		'ide-hd,drive=systemio,bus=ide.0'
 	}
 	return hwhost.Scenario{
 		name: name
-		about: 'system disk and network I/O under root and ordinary credentials'
+		about: about
 		arches: [arch]
 		qemu: ['-drive', 'file={state}/system-io.raw,if=none,format=raw,id=systemio', '-device', device]
 		disks: [hwhost.Disk{name: 'system-io.raw', size_mib: 8, header: 'VINIX-SYSTEM-IO-FIXTURE'}]
-		required: ['HWTEST START ${name}', 'HWTEST SYSTEM IO REPORT PASS', 'HWTEST PASS ${name}']
+		required: ['HWTEST START ${name}', success, 'HWTEST PASS ${name}']
 		ending: .poweroff
 		timeout: 60
 	}
+}
+
+fn process_group_interval_scenario(arch string) hwhost.Scenario {
+	return disk_fixture_scenario(arch, 'process-group-interval', 'attributed CPU and block I/O in a verified process group',
+		'HWTEST PROCESS GROUP INTERVAL PASS')
 }
 
 fn main() {
@@ -111,7 +121,7 @@ fn main() {
 				'HWTEST PASS process-group-report']
 			ending:   .poweroff
 			timeout:  45
-		}, hwhost.Scenario{
+		}, process_group_interval_scenario('aarch64'), process_group_interval_scenario('x86_64'), hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

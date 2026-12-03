@@ -4,6 +4,7 @@ module main
 import desktop.activitygroupio
 import desktop.activityhistory
 import encoding.utf8
+import time
 
 #include <sys/stat.h>
 
@@ -35,6 +36,14 @@ struct ProcessGroupReport {
 	memory_bytes      ?u64
 	memory_peak_bytes ?u64
 	disk              ?activitygroupio.DiskIo
+}
+
+struct ProcessGroupSample {
+	process_identity u64
+	device           u64
+	inode            u64
+	at_ns            u64
+	report           ProcessGroupReport
 }
 
 fn absolute_group_path(path string) bool {
@@ -193,16 +202,26 @@ fn sample_process_group(pid int, binding ProcessGroupBinding) !ProcessGroupRepor
 
 fn read_process_group(args []string) !ProcessGroupReport {
 	if args.len != 1 { return error('usage: vinix-diagnostics ${process_group_syntax}') }
-	pid := positive_id(args[0])!
+	return capture_process_group(positive_id(args[0])!)!.report
+}
+
+fn capture_process_group(pid int) !ProcessGroupSample {
 	before := capture_process_io(pid)!
 	binding := read_group_binding(pid, before.identity)!
 	defer { unsafe { binding.path.free() } }
 	report := sample_process_group(pid, binding)!
+	at_ns := time.sys_mono_now()
 	ending := read_group_binding(pid, before.identity)!
 	defer { unsafe { ending.path.free() } }
 	after := capture_process_io(pid)!
 	if binding != ending || before.identity != after.identity {
 		return error('process changed cgroup during inspection')
 	}
-	return ProcessGroupReport{ ...report, cgroup: binding.path.clone() }
+	return ProcessGroupSample{
+		process_identity: before.identity
+		device:           binding.device
+		inode:            binding.inode
+		at_ns:            at_ns
+		report:           ProcessGroupReport{ ...report, cgroup: binding.path.clone() }
+	}
 }

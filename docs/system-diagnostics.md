@@ -480,6 +480,24 @@ the process and group identity again before printing output. Individual
 controllers can reflect different instants within the sample.
 [Resource group controls](resource-groups.md)
 
+### Measure process group activity over an interval
+
+```sh
+vinix-admin diagnostics process-group-delta-json PID SECONDS
+vinix-diagnostics process-group-delta-json PID SECONDS
+```
+
+The version 1 report measures changes in the verified cgroup's hierarchical
+CPU counters, task quota denials, and completed disk bytes and operations
+over 1 to 10 seconds. `elapsed_ms` gives the measured monotonic interval.
+Each reported counter has a verified reading at both endpoints. An
+unchanged counter reports zero.
+
+Each endpoint uses the caller's process-inspection permissions and verifies
+the selected process and its group. The report requires the same process
+identity, cgroup path and count-file identity at both endpoints. A counter
+rollback or a failed verification leaves standard output empty.
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

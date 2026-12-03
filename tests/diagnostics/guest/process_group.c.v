@@ -124,16 +124,20 @@ fn check_group_control_substitution(target int, control string, content string, 
 	}
 }
 
-fn test_process_group_guest() ! {
+fn prepare_process_group_fixture() ! {
 	os.mkdir(group_mount_path)!
 	if C.mount(c'none', group_mount_path.str, c'cgroup2', 0, unsafe { nil }) != 0 {
 		return error('cannot mount resource group report hierarchy: errno ${C.errno}')
 	}
-	defer { C.umount2(group_mount_path.str, 0) }
 	os.mkdir(report_batch)!
 	os.mkdir(report_batch + '/nested')!
 	group_control(report_batch + '/cpu.max', '50000 100000')!
 	group_control(report_batch + '/pids.max', '32')!
+}
+
+fn test_process_group_guest() ! {
+	prepare_process_group_fixture()!
+	defer { C.umount2(group_mount_path.str, 0) }
 	target := start_group_worker(report_batch)!
 	defer { stop_group_worker(target) }
 	nested := start_group_worker(report_batch + '/nested')!
