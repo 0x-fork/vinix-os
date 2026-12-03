@@ -336,3 +336,29 @@ The adjacent `RESTORE.md` pins the selected-interface snapshot used as the
 Zstandard delta base. A fresh restoration matched the original archive
 and its full byte and metadata inventory. Restored archive SHA-256 is
 `26fe9972ffc0e6166eeec75d789a8c64bfd37b03ec8bf3cc22571879161d9194`.
+
+### TCP listener export qualification
+
+Revision `0cec52fd8` passed nine native network and administrative CLI test
+files. Seven files also passed with AddressSanitizer and
+UndefinedBehaviorSanitizer. The native parser tests covered IPv4-mapped IPv6
+loopback, a specific IPv6 address, mixed-case state values, and malformed or
+oversized inputs.
+
+The loopback, unconfigured Ethernet, and static Ethernet scenarios passed
+on AArch64 HVF and x86-64 TCG with the pinned `14021c7db` kernels. UID 1000
+ran both installed entry points. The fixture opened IPv4 and IPv6 wildcard
+and loopback listeners and added a specific IPv4 binding on static Ethernet.
+An established connection left the listener counts unchanged. The inventory
+returned to its baseline after the listeners closed. Extra operands failed
+with empty standard output.
+
+The source patch, native logs, staged guest programs, and guest workspaces
+are in
+`~/.local/state/vinix/section18-tcp-listener-counts.gceHSu/tcp-listener-counts.zdelta`.
+Its SHA-256 is
+`9136646b9e9538b74b2d9aabeaa8eeb887344b5e03582ee2e2df48e1cf77e64b`.
+The adjacent `RESTORE.md` pins the selected-interface archive used as the
+Zstandard delta base. Decoding the durable copy reproduced the complete
+original archive and its byte and metadata inventory. Restored archive
+SHA-256 is `94ff40fc30d4a97bc2c0866df7eefd4ffced740b71b2c6bb8c9bbf097f3ef093`.

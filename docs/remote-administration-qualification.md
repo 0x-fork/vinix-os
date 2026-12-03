@@ -59,6 +59,13 @@ one message, pasted its exact text into local search, and canceled a second
 receive. The same viewer continued to receive video until local lock.
 [Graphical OpenSSH clipboard qualification](remote-screen-sharing.md#graphical-openssh-clipboard-qualification)
 
+The graphical OpenSSH guests also exercised outgoing clipboard consent.
+A local Calculator copy reached the external viewer after approval. A
+replay and a canceled send delivered no text, and the viewer continued to
+receive video until local lock. The private journal recorded the send and
+cancellation.
+[Graphical OpenSSH outgoing clipboard qualification](remote-screen-sharing.md#graphical-openssh-outgoing-clipboard-qualification)
+
 The private session journal records when an approved RFB viewer completes
 the handshake. The compositor records completion after writing the full
 server initialization message. The approval event records the user's
@@ -735,6 +742,12 @@ An isolated AArch64 desktop installed the build, and the shared package
 server returned the same executable and version.
 [History sampling gap qualification](../tests/activity-monitor/README.md#history-sampling-gap-qualification)
 
+Activity Monitor's private text report includes the verified History rates.
+Native tests checked measured zeroes, gaps after missed observations, and
+completed intervals after process exit. The report uses the same rate
+formatting as the inspector.
+[History rate report qualification](../tests/activity-monitor/README.md#history-rate-report-qualification)
+
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
 from an unavailable value. Both guest architectures checked the kernel value
@@ -1352,6 +1365,12 @@ state, addresses, and default routes in the caller's network namespace. The
 JSON has no link names, addresses, gateways, or traffic counters. Both
 architectures verified the counts through the installed command as UID 1000.
 [Network summary export qualification](network-interface-inventory.md#network-summary-export-qualification)
+
+`vinix-admin network export-tcp-listeners` reports IPv4 and IPv6 wildcard,
+loopback, and specific bindings as counts. Both QEMU architectures checked
+the installed command as UID 1000 with live listeners and an established
+connection. The counts returned to baseline after closing the listeners.
+[TCP listener export qualification](network-interface-inventory.md#tcp-listener-export-qualification)
 
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected
