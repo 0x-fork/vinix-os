@@ -220,3 +220,21 @@ lock. For an older oversized file it counts complete records in the newest
 256 KiB. Interrupted writes are skipped, and complete older rows with an
 unrecognized format count toward `other_records`. The authorization service
 records access to the export after the snapshot finishes.
+
+### Authentication audit export qualification
+
+Revision `363136f05` passed six native test files and four authcore test
+files with AddressSanitizer and UndefinedBehaviorSanitizer. The native
+checks covered the two retained slots, oversized legacy input, interrupted
+records and refusal of linked or public files.
+
+The focused account `admin` scenario passed in AArch64 HVF and x86-64 TCG
+guests with retained kernels. Both ran freshly built administrator, system
+and daemon executables with the retained authentication client and account
+tool. Both guests checked exact JSON counts, ordinary account denial,
+audited administrator access, refusal of path overrides and empty output
+when a substituted log made the snapshot unsafe.
+
+The source patch, input hashes, test logs and guest workspaces matched
+`~/.local/state/vinix/section18-auth-audit-summary.xLPGXT.tar.gz`.
+Its SHA-256 is `65235d688e99c9445b69cd1c201cd63f4a0955e11de881a45e5f1fd40908f803`.
