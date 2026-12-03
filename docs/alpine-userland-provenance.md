@@ -814,6 +814,38 @@ The signed inputs, source patch, logs, receipts and ISO fixtures are in
 Complete byte and metadata comparison passed. Its SHA-256 is
 `47b7feeda82df5e2b999b934b12c21e7e95a86d0a8143d5758296c16926757fd`.
 
+### X11 community APK authentication qualification
+
+Revision `a2eab3ffd` authenticated the 15 original Alpine 3.21 community APKs
+on each architecture. The signed community indexes reproduced all 15
+historical versions and control identities. The sampled signed main indexes
+omitted 16 of the historical AArch64 selections and 18 of the x86-64
+selections, including earlier musl and zlib releases. Authentication of the
+complete main selection requires signed indexes with the historical rows.
+[Alpine AArch64 community](https://dl-cdn.alpinelinux.org/alpine/v3.21/community/aarch64/)
+· [Alpine x86-64 community](https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/)
+
+Both production X11 entrypoints staged Xorg, the two Xvfb variants, fbdev and
+the Vinix bridge tools. Each reproduced the previous 123-package base receipt
+and four-package legacy GLX receipt byte for byte. Staged `xauth` and `xclock`
+matched the authenticated payloads. Both entrypoints rejected the other
+architecture's community key with the prior receipts and download cache
+intact and an empty sysroot. The cold and offline fixtures also refused unsigned
+caches, modified signed indexes, changed historical selections and damage to
+the final APK payload. Four native V test files passed.
+
+Both unbooted ISO fixtures verified with identical repeat manifests. The
+manifests matched `xauth` to Alpine 3.21 and `libGL.so.1.2.0` to the Alpine
+3.20 legacy GLX APK. The deliberately replaced `xclock` was inventoried
+separately. Full desktop ISO and runtime qualification remain open.
+
+The signed indexes, community APKs, receipts, build logs and ISO fixtures are
+in `~/.local/state/vinix/section18-x11-community-authentication.ROKxBh/x11-community-authentication.tar.gz`.
+Complete archive byte and metadata comparison passed. The archive SHA-256 is
+`9b3dc67ed8d1ab764b302a84c558e79c09aa19c485d71291713c5cd2a33ad42e`
+and its inventory SHA-256 is
+`66820bd22f5086e202f1d7c907dcec1d5d0fe880ab6446f720c015bda5d88715`.
+
 ### Ruby runtime verification
 
 The production Ruby staging script from `e583dc83f` recorded 17 cached
