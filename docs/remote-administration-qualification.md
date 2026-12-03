@@ -121,6 +121,11 @@ keeps its original deadline. Separate transfer approvals remain active.
 Pausing during a partial frame closes the viewer connection.
 [Video pause qualification](remote-screen-sharing.md#video-pause-qualification)
 
+The private screen-sharing journal records successful local video pauses and
+resumes. The count-only export includes both outcomes. Pausing during a
+partial frame records the existing local stop outcome.
+[Video pause journal qualification](remote-screen-sharing.md#video-pause-journal-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -1235,6 +1240,11 @@ architectures distinguished a writable mount from its read-only bind and
 refused an ordinary account's lookup through a restricted directory.
 [Filesystem capacity qualification](administration.md#filesystem-capacity-qualification)
 
+`vinix-admin storage capacity-interval-json` reports two capacity readings
+under the caller's credentials. It holds the first descriptor and compares
+the mount and device identities when it resolves the path again.
+[Filesystem capacity interval qualification](administration.md#filesystem-capacity-interval-qualification)
+
 `vinix-admin storage mounts-capacity-json` ties each capacity reading to the
 mount ID and device numbers on its open descriptor. Both QEMU architectures
 checked escaped paths, a read-only bind, zero procfs totals, and missing
@@ -1673,6 +1683,11 @@ Both X11 overlay builds staged separate receipts for their Alpine 3.21 and
 legacy GLX Alpine 3.20 inputs. The ISO fixtures checked original regular
 paths and bytes, including attribution of the older `libGL` payload where
 it replaced the newer one. [X11 and legacy GLX](alpine-userland-provenance.md#x11-and-legacy-glx)
+
+The X11 builders authenticate the signed Alpine 3.20 index and all four
+legacy GLX packages before extraction on AArch64 and x86-64. Both legacy
+receipts and package lists matched the prior stages.
+[Legacy GLX APK authentication qualification](alpine-userland-provenance.md#legacy-glx-apk-authentication-qualification)
 
 The AArch64 Ruby runtime builder recorded its 17 Alpine APKs. A small ISO
 fixture matched the included Ruby executable, excluded the replaced Rake
