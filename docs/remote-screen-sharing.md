@@ -650,3 +650,27 @@ The archive matched the source patch, native tests, compositor logs, input
 pins and guest workspaces. It is
 `~/.local/state/vinix/section18-screen-share-transfer-expiry.0aeMjm.tar.gz`
 with SHA-256 `7b893d42fed26e0f49dec782a25407c8e304aaaef48bdcad131c08cb40ba8f6e`.
+
+### Viewer audio upload expiry qualification
+
+Revision `5bfe76a89` passed 22 native transport cases normally and with
+AddressSanitizer and UndefinedBehaviorSanitizer. The tests checked both
+waiting and incomplete audio uploads at the deadline, including closure
+and release of the incomplete body. Closed peers, consent revocation, and
+the separate playback and reply deadline left the audio expiry count unchanged.
+The 21 heap-tracked journal cases and four compatibility cases passed, and
+`vinix-diagnostics kinds` listed the new event.
+
+The AArch64 and x86-64 QEMU transport fixtures verified that the incomplete
+upload closed at its deadline while the viewer share stayed active. The
+successful replays accepted the partial audio upload before queuing clipboard
+text. This preserved the existing clipboard expiry check by keeping the
+pending clipboard packet off the wire until its deadline.
+
+All 12 headless compositor cases passed. They checked one audio expiry per
+grant, the private journal mode, fixed fields, and count-only export. The
+event omitted the socket path and audio bytes.
+
+The source patch, native and compositor logs, input pins, and guest
+workspaces matched `~/.local/state/vinix/section18-audio-expiry.d8fzDn.tar.gz`.
+The archive SHA-256 is `30b801e662aeb7863622f45ccb284d14f2bb0d82926fab46adf2a2bca7ee1651`.
