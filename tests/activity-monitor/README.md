@@ -245,6 +245,28 @@ observes disabled mode and a count of zero, stacks two filters and compares
 the live child's context to the parent's reading, then observes strict mode
 in another child. Each observation verifies the accounting identity.
 
+Revision `8e9a9be32` passed 91 native integration cases and 16 heap and
+lifetime cases. Checks covered missing, duplicate and malformed status
+fields, PID reuse, report output, and glyphs in all six languages. The
+inspector retained zero bytes across 100 cached line rebuilds and frames.
+The process limits fixture passed with retained kernels from `14021c7db`
+under AArch64 HVF and x86-64 TCG.
+
+The normal Activity Monitor hook published AArch64 version
+`2807745129 18496096`. An isolated guest booted the pinned production desktop
+baseline and installed the exact published executable with SHA-256
+`935aa5983787051b7e08f32404a3f4629a9376fd0c063f078c21fc648fbb4861`.
+The first live replay reached its RAM volume's free-space limit while staging
+the boot image. The successful replay used a volume with more free space,
+and QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, kernel pins, native logs, both kernel guests and the live
+installation workspace are in
+`~/.local/state/vinix/section18-activity-process-security.Gun929.tar.gz`.
+The archive matched the complete retained inventory and has SHA-256
+`f47b628249153a9eb65621dd1368cc51b7f7590910d85c7930ed0ddc0819fd6a`.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge
