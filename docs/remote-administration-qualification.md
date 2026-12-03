@@ -229,6 +229,13 @@ frame boundary. The compositor also checked that retained thumbnails and
 glass backdrops cannot carry picker pixels into the resumed share.
 [File transfer picker privacy qualification](remote-screen-sharing.md#file-transfer-picker-privacy-qualification)
 
+Application-requested system file and folder choosers use the same privacy
+boundary. The native compositor verified through a local RFB peer that
+replacing a chooser and partial repaints keep pixels private until a full
+clean frame is composed. Manual video pause remains in force. Both guest
+architectures passed the transport suite.
+[Application file picker privacy qualification](remote-screen-sharing.md#application-file-picker-privacy-qualification)
+
 Graphical AArch64 and x86-64 runs used an outside OpenSSH client. The active
 desktop approved the upload, refused an occupied filename, saved the exact
 payload to a new owner-only file, and revoked a separate pending upload on
@@ -1495,6 +1502,13 @@ the identifiers against signed x86-64 installation evidence and refused a
 mismatch before health sampling, firmware staging or changing the selector.
 [Installed GPT UUID qualification](../tests/installed-health-ssh/README.md#installed-gpt-uuid-qualification)
 
+Managed x86-64 VM trials can carry the GPT disk and root partition UUIDs
+in the private ticket. Both confirmation paths refuse a different root
+before requesting desktop health. The signed QEMU fixture verified
+automatic and manual confirmation with all three GPT identifiers, then
+checked restoration of the original slot in separate unconfirmed trials.
+[Managed GPT slot pin qualification](../tests/iso-alternate-install/README.md#managed-gpt-slot-pin-qualification)
+
 Both QEMU architectures also exercised packaged PAM OpenSSH with two
 ordinary UIDs. The production admin and session helpers returned fresh
 challenge-bound receipts across startup, stall, recovery and shutdown,
@@ -2131,6 +2145,13 @@ retained stage and receipt. The unbooted ISO attributed the QEMU binaries
 to Alpine and recorded the host-supplied UEFI firmware separately. A
 disposable AArch64 guest checked both binaries and a QCOW2 image.
 [Nested QEMU system APK authentication qualification](alpine-userland-provenance.md#nested-qemu-system-apk-authentication-qualification)
+
+The AArch64 nested QEMU layer also binds the host-supplied firmware code,
+variables template and accompanying EDK II notice into the ISO manifest.
+Default and explicit-override production stages passed unbooted ISO
+verification. The fixture refused five altered firmware or notice inputs
+and reopened an earlier ISO that predates the receipt.
+[Nested QEMU firmware provenance qualification](alpine-userland-provenance.md#nested-qemu-firmware-provenance-qualification)
 
 The full AArch64 nested runner boots plain USTAR on disposable media. The
 same retained kernel booted both the authenticated and legacy QEMU stages,
