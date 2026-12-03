@@ -67,6 +67,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['services', 'logs-json', 'clock-sync'], ['services', 'logs-json', 'clock-sync', '2', 'other'],
 		['services', 'ssh-check', '/etc/ssh/custom.conf'], ['services', 'ssh-status-json', 'sshd'],
 		['services', 'audit-status-json', '--directory'], ['services', 'audit-retention-json', '--directory'],
+		['services', 'audit-flush-json', '--source'], ['services', 'audit-flush-json', '--directory'],
 		['services', 'status-json', 'clock-sync'],
 		['services', 'status-detail-json', 'clock-sync'], ['services', 'dependencies-json'],
 		['services', 'dependencies-json', 'clock-sync', 'other']] {
@@ -197,7 +198,7 @@ fn test_ssh_status_json_uses_the_fixed_administrator_action() ! {
 }
 
 fn test_audit_json_commands_use_fixed_administrator_actions() ! {
-	for verb in ['audit-status-json', 'audit-retention-json'] {
+	for verb in ['audit-status-json', 'audit-retention-json', 'audit-flush-json'] {
 		command := find(['services', verb])!
 		assert command.program == auth
 		assert command.argv([], true) == ['run', 'system-${verb}']

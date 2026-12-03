@@ -38,6 +38,7 @@ pub const commands = [
 	Command{'services', 'audit-status-json', [], auth, ['run', 'system-audit-status-json'], false},
 	Command{'services', 'audit-retention-json', [], auth, ['run', 'system-audit-retention-json'], false},
 	Command{'services', 'audit-flush', [], auth, ['run', 'system-audit-flush'], false},
+	Command{'services', 'audit-flush-json', [], auth, ['run', 'system-audit-flush-json'], false},
 	Command{'users', 'list', [], auth, ['run', 'account-list'], false},
 	Command{'users', 'list-json', [], auth, ['run', 'account-list-json', '0'], false},
 	Command{'users', 'list-json-after', ['UID'], auth, ['run', 'account-list-json'], false},

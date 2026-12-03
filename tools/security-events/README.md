@@ -58,6 +58,7 @@ with the same authentication and audit rules as other `vinix-admin` actions.
     vinix-admin services audit-status-json
     vinix-admin services audit-retention-json
     vinix-admin services audit-flush
+    vinix-admin services audit-flush-json
 
 Status reads one kernel snapshot and reports aggregate fields. `log-through`
 shows the last sequence covered by an event or a gap in this boot's log.
@@ -83,6 +84,21 @@ The output contains aggregate counts and the boot identifier. Reading status
 does not create the log directory or append to the security event log.
 
 Root can also read this status with `vinix-security-events --status-json`.
+
+### JSON flush receipt
+
+`vinix-admin services audit-flush-json` saves the same snapshot as `audit-flush`
+and writes one JSON object after a successful flush. Version `1` reports
+`boot_id`, `kernel_total`, `kernel_retained`, `kernel_overwritten`,
+`log_through`, and `pending` for the sample covered by this flush.
+`events_written` counts event rows saved during this call.
+`lost_events_recorded` counts newly covered sequence numbers whose events
+had already left the kernel ring. Both counts are zero when the existing log
+already covers the sample. Boot boundary rows do not affect either count.
+
+The receipt contains no private event fields. If the flush fails, the command
+exits with an error before writing a receipt. Root can also request a receipt
+directly with `vinix-security-events --flush-json`.
 
 ### JSON retention report
 

@@ -38,11 +38,11 @@ fn fixture_arguments(dir string, operation string) []string {
 		os.join_path(dir, 'audit.conf')]
 }
 
-fn require_retention_refusal(dir string) {
+fn require_no_stdout(dir string, operation string) {
 	mut collector := os.new_process(os.join_path(dir, 'collector'))
 	defer { collector.close() }
 	collector.set_redirect_stdio()
-	collector.set_args(fixture_arguments(dir, '--retention-json'))
+	collector.set_args(fixture_arguments(dir, operation))
 	collector.run()
 	collector.wait()
 	assert collector.code != 0
@@ -86,20 +86,20 @@ fn test_retention_describes_the_private_log_slots_without_collecting() ! {
 	unsafe_slot := os.join_path(log_directory, 'events.log.1')
 	target := os.join_path(log_directory, 'events.log.2')
 	os.symlink(target, unsafe_slot)!
-	require_retention_refusal(dir)
+	require_no_stdout(dir, '--retention-json')
 	os.rm(unsafe_slot)!
 	os.link(target, unsafe_slot)!
-	require_retention_refusal(dir)
+	require_no_stdout(dir, '--retention-json')
 	os.rm(unsafe_slot)!
 	os.chmod(target, 0o644)!
-	require_retention_refusal(dir)
+	require_no_stdout(dir, '--retention-json')
 	os.chmod(target, 0o600)!
 	os.chmod(log_directory, 0o755)!
-	require_retention_refusal(dir)
+	require_no_stdout(dir, '--retention-json')
 	os.chmod(log_directory, 0o700)!
 	os.rename(settings, settings + '.real')!
 	os.symlink(settings + '.real', settings)!
-	require_retention_refusal(dir)
+	require_no_stdout(dir, '--retention-json')
 }
 
 fn replace_fixture_file(path string, text string) ! {
@@ -226,13 +226,20 @@ fn test_status_and_concurrent_flush() ! {
 	assert !os.exists(os.join_path(dir, 'log'))
 
 	// Concurrent requests to a fresh directory must write only one copy.
-	requests := [spawn command(dir, '--flush'), spawn command(dir, '--flush'),
-		spawn command(dir, '--flush'), spawn command(dir, '--flush')]
+	requests := [spawn command(dir, '--flush-json'), spawn command(dir, '--flush-json'),
+		spawn command(dir, '--flush-json'), spawn command(dir, '--flush-json')]
+	mut writers := 0
 	for request in requests {
 		result := request.wait()
 		assert result.exit_code == 0, result.output
-		assert result.output.contains('log-through 3\npending 0\n')
+		prefix := '{"version":1,"boot_id":"${boot}","kernel_total":3,"kernel_retained":3,"kernel_overwritten":0,"log_through":3,"pending":0,'
+		if result.output == prefix + '"events_written":3,"lost_events_recorded":0}\n' {
+			writers++
+		} else {
+			assert result.output == prefix + '"events_written":0,"lost_events_recorded":0}\n'
+		}
 	}
+	assert writers == 1
 	log := os.join_path(dir, 'log', 'events.log')
 	first := os.read_file(log)!
 	assert first.split_into_lines().len == 4
@@ -241,10 +248,14 @@ fn test_status_and_concurrent_flush() ! {
 	unsafe_status := command(dir, '--status-json')
 	assert unsafe_status.exit_code != 0 && !unsafe_status.output.contains('"version":')
 	assert command(dir, '--flush').exit_code != 0
+	require_no_stdout(dir, '--flush-json')
 	os.chmod(os.dir(log), 0o700)!
 
 	// Simulate interruption after rotation, before the new file was opened.
 	os.rename(log, log + '.1')!
+	archived := command(dir, '--flush-json')
+	assert archived.exit_code == 0 && archived.output.contains('"log_through":3,"pending":0,"events_written":0,"lost_events_recorded":0')
+	assert !os.exists(log) && os.read_file(log + '.1')! == first
 	os.write_file(os.join_path(dir, 'source'), snapshot_text(5, 5))!
 	rotated := command(dir, '--status')
 	assert rotated.exit_code == 0, rotated.output
@@ -265,6 +276,15 @@ fn test_status_and_concurrent_flush() ! {
 	assert new_boot_status.exit_code == 0, new_boot_status.output
 	assert new_boot_status.output == '{"version":1,"boot_id":"${next_boot}","collector_running":false,"kernel_total":10,"kernel_retained":5,"kernel_overwritten":5,"log_through":0,"pending":10}\n'
 	assert os.read_file(log)!.split_into_lines() == lines
+	new_boot_flush := command(dir, '--flush-json')
+	assert new_boot_flush.exit_code == 0, new_boot_flush.output
+	assert new_boot_flush.output == '{"version":1,"boot_id":"${next_boot}","kernel_total":10,"kernel_retained":5,"kernel_overwritten":5,"log_through":10,"pending":0,"events_written":5,"lost_events_recorded":5}\n'
+	saved := os.read_file(log)!.split_into_lines()
+	assert saved.len == 9 && saved[2].starts_with('boundary boot=${next_boot} previous=${boot} ')
+	assert saved[3].contains(' first=1 last=5 count=5 ') && saved[8].contains(' seq=10 ')
+	os.write_file(os.join_path(dir, 'source'), 'truncated')!
+	require_no_stdout(dir, '--flush-json')
+	assert os.read_file(log)!.split_into_lines() == saved
 }
 
 fn test_collector() ! {

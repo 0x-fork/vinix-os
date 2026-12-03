@@ -200,6 +200,18 @@ pub fn format_event(boot string, event Event, wall i64) string {
 // The lines to append for a snapshot, and where the collector is after
 // them. Nothing is returned twice: what `cursor` already covers is skipped.
 pub fn advance(cursor Cursor, snapshot Snapshot, wall i64) ([]string, Cursor) {
+	lines, next, _ := advance_counted(cursor, snapshot, wall)
+	return lines, next
+}
+
+pub struct AppendCounts {
+pub:
+	events_written       u64
+	lost_events_recorded u64
+}
+
+// Count the event rows and the sequences covered by a loss row in this append.
+pub fn advance_counted(cursor Cursor, snapshot Snapshot, wall i64) ([]string, Cursor, AppendCounts) {
 	mut lines := []string{}
 	mut last := cursor.last
 	if cursor.boot != snapshot.boot || snapshot.total < cursor.last {
@@ -212,19 +224,26 @@ pub fn advance(cursor Cursor, snapshot Snapshot, wall i64) ([]string, Cursor) {
 		}} collected=${wall}'
 		last = 0
 	}
-	first := snapshot.total - snapshot.retained + 1
-	if snapshot.total > last && first > last + 1 {
+	before_retained := snapshot.total - snapshot.retained
+	mut lost := u64(0)
+	if before_retained > last {
 		// Overwritten in the kernel before this collector saw them.
-		lines << 'loss boot=${snapshot.boot} first=${last + 1} last=${first - 1} count=${first - 1 - last} collected=${wall}'
+		lost = before_retained - last
+		lines << 'loss boot=${snapshot.boot} first=${last + 1} last=${before_retained} count=${lost} collected=${wall}'
 	}
+	mut events := u64(0)
 	for event in snapshot.events {
 		if event.sequence > last {
 			lines << format_event(snapshot.boot, event, wall)
+			events++
 		}
 	}
 	return lines, Cursor{
 		boot: snapshot.boot
 		last: if snapshot.total > last { snapshot.total } else { last }
+	}, AppendCounts{
+		events_written:       events
+		lost_events_recorded: lost
 	}
 }
 

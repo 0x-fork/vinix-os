@@ -292,7 +292,84 @@ fn qualify_audit_commands(mut t Test, db accountcore.Database, alex accountcore.
 		&& audit.contains('uid=${sam.uid} run system-audit-flush: denied')
 		&& audit.contains('uid=${alex.uid} run system-audit-status-json as alex: exit 0'),
 		'the authentication log attributes the flush and JSON status requests')
+	qualify_audit_flush_json(mut t, db, alex, sam, log, boot)
 	qualify_live_collector(mut t, db, alex, log, boot)
+}
+
+struct AuditFlushJson {
+	version              int
+	boot_id              string
+	kernel_total         u64
+	kernel_retained      u64
+	kernel_overwritten   u64
+	log_through          u64
+	pending              u64
+	events_written       u64
+	lost_events_recorded u64
+}
+
+fn qualify_audit_flush_json(mut t Test, db accountcore.Database, alex accountcore.User, sam accountcore.User,
+	log string, boot string) {
+	direct := ['/usr/sbin/vinix-security-events', '--flush-json']
+	admin := [admin_program, 'services', 'audit-flush-json']
+	help := run([admin_program, 'help', 'services'], '', db, sam)
+	t.check(help.status == 0 && '  services audit-flush-json' in help.output.split_into_lines(),
+		'JSON flush appears in the administrator help')
+	original := read_text(log)
+	override := run([...admin, '--source', '/tmp/source'], '', none, none)
+	t.check(override.status != 0 && !override.output.contains('"events_written"'),
+		'the administrator action refuses a source override')
+	for invocation in [direct, admin] {
+		denied := run(invocation, sam_password + '\n', db, sam)
+		t.check(denied.status != 0 && !denied.output.contains('"events_written"'),
+			'an ordinary account cannot flush the kernel audit through ${invocation[0]}')
+	}
+	t.check(probe(['audit-flush-json'], db, sam).status == 0,
+		'the daemon rejects an ordinary account\'s direct JSON flush request')
+	t.check(read_text(log) == original, 'refused flushes leave the event log alone')
+
+	for invocation in [direct, admin] {
+		before := eventcore.cursor_from_log(read_text(log + '.1') + read_text(log))
+		root := invocation == direct
+		mut result := Ran{}
+		if root {
+			run(['/usr/sbin/vinix-session', 'run', 'sam', '/sbin/init', 'probe', 'flood', '600'],
+				'', none, none)
+			result = run(direct, '', none, none)
+		} else {
+			C.sethostname(c'audit-json-flush', 16)
+			result = run(admin, alex_password + '\n', db, alex)
+		}
+		rows := result.output.split_into_lines().filter(it.starts_with('{'))
+		if !t.check(result.status == 0 && rows.len == 1 && !result.output.contains('label='),
+			'JSON flush emits one private summary: ${result.output}') { return }
+		report := json2.decode[AuditFlushJson](rows[0]) or { t.check(false, err.msg()); return }
+		saved := read_text(log + '.1') + read_text(log)
+		end := eventcore.cursor_from_log(saved)
+		mut events := u64(0)
+		mut lost := u64(0)
+		for line in saved.split_into_lines() {
+			if line.starts_with('event ') && line.all_after(' seq=').all_before(' ').u64() > before.last {
+				events++
+			}
+			if line.starts_with('loss ') && line.all_after(' first=').all_before(' ').u64() > before.last {
+				lost += line.all_after(' count=').all_before(' ').u64()
+			}
+		}
+		t.check(report.version == 1 && report.boot_id == boot && end.boot == boot
+			&& report.kernel_retained > 0 && report.kernel_retained <= report.kernel_total
+			&& report.kernel_overwritten >= lost && report.kernel_overwritten <= report.kernel_total
+			&& report.log_through == report.kernel_total && report.log_through == end.last
+			&& report.log_through > before.last && report.pending == 0 && events > 0
+			&& report.events_written == events && report.lost_events_recorded == lost
+			&& events + lost == report.log_through - before.last && (!root || lost > 0),
+			'JSON flush counts match newly saved event and gap rows: ${result.output}')
+	}
+	audit := read_text('/var/log/vinix/auth.log')
+	t.check(audit.contains('uid=${alex.uid} run system-audit-flush-json as alex: exit 0')
+		&& audit.contains('uid=${sam.uid} run system-audit-flush-json: denied'),
+		'the authentication log attributes JSON flush success and denial')
+	t.say('HWTEST AUDIT FLUSH JSON PASS authorization, persisted event and gap counts, and exact watermark')
 }
 
 struct AuditStatusJson {

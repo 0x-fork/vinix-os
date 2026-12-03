@@ -17,6 +17,7 @@
 //	vinix-security-events --status-json   show collector state and watermarks as JSON
 //	vinix-security-events --retention-json   show configured retention and log sizes
 //	vinix-security-events --flush    collect once and print the watermarks
+//	vinix-security-events --flush-json   collect once and report the saved counts as JSON
 //
 // --source FILE, --directory DIR and --settings FILE name other places, for
 // tests; --interval-ms N another pace.
@@ -71,6 +72,18 @@ struct CollectionStatus {
 	kernel_overwritten u64
 	log_through        u64
 	pending            u64
+}
+
+struct FlushReport {
+	version              int = 1
+	boot_id              string
+	kernel_total         u64
+	kernel_retained      u64
+	kernel_overwritten   u64
+	log_through          u64
+	pending              u64
+	events_written       u64
+	lost_events_recorded u64
 }
 
 struct RetentionReport {
@@ -289,13 +302,14 @@ fn read_tail(dir int, name string) !eventcore.Cursor {
 	return eventcore.cursor_from_log(unsafe { tos(&u8(buffer.data) + start, wanted - start) })
 }
 
-fn read_cursor(dir int) !eventcore.Cursor {
-	if dir < 0 { return eventcore.Cursor{} }
+fn read_cursor(dir int) !(eventcore.Cursor, string) {
+	if dir < 0 { return eventcore.Cursor{}, '' }
 	current := read_tail(dir, 'events.log')!
-	if current.boot != '' { return current }
+	if current.boot != '' { return current, 'events.log' }
 	// If the collector stopped between rotating and appending, the previous
 	// file still supplies the last completed sequence.
-	return read_tail(dir, 'events.log.1')
+	previous := read_tail(dir, 'events.log.1')!
+	return previous, 'events.log.1'
 }
 
 // Set the log aside when it has grown past its size, and delete what the
@@ -328,17 +342,26 @@ fn (c &Collector) rotate() {
 }
 
 // One pass with the kernel sample and log watermark taken under the same lock.
-fn (c &Collector) sample(write bool) !(eventcore.Snapshot, eventcore.Cursor) {
+fn (c &Collector) sample(write bool, receipt bool) !(eventcore.Snapshot, eventcore.Cursor, eventcore.AppendCounts) {
 	dir := c.lock_directory(write)!
 	defer { if dir >= 0 { C.close(dir) } }
-	cursor := read_cursor(dir)!
+	cursor, cursor_slot := read_cursor(dir)!
 	text := read_bounded(c.source, eventcore.max_snapshot)!
 	defer { unsafe { text.free() } }
 	snapshot := eventcore.parse_snapshot(text) or { return error('${c.source}: ${err.msg()}') }
-	if !write { return snapshot, cursor }
-	lines, next := eventcore.advance(cursor, snapshot, time.now().unix())
+	if !write { return snapshot, cursor, eventcore.AppendCounts{} }
+	lines, next, counts := eventcore.advance_counted(cursor, snapshot, time.now().unix())
 	if lines.len == 0 {
-		return snapshot, next
+		if receipt {
+			// A previous writer could have exited after writing but before syncing.
+			fd, _ := open_log(dir, cursor_slot, C.O_RDWR)!
+			if fd < 0 { return error('cannot open ${cursor_slot} for sync') }
+			defer { C.close(fd) }
+			if C.fsync(fd) != 0 || C.fsync(dir) != 0 {
+				return error('cannot sync ${cursor_slot}')
+			}
+		}
+		return snapshot, next, counts
 	}
 	c.rotate()
 	fd, size := open_log(dir, 'events.log', C.O_RDWR | C.O_APPEND | C.O_CREAT)!
@@ -366,7 +389,7 @@ fn (c &Collector) sample(write bool) !(eventcore.Snapshot, eventcore.Cursor) {
 		C.ftruncate(fd, u64(size))
 		return error('cannot sync ${c.log_path()}')
 	}
-	return snapshot, next
+	return snapshot, next, counts
 }
 
 fn collection_status(snapshot eventcore.Snapshot, cursor eventcore.Cursor, running bool) CollectionStatus {
@@ -400,8 +423,8 @@ fn main() {
 	for i < os.args.len {
 		option := os.args[i]
 		i++
-		if option in ['--once', '--status', '--status-json', '--retention-json', '--flush'] {
-			if mode != '' { fail('choose one of --once, --status, --status-json, --retention-json or --flush') }
+		if option in ['--once', '--status', '--status-json', '--retention-json', '--flush', '--flush-json'] {
+			if mode != '' { fail('choose one of --once, --status, --status-json, --retention-json, --flush or --flush-json') }
 			mode = option
 			continue
 		}
@@ -446,7 +469,7 @@ fn main() {
 		return
 	}
 	if mode != '' {
-		snapshot, cursor := collector.sample(!status_only) or {
+		snapshot, cursor, counts := collector.sample(!status_only, mode == '--flush-json') or {
 			fail(err.msg())
 			return
 		}
@@ -463,15 +486,29 @@ fn main() {
 			}
 		} else if mode == '--flush' {
 			print_status(collection_status(snapshot, cursor, false))
+		} else if mode == '--flush-json' {
+			status := collection_status(snapshot, cursor, false)
+			line := json2.encode(FlushReport{
+				boot_id:              status.boot_id
+				kernel_total:         status.kernel_total
+				kernel_retained:      status.kernel_retained
+				kernel_overwritten:   status.kernel_overwritten
+				log_through:          status.log_through
+				pending:              status.pending
+				events_written:       counts.events_written
+				lost_events_recorded: counts.lost_events_recorded
+			})
+			defer { unsafe { line.free() } }
+			println(line)
 		}
 		return
 	}
 	held := collector.hold_continuous_lock() or { fail(err.msg()); return }
 	defer { C.close(held) }
 	for _ in 0 .. collection_rounds {
-		_, _ = collector.sample(true) or {
+		_, _, _ = collector.sample(true, false) or {
 			eprintln('vinix-security-events: ${err.msg()}')
-			eventcore.Snapshot{}, eventcore.Cursor{}
+			eventcore.Snapshot{}, eventcore.Cursor{}, eventcore.AppendCounts{}
 		}
 		C.usleep(u32(interval) * 1000)
 	}

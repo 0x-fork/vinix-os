@@ -187,7 +187,7 @@ fn run_probe(what []string) int {
 		'flood' {
 			return probe_flood(what[1].int())
 		}
-		'audit-flush', 'audit-retention-json' {
+		'audit-flush', 'audit-flush-json', 'audit-retention-json' {
 			return probe_audit_action(what[0])
 		}
 		'report' {
