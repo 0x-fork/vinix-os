@@ -78,19 +78,23 @@ pub fn process_leader_scheduling(pid int) ?LeaderScheduling {
 	}
 }
 
-// Process stat includes faults from all threads. The caller must confirm that
+// Process stat includes CPU time and faults from all threads. The caller confirms that
 // the positive accounting ID still belongs to the inspected process.
-pub fn process_page_faults(pid int) ?ProcessPageFaults {
+pub fn process_accounting(pid int) ?ProcessAccounting {
 	$if linux {
 		if pid <= 0 { return none }
 		path := '/proc/${pid}/stat'
 		defer { unsafe { path.free() } }
 		mut buffer := [proc_stat_read_limit]u8{}
 		length := read_protected_process_stat(pid, path, mut buffer)?
-		return parse_process_page_faults(unsafe { tos(&buffer[0], length) }, pid)
+		return parse_process_accounting(unsafe { tos(&buffer[0], length) }, pid)
 	} $else {
 		return none
 	}
+}
+
+pub fn process_page_faults(pid int) ?ProcessPageFaults {
+	return process_accounting(pid)?.page_faults
 }
 
 fn read_protected_process_stat(pid int, path string, mut buffer [proc_stat_read_limit]u8) ?int {

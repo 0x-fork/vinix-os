@@ -10,6 +10,8 @@ import os
 struct C.pthread_t {}
 
 struct C.rusage {
+	ru_utime  C.timeval
+	ru_stime  C.timeval
 	ru_minflt i64
 	ru_majflt i64
 }

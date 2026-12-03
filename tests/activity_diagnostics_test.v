@@ -144,11 +144,11 @@ fn test_activity_history_shows_page_fault_rates_only_between_live_verified_sampl
 	defer { inspector.close() }
 	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`}
 	io := ActivityInspectorIoSnapshot{}
-	initial := activityproc.ProcessPageFaults{major: 1}
-	busy := activityproc.ProcessPageFaults{minor: 3, major: 1}
-	reset := activityproc.ProcessPageFaults{minor: 1, major: 3}
-	recovered := activityproc.ProcessPageFaults{minor: 9, major: 4}
-	slow := activityproc.ProcessPageFaults{minor: 10, major: 4}
+	initial := activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{major: 1}}
+	busy := activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 3, major: 1}}
+	reset := activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 1, major: 3}}
+	recovered := activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 9, major: 4}}
+	slow := activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 10, major: 4}}
 	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, none, none, initial)
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.contains('Minor page faults'))
@@ -156,12 +156,12 @@ fn test_activity_history_shows_page_fault_rates_only_between_live_verified_sampl
 	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, none, reset)
 	inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, none)
 	inspector.diagnostics.apply(&row, 6_000_000_000, io, false, none, none, recovered)
-	assert inspector.diagnostics.sample_at(0).page_faults == none
+	assert inspector.diagnostics.sample_at(0).accounting == none
 	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, none, none, recovered)
 	inspector.diagnostics.apply(&row, 67_000_000_000, io, true, none, none, slow)
 	row.state = `Z`
 	inspector.diagnostics.apply(&row, 68_000_000_000, io, true, none, none, slow)
-	assert inspector.diagnostics.sample_at(0).page_faults == none
+	assert inspector.diagnostics.sample_at(0).accounting == none
 	inspector.rebuild_diagnostics()
 	expected := ['Minor page faults <0.1/s · Major page faults 0/s',
 		'Minor page faults Unknown · Major page faults 2.0/s',
@@ -176,6 +176,53 @@ fn test_activity_history_shows_page_fault_rates_only_between_live_verified_sampl
 	assert index == expected.len
 }
 
+fn test_activity_process_stat_reads_cpu_counter_pair_in_clock_ticks() {
+	prefix := '42 (name with ) delimiter\n) S 1 5 7 0 -1 0 8 666 3 777'
+	expected := activityproc.ProcessPageFaults{minor: 8, major: 3}
+	regular := activityproc.parse_process_accounting('${prefix} 23 7 555 444 20 0 1\n', 42) or {
+		panic('missing complete process stat')
+	}
+	assert regular.page_faults == expected
+	assert regular.cpu_times == ?activityproc.ProcessCpuTimes(activityproc.ProcessCpuTimes{
+		user_ns: 230_000_000
+		system_ns: 70_000_000
+	})
+	zero := activityproc.parse_process_accounting('${prefix} 0 0 555 444\n', 42) or {
+		panic('missing zero CPU times')
+	}
+	assert zero.cpu_times == ?activityproc.ProcessCpuTimes(activityproc.ProcessCpuTimes{})
+	for suffix in ['', ' 123', ' -1 0', ' 0 -1', ' 0 18446744073709551615']! {
+		reading := activityproc.parse_process_accounting('${prefix}${suffix}\n', 42) or {
+			panic('unavailable CPU times lost the existing fault counters')
+		}
+		assert reading.page_faults == expected && reading.cpu_times == none
+	}
+	assert activityproc.parse_process_accounting('${prefix} 5 7\n', 43) == none
+	assert activityproc.parse_process_accounting('${prefix} 5 bad\n', 42) == none
+	assert activityproc.parse_process_accounting('${prefix} 5 7', 42) == none
+}
+
+fn test_activity_history_shows_cpu_split_only_for_verified_live_samples() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`}
+	io := ActivityInspectorIoSnapshot{}
+	zero := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{}}
+	busy := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{
+		user_ns: 2_980_000_000
+		system_ns: 40_000_000
+	}}
+	inspector.diagnostics.apply(&row, 1, io, true, none, none, zero)
+	inspector.diagnostics.apply(&row, 2, io, true, none, none, busy)
+	inspector.diagnostics.apply(&row, 3, io, true, none, none, activityproc.ProcessAccounting{})
+	inspector.diagnostics.apply(&row, 4, io, false, none, none, busy)
+	row.state = `Z`
+	inspector.diagnostics.apply(&row, 5, io, true, none, none, busy)
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.filter(it.starts_with('User CPU')) ==
+		['User CPU 2.98 s · System CPU 0.04 s', 'User CPU 0.00 s · System CPU 0.00 s']
+}
+
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
 	mut app := ActivityApp{}
 	defer { app.close_app() }
@@ -187,10 +234,16 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20}
 	app.inspector.diagnostics.apply(&row, 1_000_000_000,
 		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true),
-		true, u64(3), u64(0), activityproc.ProcessPageFaults{minor: 8})
+		true, u64(3), u64(0), activityproc.ProcessAccounting{
+			page_faults: activityproc.ProcessPageFaults{minor: 8}
+			cpu_times: activityproc.ProcessCpuTimes{system_ns: 500_000_000}
+		})
 	app.inspector.diagnostics.apply(&row, 2_000_000_000,
 		activity_inspector_io_snapshot('net_recv_bytes: 0\nnet_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
-		u64(3), u64(0), activityproc.ProcessPageFaults{minor: 10})
+		u64(3), u64(0), activityproc.ProcessAccounting{
+			page_faults: activityproc.ProcessPageFaults{minor: 10}
+			cpu_times: activityproc.ProcessCpuTimes{system_ns: 510_000_000}
+		})
 	app.monitor.process_total = 1
 	app.refresh_inspector()
 	assert !app.inspector.exited
@@ -208,6 +261,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	assert joined.contains('Disk read 64 B/s · Disk write 0 B/s')
 	assert joined.contains('Network received 0 B/s · Network sent 16 B/s')
 	assert joined.contains('Minor page faults 2.0/s · Major page faults 0/s')
+	assert joined.contains('User CPU 0.00 s · System CPU 0.51 s')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

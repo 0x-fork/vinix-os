@@ -55,11 +55,17 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 0\nnet_recv_bytes: 2048\nnet_send_bytes: 0\n', true)
 	slow := activity_inspector_io_snapshot('read_bytes: 2049\nnet_recv_bytes: 2049\n', true)
 	inspector.diagnostics.apply(&row, 1_000_000_000, first, true, u64(3), u64(0),
-		activityproc.ProcessPageFaults{major: 1})
+		activityproc.ProcessAccounting{
+			page_faults: activityproc.ProcessPageFaults{major: 1}
+			cpu_times: activityproc.ProcessCpuTimes{}
+		})
 	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(6), u64(0),
-		activityproc.ProcessPageFaults{minor: 3, major: 1})
+		activityproc.ProcessAccounting{
+			page_faults: activityproc.ProcessPageFaults{minor: 3, major: 1}
+			cpu_times: activityproc.ProcessCpuTimes{user_ns: 100_000_000, system_ns: 20_000_000}
+		})
 	inspector.diagnostics.apply(&row, 63_000_000_000, slow, true, u64(7), none,
-		activityproc.ProcessPageFaults{minor: 4})
+		activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 4}})
 	inspector.diagnostics.apply(&row, 64_000_000_000, slow, true, u64(8), u64(4), none)
 	// Warm the scrollable History frame before measuring repeated rebuilds.
 	inspector.rebuild_lines()

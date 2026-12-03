@@ -24,7 +24,7 @@ struct ActivityDiagnosticSample {
 	sent_bytes       ?u64
 	disk_read_bytes  ?u64
 	disk_write_bytes ?u64
-	page_faults      ?activityproc.ProcessPageFaults
+	accounting       ?activityproc.ProcessAccounting
 	wakeups          ?u64
 	idle_dispatches  ?u64
 	io_verified      bool
@@ -40,7 +40,7 @@ mut:
 
 fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 	io ActivityInspectorIoSnapshot, identity_verified bool, wakeups ?u64, idle_dispatches ?u64,
-	page_faults ?activityproc.ProcessPageFaults) {
+	accounting ?activityproc.ProcessAccounting) {
 	if at_ns == 0 { return }
 	if history.count > 0 {
 		latest := history.sample_at(0)
@@ -57,7 +57,7 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 		sent_bytes:      if io.valid[5] { io.values[5] } else { none }
 		disk_read_bytes:  if identity_verified && io.valid[2] { io.values[2] } else { none }
 		disk_write_bytes: if identity_verified && io.valid[3] { io.values[3] } else { none }
-		page_faults:      if identity_verified && row.state != `Z` { page_faults } else { none }
+		accounting:       if identity_verified && row.state != `Z` { accounting } else { none }
 		wakeups:         wakeups
 		idle_dispatches:  idle_dispatches
 		io_verified:      identity_verified
@@ -142,11 +142,11 @@ fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnost
 			activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
 			activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
 	}
-	if current_faults := point.page_faults {
-		if previous_faults := previous.page_faults {
+	if current_accounting := point.accounting {
+		if previous_accounting := previous.accounting {
 			inspector.append_history_count_rates('activity.inspector.history_page_fault_rates',
-				activity_diagnostic_rate(current_faults.minor, previous_faults.minor, elapsed),
-				activity_diagnostic_rate(current_faults.major, previous_faults.major, elapsed), columns)
+				activity_diagnostic_rate(current_accounting.page_faults.minor, previous_accounting.page_faults.minor, elapsed),
+				activity_diagnostic_rate(current_accounting.page_faults.major, previous_accounting.page_faults.major, elapsed), columns)
 		}
 	}
 	inspector.append_history_count_rates('activity.inspector.history_rates',
@@ -200,6 +200,15 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 		counters := tr_fill3('activity.inspector.history_counters', received, sent, wakeups)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, timestamp, columns)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, usage, columns)
+		if accounting := point.accounting {
+			if times := accounting.cpu_times {
+				user := activity_cpu_time_text(times.user_ns)
+				system := activity_cpu_time_text(times.system_ns)
+				line := tr_fill2('activity.inspector.history_cpu_times', user, system)
+				activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+				unsafe { user.free() system.free() line.free() }
+			}
+		}
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, counters, columns)
 		if dispatches := point.idle_dispatches {
 			count := dispatches.str()

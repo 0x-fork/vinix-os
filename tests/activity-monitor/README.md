@@ -95,6 +95,14 @@ Missing or unauthorized samples break the interval, and a decreasing counter
 leaves that rate unknown. Previously verified rates remain in History after
 the process exits.
 
+History also shows cumulative user and system CPU seconds from the same
+protected `/proc/PID/stat` reading. The split includes live and exited
+threads from the selected process. Reaped child processes have separate
+counters. Each component has 0.01-second resolution and is sampled separately
+from the total CPU time shown above it. An available zero displays as `0.00 s`.
+An unavailable split leaves the entry without that row. Earlier verified
+splits remain in History after exit.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

@@ -2702,6 +2702,9 @@ activity.inspector.history_time
 activity.inspector.history_usage
 Tiempo de CPU {0} · Tiempo de GPU {1} · Memoria {2}
 -----
+activity.inspector.history_cpu_times
+CPU de usuario {0} s · CPU de sistema {1} s
+-----
 activity.inspector.final_usage
 Al terminar · Tiempo de CPU {0} · Tiempo de GPU {1} · Pico de memoria {2}
 -----

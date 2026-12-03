@@ -411,14 +411,14 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	mut leader_scheduling := ?activityproc.LeaderScheduling(none)
 	mut inspected := activityproc.ProcessStatus{}
 	mut limits := activityproc.ProcessLimits{}
-	mut page_faults := ?activityproc.ProcessPageFaults(none)
+	mut accounting := ?activityproc.ProcessAccounting(none)
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
 		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
 		limits = inspector.read_limits()
 		inspected = status.inspected_details(row.pid)
-		page_faults = activityproc.process_page_faults(row.pid)
+		accounting = activityproc.process_accounting(row.pid)
 		if inspector.memory_available {
 			cpu_affinity = activityproc.process_cpu_affinity(row.pid)
 			leader_scheduling = activityproc.process_leader_scheduling(row.pid)
@@ -447,7 +447,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		inspector.leader_scheduling = leader_scheduling
 		inspector.limits = limits
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
-		inspector.page_faults = page_faults
+		inspector.page_faults = if sample := accounting { sample.page_faults } else { none }
 		inspector.security = status.security
 		inspector.capabilities = inspected.capabilities
 		inspector.file_credentials = inspected.filesystem_credentials
@@ -459,7 +459,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	}
 	inspector.diagnostics.apply(row, sampled_ns, inspector.io.totals, verified,
 		activity_resource_field(counter_source, 'event_wakeups'),
-		activity_resource_field(counter_source, 'idle_dispatches'), inspector.page_faults)
+		activity_resource_field(counter_source, 'idle_dispatches'), accounting)
 	if row.state == `Z` {
 		inspector.mark_exited()
 	}

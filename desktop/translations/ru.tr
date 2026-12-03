@@ -2702,6 +2702,9 @@ activity.inspector.history_time
 activity.inspector.history_usage
 Время ЦП {0} · Время ГП {1} · Память {2}
 -----
+activity.inspector.history_cpu_times
+ЦП пользователя {0} с · ЦП системы {1} с
+-----
 activity.inspector.final_usage
 При завершении · Время ЦП {0} · Время ГП {1} · Пик памяти {2}
 -----

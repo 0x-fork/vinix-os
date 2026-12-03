@@ -40,10 +40,32 @@ pub:
 	major u64
 }
 
-pub fn parse_process_page_faults(text string, pid int) ?ProcessPageFaults {
+pub struct ProcessCpuTimes {
+pub:
+	user_ns   u64
+	system_ns u64
+}
+
+pub struct ProcessAccounting {
+pub:
+	page_faults ProcessPageFaults
+	cpu_times   ?ProcessCpuTimes
+}
+
+// Vinix exports process stat CPU time at USER_HZ=100.
+const process_cpu_tick_ns = u64(10_000_000)
+
+fn process_cpu_time_ns(ticks u64, negative bool) ?u64 {
+	if negative || ticks > max_u64 / process_cpu_tick_ns { return none }
+	return ticks * process_cpu_tick_ns
+}
+
+pub fn parse_process_accounting(text string, pid int) ?ProcessAccounting {
 	mut at := proc_stat_fields_start(text, pid)?
 	mut minor := u64(0)
 	mut major := u64(0)
+	mut user_ns := ?u64(none)
+	mut system_ns := ?u64(none)
 	mut field := 4
 	end := text.len - 1
 	for at < end {
@@ -53,11 +75,24 @@ pub fn parse_process_page_faults(text string, pid int) ?ProcessPageFaults {
 		match field {
 			10 { minor = value }
 			12 { major = value }
+			14 { user_ns = process_cpu_time_ns(value, negative) }
+			15 { system_ns = process_cpu_time_ns(value, negative) }
 			else {}
 		}
 		field++
 		at = next + 1
 	}
 	if field <= 13 || at != end + 1 { return none }
-	return ProcessPageFaults{minor: minor, major: major}
+	mut cpu_times := ?ProcessCpuTimes(none)
+	if user := user_ns {
+		if system := system_ns { cpu_times = ProcessCpuTimes{user_ns: user, system_ns: system} }
+	}
+	return ProcessAccounting{
+		page_faults: ProcessPageFaults{minor: minor, major: major}
+		cpu_times:   cpu_times
+	}
+}
+
+pub fn parse_process_page_faults(text string, pid int) ?ProcessPageFaults {
+	return parse_process_accounting(text, pid)?.page_faults
 }

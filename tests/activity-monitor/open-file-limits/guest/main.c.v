@@ -259,6 +259,7 @@ fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 	}
 	check_leader_scheduling(os.getpid(), ordinary_scheduling)!
 	minor_fault_delta := check_ordinary_page_faults(os.getpid())!
+	check_ordinary_split_cpu(os.getpid())!
 	check_getrlimit(96, 192)!
 	root := '/proc/${os.getpid()}'
 	if check_proc(root, 96, 192)! == parent_id {
@@ -316,6 +317,8 @@ fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) !
 	report('HWTEST CASE root and UID 1000 verified live leader scheduling, nice and foreign inspection denial')
 	check_root_reads_ordinary_page_faults(child)!
 	report('HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection')
+	check_root_split_cpu(child)!
+	report('HWTEST CASE root and UID 1000 matched split process CPU time to stat and getrusage under protected inspection')
 	byte := u8(1)
 	if C.write(release, &byte, 1) != 1 { return error('zero-limit child release') }
 	report('HWTEST CASE parent observed a stable zero soft and hard limit on its live child')
