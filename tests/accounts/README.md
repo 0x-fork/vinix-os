@@ -140,6 +140,9 @@ The complete guest workspaces, native results and input pins are in
 The durable archive was checked against the complete retained workspace.
 Its SHA-256 is
 `d254caf9330cf9a6bc0060b242cfb0b58dc712050eee16e427723ce144f63e2c`.
+The adjacent `production-staging/` directory records both successful
+production staging runs. Each staged the account and authorization tools as
+static executables and installed the exact action file at mode `0644`.
 
 ## What this does not cover
 
