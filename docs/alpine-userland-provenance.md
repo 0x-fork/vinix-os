@@ -1114,6 +1114,38 @@ with SHA-256 `a51bc5d93a7caf2d0df8668a7ff16729943d13e843571f89e9c63f27398bd845`.
 The archive contains hard links from Alpine. The live workspace passed the
 typed inventory check, and a full restore matched the source workspace.
 
+### Developer tools APK authentication qualification
+
+Revision `0e3042966` authenticated the original Alpine v3.21 `main` and
+`community` snapshots and all 77 historical AArch64 developer-tools APKs.
+The cached production build reproduced the exact selection and provenance
+receipt. The existing Chromium fixture's tree comparison mode checked the
+two developer-tools stages for matching paths, modes, bytes, symlinks, and
+all three hard-link groups. The comparison omitted only the native smoke
+compiler audit JSON, which contains randomized host work paths. The smoke
+executable itself matched byte for byte.
+
+Seven native test files passed. The signed-layer fixture downloaded from a
+local signed mirror and reproduced the stage from the warmed cache after
+the mirror was removed. It refused five cases before extraction, covering
+unsigned and changed legacy caches, a corrupted signed index, a substituted
+APK, and a damaged payload. Forced publication refusal left the protected
+prior stage in place, restored its package list, and cleaned private scratch.
+
+An unbooted AArch64 ISO from the feature revision matched all 77 package
+records. Repeated manifest collection matched byte for byte, and the
+production verifier checked all 8,043 initramfs entries.
+
+The proof retains the ISO, manifest, signed indexes, receipt and logs in
+`~/.local/state/vinix/section18-developer-tools-authentication.2iI0Xc/developer-tools-authentication.tar.gz`.
+The archive SHA-256 is
+`0c328b48bb13539e63d9269e8271c382fe65910300924fa0544afd724e525c63`.
+The inventory SHA-256 is
+`1e9c084eee9ce3c5aff2eb382e8fe006823e66aacf429e078769bb26a08346b8`.
+A fresh restoration matched the byte and metadata inventory and passed ISO
+verification again. The separate historical developer-tools archive retains
+the original APKs and the SDK.
+
 ### TinyCC verification
 
 Both production V layers built with the provenance implementation at
