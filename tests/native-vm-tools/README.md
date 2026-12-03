@@ -58,3 +58,16 @@ supports the stored/deflated formats used by deployment packages; unsupported
 methods fail explicitly. HTTP connection and stalled-transfer limits remain
 60/120 seconds through curl. No Python, proprietary client or Vinix guest runs
 during qualification.
+
+### Native host SDK qualification
+
+On AArch64 macOS, revision `f07c1ea9c` built the shared controller and reached
+help through the browser, Activity Monitor and Roblox entry points. The
+browser and process-control checks, 100 serial EOF and QMP races, the QMP
+and archive reader checks, and the Roblox PTY and FIFO qualification passed.
+The static guest checks used the locally installed musl SDKs for AArch64 and
+x86-64 because the checkout's default SDK paths were unavailable.
+
+The restored archive matched the original files, metadata and hard links.
+It is `~/.local/state/vinix/section18-audit-flush-json.m3PMab/vmhost-posix.tar.gz`
+with SHA-256 `839ab7b4baee41d4546e1a19cfbdd3c3a6fa4297bccff9de482eb875fdaa45a6`.
