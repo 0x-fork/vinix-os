@@ -103,5 +103,6 @@ fn check_page_fault_bind_mount(pid int) ! {
 	}
 	defer { C.umount2(stat.str, 0) }
 	check_no_process_counter_report(args)!
+	check_no_process_counter_report(['process-resident-json', pid.str()])!
 	check_no_process_counter_report(['process-cpu-json', pid.str()])!
 }

@@ -59,8 +59,9 @@ fn cpu_time_percent(current_ns u64, previous_ns u64, elapsed_ns u64) ?f64 {
 
 pub struct ProcessAccounting {
 pub:
-	page_faults ProcessPageFaults
-	cpu_times   ?ProcessCpuTimes
+	page_faults    ProcessPageFaults
+	cpu_times      ?ProcessCpuTimes
+	resident_pages ?u64
 }
 
 // Vinix exports process stat CPU time at USER_HZ=100.
@@ -77,6 +78,7 @@ pub fn parse_process_accounting(text string, pid int) ?ProcessAccounting {
 	mut major := u64(0)
 	mut user_ns := ?u64(none)
 	mut system_ns := ?u64(none)
+	mut resident_pages := ?u64(none)
 	mut field := 4
 	end := text.len - 1
 	for at < end {
@@ -88,6 +90,7 @@ pub fn parse_process_accounting(text string, pid int) ?ProcessAccounting {
 			12 { major = value }
 			14 { user_ns = process_cpu_time_ns(value, negative) }
 			15 { system_ns = process_cpu_time_ns(value, negative) }
+			24 { if !negative { resident_pages = value } }
 			else {}
 		}
 		field++
@@ -99,8 +102,9 @@ pub fn parse_process_accounting(text string, pid int) ?ProcessAccounting {
 		if system := system_ns { cpu_times = ProcessCpuTimes{user_ns: user, system_ns: system} }
 	}
 	return ProcessAccounting{
-		page_faults: ProcessPageFaults{minor: minor, major: major}
-		cpu_times:   cpu_times
+		page_faults:    ProcessPageFaults{minor: minor, major: major}
+		cpu_times:      cpu_times
+		resident_pages: resident_pages
 	}
 }
 

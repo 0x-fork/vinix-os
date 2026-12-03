@@ -556,6 +556,26 @@ The complete evidence inventory matched a fresh extraction of
 The archive SHA-256 is
 `ab495a1d8f2b17f5e6b225805ae775c203f9d4f75b322a6e0ca1fef306f63a77`.
 
+### Read per-process resident memory
+
+```sh
+vinix-diagnostics process-resident-json PID
+vinix-diagnostics process-resident-delta-json PID SECONDS
+```
+
+Both commands are also available through `vinix-admin diagnostics` under the
+caller's process-inspection permissions. The version 1 snapshot reports `pid`
+and `resident_bytes` from the resident page count in `/proc/PID/stat` and
+the running system's page size. The count describes the process address space,
+including resident shared pages.
+
+The interval command samples the same live process twice over a requested 1
+to 10 seconds. It reports `resident_bytes_before`, `resident_bytes_after`,
+signed `resident_bytes_delta` and actual monotonic `elapsed_ms`. A negative
+delta indicates that residency fell between samples. Exit, identity changes,
+loss of inspection access and unavailable residency return an error with
+empty standard output. The samples stay outside the journal.
+
 ### Read per-process page faults
 
 ```sh
