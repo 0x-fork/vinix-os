@@ -750,3 +750,34 @@ comparison against their original guest workspaces.
 | --- | --- |
 | `aarch64.tar.gz` | `e4699910301d9ec812928c9526b1c8b95d3f3b1ae3b76af118547c7e6754db23` |
 | `x86_64.tar.gz` | `1cc1ffc07d15899ebe1afeff3b5c9a8ee43408844353b7e5df3654f2fee3b6c4` |
+
+### Count-only live preflight qualification
+
+Revision `452b24aec` passed the native fleet fixture and all 27 package
+protocol test files. The fixture verified identical pinned, read-only SSH
+requests from the two report commands in alias order. It exercised
+insufficient space by itself and overlapping with a changed proposal. An
+unavailable host took precedence over a changed proposal. Local digest,
+pin and receipt completeness failures produced no JSON and made no SSH calls.
+
+Both packaged OpenSSH guest pairs passed under QEMU 11.1.3. The AArch64 HVF
+and x86-64 TCG runs took 99 and 259 seconds, including guest tool builds
+and boot media assembly. Each run checked the exact count-only JSON and
+exit statuses 0, 1 and 3 for two ready hosts, a changed lock on the second
+host, and a stale proposal on the first host after a partial rollout.
+The existing detailed report, interactive retries and package audits also
+passed. Physical fleet qualification remains open.
+
+The source patch, inputs, host tools, native workspace and guest command
+logs are in
+`~/.local/state/vinix/section18-fleet-preflight-export.CbvFow/qualification.tar.gz`.
+Its SHA-256 is
+`1597be1d301b7b18b350f6b7956c92ef8c67d4353db275082e015fa3786ed328`.
+The complete guest archives are in the adjacent `full-guests` directory.
+All three durable archives passed byte and metadata comparison against
+their original workspaces.
+
+| Complete guest archive | SHA-256 |
+| --- | --- |
+| `aarch64.tar.gz` | `1f2ed9cd6d11d8e2ba610f62d46e079d8e2c0b1346163b054c004a78485d4ff9` |
+| `x86_64.tar.gz` | `f058a6dab0fe4b350240fad993774f6453cedbf4a14a79a148cdda70d7c6d3b7` |
