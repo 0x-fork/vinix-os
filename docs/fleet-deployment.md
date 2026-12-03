@@ -998,3 +998,25 @@ patch. Both the retained tree and the archive passed full byte and metadata
 comparison. The archive is
 `~/.local/state/vinix/section18-fleet-audit-result.3i9NVu/qualification.tar.gz`
 with SHA-256 `c6dc878b935af1681ef63a29019e7977f555e40196318861f2666bac5685b79e`.
+
+### Remaining host review qualification
+
+Revision `f45e2f0e9` passed the native workstation fixture in standard
+and AddressSanitizer and UndefinedBehaviorSanitizer builds. It checked
+skipped and unconfirmed host selection, an incomplete trailing checkpoint,
+a completed rollout with SSH absent, and rejection of changed pins, changed
+locks and incomplete proposals. The x86-64 Linux workstation CLI linked
+statically.
+
+Packaged OpenSSH pairs on AArch64 and x86-64 both exercised a partial
+rollout. Recovery refused the unconfirmed host while its remote lock was
+wrong. After restoring that lock, it saved a one-host receipt and applied
+it with one administrator approval while the confirmed host carried a
+deliberately invalid lock. The resulting checkpoint reported completion.
+Both hosts matched the original approved lock in the final audit.
+
+The source patch, executable hashes, native results and complete guest
+workspaces matched
+`~/.local/state/vinix/section18-fleet-review-remaining.uevjdJ/review-remaining.tar.gz`
+by content and metadata. Its SHA-256 is
+`54a70548cf1486b3bbbe9f4bffcd565a60a9c6593b7a7aca629c7e4a266ef6a3`.
