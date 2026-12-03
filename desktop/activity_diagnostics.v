@@ -8,6 +8,18 @@ const activity_diagnostic_samples = 60
 
 type ActivityExitRecord = processexits.Record
 
+struct ActivityResidentChange {
+	bytes     u64
+	decreased bool
+}
+
+fn activity_resident_change(current u64, previous u64) ActivityResidentChange {
+	if current < previous {
+		return ActivityResidentChange{bytes: previous - current, decreased: true}
+	}
+	return ActivityResidentChange{bytes: current - previous}
+}
+
 fn activity_exit_record(accounting_id u64) ?ActivityExitRecord {
 	if accounting_id == 0 { return none }
 	mut table := processexits.Table{}
@@ -30,6 +42,7 @@ struct ActivityDiagnosticSample {
 mut:
 	rate_from_previous bool
 	gpu_percent        ?f64
+	resident_change    ?ActivityResidentChange
 }
 
 struct ActivityDiagnostics {
@@ -80,6 +93,7 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 			// next interval while preserving rates already recorded for this point.
 			latest.rate_from_previous = false
 			latest.gpu_percent = none
+			latest.resident_change = none
 			if identity != history.rate_baseline_id || latest != point {
 				history.break_rate_interval()
 			}
@@ -89,6 +103,7 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 			point.rate_from_previous = true
 			point.gpu_percent = activity_gpu_engine_percent(point.gpu_ns, latest.gpu_ns,
 				at_ns - latest.at_ns)
+			point.resident_change = activity_resident_change(point.rss_bytes, latest.rss_bytes)
 		}
 	} else {
 		history.first_ns = at_ns
@@ -224,7 +239,19 @@ fn activity_inspector_append_history_time(mut lines []string, elapsed_ns u64, co
 	unsafe { at.free() timestamp.free() }
 }
 
-fn (history &ActivityDiagnostics) report_rates() string {
+fn activity_inspector_append_resident_change(mut lines []string, change ?ActivityResidentChange,
+	columns int) {
+	delta := change or { return }
+	bytes := delta.bytes.str()
+	sign := if delta.decreased { '-' } else if delta.bytes > 0 { '+' } else { '' }
+	signed := sign + bytes
+	size := tr_fill('files.size.bytes', signed)
+	line := tr_fill('activity.inspector.history_resident_change', size)
+	activity_inspector_append_lines(mut lines, line, columns)
+	unsafe { bytes.free() signed.free() size.free() line.free() }
+}
+
+fn (history &ActivityDiagnostics) report_history(include_resident_change bool) string {
 	if history.count == 0 { return '' }
 	// Preserve the History rows without applying the window's line wrapping.
 	mut lines := []string{}
@@ -232,6 +259,9 @@ fn (history &ActivityDiagnostics) report_rates() string {
 	for index in 0 .. history.count {
 		point := history.sample_at(index)
 		activity_inspector_append_history_time(mut lines, point.at_ns - history.first_ns, max_i32)
+		if include_resident_change {
+			activity_inspector_append_resident_change(mut lines, point.resident_change, max_i32)
+		}
 		activity_inspector_append_gpu_rate(mut lines, point.gpu_percent, max_i32)
 		history.append_interval_rates(mut lines, point, index, max_i32)
 	}
@@ -287,6 +317,7 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 		activity_inspector_append_history_time(mut inspector.diagnostic_lines,
 			point.at_ns - inspector.diagnostics.first_ns, columns)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, usage, columns)
+		activity_inspector_append_resident_change(mut inspector.diagnostic_lines, point.resident_change, columns)
 		activity_inspector_append_gpu_rate(mut inspector.diagnostic_lines, point.gpu_percent, columns)
 		if accounting := point.accounting {
 			if times := accounting.cpu_times {

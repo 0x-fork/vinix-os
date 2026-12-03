@@ -432,11 +432,13 @@ fn test_activity_inspector_report_keeps_verified_rates_and_gaps_after_exit() ! {
 	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, u64(0), u64(0),
 		activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{}})
 	row.gpu_time_ns = 250_000_000
+	row.memory_bytes = 8192
 	inspector.diagnostics.apply(&row, 2_000_000_000, busy, true, u64(3), u64(0),
 		activityproc.ProcessAccounting{page_faults: activityproc.ProcessPageFaults{minor: 2},
 			cpu_times: activityproc.ProcessCpuTimes{user_ns: 500_000_000}})
 	inspector.diagnostics.break_rate_interval()
 	inspector.diagnostics.apply(&row, 3_000_000_000, missed, true, u64(9), u64(0), none)
+	row.memory_bytes = 4096
 	inspector.diagnostics.apply(&row, 4_000_000_000, recovered, true, none, none, none)
 	inspector.mark_exited()
 	home := os.join_path(os.getenv_opt('TMPDIR') or { os.temp_dir() },
@@ -454,9 +456,10 @@ fn test_activity_inspector_report_keeps_verified_rates_and_gaps_after_exit() ! {
 	defer { unsafe { report.free() } }
 	assert report.contains('PROCESS I/O (bytes)')
 	assert report.ends_with('\nLatest activity samples\n'
-		+ '3.00 since monitoring began\nGPU engine usage 0% (100% = one engine)\n'
+		+ '3.00 since monitoring began\nResident memory change -4096 B\nGPU engine usage 0% (100% = one engine)\n'
 		+ 'Network received 2 B/s · Network sent Unknown\n'
 		+ '2.00 since monitoring began\n1.00 since monitoring began\n'
+		+ 'Resident memory change +8192 B\n'
 		+ 'GPU engine usage 25.0% (100% = one engine)\n'
 		+ 'Disk read 64 B/s · Disk write 0 B/s\nNetwork received 0 B/s · Network sent 16 B/s\n'
 		+ 'User CPU usage 50.0% · System CPU usage 0%\n'
@@ -497,6 +500,7 @@ fn test_activity_history_only_export_omits_process_details_and_times_after_exit(
 	started := u64(1_716_555_123_000_000_000)
 	inspector.diagnostics.apply(&row, started, initial, true, u64(0), u64(0), none)
 	row.gpu_time_ns = 250_000_000
+	row.memory_bytes = 4096
 	inspector.diagnostics.apply(&row, started + 1_000_000_000, busy, true, u64(3), u64(0), none)
 	inspector.diagnostics.break_rate_interval()
 	inspector.diagnostics.apply(&row, started + 2_000_000_000, missed, true, u64(9), u64(0), none)
@@ -517,10 +521,86 @@ fn test_activity_history_only_export_omits_process_details_and_times_after_exit(
 	defer { unsafe { full.free() rates.free() } }
 	assert full.contains('PID: 987654\nExecutable: /private/bin/private-command\nCommand: private-command')
 	assert full.contains('/private/open-file') && full.contains('read_bytes: 1234')
-	assert full.ends_with(rates)
+	assert full.contains('Resident memory change +4096 B\n')
+	assert !rates.contains('Resident memory change') && !rates.contains('4096')
+	separated := full.replace('Resident memory change +4096 B\n', '')
+	defer { unsafe { separated.free() } }
+	assert separated.ends_with(rates)
 	assert rates == '\nLatest activity samples\n2.00 since monitoring began\n1.00 since monitoring began\n'
 		+ 'GPU engine usage 25.0% (100% = one engine)\nDisk read 64 B/s · Disk write 0 B/s\n'
 		+ 'Event wakeups 3.0/s · Dispatches from idle 0/s\n0.00 since monitoring began\n'
+}
+
+fn test_activity_resident_memory_changes_follow_verified_live_samples() {
+	mut inspector := ActivityInspector{width: 800}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`, memory_bytes: 32}
+	io := ActivityInspectorIoSnapshot{}
+	inspector.diagnostics.apply(&row, 1, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	row.memory_bytes = 48
+	inspector.diagnostics.apply(&row, 2, io, true, none, none, none)
+	for _ in 0 .. 2 {
+		inspector.diagnostics.apply(&row, 2, io, true, none, none, none)
+		assert inspector.diagnostics.sample_at(0).resident_change == ?ActivityResidentChange(ActivityResidentChange{bytes: 16})
+	}
+	inspector.diagnostics.apply(&row, 3, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == ?ActivityResidentChange(ActivityResidentChange{})
+	row.memory_bytes = 0
+	inspector.diagnostics.apply(&row, 4, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == ?ActivityResidentChange(ActivityResidentChange{bytes: 48, decreased: true})
+	for at in [u64(0), 3]! {
+		inspector.diagnostics.apply(&row, at, io, true, none, none, none)
+		assert inspector.diagnostics.count == 4
+	}
+	inspector.diagnostics.break_rate_interval()
+	inspector.diagnostics.apply(&row, 4, io, true, none, none, none)
+	inspector.diagnostics.apply(&row, 5, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	inspector.diagnostics.apply(&row, 6, io, false, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	inspector.diagnostics.apply(&row, 7, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	row.accounting_id = 0
+	inspector.diagnostics.apply(&row, 8, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	row.accounting_id = 301
+	inspector.diagnostics.apply(&row, 9, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	row.accounting_id = 302
+	inspector.diagnostics.apply(&row, 10, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	row.state = `Z`
+	inspector.diagnostics.apply(&row, 11, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).resident_change == none
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.filter(it.starts_with('Resident memory change')) == [
+		'Resident memory change -48 B', 'Resident memory change 0 B', 'Resident memory change +16 B']
+}
+
+fn test_activity_resident_memory_change_translations_use_drawable_glyphs() {
+	prior := desktop_language
+	defer { set_desktop_language(prior) }
+	fonts := load_fonts()
+	mut lines := []string{}
+	defer { unsafe { lines.free() } }
+	for language in desktop_languages {
+		set_desktop_language(language)
+		activity_inspector_append_resident_change(mut lines, ActivityResidentChange{bytes: 4096}, max_i32)
+		activity_inspector_append_resident_change(mut lines, ActivityResidentChange{bytes: 4096, decreased: true}, max_i32)
+		assert lines.len == 2 && lines[0].contains('+4096') && lines[1].contains('-4096')
+		for line in lines {
+			assert !line.contains('{0}') && !line.starts_with('activity.inspector.')
+			for character in line.runes() {
+				if character == ` ` { continue }
+				for face in fonts {
+					glyph := face.glyph_for(u32(character))
+					assert glyph.width > 0 && glyph.height > 0, '${language.code()} resident memory change: no glyph for ${character}'
+				}
+			}
+		}
+		activity_inspector_free_lines(mut lines)
+	}
 }
 
 fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {

@@ -46,6 +46,12 @@ event wait path, including timer and signal returns. They exclude immediate
 reads, scheduler preemption, and the number of physical CPU wakeups. The GPU
 counter is available on backends that publish per-process engine time.
 
+**Resident memory change** shows how many resident bytes the process gained
+or released since its previous verified live sample. It shows `0 B` when the
+verified value is steady. A missed sample, paused refresh or accounting
+identity change leaves a gap. Completed changes stay visible after exit and
+appear in the private **Save report** output.
+
 History calculates rates between consecutive live observations with the
 same verified accounting identity. A missed observation, paused refresh,
 or conflicting timestamp leaves a gap. A stale timestamp leaves the

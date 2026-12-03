@@ -797,7 +797,7 @@ fn (mut inspector ActivityInspector) export_report(home string) bool {
 	}
 	limit_note := if inspector.truncated { tr('activity.inspector.truncated') } else { '' }
 	io_note := if inspector.io_available { '' } else { tr('activity.inspector.io.unavailable') }
-	history := inspector.diagnostics.report_rates()
+	history := inspector.diagnostics.report_history(true)
 	report := 'Activity Monitor process report\nPID: ${inspector.pid_text}\nExecutable: ${inspector.executable}\nCommand: ${inspector.command}\n${limit_note}\n\nSTATUS\n${status_note}\n${inspector.status}\nMEMORY MAPS\n${memory_note}\n${inspector.maps}\nMEMORY DETAILS (kB)\n${inspector.smaps}\nSTATM (pages)\n${inspector.statm}\nOPEN FILES AND SOCKETS\n${files_note}\n${inspector.files}\nPROCESS I/O (bytes)\n${io_note}\n${inspector.io_raw}\n${history}'
 	defer {
 		unsafe {
@@ -811,7 +811,7 @@ fn (mut inspector ActivityInspector) export_report(home string) bool {
 
 fn (mut inspector ActivityInspector) export_history_rates(home string) bool {
 	if inspector.diagnostics.count == 0 { return false }
-	report := inspector.diagnostics.report_rates()
+	report := inspector.diagnostics.report_history(false)
 	defer { unsafe { report.free() } }
 	return inspector.save_report(home, activity_history_rates_filename, report)
 }

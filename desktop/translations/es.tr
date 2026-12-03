@@ -2705,6 +2705,9 @@ activity.inspector.history_time
 activity.inspector.history_usage
 Tiempo de CPU {0} · Tiempo de GPU {1} · Memoria {2}
 -----
+activity.inspector.history_resident_change
+Cambio de memoria residente {0}
+-----
 activity.inspector.history_cpu_times
 CPU de usuario {0} s · CPU de sistema {1} s
 -----

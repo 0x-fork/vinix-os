@@ -2704,6 +2704,9 @@ activity.inspector.history_time
 activity.inspector.history_usage
 CPU 時間 {0} · GPU 時間 {1} · メモリ {2}
 -----
+activity.inspector.history_resident_change
+使用メモリの変化 {0}
+-----
 activity.inspector.history_cpu_times
 ユーザーCPU {0} 秒 · システムCPU {1} 秒
 -----

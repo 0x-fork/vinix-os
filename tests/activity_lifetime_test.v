@@ -60,6 +60,7 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 			cpu_times: activityproc.ProcessCpuTimes{}
 		})
 	row.gpu_time_ns = 3_000_000_000
+	row.memory_bytes = 8192
 	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(6), u64(0),
 		activityproc.ProcessAccounting{
 			page_faults: activityproc.ProcessPageFaults{minor: 3, major: 1}
@@ -126,8 +127,9 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 		begin_frame_elements()
 		tree := inspector.build(900, 540)
 		free_tree(tree)
-		history_report := inspector.diagnostics.report_rates()
+		history_report := inspector.diagnostics.report_history(iteration % 2 == 0)
 		assert history_report.contains('Latest activity samples')
+		assert history_report.contains('Resident memory change +4192 B') == (iteration % 2 == 0)
 		unsafe { history_report.free() }
 	}
 	inspector.close()

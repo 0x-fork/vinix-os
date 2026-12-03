@@ -2704,6 +2704,9 @@ activity.inspector.history_time
 activity.inspector.history_usage
 CPU 时间 {0} · GPU 时间 {1} · 内存 {2}
 -----
+activity.inspector.history_resident_change
+内存变化 {0}
+-----
 activity.inspector.history_cpu_times
 用户 CPU {0} 秒 · 系统 CPU {1} 秒
 -----
