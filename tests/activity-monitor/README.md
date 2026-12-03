@@ -165,6 +165,28 @@ root and a UID 1000 child. It reads the child's zero limits from the parent
 while the child is alive and checks that the accounting ID stays stable
 across both proc reads.
 
+Revision `535eb384b` passed 88 native integration cases and 16 heap and
+lifetime cases. The inspector retained zero bytes across 100 cached line
+rebuilds and frames. The native tests cover missing and malformed values,
+unlimited values, PID reuse, all six locales, and the existing report
+format. The Vinix fixture passed with retained kernels from `14021c7db`
+under AArch64 HVF and x86-64 TCG. The x86-64 run used a 350-second deadline
+under host load.
+
+The normal Activity Monitor hook published AArch64 version
+`2913403778 18482248`. An isolated guest booted the retained production
+desktop baseline and installed the exact published executable with SHA-256
+`8c77d72f4cbfa4e933b6709ef5c0336f23e02d208e81ac548f343ffb5515e88a`.
+The observer verified the installed version, ownership and mode and the
+packaged desktop's checksum. QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, kernel pins, native logs, both kernel guests and the live
+installation workspace are in
+`~/.local/state/vinix/section18-activity-open-file-limits.zBoDPI.tar.gz`.
+The archive matched the complete retained inventory and has SHA-256
+`c49befe4a1b97da1d6a713c633a9242bd8ea0135e7d3318278ab7e921a93bf2c`.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge
