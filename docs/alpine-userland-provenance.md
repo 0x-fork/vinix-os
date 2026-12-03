@@ -838,3 +838,29 @@ The archive matches the complete retained workspace, including both builds,
 source archives, and ISO evidence. It is
 `~/.local/state/vinix/section18-docker-provenance.y2kr3S.tar.gz` with
 SHA-256 `9a8aa7e85e832348388597b66f261e27508d48109198c0a685547697f4ce4489`.
+
+### Minecraft support library verification
+
+Revision `4ed57bbe7` staged 55 AArch64 Alpine v3.21 APKs through the
+production builder's `--alpine-only` path. Replaying the same package
+selection and archives reproduced the receipt byte for byte. The build
+left the normal game stage and game cache absent.
+
+An unbooted AArch64 ISO fixture matched the gcompat library and Mesa software
+renderer to their APKs. The materialized glibc alias and a FreeType path
+replaced by a later layer were omitted from the matching files. The
+retained OpenJDK launcher still matched its separate Java receipt.
+Repeat captures returned identical manifests. All four native receipt and
+image-manifest test files passed. Earlier AArch64 OpenJDK and x86-64 Python
+and Alpine userland inventories verified unchanged. The larger x86-64 replay
+needed a retry after the host's temporary extraction directory ran out of
+space.
+
+The complete support-stage workspace and source APKs and the compact replay
+proof were checked against their durable archives in
+`~/.local/state/vinix/section18-minecraft-provenance.Vc3aom`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `minecraft-complete.tar.gz` | `ad996600a834ba42c2439ccc05b32043e9d3064fc1881d36f651ad6abc3ed54d` |
+| `minecraft-qualification.tar.gz` | `b277e424c044bdb7080ee91b84000a7017776f77dd836ad9d5b660a377c9bde0` |
