@@ -2716,6 +2716,9 @@ Réveils sur événement {0} · Sélections après inactivité {1}
 activity.inspector.history_disk_rates
 Lecture disque {0} · Écriture disque {1}
 -----
+activity.inspector.history_network_rates
+Réception réseau {0} · Envoi réseau {1}
+-----
 activity.search.done
 Fermer la recherche
 -----

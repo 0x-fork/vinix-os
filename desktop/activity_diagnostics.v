@@ -25,6 +25,7 @@ struct ActivityDiagnosticSample {
 	disk_write_bytes ?u64
 	wakeups          ?u64
 	idle_dispatches  ?u64
+	io_verified      bool
 }
 
 struct ActivityDiagnostics {
@@ -55,6 +56,7 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 		disk_write_bytes: if io_verified && io.valid[3] { io.values[3] } else { none }
 		wakeups:         wakeups
 		idle_dispatches:  idle_dispatches
+		io_verified:      io_verified
 	}
 	history.next = (history.next + 1) % activity_diagnostic_samples
 	if history.count < activity_diagnostic_samples { history.count++ }
@@ -93,7 +95,7 @@ fn activity_diagnostic_rate_text(rate ?f64) string {
 	return text
 }
 
-fn activity_diagnostic_disk_rate_text(rate ?f64) string {
+fn activity_diagnostic_byte_rate_text(rate ?f64) string {
 	bytes := rate or { return tr('activity.inspector.io.unknown').clone() }
 	if bytes > 0 && bytes < 1 {
 		size := tr_fill('files.size.bytes', '<1')
@@ -104,23 +106,28 @@ fn activity_diagnostic_disk_rate_text(rate ?f64) string {
 	return activity_byte_rate_text(bytes)
 }
 
-fn (mut inspector ActivityInspector) append_history_disk_rates(point ActivityDiagnosticSample,
-	previous ActivityDiagnosticSample, elapsed u64, columns int) {
-	read := activity_diagnostic_rate(point.disk_read_bytes, previous.disk_read_bytes, elapsed)
-	write := activity_diagnostic_rate(point.disk_write_bytes, previous.disk_write_bytes, elapsed)
-	if read == none && write == none { return }
-	read_text := activity_diagnostic_disk_rate_text(read)
-	write_text := activity_diagnostic_disk_rate_text(write)
-	line := tr_fill2('activity.inspector.history_disk_rates', read_text, write_text)
+fn (mut inspector ActivityInspector) append_history_byte_rates(label string, incoming ?f64,
+	outgoing ?f64, columns int) {
+	if incoming == none && outgoing == none { return }
+	incoming_text := activity_diagnostic_byte_rate_text(incoming)
+	outgoing_text := activity_diagnostic_byte_rate_text(outgoing)
+	line := tr_fill2(label, incoming_text, outgoing_text)
 	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
-	unsafe { read_text.free() write_text.free() line.free() }
+	unsafe { incoming_text.free() outgoing_text.free() line.free() }
 }
 
 fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
 	previous ActivityDiagnosticSample, columns int) {
 	if point.at_ns <= previous.at_ns { return }
 	elapsed := point.at_ns - previous.at_ns
-	inspector.append_history_disk_rates(point, previous, elapsed, columns)
+	inspector.append_history_byte_rates('activity.inspector.history_disk_rates',
+		activity_diagnostic_rate(point.disk_read_bytes, previous.disk_read_bytes, elapsed),
+		activity_diagnostic_rate(point.disk_write_bytes, previous.disk_write_bytes, elapsed), columns)
+	if point.io_verified && previous.io_verified {
+		inspector.append_history_byte_rates('activity.inspector.history_network_rates',
+			activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
+			activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
+	}
 	wakeups := activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed)
 	dispatches := activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed)
 	if wakeups == none && dispatches == none { return }

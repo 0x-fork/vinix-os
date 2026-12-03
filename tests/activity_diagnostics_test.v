@@ -96,9 +96,45 @@ fn test_activity_history_shows_verified_disk_rates_independently() {
 		index++
 	}
 	assert index == expected.len
-	slow := activity_diagnostic_disk_rate_text(f64(0.25))
+	slow := activity_diagnostic_byte_rate_text(f64(0.25))
 	defer { unsafe { slow.free() } }
 	assert slow == '<1 B/s'
+}
+
+fn test_activity_history_shows_network_rates_only_between_verified_samples() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	row := ActivityRow{pid: 42, accounting_id: 300}
+	initial := activity_inspector_io_snapshot('net_recv_bytes: 0\nnet_send_bytes: 100\n', true)
+	busy := activity_inspector_io_snapshot('net_recv_bytes: 2048\nnet_send_bytes: 100\n', true)
+	reset := activity_inspector_io_snapshot('net_recv_bytes: 16\nnet_send_bytes: 140\n', true)
+	missing := activity_inspector_io_snapshot('net_recv_bytes: 24\n', true)
+	unverified := activity_inspector_io_snapshot('net_recv_bytes: 32\nnet_send_bytes: 160\n', true)
+	recovered := activity_inspector_io_snapshot('net_recv_bytes: 40\nnet_send_bytes: 200\n', true)
+	slow := activity_inspector_io_snapshot('net_recv_bytes: 41\nnet_send_bytes: 200\n', true)
+	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none)
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.contains('Network received'))
+	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none)
+	inspector.diagnostics.apply(&row, 4_000_000_000, reset, true, none, none)
+	inspector.diagnostics.apply(&row, 5_000_000_000, missing, true, none, none)
+	inspector.diagnostics.apply(&row, 6_000_000_000, unverified, false, none, none)
+	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, true, none, none)
+	inspector.diagnostics.apply(&row, 67_000_000_000, slow, true, none, none)
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.any(it.contains('Received 32 B · Sent 160 B'))
+	expected := ['Network received <1 B/s · Network sent 0 B/s',
+		'Network received 8 B/s · Network sent Unknown',
+		'Network received Unknown · Network sent 40 B/s',
+		'Network received 1.0 KB/s · Network sent 0 B/s']!
+	mut index := 0
+	for line in inspector.diagnostic_lines {
+		if !line.contains('Network received') { continue }
+		assert index < expected.len
+		assert line == expected[index]
+		index++
+	}
+	assert index == expected.len
 }
 
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
@@ -111,9 +147,10 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.inspector.oom_adjustment = 21
 	row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20}
 	app.inspector.diagnostics.apply(&row, 1_000_000_000,
-		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\n', true), true, u64(3), u64(0))
+		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true),
+		true, u64(3), u64(0))
 	app.inspector.diagnostics.apply(&row, 2_000_000_000,
-		activity_inspector_io_snapshot('net_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
+		activity_inspector_io_snapshot('net_recv_bytes: 0\nnet_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
 		u64(3), u64(0))
 	app.monitor.process_total = 1
 	app.refresh_inspector()
@@ -130,6 +167,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	assert joined.contains('/workload/team')
 	assert joined.contains(tr('activity.inspector.exited'))
 	assert joined.contains('Disk read 64 B/s · Disk write 0 B/s')
+	assert joined.contains('Network received 0 B/s · Network sent 16 B/s')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

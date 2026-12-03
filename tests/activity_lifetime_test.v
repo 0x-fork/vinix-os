@@ -51,9 +51,9 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 	inspector.tab = .diagnostics
 	inspector.cgroup = '/session/desktop'.clone()
 	row := ActivityRow{memory_bytes: 4000}
-	first := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\n', true)
-	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 0\n', true)
-	slow := activity_inspector_io_snapshot('read_bytes: 2049\n', true)
+	first := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 0\nnet_recv_bytes: 2048\nnet_send_bytes: 0\n', true)
+	slow := activity_inspector_io_snapshot('read_bytes: 2049\nnet_recv_bytes: 2049\n', true)
 	inspector.diagnostics.apply(&row, 1_000_000_000, first, true, u64(3), u64(0))
 	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(6), u64(0))
 	inspector.diagnostics.apply(&row, 63_000_000_000, slow, true, u64(7), none)

@@ -2716,6 +2716,9 @@ activity.inspector.history_rates
 activity.inspector.history_disk_rates
 ディスク読み取り {0} · ディスク書き込み {1}
 -----
+activity.inspector.history_network_rates
+ネットワーク受信 {0} · ネットワーク送信 {1}
+-----
 activity.search.done
 検索を閉じる
 -----

@@ -80,6 +80,13 @@ cover disk traffic that the kernel attributes to the process. A cache hit
 adds no disk bytes. The last live rates remain in History after the process
 exits.
 
+History shows received and sent network rates from two adjacent samples
+with the same verified process identity. They measure INET payload bytes
+per second, excluding protocol overhead and Unix socket traffic. A verified
+unchanged counter displays **0 B/s**. An unavailable sample or decreasing
+counter leaves a gap in that direction. The last live rates remain visible
+in History after the process exits.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

@@ -2717,6 +2717,9 @@ activity.inspector.history_rates
 activity.inspector.history_disk_rates
 Чтение диска {0} · Запись на диск {1}
 -----
+activity.inspector.history_network_rates
+Приём по сети {0} · Отправка по сети {1}
+-----
 activity.search.done
 Закрыть поиск
 -----
