@@ -287,10 +287,11 @@ building the full AArch64 userland to carry the receipt with OpenJDK.
 The builder verifies both signed Alpine 3.24 repository indexes with the
 pinned AArch64 release key. Each APK must match its signed index identity,
 carry a valid control signature, and match the authenticated payload hash
-before extraction begins. The staged runtime, generated Java trust store,
-and provenance receipt publish together with the package list. A verified
-download cache supports offline rebuilding. If a cached input is rejected,
-replace the damaged artifact in `downloads` before retrying.
+before extraction begins. The staged runtime includes the generated Java
+trust store and provenance receipt. The publisher restores the previous
+package list if replacing the stage fails. A verified download cache supports
+offline rebuilding. If a cached input is rejected, replace the damaged
+artifact in `downloads` before retrying.
 [Alpine 3.24 AArch64 release key](https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/alpine-keys/alpine-devel%40lists.alpinelinux.org-616ae350.rsa.pub)
 
 The optional `alpine_java` field in the ISO manifest binds the receipt by
@@ -1183,3 +1184,30 @@ The verified 12,224-entry archive is
 `~/.local/state/vinix/section18-ruby-apk-integrity.59eNPo/ruby-apk-integrity.tar.gz`.
 Its SHA-256 is
 `efba0714dc0d7034f2766c96cc471d0622a4a0f13fb9bd72402990b2bc405f5a`.
+
+### OpenJDK APK authentication qualification
+
+Revision `04a19b318` authenticated the two retained Alpine 3.24 indexes and
+all 33 AArch64 APKs for OpenJDK 25.0.5.1. The signed replay matched the retained
+package list, staged paths, modes, link targets and bytes, including the
+provenance receipt and the generated 118-certificate Java trust store. The
+cold fixture matched a same-input pre-change build, and the warm fixture
+rebuilt with the mirror unavailable.
+
+The fixture rejected an altered signed index, a substituted final APK, and
+an altered final APK payload before extraction. It preserved the previous
+stage and package list when macOS refused replacement of an immutable stage.
+Seven native test files passed, and the publisher statically linked for
+Linux AArch64 and x86-64. The unbooted ISO fixture attributed `java` to its
+APK, excluded a replaced `javac`, and verified its legacy control image.
+
+The AArch64 Vinix QEMU guest listed the staged CA store, compiled and ran
+the Java class, and packaged and ran it from a JAR. The class verified file,
+SHA-256, thread and loopback behavior. With default W^X, HotSpot refused to
+initialize its executable heap. The smoke passed in 9.0 seconds with Vinix's
+explicit root compatibility request in the disposable guest.
+
+The full evidence bundle is in
+`~/.local/state/vinix/section18-openjdk-apk-integrity.ylu3FG/openjdk-apk-integrity.tar.gz`.
+Its complete named-root comparison passed. The archive SHA-256 is
+`3be5f03dc5bb504375732c24849ff243ce0fcce3ee4a34a3113a68f883290b15`.
