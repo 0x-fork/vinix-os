@@ -52,6 +52,8 @@ vinix-diagnostics export --session --current-boot --kind screen_share_stopped_di
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
 vinix-diagnostics export --session --current-boot --kind screen_share_write_stalled
 vinix-diagnostics export --session --current-boot --kind screen_share_protocol_rejected
+vinix-diagnostics export --session --current-boot --kind screen_share_stopped_session_end
+vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_handoff
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
 vinix-diagnostics export --session --current-boot --kind screen_share_file_receive_expired
 ```
@@ -76,9 +78,12 @@ attribute the stop.
 | `screen_share_handshake_timed_out` | An approved connection reaches its handshake deadline before accepting the client's initialization message |
 | `screen_share_write_stalled` | An outgoing RFB write would block after ten seconds without write progress |
 | `screen_share_protocol_rejected` | After approval, the RFB server closes the connection on incompatible negotiation or an invalid client message |
+| `screen_share_stopped_session_end` | The compositor ends the desktop session for logout, shutdown, restart, or compositor reload |
+| `screen_share_stopped_display_handoff` | The compositor releases the display to an exclusive application |
 
 Invalid local framebuffers and unattributed teardown use the generic stop
 record. An invitation that ends before approval creates no stop record.
+When an application refuses a session-end request, the share stays active.
 After a resize, timeout, or protocol rejection, sharing can start again
 after a fresh invitation and approval.
 

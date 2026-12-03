@@ -37,6 +37,8 @@ pub enum StopReason {
 	handshake_timed_out
 	write_stalled
 	protocol_rejected
+	session_end
+	display_handoff
 }
 
 pub enum InputKind {

@@ -419,12 +419,8 @@ fn main() {
 		// Xorg, unlike a native ui2 application, needs the physical display and
 		// input devices. Stop the compositor at a frame boundary, restore the
 		// console, and reopen everything after the external application exits.
-		if desktop.pending_external != '' {
+		if command := desktop.take_external_command() {
 			titlebar_click = TitlebarClick{}
-			desktop.capture_close()
-			desktop.stop_screen_share()
-			command := desktop.pending_external
-			desktop.pending_external = ''
 			keyboard.close()
 			pointer.close()
 			fb.close()

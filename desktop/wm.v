@@ -1017,6 +1017,16 @@ fn (mut d Desktop) launch_with_timeout(factory AppFactory, timeout_ms int) int {
 	return id
 }
 
+// Revoke capture and sharing before handing the display to an exclusive app.
+fn (mut d Desktop) take_external_command() ?string {
+	if !d.running || d.pending_external == '' { return none }
+	d.capture_close()
+	d.stop_screen_share_for(.display_handoff)
+	command := d.pending_external
+	d.pending_external = ''
+	return command
+}
+
 // external_finished restores the native desktop after an exclusive program.
 // Successful exits need only a redraw. Failures get a visible window because
 // the console log is hidden as soon as the compositor takes the display back.
@@ -1231,6 +1241,7 @@ fn (mut d Desktop) end_session(action PowerAction) {
 		d.power = action
 	}
 	d.running = false
+	d.stop_screen_share()
 }
 
 // The Start menu's power button.

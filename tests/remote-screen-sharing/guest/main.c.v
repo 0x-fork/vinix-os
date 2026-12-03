@@ -388,6 +388,31 @@ fn pending_consent_test(mut server remoteshare.Server, frame remoteshare.Frame) 
 	}
 }
 
+fn desktop_stop_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	for reason in [remoteshare.StopReason.session_end, .display_handoff]! {
+		for approved in [false, true]! {
+			server.invite(12_000)!
+			mut viewer := windowfb.connect(socket_path)!
+			defer { viewer.close() }
+			server.tick(frame, false, 12_001)
+			if server.phase() != .consent {
+				return error('desktop stop viewer did not reach consent')
+			}
+			if approved && !server.approve(frame, 12_002) {
+				return error('desktop stop viewer was not approved')
+			}
+			server.stop_for(reason)
+			server.stop_for(.local_request)
+			expected := if approved { reason } else { remoteshare.StopReason.unspecified }
+			if server.phase() != .off || server.take_stop_reason() != expected
+				|| server.take_stop_reason() != .unspecified {
+				return error('desktop stop reason differed from the approved session')
+			}
+			expect_eof(viewer.fd)!
+		}
+	}
+}
+
 fn write_stall_test(mut server remoteshare.Server) ! {
 	pixels := []u32{len: 640 * 480}
 	defer { unsafe { pixels.free() } }
@@ -566,6 +591,7 @@ fn session_test(ready_pipe int) ! {
 		return error('incompatible protocol did not report exactly one approved rejection')
 	}
 	expect_eof(incompatible.fd)!
+	desktop_stop_test(mut server, resized)!
 	write_stall_test(mut server)!
 }
 
@@ -610,6 +636,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing approved framebuffer resize closed one grant and allowed a fresh viewer')
 	report('HWTEST STEP screen-sharing recorded distinct approved handshake and write deadlines')
 	report('HWTEST STEP screen-sharing recorded one approved protocol rejection')
+	report('HWTEST STEP screen-sharing retained approved session end and display handoff stops')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

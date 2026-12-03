@@ -24,6 +24,27 @@ mut:
 	kinds []diagnosticlog.Kind
 }
 
+struct ScreenShareCloseGuard {
+mut:
+	allowed bool
+}
+
+fn (mut _ ScreenShareCloseGuard) build(_ ui2.Rect) !ui2.Element { return ui2.Element{} }
+
+fn (mut _ ScreenShareCloseGuard) handle(_ string) ! {}
+
+fn (mut g ScreenShareCloseGuard) prepare_close() bool { return g.allowed }
+
+fn assert_screen_share_peer_closed(fd int) {
+	mut byte := u8(0)
+	sessionipc.session_read_exact(fd, &byte, 1, 100) or {
+		assert err.msg() == 'session connection closed'
+		unsafe { err.free() }
+		return
+	}
+	assert false
+}
+
 fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	base := os.getenv_opt('VINIX_SCREEN_SHARE_TEST_ROOT') or { os.temp_dir() }
 	home := os.join_path(os.real_path(base), 'vix-log-${os.getpid()}')
@@ -98,6 +119,15 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.tick_screen_share_at(false, monotonic_millis() + 31_000)
 	assert desktop.screen_share.phase() == .off
 	assert !os.exists(home + '/.vinix-diagnostics')
+
+	mut unapproved_exit := invite_screen_share_test_peer(mut desktop)!
+	defer { unapproved_exit.close() }
+	desktop.request_power_off()
+	assert !desktop.running && desktop.screen_share.phase() == .off
+	assert_screen_share_peer_closed(unapproved_exit.fd)
+	assert !os.exists(home + '/.vinix-diagnostics')
+	desktop.running = true
+	desktop.power = .keep_running
 
 	mut controller := invite_screen_share_test_peer(mut desktop)!
 	defer { controller.close() }
@@ -307,6 +337,51 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	desktop.stop_screen_share()
 
+	mut guarded_viewer := invite_screen_share_test_peer(mut desktop)!
+	defer { guarded_viewer.close() }
+	desktop.handle_screen_share_action(action_screen_share_control)
+	mut guard := &ScreenShareCloseGuard{}
+	defer { unsafe { free(guard) } }
+	desktop.apps << NativeApp(guard)
+	desktop.end_session(.reload_desktop)
+	assert desktop.running && desktop.power == .keep_running && desktop.screen_share.controlling()
+	assert journal.summary(kind: .screen_share_stopped_session_end)!.events.len == 0
+	guard.allowed = true
+	desktop.end_session(.reload_desktop)
+	assert !desktop.running && desktop.power == .reload_desktop && desktop.screen_share.phase() == .off
+	assert_screen_share_peer_closed(guarded_viewer.fd)
+	desktop.tick_screen_share(false)
+	desktop.stop_screen_share()
+	desktop.running = true
+	desktop.power = .keep_running
+	unsafe { desktop.apps.free() }
+	desktop.apps = []NativeApp{}
+
+	mut display_viewer := invite_screen_share_test_peer(mut desktop)!
+	defer { display_viewer.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	external := AppFactory{ title: 'private program title', exclusive_command: '/private/exclusive-program' }
+	desktop.launch(external)
+	assert desktop.screen_share.phase() == .sharing
+	command := desktop.take_external_command() or { panic('missing external display command') }
+	assert command == external.exclusive_command
+	assert desktop.running && desktop.screen_share.phase() == .off
+	assert_screen_share_peer_closed(display_viewer.fd)
+	assert desktop.take_external_command() == none
+	desktop.stop_screen_share()
+
+	mut exit_viewer := invite_screen_share_test_peer(mut desktop)!
+	defer { exit_viewer.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	// The local console shortcut can stop the main loop without end_session.
+	desktop.running = false
+	desktop.launch(external)
+	assert desktop.take_external_command() == none
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+	assert_screen_share_peer_closed(exit_viewer.fd)
+	desktop.stop_screen_share()
+
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
 		assert event.component == 'screen-share'
@@ -325,9 +400,13 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_started, .screen_share_stopped, .screen_share_handshake_timed_out,
 		.screen_share_started, .screen_share_stopped, .screen_share_protocol_rejected,
 		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
-		.screen_share_write_stalled]
+		.screen_share_write_stalled, .screen_share_started, .screen_share_control_granted,
+		.screen_share_control_revoked, .screen_share_stopped, .screen_share_stopped_session_end,
+		.screen_share_started, .screen_share_stopped, .screen_share_stopped_display_handoff,
+		.screen_share_started, .screen_share_stopped, .screen_share_stopped_session_end]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	contents := os.read_file(path)!
 	assert !contents.contains('private-input') && !contents.contains('RFB 003.007')
+	assert !contents.contains('private program title') && !contents.contains('/private/exclusive-program')
 }

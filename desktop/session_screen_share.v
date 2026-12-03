@@ -76,6 +76,8 @@ fn (mut d Desktop) report_screen_share_change() {
 			.handshake_timed_out { diagnosticlog.Kind.screen_share_handshake_timed_out }
 			.write_stalled { diagnosticlog.Kind.screen_share_write_stalled }
 			.protocol_rejected { diagnosticlog.Kind.screen_share_protocol_rejected }
+			.session_end { diagnosticlog.Kind.screen_share_stopped_session_end }
+			.display_handoff { diagnosticlog.Kind.screen_share_stopped_display_handoff }
 			.unspecified { return }
 		}
 		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))
@@ -113,7 +115,7 @@ fn (d &Desktop) screen_share_frame() remoteshare.Frame {
 }
 
 fn (mut d Desktop) stop_screen_share() {
-	d.stop_screen_share_for(.unspecified)
+	d.stop_screen_share_for(.session_end)
 }
 
 fn (mut d Desktop) stop_screen_share_for(reason remoteshare.StopReason) {
