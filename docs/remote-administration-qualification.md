@@ -237,6 +237,13 @@ retained events in the caller's default journal. Both guest architectures
 checked inclusive boundaries, empty windows and ordinary account access.
 [Boot comparison uptime qualification](system-diagnostics.md#boot-comparison-uptime-qualification)
 
+`vinix-diagnostics compare-boots --current-vs-previous` selects both boots in
+one retained journal snapshot before applying event and uptime filters. The
+result keeps the existing count-only fields and caller scope. Native checks
+covered intervening appends and rotation. AArch64 and x86-64 QEMU guests
+compared the automatic output byte for byte with the explicit UUID command.
+[Automatic boot comparison qualification](system-diagnostics.md#automatic-boot-comparison-qualification)
+
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
@@ -877,6 +884,13 @@ denial on a restricted path. On the physical M1 both ANS targets denied the
 ordinary account and produced no JSON.
 [Block status JSON qualification](../tests/storage-volumes/managed-map/README.md#block-status-json-qualification)
 
+`vinix-admin storage health-json DEVICE` summarizes validated ATA, NVMe and
+ANS health under the caller's device permissions. Its output omits device
+identifiers and raw firmware payloads. The x86-64 guest checked healthy ATA and
+an NVMe warning. AArch64 checked unsupported VirtIO, and both checked denial
+through a restricted path.
+[Device health JSON qualification](../tests/storage-health/README.md#device-health-json-qualification)
+
 `vinix-admin storage mounts-json` reports the caller's mount namespace,
 including mount and parent IDs, device numbers, and read-only state. AArch64
 and x86-64 QEMU guests checked an ordinary user's copied namespace, escaped
@@ -1096,6 +1110,13 @@ and permission declarations offline. The retained AArch64 and x86-64
 rollout proposals showed which host's reviewed actions changed after a
 partial apply.
 [Offline proposal comparison verification](fleet-deployment.md#offline-proposal-comparison-verification)
+
+`vinix-fleet export-review-changes` verifies the two approved proposals and
+reports counts of hosts and added, omitted or changed package rows. Retained
+OpenSSH proposals from both guest architectures produced the expected counts
+offline. Invalid pins, mismatched scope and incomplete package closure were
+refused before a report was emitted.
+[Offline count-only proposal comparison qualification](fleet-deployment.md#offline-count-only-proposal-comparison-qualification)
 
 `vinix-fleet apply-all` checks the complete approved inventory before
 contacting hosts, then applies the exact review in host alias order.
