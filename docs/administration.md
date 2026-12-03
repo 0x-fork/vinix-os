@@ -465,3 +465,25 @@ The source patch, kernel inputs, native results and both full guest workspaces
 matched `~/.local/state/vinix/section18-audit-retention.rXsbgb/audit-retention.tar.gz`
 by content and metadata. Its SHA-256 is
 `a89e5e017bd4e994a594c82b3b366df0e7d87a293679789d48bb473553df073c`.
+
+### Audit flush receipt qualification
+
+Revision `e97668f5b` passed the full account `audit` scenario on AArch64 HVF
+and x86-64 TCG with kernels from `14021c7db`. Both guests matched the JSON
+receipt to the actual rows and watermark in the saved log. A direct root
+flush after overflowing the ring counted 256 new event rows and 352 sequences
+recorded as lost. The password-authorized administrator flush recorded its
+new events and no new gap. Both guests checked caller attribution, refusal
+of ordinary users, and refusal of path overrides. The production account
+stager built the collector and administrator CLI and installed the exact
+shipped action for both architectures.
+
+Five focused native test files passed. Four concurrent requests saved one
+copy of the batch, an unchanged flush used the last archive when the active
+log was missing, and malformed input or an unsafe directory produced no
+receipt. The core tests passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+The event snapshot and event log fuzz targets checked 100,000 inputs each.
+
+The complete proof matched its archive by content and metadata. The archive is
+`~/.local/state/vinix/section18-audit-flush-json.m3PMab/audit-flush-json.tar.gz`.
+Its SHA-256 is `698ed56f731f7ffcef38c370103943a35bc34829eb8d7c052169a76614548171`.
