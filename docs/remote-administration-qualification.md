@@ -667,6 +667,13 @@ Both guest architectures checked the inherited lists and refusal of substitute
 controls. An isolated AArch64 desktop installed the exact published build.
 [Activity Monitor effective cpuset qualification](../tests/activity-monitor/README.md#effective-cpuset-qualification)
 
+Activity Monitor also shows each group's configured CPU and memory-node
+sets. It labels an unset local selection as inherited and distinguishes
+an explicit ID zero from an unavailable control. Both guest architectures
+checked the configured and effective values. The isolated AArch64 desktop
+installed the exact published app.
+[Activity Monitor configured cpuset qualification](../tests/activity-monitor/README.md#configured-cpuset-qualification)
+
 Both guests verified hierarchical CPU time through the kernel cgroup
 controller, including CPU use retained after a descendant exited. The
 descriptor checks refused a mounted substitute for the statistic. The
@@ -1444,6 +1451,12 @@ no unconfirmed host returns locally. The packaged OpenSSH guests checked
 drift and match after partial rollout and refusal when the remote lock changed.
 [Checkpoint recovery audit qualification](fleet-deployment.md#checkpoint-recovery-audit-qualification)
 
+`vinix-fleet review-remaining` uses the last complete rollout checkpoint to
+request fresh proposals for skipped and unconfirmed hosts. It checks the
+approved lock and selected host pins before connecting and publishes one new
+receipt after all selected proposals cover the locked package set.
+[Remaining host review qualification](fleet-deployment.md#remaining-host-review-qualification)
+
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
 OpenSSH guest pairs verified the counts and exit statuses for readiness,
@@ -1687,6 +1700,12 @@ checked that a failed publish restored the previous stage and cache. The
 AArch64 guest ran dynamic BusyBox through both shipped translators and ran
 the static x86-64 syscall fixture.
 [QEMU user-mode APK authentication qualification](alpine-userland-provenance.md#qemu-user-mode-apk-authentication-qualification)
+
+The signed Wine build passed the Win64 console smoke test in an AArch64
+Vinix guest. Wine32 now starts its static i386 preloader directly through
+QEMU. It reaches Wine startup and encounters an i386 fault before the PE32
+smoke program runs.
+[Signed Wine runtime qualification](wine.md#signed-wine-runtime-qualification)
 
 The AArch64 nested desktop disk records the pinned Alpine minirootfs in its
 initramfs. Readback matched all 88 regular files in the 15-package receipt,
