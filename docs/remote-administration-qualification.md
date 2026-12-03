@@ -134,6 +134,13 @@ lock ended a second pause and closed the viewer while SSH stayed connected.
 Both guests checked the resulting private journal sequence.
 [Graphical video pause qualification](../tests/remote-screen-sharing/ssh/README.md#graphical-video-pause-qualification)
 
+The local sharing panel can set a one-time 15-minute deadline on an active
+untimed view-only share. Both guest transports verified expiry and transfer
+revocation. The AArch64 graphical replay clicked the local control while
+its viewer used packaged OpenSSH, and verified continued frames on the
+same connection. The private journal recorded the deadline decision.
+[Active viewing limit qualification](remote-screen-sharing.md#active-viewing-limit-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -1887,6 +1894,14 @@ Hyprland and foot to their APKs and recorded the rebuilt Aquamarine backend
 with its own image digest.
 [Hyprland verification](alpine-userland-provenance.md#hyprland-verification)
 
+The AArch64 Hyprland builder authenticates both Alpine indexes and all 198
+distinct APKs before extracting the runtime or build sysroot. A cold build
+preserved the historical selections, and an offline rebuild reproduced the
+stage bytes and modes. A forced publication failure restored the prior
+stage and selections. The unbooted ISO fixture matched Hyprland and foot
+to the signed inputs and verified the rebuilt Aquamarine digest.
+[Hyprland APK authentication qualification](alpine-userland-provenance.md#hyprland-apk-authentication-qualification)
+
 The AArch64 Docker layer records the resolved runtime APKs and the BusyBox
 APK used in the offline test image. The dedicated ISO fixture verified
 five installed runtime binaries and the nested BusyBox executable against
@@ -1899,6 +1914,13 @@ offline rebuilds reproduced the historical selections, receipt and output.
 The unbooted ISO verified the runtime and the BusyBox binary in the offline
 image, and a forced publication failure restored the prior stage and selections.
 [Docker APK authentication qualification](alpine-userland-provenance.md#docker-apk-authentication-qualification)
+
+The authenticated AArch64 Docker daemon answered its local API and imported
+the offline BusyBox image. A kernel fix let runc re-execute its fully sealed
+memfd while keeping ordinary executable-write exclusion on both guest
+architectures. Container startup then reached an outstanding procfs
+`openat2` compatibility requirement.
+[Authenticated Docker runtime qualification](alpine-userland-provenance.md#authenticated-docker-runtime-qualification)
 
 The AArch64 Minecraft support layer records its 55 Alpine package inputs
 and declared licenses. The ISO fixture matched stock gcompat and software
