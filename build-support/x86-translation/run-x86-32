@@ -6,15 +6,21 @@ runtime="${VINIX_I386_ROOT:-/usr/libexec/vinix-i386/root}"
 emulator="${VINIX_I386_EMULATOR:-/usr/bin/qemu-i386}"
 loader="$runtime/lib/ld-musl-i386.so.1"
 
+direct=0
+if [ "${1:-}" = --direct ]; then
+    direct=1
+    shift
+fi
+
 if [ "$#" -eq 0 ]; then
-    echo "usage: run-x86-32 PROGRAM [ARGUMENT ...]" >&2
+    echo "usage: run-x86-32 [--direct] PROGRAM [ARGUMENT ...]" >&2
     exit 2
 fi
 if [ ! -x "$emulator" ]; then
     echo "run-x86-32: translator is not installed: $emulator" >&2
     exit 127
 fi
-if [ ! -e "$loader" ]; then
+if [ "$direct" -eq 0 ] && [ ! -e "$loader" ]; then
     echo "run-x86-32: i386 runtime is not installed: $runtime" >&2
     exit 127
 fi
@@ -52,6 +58,9 @@ unset LD_LIBRARY_PATH QEMU_LD_PREFIX QEMU_SET_ENV
 # the translator up. Vinix allows that only for a process tree whose launcher
 # asks for it, and every Windows or Linux program started here runs in one.
 export VINIX_ALLOW_WX=1
+if [ "$direct" -eq 1 ]; then
+    exec "$emulator" -L "$runtime" -0 "$guest_argv0" "$program" "$@"
+fi
 exec "$emulator" -L "$runtime" "$loader" \
     --library-path "$guest_library_path" --argv0 "$guest_argv0" -- \
     "$program" "$@"

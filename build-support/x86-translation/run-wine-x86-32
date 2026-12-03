@@ -28,7 +28,7 @@ export WINESERVER=/usr/bin/wineserver32
 
 case "$tool" in
     wine32|run-wine-x86-32)
-        set -- "$preloader" "$wine" "$@"
+        set -- --direct "$preloader" "$wine" "$@"
         ;;
     wineserver32)
         set -- "$runtime/usr/bin/wineserver" "$@"

@@ -150,8 +150,10 @@ launcher verifies that `Office14/WINWORD.EXE` exists before starting Word.
 Use `./scripts/build-x86-translation-aarch64.sh --translator-only` for the small Linux
 translation layer without Wine. The Wine bundle is much larger because it
 includes a complete private x86-64 graphics and multimedia dependency closure.
-The translated runtime verifies its separate i386 Linux/Wine32 path with
-`wine-smoke32`. A separate translator is necessary because QEMU x86-64 user
+Use `wine-smoke32` to check the separate i386 Linux and Wine32 path. The
+static i386 Wine preloader runs directly under QEMU, while standalone
+dynamic i386 programs such as `wineserver32` use the private musl loader.
+A separate translator is necessary because QEMU x86-64 user
 mode cannot follow Wine's in-process switch into 32-bit compatibility mode.
 Office 2010 still requires x64 media because that launcher intentionally
 validates and isolates the 64-bit edition.
