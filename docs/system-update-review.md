@@ -115,6 +115,52 @@ member fields can be omitted. Exit status zero means the comparison succeeded,
 including when there are differences. Failures produce no comparison JSON.
 The report covers the boot archive represented in the signed image inventories.
 
+### Export boot archive change counts
+
+Use the same approved inputs to produce a shareable summary from local files.
+
+```sh
+/tmp/vinix-system-update export-image-changes "$allowed_signers" \
+    "$before_cache" "$before_review" "$before_fingerprint" \
+    "$after_cache" "$after_review" "$after_fingerprint" > image-changes.json
+```
+
+After successful verification, stdout contains only the JSON fields `format`
+(version `1`), `added`, `removed`, and `changed`. The three counts use the same
+archive member comparison as `compare-images`. The export omits member paths,
+hashes, approval fingerprints, and release identities. Verification failures
+exit nonzero with empty stdout and a local diagnostic on stderr.
+
+### Boot archive count export qualification
+
+Revision `20962e4692b35c9c814dbedeb853e41d28023e89` verified the retained signed
+x86-64 previews in both directions. The exact format-1 output reported two
+changed members and zero additions or removals. A self-comparison returned
+three zero counts. The detailed comparison matched the earlier qualified
+report byte for byte. A wrong approval and same-length edits to the ISO and
+its signed inventory each exited with status `1` and empty stdout. All eleven
+original inputs matched their historical pins before and after the replay.
+
+Six native test files passed on APFS, and all five system update test files
+passed with AddressSanitizer and UndefinedBehaviorSanitizer. The native
+comparison test checked the exact export schema with nonzero counts in all
+three categories. An existing trial-media check failed on the HFS+ RAM volume
+on both the baseline and the new revision.
+
+Replay with the retained `section18-compare-images.WmgJrY` workspace and a
+fresh state directory.
+
+```sh
+v -cc clang -path '@vlib|@vmodules|.|tools/accounts|build-support' run \
+    tests/system-update-review export-image-changes "$vinix_system_update" \
+    "$retained_comparison" "$new_state"
+```
+
+The complete new replay evidence and its inventory were verified in
+`~/.local/state/vinix/section18-image-counts.qKdeD6/section18-boot-image-change-export.20261203.tar.gz`,
+SHA-256 `e99e9d4ddb4ce53223dd477b5854c1f53f0be0be5f004d06c82935ec91dc2228`.
+The original signed inputs remain in the retained comparison archive below.
+
 ### Boot archive comparison qualification
 
 The macOS workstation build from `9fed9116e302b106a755ec4096cfd2f449485745`
