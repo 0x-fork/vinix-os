@@ -112,3 +112,24 @@ The source patch, binaries, captured inputs, logs and fixture workspace
 matched the private archive
 `~/.local/state/vinix/section18-directory-export.6xtmvK.tar.gz`.
 Its SHA-256 is `1a0122b73f4726f4d1b36b81992b42ade2a68441ea26e478ef2dd045bd36bad3`.
+
+### Count-only fleet status qualification
+
+Revision `e712b6f4a` passed all three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The native fixtures checked
+that the selected aliases cover the receipt exactly and that every field in
+the pinned host row is verified, including for hosts with no enrollments.
+
+With an empty executable path, the built command read the retained AArch64
+and x86-64 OpenSSH and TLS LDAP captures. Each counted two hosts, one match,
+one drift and two absent results. Reordering the aliases kept those counts.
+A separate copy of each receipt with one verified host's enrollments removed
+counted one empty host and one absent result. For both captures, a wrong
+digest, a partial or duplicate alias list, a digest-pinned change to a host
+row, and a digest-pinned truncated receipt returned status 1 and empty
+standard output.
+
+The source patch, binaries, captured inputs and replay logs matched the
+private archive
+`~/.local/state/vinix/section18-fleet-directory-status.mxCSXN.tar.gz`.
+Its SHA-256 is `2f3dbc707ab222c9b20ebbb3aa2ac3ce6014c39f1c4840dabada614d0e93002f`.
