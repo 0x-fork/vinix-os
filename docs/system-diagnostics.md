@@ -1600,3 +1600,25 @@ The source patch, native logs, pinned kernels and full guest workspaces
 are in `~/.local/state/vinix/section18-process-group-report.m9Xznk/process-group-report.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `eeff4d47c9462cb9621ad714309d125840305123229356d2a072879651e3e128`.
+
+### Process resource group interval qualification
+
+Revision `9239cda8c` passed all 14 native diagnostics and administrative
+CLI test files. The three new cases passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation. The tests covered
+exact counter deltas, unavailable counters, rollback, identity changes,
+and invalid clocks and arguments.
+
+With the pinned `14021c7db` kernels, the interval scenario passed on
+AArch64 HVF in 11.6 seconds and x86-64 TCG in 30.9 seconds. The fixture
+started a worker in a descendant cgroup after the sampler went to sleep.
+The parent group reported CPU activity and exactly 4 KiB of physical disk
+reads and writes. The UID 1000 administrative command reported an idle
+interval and refused an uninspectable PID. Moving the target to another
+cgroup between readings left standard output empty. The single-snapshot
+group and system-wide I/O scenarios also passed on both guests.
+
+The source patch, native logs, pinned kernels and full guest workspaces
+are in `~/.local/state/vinix/section18-process-group-interval.Tk4Lr6/process-group-interval.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`719eefefdc22718421bc07edd6b2ec659f14aad2f9b42b6d221fa547b723a00c`.
