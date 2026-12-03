@@ -1079,3 +1079,27 @@ matched the complete byte and metadata inventory. Its path is
 `~/.local/state/vinix/section18-active-view-limit.Fq6MPe/active-view-limit.tar.gz`.
 The archive SHA-256 is
 `59a5977b90757356cbbb8f423215266558bac88410eab813b06275c8a95a9c3c`.
+
+### Bulk transfer cancellation qualification
+
+Revision `ee5c47530` passed three native test files, two files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 13 headless
+compositor checks from the committed source. The compositor verified the
+six translated labels, the local panel gate, and one private cancellation
+event across repeated clicks. Native socket checks covered a partly
+written clipboard packet, a disconnected viewer, and preservation of a
+paused view and a completed file status.
+
+The full screen-sharing transport suite passed on AArch64 HVF in 6.3
+seconds and x86-64 TCG in 32.3 seconds with pinned kernels from
+`14021c7db`. Both guests revoked the clipboard send and receive, a file
+download, an upload, and an audio transfer together. The three transfer
+sockets closed, a late clipboard reply was ignored, and the timed viewer
+received another frame on the same connection with its deadline unchanged.
+The x86-64 replay used RAM-backed APFS for the sparse boot template.
+
+The source patch, native logs, guest workspaces, and kernel pins are in
+`~/.local/state/vinix/section18-screen-share-cancel-all.HCvcg3/cancel-all-transfers.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. Archive SHA-256 is
+`dde19563025a91eb49ad1ab4c518aba961f418f490a8edaa40747e5a16577728`.
