@@ -2719,6 +2719,9 @@ activity.inspector.history_disk_rates
 activity.inspector.history_network_rates
 网络接收 {0} · 网络发送 {1}
 -----
+activity.inspector.history_page_fault_rates
+次要缺页 {0} · 主要缺页 {1}
+-----
 activity.search.done
 关闭搜索
 -----

@@ -1130,6 +1130,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.resources.pressure.critical',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write', 'activity.inspector.oom_adjustment',
 			'activity.inspector.history_rates', 'activity.inspector.history_network_rates',
+			'activity.inspector.history_page_fault_rates',
 			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', 'activity.inspector.files.unlimited',
 			'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
 			'activity.inspector.files.umask',
@@ -1157,6 +1158,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			assert text != ''
 			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment',
 				'activity.inspector.history_rates', 'activity.inspector.history_network_rates',
+				'activity.inspector.history_page_fault_rates',
 				'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit',
 				'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
 				'activity.inspector.files.umask',
@@ -1171,7 +1173,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				'activity.inspector.scheduling.policy', 'activity.inspector.scheduling.nice',
 				'activity.inspector.scheduling.realtime_priority']!)
 			assert text.contains('{1}') == (key in ['activity.inspector.history_rates',
-				'activity.inspector.history_network_rates']!)
+				'activity.inspector.history_network_rates', 'activity.inspector.history_page_fault_rates']!)
 			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
 				'activity.groups.configured_cpus', 'activity.groups.configured_memory_nodes', 'activity.groups.inherited',
 				'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {

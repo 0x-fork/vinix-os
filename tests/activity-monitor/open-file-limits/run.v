@@ -21,6 +21,8 @@ fn main() {
 				'HWTEST CASE root and UID 1000 verified leader CPU affinity and foreign inspection denial',
 				'HWTEST CASE root and UID 1000 verified live leader scheduling, nice and foreign inspection denial',
 				'HWTEST CASE root and UID 1000 verified capability masks, policy changes and foreign inspection denial',
+				'HWTEST DETAIL minor fault delta after sibling ran:',
+				'HWTEST CASE blocked process kept both page-fault counters stable across two samples',
 				'HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection',
 				'HWTEST DETAIL filesystem credentials uid=2402 gid=2403 umask=0027 raw_zero=00',
 				'HWTEST CASE root and UID 1000 verified filesystem UIDs, GIDs and octal umasks under protected inspection',

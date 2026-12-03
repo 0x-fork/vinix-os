@@ -2719,6 +2719,9 @@ activity.inspector.history_disk_rates
 activity.inspector.history_network_rates
 ネットワーク受信 {0} · ネットワーク送信 {1}
 -----
+activity.inspector.history_page_fault_rates
+ページフォールト (Minor) {0} · (Major) {1}
+-----
 activity.search.done
 検索を閉じる
 -----

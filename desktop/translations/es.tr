@@ -2720,6 +2720,9 @@ Lectura de disco {0} · Escritura de disco {1}
 activity.inspector.history_network_rates
 Recepción de red {0} · Envío de red {1}
 -----
+activity.inspector.history_page_fault_rates
+Fallos de página menores {0} · Fallos de página mayores {1}
+-----
 activity.search.done
 Cerrar búsqueda
 -----

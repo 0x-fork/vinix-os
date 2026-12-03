@@ -47,7 +47,7 @@ fn usage_page_faults(who i32) !activityproc.ProcessPageFaults {
 	return activityproc.ProcessPageFaults{minor: u64(usage.ru_minflt), major: u64(usage.ru_majflt)}
 }
 
-fn check_ordinary_page_faults(pid int) ! {
+fn check_ordinary_page_faults(pid int) !u64 {
 	parent := C.getppid()
 	if raw_stat_page_faults('/proc/${parent}/stat', 10)! == activityproc.ProcessPageFaults{}
 		|| activityproc.process_page_faults(parent) != none {
@@ -56,6 +56,10 @@ fn check_ordinary_page_faults(pid int) ! {
 	root := '/proc/${pid}'
 	id := accounting_id(root)!
 	before := usage_page_faults(C.RUSAGE_SELF)!
+	sampled_before := activityproc.process_page_faults(pid) or {
+		return error('missing baseline ordinary process page faults')
+	}
+	if accounting_id(root)! != id { return error('ordinary baseline identity changed') }
 	leader_before := usage_page_faults(C.RUSAGE_THREAD)!
 	mut worker := C.pthread_t{}
 	mut result := unsafe { nil }
@@ -82,10 +86,13 @@ fn check_ordinary_page_faults(pid int) ! {
 	if lower.minor < before.minor + touched_pages || sampled.minor < lower.minor
 		|| upper.minor < sampled.minor || sampled.major != before.major || sampled.major != upper.major
 		|| sampled.major != lower.major || leader_after.minor < leader_before.minor
+		|| sampled_before.minor < before.minor || sampled.minor < sampled_before.minor
+		|| sampled.minor - sampled_before.minor < touched_pages || sampled.major != sampled_before.major
 		|| upper.minor - before.minor < leader_after.minor - leader_before.minor + touched_pages
 		|| accounting_id(root)! != id {
 		return error('ordinary process fault counts disagreed with getrusage or process identity')
 	}
+	return sampled.minor - sampled_before.minor
 }
 
 fn raw_stat_page_faults(path string, first_field int) !activityproc.ProcessPageFaults {
@@ -109,5 +116,13 @@ fn check_root_reads_ordinary_page_faults(pid int) ! {
 		|| children.major != 0 || sampled.major != leader.major || accounting_id(root)! != id {
 		return error('root fault sample disagreed with process stat, task stat, or reaped child totals')
 	}
+	C.usleep(20_000)
+	resampled := activityproc.process_page_faults(pid) or {
+		return error('root could not reread child faults')
+	}
+	if resampled != sampled || accounting_id(root)! != id {
+		return error('blocked child page-fault sample or identity changed')
+	}
+	report('HWTEST CASE blocked process kept both page-fault counters stable across two samples')
 	report('HWTEST DETAIL page faults pid=${pid} process_minor=${sampled.minor} process_major=${sampled.major} leader_minor=${leader.minor} reaped_minor=${children.minor}')
 }

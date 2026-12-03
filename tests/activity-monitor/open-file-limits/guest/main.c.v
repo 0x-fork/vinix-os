@@ -258,7 +258,7 @@ fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 		return error('set ordinary leader batch scheduling and nice value')
 	}
 	check_leader_scheduling(os.getpid(), ordinary_scheduling)!
-	check_ordinary_page_faults(os.getpid())!
+	minor_fault_delta := check_ordinary_page_faults(os.getpid())!
 	check_getrlimit(96, 192)!
 	root := '/proc/${os.getpid()}'
 	if check_proc(root, 96, 192)! == parent_id {
@@ -289,14 +289,19 @@ fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 	if C.setrlimit(C.RLIMIT_NOFILE, &zero) != 0 { return error('set child open-file limit to zero') }
 	check_getrlimit(0, 0)!
 	mut byte := u8(1)
-	if C.write(ready, &byte, 1) != 1 || C.read(release, &byte, 1) != 1 {
+	if C.write(ready, &minor_fault_delta, u32(sizeof(u64))) != sizeof(u64)
+		|| C.read(release, &byte, 1) != 1 {
 		return error('zero-limit child synchronization')
 	}
 }
 
 fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) ! {
-	mut byte := u8(0)
-	if C.read(ready, &byte, 1) != 1 { return error('zero-limit child did not become ready') }
+	mut minor_fault_delta := u64(0)
+	if C.read(ready, &minor_fault_delta, u32(sizeof(u64))) != sizeof(u64)
+		|| minor_fault_delta < touched_pages {
+		return error('zero-limit child did not report its page-fault delta')
+	}
+	report('HWTEST DETAIL minor fault delta after sibling ran: ${minor_fault_delta}, major fault delta: 0')
 	report('HWTEST CASE root and UID 1000 matched finite RLIMIT_NOFILE values to proc and accounting identity')
 	if check_proc('/proc/${child}', 0, 0)! == parent_id { return error('parent identity in child status') }
 	if check_memory_proc('/proc/${child}', memlock_limit, address_limit, u64(C.getpagesize()))! == parent_id {
@@ -311,6 +316,7 @@ fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) !
 	report('HWTEST CASE root and UID 1000 verified live leader scheduling, nice and foreign inspection denial')
 	check_root_reads_ordinary_page_faults(child)!
 	report('HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection')
+	byte := u8(1)
 	if C.write(release, &byte, 1) != 1 { return error('zero-limit child release') }
 	report('HWTEST CASE parent observed a stable zero soft and hard limit on its live child')
 }

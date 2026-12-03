@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activityproc
+
 fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	mut history := ActivityDiagnostics{}
 	mut row := ActivityRow{ pid: 42, memory_bytes: 4096 }
 	io := activity_inspector_io_snapshot('net_recv_bytes: 0\n', true)
 	for index in 1 .. activity_diagnostic_samples + 5 {
 		row.cpu_time_ns = u64(index * 100)
-		history.apply(&row, u64(index), io, true, u64(index), u64(0))
+		history.apply(&row, u64(index), io, true, u64(index), u64(0), none)
 	}
 	assert history.count == activity_diagnostic_samples
 	assert history.first_ns == 1
@@ -21,9 +23,9 @@ fn test_activity_history_is_bounded_and_retains_valid_zeroes() {
 	assert (point.wakeups or { u64(0) }) == point.at_ns
 	assert (point.idle_dispatches or { u64(9) }) == 0
 	assert history.sample_at(history.count - 1).at_ns == 5
-	history.apply(&row, point.at_ns, ActivityInspectorIoSnapshot{}, false, none, none)
+	history.apply(&row, point.at_ns, ActivityInspectorIoSnapshot{}, false, none, none, none)
 	assert history.sample_at(0).received_bytes != none
-	history.apply(&row, 1, ActivityInspectorIoSnapshot{}, false, none, none)
+	history.apply(&row, 1, ActivityInspectorIoSnapshot{}, false, none, none, none)
 	assert history.count == 1
 	assert history.sample_at(0).wakeups == none
 	assert history.sample_at(0).idle_dispatches == none
@@ -35,14 +37,14 @@ fn test_activity_history_displays_rates_for_adjacent_verified_counters() {
 	row := ActivityRow{pid: 42, accounting_id: 300}
 	io := ActivityInspectorIoSnapshot{}
 
-	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, u64(4), u64(9))
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, u64(4), u64(9), none)
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.contains('/s'))
-	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, u64(7), u64(9))
-	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, u64(11))
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, u64(7), u64(9), none)
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, u64(11), none)
 	// Neither a missing counter nor a counter reset supplies a baseline.
-	inspector.diagnostics.apply(&row, 6_000_000_000, io, true, u64(8), u64(9))
-	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, u64(9), u64(10))
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, true, u64(8), u64(9), none)
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, u64(9), u64(10), none)
 	inspector.rebuild_diagnostics()
 	expected := ['Event wakeups 1.0/s · Dispatches from idle 1.0/s',
 		'Event wakeups Unknown · Dispatches from idle 2.0/s',
@@ -74,16 +76,16 @@ fn test_activity_history_shows_verified_disk_rates_independently() {
 	reset := activity_inspector_io_snapshot('read_bytes: 16\nwrite_bytes: 23\n', true)
 	missing := activity_inspector_io_snapshot('read_bytes: 24\nwchar: 16384\n', true)
 	recovered := activity_inspector_io_snapshot('read_bytes: 32\nwrite_bytes: 24\n', true)
-	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none)
+	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none, none)
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.contains('Disk read'))
-	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none)
-	inspector.diagnostics.apply(&row, 5_000_000_000, reset, true, none, none)
-	inspector.diagnostics.apply(&row, 6_000_000_000, missing, true, none, none)
-	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, false, none, none)
+	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none, none)
+	inspector.diagnostics.apply(&row, 5_000_000_000, reset, true, none, none, none)
+	inspector.diagnostics.apply(&row, 6_000_000_000, missing, true, none, none, none)
+	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, false, none, none, none)
 	point := inspector.diagnostics.sample_at(0)
 	assert point.disk_read_bytes == none && point.disk_write_bytes == none
-	inspector.diagnostics.apply(&row, 8_000_000_000, recovered, true, none, none)
+	inspector.diagnostics.apply(&row, 8_000_000_000, recovered, true, none, none, none)
 	inspector.rebuild_diagnostics()
 	expected := ['Disk read 8 B/s · Disk write Unknown',
 		'Disk read Unknown · Disk write 8 B/s',
@@ -112,15 +114,15 @@ fn test_activity_history_shows_network_rates_only_between_verified_samples() {
 	unverified := activity_inspector_io_snapshot('net_recv_bytes: 32\nnet_send_bytes: 160\n', true)
 	recovered := activity_inspector_io_snapshot('net_recv_bytes: 40\nnet_send_bytes: 200\n', true)
 	slow := activity_inspector_io_snapshot('net_recv_bytes: 41\nnet_send_bytes: 200\n', true)
-	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none)
+	inspector.diagnostics.apply(&row, 1_000_000_000, initial, true, none, none, none)
 	inspector.rebuild_diagnostics()
 	assert !inspector.diagnostic_lines.any(it.contains('Network received'))
-	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none)
-	inspector.diagnostics.apply(&row, 4_000_000_000, reset, true, none, none)
-	inspector.diagnostics.apply(&row, 5_000_000_000, missing, true, none, none)
-	inspector.diagnostics.apply(&row, 6_000_000_000, unverified, false, none, none)
-	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, true, none, none)
-	inspector.diagnostics.apply(&row, 67_000_000_000, slow, true, none, none)
+	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, none, none, none)
+	inspector.diagnostics.apply(&row, 4_000_000_000, reset, true, none, none, none)
+	inspector.diagnostics.apply(&row, 5_000_000_000, missing, true, none, none, none)
+	inspector.diagnostics.apply(&row, 6_000_000_000, unverified, false, none, none, none)
+	inspector.diagnostics.apply(&row, 7_000_000_000, recovered, true, none, none, none)
+	inspector.diagnostics.apply(&row, 67_000_000_000, slow, true, none, none, none)
 	inspector.rebuild_diagnostics()
 	assert inspector.diagnostic_lines.any(it.contains('Received 32 B · Sent 160 B'))
 	expected := ['Network received <1 B/s · Network sent 0 B/s',
@@ -130,6 +132,43 @@ fn test_activity_history_shows_network_rates_only_between_verified_samples() {
 	mut index := 0
 	for line in inspector.diagnostic_lines {
 		if !line.contains('Network received') { continue }
+		assert index < expected.len
+		assert line == expected[index]
+		index++
+	}
+	assert index == expected.len
+}
+
+fn test_activity_history_shows_page_fault_rates_only_between_live_verified_samples() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`}
+	io := ActivityInspectorIoSnapshot{}
+	initial := activityproc.ProcessPageFaults{major: 1}
+	busy := activityproc.ProcessPageFaults{minor: 3, major: 1}
+	reset := activityproc.ProcessPageFaults{minor: 1, major: 3}
+	recovered := activityproc.ProcessPageFaults{minor: 9, major: 4}
+	slow := activityproc.ProcessPageFaults{minor: 10, major: 4}
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, none, none, initial)
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.contains('Minor page faults'))
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, busy)
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, none, reset)
+	inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, none)
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, false, none, none, recovered)
+	assert inspector.diagnostics.sample_at(0).page_faults == none
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, none, none, recovered)
+	inspector.diagnostics.apply(&row, 67_000_000_000, io, true, none, none, slow)
+	row.state = `Z`
+	inspector.diagnostics.apply(&row, 68_000_000_000, io, true, none, none, slow)
+	assert inspector.diagnostics.sample_at(0).page_faults == none
+	inspector.rebuild_diagnostics()
+	expected := ['Minor page faults <0.1/s · Major page faults 0/s',
+		'Minor page faults Unknown · Major page faults 2.0/s',
+		'Minor page faults 1.5/s · Major page faults 0/s']!
+	mut index := 0
+	for line in inspector.diagnostic_lines {
+		if !line.contains('Minor page faults') { continue }
 		assert index < expected.len
 		assert line == expected[index]
 		index++
@@ -148,10 +187,10 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20}
 	app.inspector.diagnostics.apply(&row, 1_000_000_000,
 		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true),
-		true, u64(3), u64(0))
+		true, u64(3), u64(0), activityproc.ProcessPageFaults{minor: 8})
 	app.inspector.diagnostics.apply(&row, 2_000_000_000,
 		activity_inspector_io_snapshot('net_recv_bytes: 0\nnet_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
-		u64(3), u64(0))
+		u64(3), u64(0), activityproc.ProcessPageFaults{minor: 10})
 	app.monitor.process_total = 1
 	app.refresh_inspector()
 	assert !app.inspector.exited
@@ -168,6 +207,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	assert joined.contains(tr('activity.inspector.exited'))
 	assert joined.contains('Disk read 64 B/s · Disk write 0 B/s')
 	assert joined.contains('Network received 0 B/s · Network sent 16 B/s')
+	assert joined.contains('Minor page faults 2.0/s · Major page faults 0/s')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

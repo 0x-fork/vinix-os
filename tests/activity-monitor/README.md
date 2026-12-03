@@ -87,6 +87,14 @@ unchanged counter displays **0 B/s**. An unavailable sample or decreasing
 counter leaves a gap in that direction. The last live rates remain visible
 in History after the process exits.
 
+History shows minor and major page faults per second from adjacent live
+samples with the same verified process identity. It uses the cumulative
+`/proc/PID/stat` counters also shown in the **Memory** tab. Those counters
+include the process's threads. An unchanged counter displays **0/s**.
+Missing or unauthorized samples break the interval, and a decreasing counter
+leaves that rate unknown. Previously verified rates remain in History after
+the process exits.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

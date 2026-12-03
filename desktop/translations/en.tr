@@ -2720,6 +2720,9 @@ Disk read {0} · Disk write {1}
 activity.inspector.history_network_rates
 Network received {0} · Network sent {1}
 -----
+activity.inspector.history_page_fault_rates
+Minor page faults {0} · Major page faults {1}
+-----
 activity.search.done
 Close search
 -----

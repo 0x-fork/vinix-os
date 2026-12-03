@@ -2719,6 +2719,9 @@ Lecture disque {0} · Écriture disque {1}
 activity.inspector.history_network_rates
 Réception réseau {0} · Envoi réseau {1}
 -----
+activity.inspector.history_page_fault_rates
+Défauts de page mineurs {0} · Défauts de page majeurs {1}
+-----
 activity.search.done
 Fermer la recherche
 -----

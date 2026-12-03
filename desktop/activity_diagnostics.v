@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activityproc
 import desktop.processexits
 
 const activity_diagnostic_samples = 60
@@ -23,6 +24,7 @@ struct ActivityDiagnosticSample {
 	sent_bytes       ?u64
 	disk_read_bytes  ?u64
 	disk_write_bytes ?u64
+	page_faults      ?activityproc.ProcessPageFaults
 	wakeups          ?u64
 	idle_dispatches  ?u64
 	io_verified      bool
@@ -37,7 +39,8 @@ mut:
 }
 
 fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
-	io ActivityInspectorIoSnapshot, io_verified bool, wakeups ?u64, idle_dispatches ?u64) {
+	io ActivityInspectorIoSnapshot, identity_verified bool, wakeups ?u64, idle_dispatches ?u64,
+	page_faults ?activityproc.ProcessPageFaults) {
 	if at_ns == 0 { return }
 	if history.count > 0 {
 		latest := history.sample_at(0)
@@ -52,11 +55,12 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 		rss_bytes:       row.memory_bytes
 		received_bytes:  if io.valid[4] { io.values[4] } else { none }
 		sent_bytes:      if io.valid[5] { io.values[5] } else { none }
-		disk_read_bytes:  if io_verified && io.valid[2] { io.values[2] } else { none }
-		disk_write_bytes: if io_verified && io.valid[3] { io.values[3] } else { none }
+		disk_read_bytes:  if identity_verified && io.valid[2] { io.values[2] } else { none }
+		disk_write_bytes: if identity_verified && io.valid[3] { io.values[3] } else { none }
+		page_faults:      if identity_verified && row.state != `Z` { page_faults } else { none }
 		wakeups:         wakeups
 		idle_dispatches:  idle_dispatches
-		io_verified:      io_verified
+		io_verified:      identity_verified
 	}
 	history.next = (history.next + 1) % activity_diagnostic_samples
 	if history.count < activity_diagnostic_samples { history.count++ }
@@ -116,6 +120,16 @@ fn (mut inspector ActivityInspector) append_history_byte_rates(label string, inc
 	unsafe { incoming_text.free() outgoing_text.free() line.free() }
 }
 
+fn (mut inspector ActivityInspector) append_history_count_rates(label string, first ?f64,
+	second ?f64, columns int) {
+	if first == none && second == none { return }
+	first_text := activity_diagnostic_rate_text(first)
+	second_text := activity_diagnostic_rate_text(second)
+	line := tr_fill2(label, first_text, second_text)
+	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	unsafe { first_text.free() second_text.free() line.free() }
+}
+
 fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnosticSample,
 	previous ActivityDiagnosticSample, columns int) {
 	if point.at_ns <= previous.at_ns { return }
@@ -128,14 +142,16 @@ fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnost
 			activity_diagnostic_rate(point.received_bytes, previous.received_bytes, elapsed),
 			activity_diagnostic_rate(point.sent_bytes, previous.sent_bytes, elapsed), columns)
 	}
-	wakeups := activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed)
-	dispatches := activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed)
-	if wakeups == none && dispatches == none { return }
-	wakeup_rate := activity_diagnostic_rate_text(wakeups)
-	dispatch_rate := activity_diagnostic_rate_text(dispatches)
-	line := tr_fill2('activity.inspector.history_rates', wakeup_rate, dispatch_rate)
-	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
-	unsafe { wakeup_rate.free() dispatch_rate.free() line.free() }
+	if current_faults := point.page_faults {
+		if previous_faults := previous.page_faults {
+			inspector.append_history_count_rates('activity.inspector.history_page_fault_rates',
+				activity_diagnostic_rate(current_faults.minor, previous_faults.minor, elapsed),
+				activity_diagnostic_rate(current_faults.major, previous_faults.major, elapsed), columns)
+		}
+	}
+	inspector.append_history_count_rates('activity.inspector.history_rates',
+		activity_diagnostic_rate(point.wakeups, previous.wakeups, elapsed),
+		activity_diagnostic_rate(point.idle_dispatches, previous.idle_dispatches, elapsed), columns)
 }
 
 fn (mut inspector ActivityInspector) rebuild_diagnostics() {
