@@ -107,6 +107,19 @@ Set `VINIX_QEMU_NESTED_LOG` to save the shared serial trace. To keep the boot
 images and QMP log as well, set `VINIX_QEMU_NESTED_STATE_DIR` to a new
 directory with a short path.
 
+For a stage with a firmware receipt, read the outer initramfs from the boot
+disk and check it against the receipt from the reviewed build. The checker
+verifies the receipt, both firmware files and any EDK II notice in the
+module that Limine will load.
+
+```sh
+mcopy -i "$VINIX_QEMU_NESTED_STATE_DIR/outer/boot.img" \
+  ::/boot/initramfs.tar "$scratch/outer-initramfs.tar"
+v -cc clang -path '@vlib|@vmodules|.|build-support' run \
+  tests/qemu-nested/check-firmware.v "$scratch/outer-initramfs.tar" \
+  "$expected_firmware_receipt"
+```
+
 ### Nested boot qualification
 
 Revision `5cef7f143` completed the full nested boot with the retained signed
