@@ -518,6 +518,26 @@ the process exits or the caller loses access. An interval also requires the
 same process identity and nondecreasing counters. The commands leave these
 samples outside the journal.
 
+#### Process CPU diagnostics qualification
+
+Revision `26784668a` passed all 19 native diagnostics and admin CLI test
+files. The three focused files passed with AddressSanitizer and
+UndefinedBehaviorSanitizer, and the standalone CLI listed both commands.
+
+Pinned `14021c7db` kernels passed the packaged `process-diagnostics` fixture
+in 33.3 seconds on AArch64 HVF and 60.2 seconds on x86-64 TCG. Both guests
+matched the split and interval counters to `/proc/PID/stat` for a UID 1000
+worker. They checked a blocked zero interval, same-user admin access,
+foreign-user refusal, exit, mid-interval access revocation, and procfs
+substitution. The first x86-64 run finished the workload but missed its
+serial marker. The replay printed that marker from the parent only after
+the ordinary-account checks succeeded.
+
+The complete evidence inventory matched a fresh extraction of
+`~/.local/state/vinix/section18-process-cpu.G6DX2Y/process-cpu.tar.gz`.
+The archive SHA-256 is
+`ab495a1d8f2b17f5e6b225805ae775c203f9d4f75b322a6e0ca1fef306f63a77`.
+
 ### Read per-process page faults
 
 ```sh
