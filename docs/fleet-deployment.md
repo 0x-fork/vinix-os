@@ -809,3 +809,31 @@ their original workspaces.
 | --- | --- |
 | `aarch64.tar.gz` | `1f2ed9cd6d11d8e2ba610f62d46e079d8e2c0b1346163b054c004a78485d4ff9` |
 | `x86_64.tar.gz` | `f058a6dab0fe4b350240fad993774f6453cedbf4a14a79a148cdda70d7c6d3b7` |
+
+### Saved rollout result qualification
+
+Revision `845915619` passed the native fleet PTY fixture. Existing files,
+symlinks, invalid approval digests and noninteractive calls reached no SSH
+connection. A local interruption during the second apply left a private
+checkpoint with the first host confirmed, the second unconfirmed and no
+terminal exit status. The fixture checked the approved receipt digest, the
+complete host ordering, the per-host checkpoints and all three terminal
+exit statuses. The x86-64 Linux workstation tool also linked statically.
+
+The AArch64 HVF and x86-64 TCG fixtures each passed with two pinned packaged
+OpenSSH guests. Both saved the rejected password attempt, the blocked
+preflight, the partial rollout and the fully confirmed retry with the new
+approval digest. The package audits verified the corresponding installed
+state.
+
+The source patch, binaries, native fixture, guest logs, saved checkpoints
+and verified inventories are in
+`~/.local/state/vinix/section18-fleet-result.mBWh2Y/qualification.tar.gz`.
+Its SHA-256 is `bd6bd9b06a7cd0491053d4a674a3b52bd7bf6be0abafbad5e1ce3cc394154649`.
+The complete guest workspaces are retained alongside the archive. Both
+typed inventories were checked against the original workspaces.
+
+| Complete guest workspace | Inventory SHA-256 |
+| --- | --- |
+| `arm-qualified` | `4d35b33f6d2119c224842e983c89eaa2c5dd257d68c37a601272f8f8d36f4add` |
+| `x86-qualified` | `8bb855d23fec8a858bd07d2162154492f5db3e62e450cb2253713b7d4c6b5477` |
