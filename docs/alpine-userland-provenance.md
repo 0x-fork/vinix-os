@@ -643,6 +643,27 @@ match list and checks both firmware images and the bundled notice against
 their receipt. Separate controls change a byte in each input to check that
 manifest capture refuses mismatched firmware or notice bytes.
 
+### Nested QEMU firmware provenance qualification
+
+On 2026-12-03, three native tests passed and the production AArch64 QEMU
+builder completed with retained signed Alpine 3.21 inputs at
+`50065d9f70bd9850b037cbb00a1dc564c26bd304`. The default build preserved
+both previously staged firmware images and added the joint EDK II notice.
+The two images and the notice matched the official QEMU v11.1.3 release
+files byte for byte. The explicit firmware override used the local
+2048×1536 code image, recorded its digest and left both the upstream
+identity and the notice absent. A wrong code digest pin failed and the
+published code and receipt retained their checksums.
+
+The stock and override unbooted ISO fixtures produced repeatable manifests
+and verified alongside the original receipt-free ISO and manifest. All five
+same-length mutations were rejected with a firmware or notice mismatch.
+The evidence was restored and the complete typed inventory and all eight
+ISO checks passed again. The archive is
+`~/.local/state/vinix/section18-qemu-firmware.wYdtLB/qemu-firmware.tar.gz`
+with SHA-256
+`d5e1e432f27d10baa1f096979c6d4250952284cd275ef6889e62bbfcf96cbac5`.
+
 ## QEMU user-mode translators
 
 The AArch64 x86 translation stage records the native `qemu-x86_64` and
