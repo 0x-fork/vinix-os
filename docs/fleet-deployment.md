@@ -243,6 +243,30 @@ and returns status 1. The file contains the receipt digest, host aliases
 and outcomes. Each apply still prompts for Vinix administrator approval in
 the terminal.
 
+#### Inspect a saved rollout offline
+
+```sh
+/tmp/vinix-fleet inspect-result nightly-rollout.jsonl nightly-review "$approved_receipt_sha256"
+```
+
+Pass the approved review directory and the SHA-256 recorded at approval.
+Fleet verifies that digest before reading the result, then checks every
+complete checkpoint against the receipt and the rollout's ascending alias
+order. It reads a caller-owned regular file of up to 32 KiB with no group
+or other access and uses the file length observed at inspection.
+
+The command prints the last complete validated JSON line. After an
+interruption it skips an incomplete trailing line and returns the prior
+checkpoint. A missing `exit_status` means the checkpoint records an unfinished
+run. A successful inspection exits 0 even when the rollout's saved exit
+status indicates a refusal or failure. Invalid completed JSON, impossible
+transitions, and a mismatch with the approved receipt exit 1 with empty
+standard output.
+
+Inspection runs offline and checks the saved local account of the rollout.
+Use [coverage checks](#check-coverage) to establish the current package
+state on an unconfirmed host.
+
 ### Check coverage
 
 ```sh

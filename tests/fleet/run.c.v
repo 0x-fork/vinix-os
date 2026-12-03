@@ -11,8 +11,14 @@ import x.json2
 
 #include <unistd.h>
 #include <signal.h>
+#include <sys/stat.h>
 
 fn C.isatty(int) int
+$if macos || ios {
+	fn C.mkfifo(&char, u16) i32
+} $else {
+	fn C.mkfifo(&char, u32) i32
+}
 
 const fixture_pin = '"architecture":"aarch64","repository":"organization","public_key":"' + 'c'.repeat(64) + '","minimum_sequence":1,"metadata_sha256":"' + 'd'.repeat(64) + '"'
 const fixture_lock = '{"format":2,"architecture":"aarch64","packages":["editor"],"locked":[{"id":"editor","version":"1.2.3",' + fixture_pin + '},{"id":"runtime","version":"2.3.4",' + fixture_pin + '}]}\n'
@@ -1176,10 +1182,97 @@ fn qualify_saved_apply(fleet string, work string, log string, mut env map[string
 			&& final.exit_status == test.exit_status && final.hosts.map(it.status) == test.statuses,
 			'saved rollout lost its initial or final outcome for ${test.mode}: ${output.stdout}')!
 		check(records[..records.len - 1].all(it.exit_status == none), 'saved rollout finalized an intermediate state')!
+		expect_inspected_result(fleet, path, receipt, approved, env)!
 		os.write_file(work + '/saved-rollout-${test.mode}.log', 'exit ${output.status}\n${output.stdout}')!
 	}
+	qualify_apply_result_refusals(fleet, work, receipt, approved, env)!
 	env.delete('VINIX_FLEET_RESULT_PATH')
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
+}
+
+fn expect_inspected_result(fleet string, path string, receipt string, approved string,
+	env map[string]string) !string {
+	latest := os.read_file(path)!.all_before_last('\n').all_after_last('\n') + '\n'
+	reply := capture(fleet, ['inspect-result', path, receipt, approved], env)!
+	check(reply.status == 0 && reply.stderr == '' && reply.stdout == latest,
+		'inspected checkpoint did not match ${path}: ${reply.stderr}')!
+	return reply.stdout
+}
+
+fn qualify_apply_result_refusals(fleet string, work string, receipt string, approved string,
+	env map[string]string) ! {
+	log := work + '/calls.log'
+	before := calls(log)!
+	success := work + '/saved-rollout-preflight-fit.jsonl'
+	text := os.read_file(success)!
+	lines := text.trim_right('\n').split('\n')
+	initial, applying := lines[0], lines[1]
+	path := work + '/inspect-rollout.jsonl'
+	os.write_file(path, initial + '\n' + applying + '\n{"format":')!
+	os.chmod(path, 0o600)!
+	check(expect_inspected_result(fleet, path, receipt, approved, env)! == applying + '\n',
+		'inspection did not ignore the torn final line')!
+	for invalid in [
+		'{"format":',
+		initial.replace('"format":1,', '') + '\n',
+		initial.replace('"format":1', '"format":2') + '\n',
+		initial.replace('"format":1', '"format":1,"format":1') + '\n',
+		initial.replace('"format":1', '"format":1,"extra":true') + '\n',
+		initial.replace(approved, '0'.repeat(64)) + '\n',
+		initial.replace('"first"', '"other"') + '\n',
+		initial.replace('"first"', '"temporary"').replace('"second"', '"first"').replace('"temporary"', '"second"') + '\n',
+		initial.replace('"checking"', '"passed"') + '\n',
+		initial + '\n' + applying.replace('"unconfirmed"', '"confirmed"') + '\n',
+		initial + '\n' + applying.replace('"passed"', '"not_requested"') + '\n',
+		initial + '\n' + applying.replace('"passed"', '"passed","exit_status":0') + '\n',
+		initial + '\n' + applying + '\n' + initial + '\n',
+		initial + '\n' + lines.last() + '\n',
+		initial + '\n' + lines[2..].join('\n') + '\n',
+		text + initial + '\n',
+		text + '{"format":\n',
+		text + '\n',
+		text + 'a'.repeat(32 * 1024),
+	] {
+		os.write_file(path, invalid)!
+		reply := capture(fleet, ['inspect-result', path, receipt, approved], env)!
+		check(reply.status == 1 && reply.stdout == '' && reply.stderr != '',
+			'invalid complete rollout history was accepted or printed')!
+	}
+	os.write_file(path, text)!
+	os.chmod(path, 0o640)!
+	link := work + '/inspect-rollout-link'
+	fifo := work + '/inspect-rollout-fifo'
+	os.symlink(success, link)!
+	check(C.mkfifo(fifo.str, 0o600) == 0, 'could not create rollout FIFO fixture')!
+	defer { os.rm(fifo) or {} }
+	for invalid in [path, link, fifo, work, work + '/missing-rollout'] {
+		reply := capture(fleet, ['inspect-result', invalid, receipt, approved], env)!
+		check(reply.status == 1 && reply.stdout == '', 'unsafe fleet result file was read')!
+	}
+	for invalid in ['bad-digest', '0'.repeat(64)] {
+		reply := capture(fleet, ['inspect-result', success, receipt, invalid], env)!
+		check(reply.status == 1 && reply.stdout == '', 'fleet result bypassed receipt approval')!
+	}
+	// A one-host run emits its sole confirmation together with the terminal exit.
+	single_receipt := work + '/inspect-single-review'
+	os.mkdir(single_receipt, mode: 0o700)!
+	rows := os.read_file(receipt + '/review.tsv')!.split('\n')
+	first_host := rows[2..].filter(it.starts_with('first\t'))
+	check(first_host.len == 1, 'fixture receipt has no first alias')!
+	one := [...rows[..2], first_host[0]].join('\n') + '\n'
+	os.write_file(single_receipt + '/review.tsv', one)!
+	single_pin := sha256.hexhash(one)
+	single := work + '/inspect-single.jsonl'
+	body := [initial, applying, lines.last()].join('\n').replace(approved, single_pin)
+		.replace(',{"host":"second","status":"skipped"}', '')
+		.replace(',{"host":"second","status":"confirmed"}', '') + '\n'
+	os.write_file(single, body)!
+	os.chmod(single, 0o600)!
+	expect_inspected_result(fleet, single, single_receipt, single_pin, env)!
+	os.write_file(single, body.replace('"exit_status":0,', ''))!
+	reply := capture(fleet, ['inspect-result', single, single_receipt, single_pin], env)!
+	check(reply.status == 1 && reply.stdout == '', 'final host confirmation lacked a terminal result')!
+	check(calls(log)! == before, 'offline rollout inspection reached SSH')!
 }
 
 fn qualify(fleet string, work string) ! {
@@ -1351,6 +1444,34 @@ fn qualify_retained_review_changes(fleet string, work string, captures string) !
 	}
 }
 
+fn qualify_retained_rollout_results(fleet string, work string, captures string) ! {
+	os.mkdir(work, mode: 0o700)!
+	mut offline := os.environ()
+	offline['PATH'] = work + '/no-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	native := captures + '/native'
+	receipt := native + '/rollout'
+	pin := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
+	for mode in ['failed-first', 'failed-second', 'interrupt-result', 'preflight-fingerprint',
+		'preflight-fit', 'preflight-incomplete'] {
+		report := expect_inspected_result(fleet, native + '/saved-rollout-${mode}.jsonl',
+			receipt, pin, offline)!
+		os.write_file(work + '/native-${mode}.json', report)!
+	}
+	println('FLEET INSPECT RESULT PASS native six retained PTY outcomes')
+	for arch, dirname in {'aarch64': 'arm-qualified', 'x86_64': 'x86-qualified'} {
+		dir := captures + '/' + dirname
+		for mode in ['blocked', 'denied', 'partial', 'success'] {
+			review := dir + if mode == 'success' { '/retry-receipt' } else { '/receipt' }
+			approved := sha256.hexhash(os.read_file(review + '/review.tsv')!)
+			report := expect_inspected_result(fleet, dir + '/rollout-${mode}.jsonl', review,
+				approved, offline)!
+			os.write_file(work + '/${arch}-${mode}.json', report)!
+		}
+		println('FLEET INSPECT RESULT PASS ${arch} four retained packaged OpenSSH outcomes without SSH')
+	}
+}
+
 fn main() {
 	if os.file_name(os.args[0]) == 'ssh' {
 		exit(fake_ssh(os.args[1..]) or {
@@ -1374,8 +1495,16 @@ fn main() {
 		}
 		return
 	}
+	if os.args.len == 5 && os.args[3] == '--retained-rollout-results' {
+		qualify_retained_rollout_results(os.real_path(os.args[1]), os.abs_path(os.args[2]),
+			os.real_path(os.args[4])) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
 	if os.args.len != 3 {
-		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR | --retained-review-captures CAPTURE_DIR]')
+		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR | --retained-review-captures CAPTURE_DIR | --retained-rollout-results CAPTURE_DIR]')
 		exit(2)
 	}
 	qualify(os.real_path(os.args[1]), os.abs_path(os.args[2])) or {

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+module main
+
+import os
+import x.json2
+
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+fn C.read(int, voidptr, uint) int
+
+const apply_result_limit = 32 * 1024
+
+fn read_apply_result(path string) !string {
+	invalid := 'use a private, bounded fleet result file owned by the calling account'
+	if path.contains('\x00') { return error(invalid) }
+	fd := C.open(path.str, C.O_RDONLY | C.O_CLOEXEC | C.O_NOFOLLOW | C.O_NONBLOCK)
+	if fd < 0 { return error(invalid) }
+	defer { C.close(fd) }
+	mut info := C.stat{}
+	if C.fstat(fd, unsafe { &info }) != 0 || info.st_mode & 0o170000 != 0o100000
+		|| info.st_uid != u32(os.geteuid()) || info.st_mode & 0o077 != 0
+		|| info.st_size < 0 || info.st_size > apply_result_limit {
+		return error(invalid)
+	}
+	// A writer can append while this reader validates the prefix admitted by fstat.
+	mut bytes := []u8{len: int(info.st_size)}
+	mut read := 0
+	for read < bytes.len {
+		count := C.read(fd, unsafe { &u8(bytes.data) + read }, uint(bytes.len - read))
+		if count < 0 && C.errno == C.EINTR { continue }
+		if count <= 0 { return error('fleet result changed or could not be read') }
+		read += int(count)
+	}
+	return bytes.bytestr()
+}
+
+fn valid_apply_transition(previous FleetApplyResult, next FleetApplyResult) bool {
+	if previous.exit_status != none { return false }
+	if previous.preflight == 'checking' {
+		if next.preflight == 'blocked' {
+			return next.hosts == previous.hosts && (next.exit_status == ?int(1)
+				|| next.exit_status == ?int(3))
+		}
+		if next.preflight != 'passed' { return false }
+	} else if next.preflight != previous.preflight {
+		return false
+	}
+	mut index := 0
+	for index < previous.hosts.len && previous.hosts[index].status == 'confirmed' { index++ }
+	if index == previous.hosts.len { return false }
+	mut expected := previous.hosts.clone()
+	if expected[index].status == 'skipped' {
+		expected[index].status = 'unconfirmed'
+		return next.exit_status == none && next.hosts == expected
+	}
+	if next.exit_status == ?int(1) { return next.hosts == previous.hosts }
+	expected[index].status = 'confirmed'
+	status := if index + 1 == expected.len { ?int(0) } else { none }
+	return next.exit_status == status && next.hosts == expected
+}
+
+fn latest_apply_checkpoint(text string, approved string, aliases []string) !string {
+	last_newline := text.last_index('\n') or { return error('no complete fleet result checkpoint') }
+	maximum := 2 * aliases.len + 1
+	lines := text[..last_newline].split_nth('\n', maximum + 1)
+	if last_newline == 0 || lines.len > maximum {
+		return error('invalid fleet result checkpoint count')
+	}
+	mut previous := FleetApplyResult{}
+	mut latest := ''
+	for index, line in lines {
+		record := json2.decode[FleetApplyResult](line) or {
+			return error('invalid fleet result checkpoint at line ${index + 1}')
+		}
+		// Accept the canonical writer format, including field presence and uniqueness.
+		if record.format != 1 || json2.encode(record) != line || record.review_sha256 != approved
+			|| record.hosts.map(it.host) != aliases {
+			return error('fleet result checkpoint differs from the approved review or format at line ${index + 1}')
+		}
+		if index == 0 {
+			if record.preflight !in ['not_requested', 'checking'] || record.exit_status != none
+				|| record.hosts.any(it.status != 'skipped') {
+				return error('invalid initial fleet result checkpoint')
+			}
+		} else if !valid_apply_transition(previous, record) {
+			return error('invalid fleet result transition at line ${index + 1}')
+		}
+		previous = record
+		latest = line
+	}
+	return latest
+}
+
+fn inspect_apply_result(path string, directory string, approved string) ! {
+	receipt := load_approved_receipt(directory, approved)!
+	mut aliases := receipt.entries.map(it.host.name)
+	aliases.sort()
+	println(latest_apply_checkpoint(read_apply_result(path)!, approved, aliases)!)
+}
