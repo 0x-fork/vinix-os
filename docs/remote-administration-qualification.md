@@ -78,6 +78,12 @@ desktop prepares to sleep. The headless compositor checked event order and
 the private journal fields, including a connection closed before approval.
 [Screen sharing stop attribution qualification](remote-screen-sharing.md#screen-sharing-stop-attribution-qualification)
 
+The private session journal distinguishes deadline expiry for locally
+approved clipboard and file transfers in both directions.
+Expiry records contain only the fixed event fields. The compositor and
+guest transport fixtures checked the four deadlines and cleanup.
+[Transfer expiry qualification](remote-screen-sharing.md#transfer-expiry-qualification)
+
 The same journal now records local approvals to send or receive clipboard
 text or files, and to receive an audio clip. Native compositor tests checked
 the approval counts, fixed fields and owner-only journal mode.
@@ -394,6 +400,13 @@ An isolated AArch64 desktop guest installed the exact hook-published build
 through the normal sync helper.
 [Activity Monitor group population qualification](../tests/activity-monitor/README.md#group-population-qualification) · [Live installation qualification](../tests/activity-monitor/live-sync/README.md#group-population-build)
 
+Activity Monitor shows the verified controllers available to each cgroup
+and the controllers it enables for children. Both guest architectures
+checked delegation, revocation, ordinary namespace-root access, and
+refusal of substituted control files.
+An isolated AArch64 desktop installed the exact hook-published build.
+[Activity Monitor group controller lists qualification](../tests/activity-monitor/README.md#group-controller-lists-qualification) · [Live installation qualification](../tests/activity-monitor/live-sync/README.md#group-controller-lists-build)
+
 Both guests verified hierarchical CPU time through the kernel cgroup
 controller, including CPU use retained after a descendant exited. The
 descriptor checks refused a mounted substitute for the statistic. The
@@ -579,6 +592,12 @@ the two slots private and continued to report to the kernel when the file
 path was a substituted symlink. Host tests preserved all 800 records from
 concurrent writers across rotation and exercised a hard-link refusal.
 [Authentication audit qualification](../tests/accounts/README.md#authentication-audit-receipts)
+
+`vinix-admin diagnostics export-auth-audit` reports only operation counts
+from the two retained authentication log files. The reader uses the same
+directory lock as rotation. Both guest architectures verified ordinary
+account denial, administrator attribution, and refusal of an unsafe log.
+[Authentication audit export qualification](administration.md#authentication-audit-export-qualification)
 
 Both guests passed checks for the authenticated security event status and
 flush commands, including refusal for ordinary accounts, aggregate output

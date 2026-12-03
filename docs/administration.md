@@ -232,8 +232,8 @@ The focused account `admin` scenario passed in AArch64 HVF and x86-64 TCG
 guests with retained kernels. Both ran freshly built administrator, system
 and daemon executables with the retained authentication client and account
 tool. Both guests checked exact JSON counts, ordinary account denial,
-audited administrator access, refusal of path overrides and empty output
-when a substituted log made the snapshot unsafe.
+audited administrator access, refusal of path overrides and suppression of
+JSON output when a substituted log made the snapshot unsafe.
 
 The source patch, input hashes, test logs and guest workspaces matched
 `~/.local/state/vinix/section18-auth-audit-summary.xLPGXT.tar.gz`.
