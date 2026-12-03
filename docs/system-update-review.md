@@ -318,6 +318,28 @@ source marker. When rolling back to a slot installed with this feature, use
 a new challenge, the older release's reviewed cache and that slot's EFI UUID.
 Firmware can also boot an older installation created before receipt support.
 
+### Verify the installed slot over SSH
+
+`check-installed-ssh` retrieves the disk-only receipt directly from a named
+host in the fleet inventory. Use this command when the installed slot is
+reachable over SSH and the desktop has yet to provide first-frame evidence.
+The named account must be able to read the installed receipt.
+
+```sh
+/tmp/vinix-system-update check-installed-ssh "$approved_fingerprint" \
+    "$new_cache_dir" "$allowed_signers" \
+    x86_64 "$review_base_tag" "$expected_tag" "$expected_commit" \
+    "$challenge" "$esp_partuuid" fleet.tsv desktop-host
+```
+
+Generate a fresh `boot-challenge` before running the check. The workstation
+authenticates the staged ISO before connecting. It makes one request to
+`vinix-admin updates installed-receipt` over pinned OpenSSH with a ten-second
+timeout. The verifier checks the returned challenge, release, architecture,
+prepared ext2 slot and signed measurements, then rechecks the staged cache
+identity. Success returns the same JSON as `check-installed`.
+[Fleet inventory format](fleet-deployment.md) · [SSH installed-slot qualification](../tests/installed-health-ssh/README.md#disk-only-installed-slot-ssh-qualification)
+
 ### Verify desktop first-frame readiness
 
 Before restarting into the candidate, read the current kernel UUID through

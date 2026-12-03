@@ -45,12 +45,17 @@ fn verify_installed_receipt(receipt trialboot.InstalledReceipt, challenge string
 
 fn check_installed_measurement(request Request, fingerprint string, challenge string, expected_esp string,
 	receipt trialboot.InstalledReceipt) !InstalledCheck {
-	if !pkgcore.digest_valid(challenge) { return error('invalid expected installed boot challenge') }
-	esp := expected_esp.to_lower()
-	if !trialboot.valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
+	esp := installed_target_esp(challenge, expected_esp)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
 	return verify_installed_measurement(request, media, challenge, esp, receipt)
+}
+
+fn installed_target_esp(challenge string, expected_esp string) !string {
+	if !pkgcore.digest_valid(challenge) { return error('invalid expected installed boot challenge') }
+	esp := expected_esp.to_lower()
+	if !trialboot.valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
+	return esp
 }
 
 fn open_installed_media(request Request, fingerprint string) !ReviewedMedia {

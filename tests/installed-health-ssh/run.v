@@ -15,6 +15,7 @@ import tools.sourcecommand
 
 const probe = '/usr/bin/vinix-admin diagnostics desktop-health-receipt '
 const readiness_probe = '/usr/bin/vinix-diagnostics installed-ready '
+const installed_probe = '/usr/bin/vinix-admin updates installed-receipt '
 
 struct ReviewFixture {
 	fingerprint string @[required]
@@ -117,6 +118,7 @@ fn controlled_readiness(work string, challenge string) !int {
 
 fn controlled_reply(work string) !int {
 	command := os.getenv('SSH_ORIGINAL_COMMAND')
+	if command.starts_with(installed_probe) { return controlled_installed(work, command[installed_probe.len..]) }
 	if command.starts_with(readiness_probe) { return controlled_readiness(work, command[readiness_probe.len..]) }
 	if !command.starts_with(probe) { return error('unexpected desktop observer command') }
 	challenge := command[probe.len..]
@@ -151,6 +153,30 @@ fn controlled_reply(work string) !int {
 		state:     state
 	}))
 	return if state == 'responsive' && mode != 'exit-mismatch' { 0 } else { 1 }
+}
+
+fn controlled_installed(work string, challenge string) !int {
+	if !pkgcore.digest_valid(challenge) { return error('invalid installed boot challenge') }
+	mut log := os.open_append(work + '/installed-calls')!
+	log.writeln(challenge)!
+	log.close()
+	mode := os.read_file(work + '/mode')!
+	ready := json2.decode[trialboot.InstalledReadyReceipt](os.read_file(work + '/fixture-ready.json')!)!
+	installed := ready.installed
+	measurement := trialboot.Receipt{
+		...installed.measurement
+		challenge: if mode == 'installed-stale-challenge' { installed.measurement.challenge } else { challenge }
+		init_sha256: if mode == 'installed-tampered' { '0'.repeat(64) } else { installed.measurement.init_sha256 }
+	}
+	if mode == 'installed-cache-replaced' {
+		cache := work + '/installed-race-cache'
+		os.rename(cache, cache + '.moved')!
+		os.mkdir(cache, mode: 0o700)!
+	}
+	receipt := trialboot.InstalledReceipt{...installed, measurement: measurement}.encode()
+	println(receipt)
+	if mode == 'installed-multiline' { println(receipt) }
+	return if mode == 'installed-command-failed' { 1 } else { 0 }
 }
 
 fn tool(argv []string, environment map[string]string) !string {
@@ -191,6 +217,7 @@ fn begin_case(work string, mode string) ! {
 	os.write_file(work + '/mode', mode)!
 	os.write_file(work + '/calls', '')!
 	os.write_file(work + '/readiness-calls', '')!
+	os.write_file(work + '/installed-calls', '')!
 }
 
 fn run_case(work string, mode string, command []string, environment map[string]string) !sourcecommand.Output {
@@ -200,7 +227,71 @@ fn run_case(work string, mode string, command []string, environment map[string]s
 	os.write_file(work + '/${mode}.stderr', result.stderr)!
 	os.cp(work + '/calls', work + '/${mode}.challenges')!
 	os.cp(work + '/readiness-calls', work + '/${mode}.readiness-challenges')!
+	os.cp(work + '/installed-calls', work + '/${mode}.installed-challenges')!
 	return result
+}
+
+fn qualify_installed_only(update string, arguments []string, ready trialboot.InstalledReadyReceipt,
+	work string, host fleetcore.Host, wrong_pin []string, environment map[string]string) ! {
+	challenge := tool([update, 'boot-challenge'], environment)!.trim_space()
+	require(challenge != ready.installed.measurement.challenge, 'installed boot challenge was reused')!
+	local_receipt := work + '/fixture-installed.json'
+	installed := trialboot.InstalledReceipt{
+		...ready.installed
+		measurement: trialboot.Receipt{...ready.installed.measurement, challenge: challenge}
+	}
+	os.write_file(local_receipt, installed.encode() + '\n')!
+	local := tool([update, 'check-installed', ...arguments[1..8], challenge, arguments[9], local_receipt], environment)!
+	command := [update, 'check-installed-ssh', ...arguments[1..8], challenge, arguments[9], arguments[12], arguments[13]]
+	result := run_case(work, 'installed-healthy', command, environment)!
+	require(result.status == 0 && result.stderr == '' && result.stdout == local,
+		'SSH installed verification differs from local verification: ${result.stderr}')!
+	require_installed_invocations(work, 'installed-healthy', [challenge])!
+
+	mut wrong_slot := command.clone()
+	wrong_slot[10] = '1337aa00-1111-4111-8111-aabbccddeeff'
+	mut wrong_approval := command.clone()
+	wrong_approval[2] = '0'.repeat(64)
+	mut replaced_cache := command.clone()
+	cache := work + '/installed-race-cache'
+	os.cp_all(arguments[2], cache, false)!
+	os.chmod(cache, 0o700)!
+	replaced_cache[3] = cache
+	for item in [
+		['installed-stale-challenge', 'format or challenge differs'],
+		['installed-tampered', 'installed boot measurement differs'],
+		['installed-multiline', 'expected one SSH installed boot receipt'],
+		['installed-command-failed', 'exited with status 1'],
+		['installed-wrong-slot', 'does not identify the expected EFI partition'],
+		['installed-unapproved', 'review fingerprint differs'],
+		['installed-cache-replaced', 'staged cache changed during installed boot verification'],
+	] {
+		mode := item[0]
+		argv := match mode {
+			'installed-wrong-slot' { wrong_slot }
+			'installed-unapproved' { wrong_approval }
+			'installed-cache-replaced' { replaced_cache }
+			else { command }
+		}
+		refused := run_case(work, mode, argv, environment)!
+		require(refused.status != 0 && refused.stdout == '' && refused.stderr.contains(item[1]),
+			'${mode} got an unexpected verdict: ${refused.stderr}')!
+		require_installed_invocations(work, mode, if mode == 'installed-unapproved' { []string{} } else { [challenge] })!
+	}
+	os.write_file(arguments[12], wrong_pin.join('\t') + '\n')!
+	wrong_host := run_case(work, 'installed-wrong-pin', command, environment)!
+	os.write_file(arguments[12], host.row() + '\n')!
+	require(wrong_host.status != 0 && wrong_host.stdout == '' && wrong_host.stderr.contains('status 255'),
+		'wrong host key returned installed boot evidence: ${wrong_host.stderr}')!
+	require_installed_invocations(work, 'installed-wrong-pin', [])!
+	println('SSH INSTALLED ONLY PASS local proof parity and challenge, slot, host, approval, output and cache refusal')
+}
+
+fn require_installed_invocations(work string, mode string, challenges []string) ! {
+	require(os.read_lines(work + '/${mode}.installed-challenges')! == challenges
+		&& os.read_lines(work + '/${mode}.readiness-challenges')!.len == 0
+		&& os.read_lines(work + '/${mode}.challenges')!.len == 0,
+		'${mode} used an unexpected remote command or challenge')!
 }
 
 fn qualify_readiness_only(update string, arguments []string, work string, host fleetcore.Host,
@@ -240,6 +331,7 @@ fn qualify_ssh_readiness(update string, arguments []string, ready trialboot.Inst
 	work string, host fleetcore.Host, wrong_pin []string, environment map[string]string) ! {
 	os.write_file(work + '/fixture-ready.json', json2.encode(ready) + '\n')!
 	os.write_file(work + '/previous-boot-id', arguments[10])!
+	qualify_installed_only(update, arguments, ready, work, host, wrong_pin, environment)!
 	qualify_readiness_only(update, arguments, work, host, wrong_pin, environment)!
 	command := [update, 'observe-installed-health-ssh', ...arguments[1..11], arguments[12], arguments[13], '10']
 	observed := run_case(work, 'ready-pending', command, environment)!

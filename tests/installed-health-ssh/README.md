@@ -23,6 +23,13 @@ receipt verifier byte for byte, and issues zero desktop health requests. The
 fixture also checks expiry and refusal of an altered measurement, an
 unapproved image, or the wrong SSH host key.
 
+The disk-only command uses the same signed installed measurements with a
+fresh challenge. It matches the local installed-slot verifier with one
+remote invocation of the installed receipt command. The fixture substitutes an
+earlier challenge, a different expected EFI partition, an altered init
+measurement, a second receipt, and a nonzero guest exit status. It also
+checks host key and approval refusals and replaces a private cache during SSH.
+
 Build the workstation tool and runner with V and run them with the
 signed and healthy trial workspaces. Use an ordinary account that can
 log into an unprivileged local OpenSSH daemon with an ephemeral key.

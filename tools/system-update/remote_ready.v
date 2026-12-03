@@ -8,7 +8,6 @@ import strconv
 import time
 import tools.development.vmtrial
 import tools.fleet.fleetcore
-import tools.packages.pkgcore
 import tools.sourcecommand
 import trialboot
 
@@ -69,9 +68,7 @@ fn parse_readiness_budget(value string) !time.Duration {
 
 fn parse_ssh_readiness_request(challenge string, expected_esp string, previous_boot string,
 	seconds string) !(ReadinessTarget, ReadinessWindow) {
-	if !pkgcore.digest_valid(challenge) { return error('invalid expected installed boot challenge') }
-	esp := expected_esp.to_lower()
-	if !trialboot.valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
+	esp := installed_target_esp(challenge, expected_esp)!
 	if !diagnosticlog.valid_boot_id(previous_boot) { return error('expected the previous kernel boot UUID') }
 	window := ReadinessWindow{budget: parse_readiness_budget(seconds)!, before_attempt: fn () ! {}}
 	return ReadinessTarget{challenge, esp, previous_boot}, window
@@ -84,7 +81,7 @@ fn check_installed_ready_ssh(request Request, fingerprint string, challenge stri
 	defer { media.close() }
 	work := sourcecommand.temporary('vinix-ssh-ready')!
 	defer { os.rmdir_all(work) or {} }
-	endpoint := open_pinned_readiness_endpoint(work, inventory, host_name)!
+	endpoint := open_pinned_endpoint(work, inventory, host_name)!
 	checked, _ := check_pinned_readiness(request, media, target, endpoint, window)!
 	return checked
 }
@@ -98,7 +95,7 @@ fn observe_installed_health_ssh(request Request, fingerprint string, challenge s
 	return health
 }
 
-fn open_pinned_readiness_endpoint(work string, inventory string, host_name string) !HealthEndpoint {
+fn open_pinned_endpoint(work string, inventory string, host_name string) !HealthEndpoint {
 	selected := fleetcore.select_hosts(fleetcore.read_inventory(inventory)!, [host_name])!
 	return open_health_endpoint(work, selected[0])
 }
@@ -108,7 +105,7 @@ fn observe_pinned_boot(request Request, media ReviewedMedia, target ReadinessTar
 	work := sourcecommand.temporary('vinix-ssh-ready')!
 	defer { os.rmdir_all(work) or {} }
 	// All readiness and health requests use the same pinned endpoint and options.
-	endpoint := open_pinned_readiness_endpoint(work, inventory, host_name)!
+	endpoint := open_pinned_endpoint(work, inventory, host_name)!
 	checked, attempts := check_pinned_readiness(request, media, target, endpoint, window)!
 	health := observe_health_samples(checked, endpoint, window.trial_deadline)!
 	check_installed_media_stamp(media, request.directory)!
