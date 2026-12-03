@@ -60,6 +60,11 @@ decision before the handshake starts. Both guest transports distinguished
 completion from an expired partial handshake and refused a foreign UID.
 [RFB handshake qualification](remote-screen-sharing.md#rfb-handshake-qualification)
 
+The sharing panel clears pending local approval when the viewer disconnects.
+Both guest transports checked that disconnect wakes the consent wait, a stale
+approval leaves the connection silent, and a fresh invitation still works.
+[Pending viewer disconnect qualification](remote-screen-sharing.md#pending-viewer-disconnect-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -250,6 +255,12 @@ result keeps the existing count-only fields and caller scope. Native checks
 covered intervening appends and rotation. AArch64 and x86-64 QEMU guests
 compared the automatic output byte for byte with the explicit UUID command.
 [Automatic boot comparison qualification](system-diagnostics.md#automatic-boot-comparison-qualification)
+
+`vinix-admin diagnostics retention` reports the file size limit and counts
+for the current and rotated private journal files. Both guest architectures
+distinguished absent files, valid records, ignored lines and incomplete
+bytes, and verified the caller's system or session scope.
+[Journal retention report qualification](system-diagnostics.md#journal-retention-report-qualification)
 
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
@@ -916,6 +927,12 @@ four outcomes alongside the supervisor's existing wait statuses. Pinned
 OpenSSH sessions on both architectures also verified confirmation and
 expiry after reconnecting. The native test checked the restore-failure mapping.
 [IPv4 trial journal outcome qualification](managed-ipv4.md#ipv4-trial-journal-outcome-qualification)
+
+Authorized immediate IPv4 gateway and profile applies record fixed success
+or failure outcomes in the private system journal. Both guest architectures
+checked the count-only export and verified that trials retain their own
+separate outcomes.
+[Immediate IPv4 apply journal qualification](managed-ipv4.md#immediate-ipv4-apply-journal-qualification)
 
 Reviewed logical volume creation passed on AArch64 and x86-64. The fixture
 issued read-only and writable mapping requests through the installed admin
