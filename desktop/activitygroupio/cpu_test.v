@@ -3,6 +3,14 @@ module activitygroupio
 
 import os
 
+fn test_cpu_utilization_preserves_multicore_and_idle_intervals() {
+	assert cpu_utilization_percent(5_000_000_000, 2_000_000_000, 1500)? == 200.0
+	assert cpu_utilization_percent(2_500_000_000, 2_000_000_000, 2000)? == 25.0
+	assert cpu_utilization_percent(3_000_000_000, 3_000_000_000, 1000)? == 0.0
+	assert cpu_utilization_percent(1, 2, 1000) == none
+	assert cpu_utilization_percent(2, 1, 0) == none
+}
+
 fn test_cpu_times_keep_the_counters_bound_to_the_verified_group() ! {
 	root := os.join_path(os.temp_dir(), 'vinix-group-cpu-${os.getpid()}')
 	os.mkdir(root)!

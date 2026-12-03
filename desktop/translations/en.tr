@@ -2399,6 +2399,9 @@ Kernel reservations
 activity.groups.live_cpu
 Group CPU time
 -----
+activity.groups.cpu_utilization
+Group CPU %
+-----
 activity.groups.sampled_cpu
 Sampled CPU time
 -----

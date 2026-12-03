@@ -5,6 +5,7 @@ import hwhost
 import os
 
 fn main() {
+	cpu_utilization_check := 'HWTEST CASE verified group CPU utilization including exited work, idle zero PASS'
 	disk_checks := ['HWTEST GROUP DISK I/O PASS inclusive bytes and operations after exit',
 		'HWTEST CASE verified group read and write throughput from elapsed observations, followed by measured zero PASS',
 		'HWTEST CASE group pressure reported disk throttle events',
@@ -57,6 +58,7 @@ fn main() {
 					'HWTEST CASE verified group controller delegation, revocation and independent same-device bind refusal PASS',
 					'HWTEST CASE verified effective CPU and memory-node sets, inheritance and independent bind refusal PASS',
 					'HWTEST CASE verified configured CPU and memory-node sets, unset inheritance and independent bind refusal PASS',
+					cpu_utilization_check,
 					'HWTEST CASE verified split CPU time after exit',
 					'HWTEST CASE group pressure reported CPU throttle events',
 					'HWTEST CASE verified scheduled CPU throttle time',
@@ -108,6 +110,18 @@ fn main() {
 					'HWTEST PASS process-counts']
 			},
 			disk_scenario,
+			hwhost.Scenario{
+				name: 'cpu-utilization'
+				about: 'verified cgroup CPU utilization with active and idle intervals'
+				arches: ['aarch64', 'x86_64']
+				qemu: ['-smp', '1']
+				required: ['HWTEST START cpu-utilization', cpu_utilization_check,
+					'HWTEST CASE verified split CPU time after exit',
+					'HWTEST CASE inclusive CPU time after exit and same-device bind refusal PASS',
+					'HWTEST PASS cpu-utilization']
+				ending: .poweroff
+				timeout: 120
+			},
 		]
 	}
 	exit(hwhost.run_suite(suite, os.args[1..], @FILE))

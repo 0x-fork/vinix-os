@@ -549,10 +549,12 @@ fn check_group_cpu() ! {
 		return error('global root exposed a configured CPU quota')
 	}
 	initial_parent_cpu := activitygroupio.cpu_times(workload, device, false, &data[0])
+	parent_started_ms := time.sys_mono_now() / u64(time.millisecond)
 	parent_before := initial_parent_cpu.usage_ns or {
 		return error('workload has no measured CPU time')
 	}
 	initial_cpu := activitygroupio.cpu_times(descendant, device, false, &data[0])
+	leaf_started_ms := time.sys_mono_now() / u64(time.millisecond)
 	leaf_before := initial_cpu.usage_ns or {
 		return error('descendant has no measured CPU time')
 	}
@@ -579,6 +581,7 @@ fn check_group_cpu() ! {
 	reap(pid, 0)!
 	expect_counts(leaf, 0, 0)!
 	final_cpu := activitygroupio.cpu_times(descendant, device, false, &data[0])
+	leaf_ended_ms := time.sys_mono_now() / u64(time.millisecond)
 	leaf_after := final_cpu.usage_ns or {
 		return error('descendant lost measured CPU time after exit')
 	}
@@ -588,6 +591,7 @@ fn check_group_cpu() ! {
 		return error('CPU periods did not advance during the workload: ${periods_before} -> ${periods_after}')
 	}
 	final_parent_cpu := activitygroupio.cpu_times(workload, device, false, &data[0])
+	parent_ended_ms := time.sys_mono_now() / u64(time.millisecond)
 	parent_after := final_parent_cpu.usage_ns or {
 		return error('workload lost measured CPU time after exit')
 	}
@@ -600,6 +604,21 @@ fn check_group_cpu() ! {
 		|| parent_after - parent_before < leaf_after - leaf_before {
 		return error('unexpected inclusive CPU time: parent ${parent_before} -> ${parent_after}, leaf ${leaf_before} -> ${leaf_after}')
 	}
+	leaf_percent := activitygroupio.cpu_utilization_percent(leaf_after, leaf_before,
+		leaf_ended_ms - leaf_started_ms) or { return error('leaf CPU utilization unavailable') }
+	parent_percent := activitygroupio.cpu_utilization_percent(parent_after, parent_before,
+		parent_ended_ms - parent_started_ms) or { return error('parent CPU utilization unavailable') }
+	C.usleep(20_000)
+	idle_cpu := activitygroupio.cpu_times(descendant, device, false, &data[0]).usage_ns or {
+		return error('idle descendant lost its measured CPU time')
+	}
+	idle_ended_ms := time.sys_mono_now() / u64(time.millisecond)
+	idle_percent := activitygroupio.cpu_utilization_percent(idle_cpu, leaf_after,
+		idle_ended_ms - leaf_ended_ms)
+	if leaf_percent <= 0 || parent_percent <= 0 || idle_percent != ?f64(0.0) {
+		return error('expected positive leaf and ancestor CPU utilization followed by a measured zero for the idle leaf')
+	}
+	report('HWTEST CASE verified group CPU utilization including exited work, idle zero PASS (leaf ${leaf_percent:.2f}%, ancestor ${parent_percent:.2f}%)')
 	leaf_user, leaf_system := check_group_cpu_split(initial_cpu, final_cpu)!
 	parent_user, parent_system := check_group_cpu_split(initial_parent_cpu, final_parent_cpu)!
 	if parent_user + 1000 < leaf_user || parent_system + 1000 < leaf_system {
@@ -1460,9 +1479,13 @@ fn prepare_groups() ! {
 	}
 }
 
-fn run(disk_only bool) ! {
+fn run(scenario string) ! {
 	prepare_groups()!
-	if disk_only {
+	if scenario == 'cpu-utilization' {
+		check_group_cpu()!
+		return
+	}
+	if scenario == 'disk-throughput' {
 		write_control(parent + '/cgroup.procs', '0', 0)!
 		check_group_disk_io()!
 		return
@@ -1509,13 +1532,13 @@ fn run(disk_only bool) ! {
 
 fn main() {
 	scenario := (os.read_file('/etc/hwtest-scenario') or { '' }).trim_space()
-	if scenario !in ['process-counts', 'disk-throughput'] {
+	if scenario !in ['process-counts', 'disk-throughput', 'cpu-utilization'] {
 		report('HWTEST FAIL unknown cgroup process-counts scenario')
 		C.reboot(C.RB_POWER_OFF)
 		exit(1)
 	}
 	report('HWTEST START ${scenario}')
-	run(scenario == 'disk-throughput') or {
+	run(scenario) or {
 		report('HWTEST FAIL ${scenario}: ${err}')
 		C.reboot(C.RB_POWER_OFF)
 		exit(1)

@@ -2398,6 +2398,9 @@ activity.groups.memory_kernel
 activity.groups.live_cpu
 グループの CPU 時間
 -----
+activity.groups.cpu_utilization
+グループの CPU 使用率 %
+-----
 activity.groups.sampled_cpu
 計測した CPU 時間
 -----

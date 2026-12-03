@@ -2399,6 +2399,9 @@ Reservas del núcleo
 activity.groups.live_cpu
 CPU del grupo
 -----
+activity.groups.cpu_utilization
+CPU del grupo, %
+-----
 activity.groups.sampled_cpu
 CPU de la muestra
 -----

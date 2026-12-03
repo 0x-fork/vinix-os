@@ -2398,6 +2398,9 @@ activity.groups.memory_kernel
 activity.groups.live_cpu
 组 CPU 时间
 -----
+activity.groups.cpu_utilization
+组 CPU 使用率 %
+-----
 activity.groups.sampled_cpu
 采样 CPU 时间
 -----

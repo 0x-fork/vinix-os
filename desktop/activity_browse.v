@@ -750,7 +750,7 @@ fn (mut a ActivityApp) handle_browse(action string) bool {
 		activity_action_pause {
 			a.monitor.paused = !a.monitor.paused
 			if !a.monitor.paused {
-				a.groups.disk_samples.clear()
+				a.groups.rate_samples.clear()
 				a.monitor.last_poll_ms = monotonic_millis() - a.monitor.interval_ms
 			}
 		}

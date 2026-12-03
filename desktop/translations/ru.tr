@@ -2399,6 +2399,9 @@ activity.groups.memory_kernel
 activity.groups.live_cpu
 ЦП группы
 -----
+activity.groups.cpu_utilization
+ЦП группы, %
+-----
 activity.groups.sampled_cpu
 ЦП по выборке
 -----

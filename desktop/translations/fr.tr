@@ -2398,6 +2398,9 @@ Réserves du noyau
 activity.groups.live_cpu
 CPU du groupe
 -----
+activity.groups.cpu_utilization
+CPU du groupe, %
+-----
 activity.groups.sampled_cpu
 CPU échantillonné
 -----

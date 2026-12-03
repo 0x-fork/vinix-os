@@ -77,6 +77,11 @@ placeholder and a same-device bind over `cpu.stat` are refused.
 The elapsed period count starts at zero in a fresh group, advances during
 the finite-quota workload, and survives worker exit and reconfiguration to
 an unlimited quota. UID 1000 can also read this count at its namespace root.
+The CPU utilization calculation uses the same verified counter across
+timed observations. It shows positive utilization for the ancestor and
+the descendant after the worker exits and a measured zero for the next
+idle leaf interval. Use `--scenario cpu-utilization` to run the CPU checks
+in a fresh hierarchy.
 
 The memory check commits 4 MiB of anonymous memory in a descendant and reads
 Activity Monitor's pressure snapshot from the descendant and its ancestor.

@@ -70,6 +70,7 @@ fn test_activity_groups_match_full_path_and_sample_identity() ! {
 	assert b.disk_limit_types_label() == '—'
 	assert b.pressure_text() == '—' && b.cpu_throttles_text == '—' && b.io_throttles_text == '—'
 	assert b.cpu_user_text == '—' && b.cpu_system_text == '—'
+	assert b.cpu_utilization_text == '—'
 	assert b.cpu_throttle_time_text == '—'
 	assert b.cpu_periods_elapsed_text == '—'
 	assert b.cpu_quota_label() == '—' && b.cpu_period_text == '—'
@@ -217,17 +218,21 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	assert groups.rows[0].live?.effective_memory_nodes? == '0'
 }
 
-fn activity_groups_test_disk_refresh(mut app ActivityApp, proc_root string, sampled_ms i64) {
+fn activity_groups_test_rate_refresh(mut app ActivityApp, proc_root string, sampled_ms i64) {
 	app.groups.sample(&app.monitor, proc_root)
 	for mut row in app.groups.rows {
 		if live := row.live {
-			row.live = ActivityGroupAccounting{...live, disk_sampled_ms: sampled_ms}
+			row.live = ActivityGroupAccounting{
+				...live
+				cpu_sampled_ms: if live.cpu_ns != none { sampled_ms } else { i64(0) }
+				disk_sampled_ms: if live.disk_io != none { sampled_ms } else { i64(0) }
+			}
 		}
 	}
-	app.groups.sample_disk_rates()
+	app.groups.sample_rates()
 }
 
-fn test_activity_group_disk_rates_follow_verified_identity_and_elapsed_time() ! {
+fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	proc_root := os.join_path(os.getenv_opt('TMPDIR') or { os.temp_dir() }, 'vinix-group-rates-${os.getpid()}')
 	os.mkdir(proc_root)!
 	defer { os.rmdir_all(proc_root) or {} }
@@ -246,14 +251,20 @@ fn test_activity_group_disk_rates_follow_verified_identity_and_elapsed_time() ! 
 	defer { app.close_app() }
 	app.monitor.rows = [ActivityRow{pid: 20, pid_text: '20', accounting_id: 6}]
 	disk := group + '/io.stat'
+	cpu := group + '/cpu.stat'
 	os.write_file(disk, '8:0 rbytes=1536 wbytes=4096 rios=1 wios=1\n')!
+	os.write_file(cpu, 'usage_usec 2000000\n')!
 	app.groups.sample(&app.monitor, proc_root)
 	assert app.groups.rows[0].live?.disk_sampled_ms > 0
-	assert app.groups.disk_samples.len == 0
-	activity_groups_test_disk_refresh(mut app, proc_root, 1000)
+	assert app.groups.rows[0].live?.cpu_sampled_ms > 0
+	assert app.groups.rate_samples.len == 0
+	activity_groups_test_rate_refresh(mut app, proc_root, 1000)
+	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
 	os.write_file(disk, '8:0 rbytes=4608 wbytes=10240 rios=2 wios=2\n')!
-	activity_groups_test_disk_refresh(mut app, proc_root, 2500)
+	os.write_file(cpu, 'usage_usec 5000000\n')!
+	activity_groups_test_rate_refresh(mut app, proc_root, 2500)
+	assert app.groups.rows[0].cpu_utilization_text == '200'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(2048)
 	assert app.groups.rows[0].disk_write_rate_text == activity_byte_rate_text(4096)
 	begin_frame_elements()
@@ -263,24 +274,40 @@ fn test_activity_group_disk_rates_follow_verified_identity_and_elapsed_time() ! 
 	assert panel.children.any(it.text == tr('activity.groups.disk_write_rate') && it.frame.y == f64(activity_group_top + 180))
 	assert panel.children.any(it.text == activity_byte_rate_text(2048))
 	assert panel.children.any(it.text == activity_byte_rate_text(4096))
+	utilization_top := f64(activity_group_top + activity_group_status_top + 3 * activity_group_control_row_height)
+	assert panel.children.any(it.text == tr('activity.groups.cpu_utilization') && it.frame.y == utilization_top)
+	assert panel.children.any(it.text == '200' && it.frame.y == utilization_top + 18)
 	free_tree(tree)
-	activity_groups_test_disk_refresh(mut app, proc_root, 2800)
+	activity_groups_test_rate_refresh(mut app, proc_root, 2800)
+	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
 	assert app.groups.rows[0].disk_write_rate_text == activity_byte_rate_text(0)
 	// A single counter rollback invalidates both rates, and this sample starts a new interval.
 	os.write_file(disk, '8:0 rbytes=1 wbytes=11264 rios=2 wios=3\n')!
-	activity_groups_test_disk_refresh(mut app, proc_root, 3100)
+	activity_groups_test_rate_refresh(mut app, proc_root, 3100)
+	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
-	activity_groups_test_disk_refresh(mut app, proc_root, 4100)
+	os.write_file(cpu, 'usage_usec 0\n')!
+	activity_groups_test_rate_refresh(mut app, proc_root, 4100)
+	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
 	os.rename(disk, disk + '.original')!
 	os.symlink(disk + '.original', disk)!
-	activity_groups_test_disk_refresh(mut app, proc_root, 5100)
-	assert app.groups.rows[0].live?.disk_io == none && app.groups.disk_samples.len == 0
+	activity_groups_test_rate_refresh(mut app, proc_root, 5100)
+	assert app.groups.rows[0].live?.disk_io == none
+	assert app.groups.rows[0].cpu_utilization_text == '0'
 	os.rm(disk)!
 	os.rename(disk + '.original', disk)!
-	activity_groups_test_disk_refresh(mut app, proc_root, 6100)
+	os.rename(cpu, cpu + '.original')!
+	os.symlink(cpu + '.original', cpu)!
+	activity_groups_test_rate_refresh(mut app, proc_root, 6100)
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
+	assert app.groups.rows[0].live?.cpu_ns == none && app.groups.rows[0].cpu_utilization_text == '—'
+	os.rm(cpu)!
+	os.rename(cpu + '.original', cpu)!
+	activity_groups_test_rate_refresh(mut app, proc_root, 6600)
+	assert app.groups.rows[0].cpu_utilization_text == '—'
+	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
 	// Recreating a group at the same path must not reuse its old baseline.
 	os.rename(const_path, const_path + '.old')!
 	os.write_file(const_path, 'direct 1\nsubtree 1\n')!
@@ -288,22 +315,25 @@ fn test_activity_group_disk_rates_follow_verified_identity_and_elapsed_time() ! 
 	assert replaced.inode != identity.inode
 	os.write_file(identity_path, '6 ${replaced.dev} ${replaced.inode}\n0::/batch\n')!
 	os.write_file(disk, '8:0 rbytes=16384 wbytes=11264 rios=8 wios=3\n')!
-	activity_groups_test_disk_refresh(mut app, proc_root, 7100)
-	assert app.groups.rows[0].disk_read_rate_text == '—'
-	activity_groups_test_disk_refresh(mut app, proc_root, 8100)
+	activity_groups_test_rate_refresh(mut app, proc_root, 7100)
+	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].cpu_utilization_text == '—'
+	activity_groups_test_rate_refresh(mut app, proc_root, 8100)
+	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
 	os.write_file(proc_root + '/20/cgroup', '0::/other\n')!
-	activity_groups_test_disk_refresh(mut app, proc_root, 9100)
-	assert app.groups.disk_samples.len == 0
+	activity_groups_test_rate_refresh(mut app, proc_root, 9100)
+	assert app.groups.rate_samples.len == 0
 	os.write_file(proc_root + '/20/cgroup', '0::/batch\n')!
-	activity_groups_test_disk_refresh(mut app, proc_root, 10100)
-	assert app.groups.rows[0].disk_read_rate_text == '—'
+	activity_groups_test_rate_refresh(mut app, proc_root, 10100)
+	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].cpu_utilization_text == '—'
 	app.switch_view(.processes)
-	assert app.groups.disk_samples.len == 0
+	assert app.groups.rate_samples.len == 0
 	app.switch_view(.groups)
-	activity_groups_test_disk_refresh(mut app, proc_root, 11100)
+	activity_groups_test_rate_refresh(mut app, proc_root, 11100)
+	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
-	activity_groups_test_disk_refresh(mut app, proc_root, 11099)
+	activity_groups_test_rate_refresh(mut app, proc_root, 11099)
+	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
 	assert activity_byte_rate_text(f64(max_u64) * 1000.0) == tr_fill('activity.resources.rate', human_size(max_u64))
 }

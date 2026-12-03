@@ -115,6 +115,14 @@ pub fn cpu_times(directory int, device u64, root_path bool, buffer &u8) CpuTimes
 	}
 }
 
+// One CPU running throughout the interval accounts for 100 percent.
+pub fn cpu_utilization_percent(current_ns u64, previous_ns u64, elapsed_ms u64) ?f64 {
+	if elapsed_ms == 0 || current_ns < previous_ns {
+		return none
+	}
+	return f64(current_ns - previous_ns) / f64(elapsed_ms) / 10_000.0
+}
+
 fn cpu_stat_usage(data string) ?u64 {
 	if !data.starts_with('usage_usec ') { return none }
 	microseconds, end := activityhistory.number(data, 11)?

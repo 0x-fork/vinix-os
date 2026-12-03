@@ -90,6 +90,14 @@ in microseconds from its verified `cpu.max`. `max` displays as **Unlimited**
 with its configured period, while unavailable fields display a dash.
 Ancestor quotas continue to constrain a group with an unlimited local quota.
 
+**Group CPU %** shows the CPU time used by the group and its descendants
+between two verified `cpu.stat` samples, divided by the elapsed monotonic
+time. One fully occupied CPU is 100%, and several busy CPUs can exceed
+100%. Work done by a descendant that exits within the interval still
+counts. An unchanged counter displays zero. The first observation, a
+new group identity, an unavailable sample or a counter reset displays a
+dash until there is another valid interval.
+
 **Disk read rate** and **Disk write rate** show bytes per second for the
 group and its descendants. Activity Monitor divides the byte difference
 between two verified `io.stat` observations by their elapsed monotonic

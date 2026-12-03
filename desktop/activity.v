@@ -615,7 +615,7 @@ fn percent_text(value f64) string {
 		return '0'
 	}
 	if value >= 100.0 {
-		return int(value).str()
+		return u64(value).str()
 	}
 	// V's generic floating-point formatter keeps scratch storage alive under
 	// `-manualfree`. Percentages need only one decimal, so fixed-point integer
@@ -849,7 +849,7 @@ fn (mut a ActivityApp) sample_panels() {
 	a.energy.sample(&a.monitor)
 	if a.view == .groups && !a.inspector_open {
 		a.groups.sample(&a.monitor, '/proc', scroll: a.panel_scroll, height: a.panel_height)
-		a.groups.sample_disk_rates()
+		a.groups.sample_rates()
 	}
 	if a.inspector_open { a.refresh_inspector() }
 }

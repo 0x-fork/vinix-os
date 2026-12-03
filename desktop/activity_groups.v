@@ -5,11 +5,11 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 1112
+const activity_group_height = 1152
 const activity_group_empty_height = 22
 const activity_group_control_row_height = 40
 const activity_group_status_top = 260
-const activity_group_control_top = activity_group_status_top + 3 * activity_group_control_row_height
+const activity_group_control_top = activity_group_status_top + 4 * activity_group_control_row_height
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
 const activity_group_population_top = activity_group_freeze_top + activity_group_control_row_height
 const activity_group_memory_breakdown_top = activity_group_control_top + 11 * activity_group_control_row_height
@@ -47,10 +47,12 @@ struct ActivityGroupMemorySample {
 	breakdown activitygroupio.MemoryBreakdown
 }
 
-struct ActivityGroupDiskSample {
+struct ActivityGroupRateSample {
 	identity ActivityGroupIdentity
-	io       activitygroupio.DiskIo
-	at_ms    i64
+	cpu_ns ?u64
+	cpu_sampled_ms i64
+	disk_io ?activitygroupio.DiskIo
+	disk_sampled_ms i64
 }
 
 struct ActivityGroupAccounting {
@@ -68,6 +70,7 @@ struct ActivityGroupAccounting {
 	effective_cpus ?string
 	effective_memory_nodes ?string
 	cpu_ns       ?u64
+	cpu_sampled_ms i64
 	cpu_user_ns  ?u64
 	cpu_system_ns ?u64
 	cpu_throttled_ns ?u64
@@ -102,6 +105,7 @@ mut:
 	descendant_limit_text string = '—'
 	depth_limit_text string = '—'
 	cpu_text        string
+	cpu_utilization_text string = '—'
 	cpu_user_text   string = '—'
 	cpu_system_text string = '—'
 	gpu_text        string
@@ -145,7 +149,7 @@ mut:
 	memory_viewport ActivityGroupViewport
 	memory_next int
 	memory_samples [activity_group_memory_slots]ActivityGroupMemorySample
-	disk_samples []ActivityGroupDiskSample
+	rate_samples []ActivityGroupRateSample
 }
 
 @[params]
@@ -315,6 +319,7 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 	} else {
 		activitygroupio.CpuTimes{}
 	}
+	cpu_sampled_ms := if cpu.usage_ns != none { monotonic_millis() } else { i64(0) }
 	// A global root would resample every process map on the machine.
 	// A real group exposed as a namespace root still has its pressure snapshot.
 	memory_breakdown := if !siblings_verified || (root_path && pressure.memory_bytes == none) {
@@ -373,6 +378,7 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 			none
 		}
 		cpu_ns: cpu.usage_ns
+		cpu_sampled_ms: cpu_sampled_ms
 		cpu_user_ns: cpu.user_ns
 		cpu_system_ns: cpu.system_ns
 		cpu_throttled_ns: cpu.throttled_ns
@@ -465,7 +471,7 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 	groups.clear_rows()
 	if monitor.error != '' {
 		groups.reset_memory_samples(ActivityGroupViewport{})
-		groups.disk_samples.clear()
+		groups.rate_samples.clear()
 		return
 	}
 	if groups.buffer.len == 0 && monitor.rows.len > 0 {
@@ -601,12 +607,12 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 	groups.memory_next = if groups.memory_next + 1 < memory_slot { groups.memory_next + 1 } else { 0 }
 }
 
-fn (groups &ActivityGroups) previous_disk_sample(identity ActivityGroupIdentity) ?ActivityGroupDiskSample {
+fn (groups &ActivityGroups) previous_rate_sample(identity ActivityGroupIdentity) ?ActivityGroupRateSample {
 	mut first := 0
-	mut end := groups.disk_samples.len
+	mut end := groups.rate_samples.len
 	for first < end {
 		middle := first + (end - first) / 2
-		sample := groups.disk_samples[middle]
+		sample := groups.rate_samples[middle]
 		order := sample.identity.compare(identity)
 		if order == 0 { return sample }
 		if order < 0 {
@@ -618,27 +624,48 @@ fn (groups &ActivityGroups) previous_disk_sample(identity ActivityGroupIdentity)
 	return none
 }
 
+fn (mut row ActivityGroupRow) show_cpu_utilization(live ActivityGroupAccounting, previous ActivityGroupRateSample) {
+	current_ns := live.cpu_ns or { return }
+	previous_ns := previous.cpu_ns or { return }
+	if previous.cpu_sampled_ms <= 0 || live.cpu_sampled_ms <= previous.cpu_sampled_ms { return }
+	elapsed_ms := u64(live.cpu_sampled_ms - previous.cpu_sampled_ms)
+	percent := activitygroupio.cpu_utilization_percent(current_ns, previous_ns, elapsed_ms) or { return }
+	row.cpu_utilization_text = percent_text(percent)
+}
+
+fn (mut row ActivityGroupRow) show_disk_rates(live ActivityGroupAccounting, previous ActivityGroupRateSample) {
+	current_io := live.disk_io or { return }
+	previous_io := previous.disk_io or { return }
+	if previous.disk_sampled_ms <= 0 || live.disk_sampled_ms <= previous.disk_sampled_ms { return }
+	elapsed_ms := u64(live.disk_sampled_ms - previous.disk_sampled_ms)
+	rates := activitygroupio.disk_rates(current_io, previous_io, elapsed_ms) or { return }
+	row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
+	row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
+}
+
 // Only the polling path consumes a baseline. Reuse the existing verified
 // snapshots, then retain exactly the groups measured on this refresh.
-fn (mut groups ActivityGroups) sample_disk_rates() {
+fn (mut groups ActivityGroups) sample_rates() {
 	for mut row in groups.rows {
 		live := row.live or { continue }
-		io := live.disk_io or { continue }
-		previous := groups.previous_disk_sample(live.identity) or { continue }
-		if live.disk_sampled_ms <= previous.at_ms { continue }
-		rates := activitygroupio.disk_rates(io, previous.io, u64(live.disk_sampled_ms - previous.at_ms)) or { continue }
-		row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
-		row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
+		previous := groups.previous_rate_sample(live.identity) or { continue }
+		row.show_cpu_utilization(live, previous)
+		row.show_disk_rates(live, previous)
 	}
-	groups.disk_samples.clear()
-	unsafe { groups.disk_samples.flags |= .noslices }
+	groups.rate_samples.clear()
+	unsafe { groups.rate_samples.flags |= .noslices }
 	for row in groups.rows {
 		live := row.live or { continue }
-		io := live.disk_io or { continue }
-		if live.disk_sampled_ms <= 0 { continue }
-		groups.disk_samples << ActivityGroupDiskSample{live.identity, io, live.disk_sampled_ms}
+		if live.cpu_sampled_ms <= 0 && live.disk_sampled_ms <= 0 { continue }
+		groups.rate_samples << ActivityGroupRateSample{
+			identity: live.identity
+			cpu_ns: live.cpu_ns
+			cpu_sampled_ms: live.cpu_sampled_ms
+			disk_io: live.disk_io
+			disk_sampled_ms: live.disk_sampled_ms
+		}
 	}
-	groups.disk_samples.sort_with_compare(fn (a &ActivityGroupDiskSample, b &ActivityGroupDiskSample) int {
+	groups.rate_samples.sort_with_compare(fn (a &ActivityGroupRateSample, b &ActivityGroupRateSample) int {
 		return a.identity.compare(b.identity)
 	})
 }
@@ -646,7 +673,7 @@ fn (mut groups ActivityGroups) sample_disk_rates() {
 fn (mut groups ActivityGroups) clear() {
 	groups.clear_rows()
 	groups.reset_memory_samples(ActivityGroupViewport{})
-	groups.disk_samples.clear()
+	groups.rate_samples.clear()
 }
 
 fn (mut groups ActivityGroups) reset_memory_samples(viewport ActivityGroupViewport) {
@@ -672,6 +699,7 @@ fn (mut groups ActivityGroups) clear_rows() {
 			row.descendant_limit_text.free()
 			row.depth_limit_text.free()
 			row.cpu_text.free()
+			row.cpu_utilization_text.free()
 			row.cpu_user_text.free()
 			row.cpu_system_text.free()
 			row.gpu_text.free()
@@ -717,7 +745,7 @@ fn (mut groups ActivityGroups) free() {
 	unsafe {
 		groups.rows.free()
 		groups.buffer.free()
-		groups.disk_samples.free()
+		groups.rate_samples.free()
 	}
 }
 
@@ -871,10 +899,10 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 				ui2.TextStyle{ color: body_text, size: 12 })
 		}
 		status_values := [row.pressure_text(), row.io_throttles_text, row.cpu_periods_elapsed_text,
-			row.cpu_throttles_text, row.cpu_throttle_time_text, row.descendants_text]!
+			row.cpu_throttles_text, row.cpu_throttle_time_text, row.descendants_text, row.cpu_utilization_text]!
 		for metric, title in ['activity.groups.memory_pressure', 'activity.groups.io_throttles',
 			'activity.groups.cpu_periods_elapsed', 'activity.groups.cpu_throttles',
-			'activity.groups.cpu_throttle_time', 'activity.groups.descendants']! {
+			'activity.groups.cpu_throttle_time', 'activity.groups.descendants', 'activity.groups.cpu_utilization']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span
 			top := y + activity_group_status_top + (metric / 2) * activity_group_control_row_height

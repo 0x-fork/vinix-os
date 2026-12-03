@@ -152,7 +152,7 @@ fn (mut a ActivityApp) panel_pointer_event(phase AppPointerPhase, button AppPoin
 
 fn (mut a ActivityApp) switch_view(view ActivityView) {
 	if a.view == .groups && view != .groups { a.groups.clear() }
-	if a.view != .groups && view == .groups { a.groups.disk_samples.clear() }
+	if a.view != .groups && view == .groups { a.groups.rate_samples.clear() }
 	a.view = view
 	a.inspector_open = false
 	a.columns_open = false
