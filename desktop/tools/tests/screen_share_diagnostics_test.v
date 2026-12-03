@@ -81,6 +81,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	mut desktop := Desktop{
 		home:    home
 		running: true
+		next_id: 1
 		canvas:  Canvas{ width: 640, height: 480, physical_width: 2, physical_height: 2, stride: 2,
 			pixels: unsafe { &pixels[0] } }
 	}
@@ -415,6 +416,56 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	assert_screen_share_peer_closed(exit_viewer.fd)
 	desktop.stop_screen_share()
+	desktop.running = true
+
+	mut timed := invite_screen_share_test_peer(mut desktop)!
+	defer { timed.close() }
+	mut consent_controls := []ui2.Element{}
+	_ = desktop.screen_share_controls(mut consent_controls, 14, 236)
+	assert consent_controls.any(it.id == action_screen_share_approve_timed)
+	assert consent_controls.any(it.id == action_screen_share_approve)
+	assert consent_controls.any(it.id == action_screen_share_control)
+	timed_now := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_approve_timed, timed_now)
+	assert desktop.screen_share.timed_viewing() && !desktop.screen_share.controlling()
+	finish_screen_share_test_handshake(mut desktop, timed.fd, timed_now)!
+	desktop.tray.flyout = .share
+	mut timed_controls := []ui2.Element{}
+	_ = desktop.screen_share_controls(mut timed_controls, 14, 236)
+	assert timed_controls.any(it.text == tr('tray.share.timed_active'))
+	desktop.tick_screen_share_at(false, timed_now + 899_999)
+	assert desktop.screen_share.phase() == .sharing
+	// A late local transfer action can be dispatched before the next server tick.
+	desktop.handle_screen_share_action_at(action_screen_share_allow_audio, timed_now + 900_000)
+	assert desktop.screen_share.phase() == .off && desktop.tray.flyout == .none_
+	assert desktop.screen_share.audio_phase() == .idle
+	assert_screen_share_peer_closed(timed.fd)
+	desktop.tick_screen_share_at(false, timed_now + 900_001)
+	desktop.stop_screen_share()
+	mut timed_picker := invite_screen_share_test_peer(mut desktop)!
+	defer { timed_picker.close() }
+	picker_now := monotonic_millis()
+	desktop.handle_screen_share_action_at(action_screen_share_approve_timed, picker_now)
+	finish_screen_share_test_handshake(mut desktop, timed_picker.fd, picker_now)!
+	desktop.tray.flyout = .share
+	desktop.handle_screen_share_action_at(action_screen_share_receive_file, picker_now + 899_998)
+	mut upload := windowfb.connect(sessionipc.session_runtime_directory() + '/screen-share-upload')!
+	defer { upload.close() }
+	packet := 'POST /file HTTP/1.0\r\nContent-Length: 13\r\n\r\nsecret-upload'
+	assert desktop_write_all(upload.fd, packet.str, u64(packet.len))
+	desktop.tick_screen_share_at(false, picker_now + 899_999)
+	desktop.tick_screen_share_at(false, picker_now + 899_999)
+	assert desktop.screen_share.upload_phase() == .ready
+	desktop.handle_screen_share_action_at(action_screen_share_save_upload, picker_now + 899_999)
+	assert desktop.hub.dialog.transfer == .receive
+	assert desktop.hub.dialog.window > 0
+	desktop.hub.dialog.filename.set('timed-upload.bin')!
+	assert desktop.handle_shell_dialog_at('dialog.accept', picker_now + 900_000)
+	assert desktop.screen_share.phase() == .off && desktop.screen_share.upload_phase() == .idle
+	assert desktop.hub.dialog.transfer == .none_ && desktop.windows.len == 0
+	assert !os.exists(home + '/timed-upload.bin')
+	assert_screen_share_peer_closed(timed_picker.fd)
+	desktop.tick_screen_share_at(false, picker_now + 900_001)
 
 	mut seen := &ScreenShareTestEvents{}
 	journal.scan(fn [mut seen] (event diagnosticlog.Event) {
@@ -439,10 +490,15 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_write_stalled, .screen_share_started, .screen_share_control_granted,
 		.screen_share_control_revoked, .screen_share_stopped, .screen_share_stopped_session_end,
 		.screen_share_started, .screen_share_stopped, .screen_share_stopped_display_handoff,
-		.screen_share_started, .screen_share_stopped, .screen_share_stopped_session_end]
+		.screen_share_started, .screen_share_stopped, .screen_share_stopped_session_end,
+		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
+		.screen_share_view_expired, .screen_share_started, .screen_share_handshake_completed,
+		.screen_share_file_receive_approved, .screen_share_stopped,
+		.screen_share_view_expired]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
 	contents := os.read_file(path)!
 	assert !contents.contains('private-input') && !contents.contains('RFB 003.007')
 	assert !contents.contains('private program title') && !contents.contains('/private/exclusive-program')
+	assert !contents.contains('timed-upload.bin') && !contents.contains('secret-upload')
 }

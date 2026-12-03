@@ -142,7 +142,12 @@ fn (mut d Desktop) finish_shell_dialog(path string) {
 
 fn (mut d Desktop) handle_shell_dialog(action string) bool {
 	if !action.starts_with('dialog.') { return false }
+	return d.handle_shell_dialog_at(action, monotonic_millis())
+}
+
+fn (mut d Desktop) handle_shell_dialog_at(action string, now i64) bool {
 	if d.hub.dialog.pid <= 0 { return true }
+	if d.hub.dialog.transfer != .none_ && d.expire_screen_share_view(now) { return true }
 	match action {
 		'dialog.cancel' { d.finish_shell_dialog('') }
 		'dialog.up' {
@@ -171,7 +176,7 @@ fn (mut d Desktop) handle_shell_dialog(action string) bool {
 				if d.hub.dialog.transfer == .receive {
 					defer { unsafe { path.free() } }
 					defer { d.report_screen_share_expirations() }
-					if !d.screen_share_file_allowed() || !d.screen_share.save_upload(path, monotonic_millis()) {
+					if !d.screen_share_file_allowed() || !d.screen_share.save_upload(path, now) {
 						d.hub.dialog.status.set(tr('tray.share.upload.invalid')) or {}
 						d.dirty = true
 						return true
@@ -197,7 +202,7 @@ fn (mut d Desktop) handle_shell_dialog(action string) bool {
 			if path.len > 0 {
 				if d.hub.dialog.transfer == .offer {
 					defer { unsafe { path.free() } }
-					if !d.screen_share_file_allowed() || !d.screen_share.offer_file(path, monotonic_millis()) {
+					if !d.screen_share_file_allowed() || !d.screen_share.offer_file(path, now) {
 						d.hub.dialog.status.set(tr('tray.share.file.invalid')) or {}
 						d.dirty = true
 						return true

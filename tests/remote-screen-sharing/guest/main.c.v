@@ -459,6 +459,39 @@ fn control_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) !
 	server.stop()
 }
 
+fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	now := i64(50_000)
+	mut peer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
+	defer { peer.close() }
+	deadline := now + 900_000
+	if !server.arm_audio(deadline - 2) || !server.arm_upload(deadline - 2) {
+		return error('timed view-only session did not arm local transfers')
+	}
+	mut audio := windowfb.connect(audio_path)!
+	defer { audio.close() }
+	mut upload := windowfb.connect(runtime_base + '/vinix-session.1000/screen-share-upload')!
+	defer { upload.close() }
+	send_bytes(peer.fd, [u8(4), 1, 0, 0, 0, 0, 0, 98])!
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])!
+	server.tick(frame, true, deadline - 1)
+	if !server.timed_viewing() || server.input_pending()
+		|| read_bytes(peer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('timed share did not deliver a view-only frame immediately before its deadline')
+	}
+	if !server.send_clipboard('unsent fixture text', deadline - 1) {
+		return error('timed share did not queue the last clipboard transfer')
+	}
+	server.tick(frame, false, deadline)
+	if server.phase() != .off || server.take_stop_reason() != .view_expired
+		|| server.take_stop_reason() != .unspecified || server.take_clipboard_send_completed()
+		|| server.audio_phase() != .idle || server.upload_phase() != .idle {
+		return error('timed view expiry did not stop the share and revoke its transfers exactly once')
+	}
+	expect_eof(peer.fd)!
+	expect_eof(audio.fd)!
+	expect_eof(upload.fd)!
+}
+
 fn write_stall_test(mut server remoteshare.Server) ! {
 	pixels := []u32{len: 640 * 480}
 	defer { unsafe { pixels.free() } }
@@ -625,6 +658,7 @@ fn session_test(ready_pipe int) ! {
 	desktop_stop_test(mut server, resized)!
 	write_stall_test(mut server)!
 	control_expiry_test(mut server, frame)!
+	timed_view_expiry_test(mut server, frame)!
 }
 
 fn guest() ! {
@@ -670,6 +704,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing recorded one approved protocol rejection')
 	report('HWTEST STEP screen-sharing retained approved session end and display handoff stops')
 	report('HWTEST STEP screen-sharing control expired with video still active')
+	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

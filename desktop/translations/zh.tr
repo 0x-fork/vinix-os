@@ -5448,6 +5448,12 @@ tray.share.confirm
 tray.share.approve
 允许查看
 -----
+tray.share.approve_timed
+允许查看15分钟
+-----
+tray.share.timed_active
+限时查看模式。
+-----
 tray.share.deny
 拒绝
 -----

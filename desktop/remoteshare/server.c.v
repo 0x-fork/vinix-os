@@ -12,6 +12,7 @@ const invitation_ms = 120_000
 const consent_ms = 30_000
 const handshake_ms = 10_000
 const control_grant_ms = 5 * 60_000
+const timed_view_ms = 15 * 60_000
 const write_timeout_ms = 10_000
 const write_budget = 128 * 1024
 const input_capacity = 8
@@ -26,6 +27,7 @@ pub enum Phase {
 pub enum Access {
 	view_only
 	control
+	timed_view_only
 }
 
 pub enum StopReason {
@@ -40,6 +42,7 @@ pub enum StopReason {
 	protocol_rejected
 	session_end
 	display_handoff
+	view_expired
 }
 
 pub enum InputKind {
@@ -96,6 +99,7 @@ mut:
 	control_granted bool
 	control_deadline i64
 	control_expired bool
+	view_deadline i64
 	deadline      i64
 	protocol      Protocol
 	handshake_write HandshakeWrite
@@ -131,6 +135,8 @@ mut:
 pub fn (s &Server) phase() Phase { return s.state }
 
 pub fn (s &Server) controlling() bool { return s.state == .sharing && s.access == .control }
+
+pub fn (s &Server) timed_viewing() bool { return s.state == .sharing && s.view_deadline != 0 }
 
 pub fn (s &Server) control_revoked() bool {
 	return s.state == .sharing && s.control_granted && s.access == .view_only
@@ -311,9 +317,10 @@ pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) b
 	s.source_height = frame.height
 	s.format = default_format()
 	s.output = []u8{len: max(cut_text_header + extended_wire_limit, 16 + s.width * s.height * 4)}
-	s.access = access
+	s.access = if access == .control { Access.control } else { .view_only }
 	s.control_granted = access == .control
 	if s.control_granted { s.control_deadline = now + control_grant_ms }
+	if access == .timed_view_only { s.view_deadline = now + timed_view_ms }
 	s.state = .sharing
 	s.deadline = now + handshake_ms
 	for i, byte in version { s.output[i] = byte }
@@ -543,8 +550,20 @@ fn (mut s Server) read_client(now i64) bool {
 	return true
 }
 
+// End the share before the next socket operation or local transfer action.
+pub fn (mut s Server) expire_view(now i64) bool {
+	if !s.timed_viewing() || now < s.view_deadline { return false }
+	if s.peek_peer_input() == .closed {
+		s.stop_for(.viewer_disconnected)
+	} else {
+		s.stop_for(.view_expired)
+	}
+	return true
+}
+
 pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 	s.reap_canceled_audio()
+	if s.expire_view(now) { return }
 	if s.deadline != 0 && now >= s.deadline {
 		reason := if s.state == .sharing {
 			match s.peek_peer_input() {

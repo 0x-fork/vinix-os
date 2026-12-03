@@ -26,6 +26,7 @@ fn main() {
 				'HWTEST STEP screen-sharing recorded one approved protocol rejection',
 				'HWTEST STEP screen-sharing retained approved session end and display handoff stops',
 				'HWTEST STEP screen-sharing control expired with video still active',
+				'HWTEST STEP screen-sharing timed view expired and revoked transfers',
 				'HWTEST STEP screen-sharing clipboard receive canceled and discarded',
 				'HWTEST STEP screen-sharing clipboard writes completed once',
 				'HWTEST STEP screen-sharing approved clipboard and file transfers expired',

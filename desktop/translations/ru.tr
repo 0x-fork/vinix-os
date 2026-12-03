@@ -5449,6 +5449,12 @@ tray.share.confirm
 tray.share.approve
 Показать экран
 -----
+tray.share.approve_timed
+Показать экран на 15 мин
+-----
+tray.share.timed_active
+Показ по таймеру. Без управления.
+-----
 tray.share.deny
 Отклонить
 -----

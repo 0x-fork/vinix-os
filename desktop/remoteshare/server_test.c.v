@@ -455,6 +455,57 @@ fn test_control_deadline_does_not_replace_a_connection_stop() ! {
 	assert !server.take_control_expired()
 }
 
+fn test_timed_view_expires_despite_viewer_activity_and_revokes_pending_transfers() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0x123456)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .timed_view_only)!
+	assert server.timed_viewing() && !server.controlling()
+	deadline := i64(900_200)
+	send_bytes(peer.fd, [u8(4), 1, 0, 0, 0, 0, 0, 97])
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])
+	server.tick(frame, true, deadline - 1)
+	assert !server.input_pending() && server.timed_viewing()
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0x56), 0x34, 0x12, 0]
+	assert server.send_clipboard('expired clipboard', deadline - 1)
+	server.upload = FileUpload{
+		phase: .ready
+		body: [u8(42)]
+		deadline: deadline + 1000
+	}
+	server.tick(frame, false, deadline)
+	assert server.phase() == .off && !server.timed_viewing()
+	assert !server.clipboard_send_pending() && !server.take_clipboard_send_completed()
+	assert server.upload_phase() == .idle && server.upload.body.cap == 0
+	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert server.take_stop_reason() == .view_expired
+	assert server.take_stop_reason() == .unspecified
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+	assert !server.approve_with_access(frame, deadline + 1, .timed_view_only)
+
+	mut fresh := connect_test_peer(mut server, deadline + 2)!
+	defer { fresh.close() }
+	finish_handshake(mut server, fresh.fd, frame, deadline + 3, .view_only)!
+	server.tick(frame, false, deadline + 900_003)
+	assert server.phase() == .sharing && !server.timed_viewing()
+}
+
+fn test_timed_view_preserves_an_observable_peer_disconnect_at_the_deadline() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	pixels := [u32(0)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .timed_view_only)!
+	peer.close()
+	server.tick(frame, false, 900_200)
+	assert server.phase() == .off && server.take_stop_reason() == .viewer_disconnected
+}
+
 fn test_clipboard_requires_one_local_send_or_receive_per_transfer() ! {
 	mut server := Server{}
 	defer { server.stop() }

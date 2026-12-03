@@ -5458,6 +5458,12 @@ Share your screen with this viewer?
 tray.share.approve
 Share screen
 -----
+tray.share.approve_timed
+Share screen (15 min)
+-----
+tray.share.timed_active
+Timed sharing. View only.
+-----
 tray.share.deny
 Deny
 -----

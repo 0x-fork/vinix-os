@@ -20,9 +20,10 @@ login and encrypts the connection to the machine.
    ```
 
 3. Connect an RFB 3.8 viewer to `127.0.0.1` on port `5901`. On Vinix, select
-   **Share screen** for view-only access or **Share with control (5 min)** to
-   give this viewer keyboard and pointer access to your open application
-   windows for five minutes from approval. The invitation lasts two minutes.
+   **Share screen** for view-only access, **Share screen (15 min)** for
+   timed view-only access, or **Share with control (5 min)** to give this
+   viewer keyboard and pointer access to your open application windows for
+   five minutes from approval. The invitation lasts two minutes.
    Once a viewer connects, the approval prompt expires after 30 seconds. The
    prompt closes if the viewer disconnects or sends data before approval.
    Use a fresh invitation to reconnect.
@@ -35,6 +36,11 @@ login and encrypts the connection to the machine.
    To end sharing, choose **Stop sharing**. **Super+L** or **Switch user**
    also ends the share before handing the seat to the password greeter.
    Resuming the session requires its account password and a new invitation.
+
+Timed viewing ends 15 minutes after local approval, even while the viewer
+is receiving frames. The deadline closes the viewer connection, revokes
+clipboard and file transfers, closes their local dialogs, and stops viewer
+audio. Select the taskbar badge to see the timed view-only status.
 
 The share closes when the display blanks, its dimensions change, an application
 takes over the physical display, or the desktop exits. It streams the composed
@@ -51,6 +57,7 @@ Read the session journal from the graphical account to review sharing activity.
 vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_control_expired
+vinix-diagnostics export --session --current-boot --kind screen_share_view_expired
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
@@ -87,6 +94,7 @@ attribute the stop.
 | `screen_share_protocol_rejected` | After approval, the RFB server closes the connection on incompatible negotiation or an invalid client message |
 | `screen_share_stopped_session_end` | The compositor ends the desktop session for logout, shutdown, restart, or compositor reload |
 | `screen_share_stopped_display_handoff` | The compositor releases the display to an exclusive application |
+| `screen_share_view_expired` | A timed view-only approval reaches its 15-minute deadline while the viewer is still connected |
 
 Invalid local framebuffers and unattributed teardown use the generic stop
 record. An invitation that ends before approval creates no stop record.

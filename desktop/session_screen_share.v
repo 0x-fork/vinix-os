@@ -10,6 +10,7 @@ const action_screen_share = 'tray.share.panel'
 const action_screen_share_open = 'tray.share.open'
 const action_screen_share_invite = 'tray.share.invite'
 const action_screen_share_approve = 'tray.share.approve'
+const action_screen_share_approve_timed = 'tray.share.approve_timed'
 const action_screen_share_control = 'tray.share.control'
 const action_screen_share_stop = 'tray.share.stop'
 const action_screen_share_send_text = 'tray.share.text.send'
@@ -82,6 +83,7 @@ fn (mut d Desktop) report_screen_share_change() {
 			.protocol_rejected { diagnosticlog.Kind.screen_share_protocol_rejected }
 			.session_end { diagnosticlog.Kind.screen_share_stopped_session_end }
 			.display_handoff { diagnosticlog.Kind.screen_share_stopped_display_handoff }
+			.view_expired { diagnosticlog.Kind.screen_share_view_expired }
 			.unspecified { return }
 		}
 		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))
@@ -124,12 +126,26 @@ fn (mut d Desktop) stop_screen_share() {
 
 fn (mut d Desktop) stop_screen_share_for(reason remoteshare.StopReason) {
 	defer { d.report_screen_share_change() }
-	if d.hub.dialog.transfer != .none_ { d.finish_shell_dialog('') }
-	if d.screen_share.phase() == .off { return }
+	if d.screen_share.phase() == .off {
+		if d.hub.dialog.transfer != .none_ { d.finish_shell_dialog('') }
+		return
+	}
 	d.screen_share.stop_for(reason)
+	d.close_screen_share_ui()
+}
+
+fn (mut d Desktop) close_screen_share_ui() {
+	if d.hub.dialog.transfer != .none_ { d.finish_shell_dialog('') }
 	d.release_screen_share_input()
 	if d.tray.flyout == .share { d.close_tray_flyout() }
 	d.dirty = true
+}
+
+fn (mut d Desktop) expire_screen_share_view(now i64) bool {
+	if !d.screen_share.expire_view(now) { return false }
+	d.close_screen_share_ui()
+	d.report_screen_share_change()
+	return true
 }
 
 fn (mut d Desktop) tick_screen_share(presented bool) {
@@ -153,6 +169,10 @@ fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 	}
 	if d.idle.display_off || d.idle.sleep_requested {
 		d.stop_screen_share_for(.display_privacy)
+		return
+	}
+	if d.screen_share.expire_view(now) {
+		d.close_screen_share_ui()
 		return
 	}
 	if d.screen_share.controlling() && d.screen_share_input_blocked() {
@@ -203,15 +223,18 @@ fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 	if after == .consent {
 		d.open_tray_flyout(.share, action_screen_share)
 	} else if after == .off {
-		if d.hub.dialog.transfer != .none_ { d.finish_shell_dialog('') }
-		d.release_screen_share_input()
-		if d.tray.flyout == .share { d.close_tray_flyout() }
+		d.close_screen_share_ui()
 	}
 	d.dirty = true
 }
 
 fn (mut d Desktop) handle_screen_share_action(action string) {
+	d.handle_screen_share_action_at(action, monotonic_millis())
+}
+
+fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 	if !screen_share_available() { return }
+	if d.expire_screen_share_view(now) { return }
 	state := d.screen_share.phase()
 	if action == action_screen_share || action == action_screen_share_open {
 		if d.tray.flyout == .share {
@@ -229,15 +252,19 @@ fn (mut d Desktop) handle_screen_share_action(action string) {
 		action_screen_share_invite {
 			if state != .off { return }
 			d.screen_share_failed = false
-			d.screen_share.invite(monotonic_millis()) or {
+			d.screen_share.invite(now) or {
 				d.screen_share_failed = true
 				unsafe { err.free() }
 			}
 		}
-		action_screen_share_approve, action_screen_share_control {
+		action_screen_share_approve, action_screen_share_approve_timed, action_screen_share_control {
 			if state != .consent { return }
-			access := if action == action_screen_share_control { remoteshare.Access.control } else { .view_only }
-			if d.screen_share.approve_with_access(d.screen_share_frame(), monotonic_millis(), access) {
+			access := match action {
+				action_screen_share_control { remoteshare.Access.control }
+				action_screen_share_approve_timed { remoteshare.Access.timed_view_only }
+				else { remoteshare.Access.view_only }
+			}
+			if d.screen_share.approve_with_access(d.screen_share_frame(), now, access) {
 				if access == .control {
 					d.screen_share_input.wait_for_local_release = d.buttons != 0
 					d.hub.gesture_pid = 0
@@ -256,10 +283,10 @@ fn (mut d Desktop) handle_screen_share_action(action string) {
 			if pending { d.report_screen_share_transfer(.screen_share_file_send_cancelled) }
 		}
 		action_screen_share_receive_file, action_screen_share_cancel_upload, action_screen_share_save_upload {
-			d.screen_share_upload_action(action, monotonic_millis())
+			d.screen_share_upload_action(action, now)
 		}
 		action_screen_share_allow_audio {
-			if d.screen_share_file_allowed() && d.screen_share.arm_audio(monotonic_millis()) {
+			if d.screen_share_file_allowed() && d.screen_share.arm_audio(now) {
 				d.report_screen_share_transfer(.screen_share_audio_receive_approved)
 			}
 		}
@@ -270,7 +297,7 @@ fn (mut d Desktop) handle_screen_share_action(action string) {
 		}
 		action_screen_share_send_text, action_screen_share_cancel_send, action_screen_share_receive_text,
 			action_screen_share_copy_text, action_screen_share_discard_text {
-			d.screen_share_failed = !d.screen_share_clipboard_action(action, monotonic_millis())
+			d.screen_share_failed = !d.screen_share_clipboard_action(action, now)
 		}
 		else { return }
 	}
@@ -402,17 +429,21 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			children << tray_flyout_line(tr('tray.share.confirm'), pad, 58, width, true)
 			children << d.tray_flyout_button(action_screen_share_approve, tr('tray.share.approve'), pad,
 				84, width)
-			children << d.tray_flyout_button(action_screen_share_control, tr('tray.share.control'), pad,
+			children << d.tray_flyout_button(action_screen_share_approve_timed, tr(action_screen_share_approve_timed), pad,
 				120, width)
-			children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.deny'), pad,
+			children << d.tray_flyout_button(action_screen_share_control, tr('tray.share.control'), pad,
 				156, width)
-			return 198
+			children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.deny'), pad,
+				192, width)
+			return 234
 		}
 		.sharing {
 			status := if d.screen_share.controlling() {
 				tr('tray.share.control_active')
 			} else if d.screen_share.control_revoked() {
 				tr('tray.share.control_revoked')
+			} else if d.screen_share.timed_viewing() {
+				tr('tray.share.timed_active')
 			} else {
 				tr('tray.share.active')
 			}

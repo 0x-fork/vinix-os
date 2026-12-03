@@ -5448,6 +5448,12 @@ Partager l’écran avec cette personne ?
 tray.share.approve
 Partager l’écran
 -----
+tray.share.approve_timed
+Partager l’écran (15 min)
+-----
+tray.share.timed_active
+Partage temporaire en lecture seule.
+-----
 tray.share.deny
 Refuser
 -----

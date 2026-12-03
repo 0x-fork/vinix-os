@@ -5448,6 +5448,12 @@ tray.share.confirm
 tray.share.approve
 画面を共有
 -----
+tray.share.approve_timed
+画面を15分共有
+-----
+tray.share.timed_active
+時間制限付きの閲覧のみ。
+-----
 tray.share.deny
 拒否
 -----
