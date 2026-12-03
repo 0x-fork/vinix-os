@@ -640,3 +640,37 @@ compact archive includes their original inventories and verification results.
 | --- | --- |
 | `aarch64.tar.gz` | `ce13de7a4a5a7927caa4e1a4c05bd598b19b52313c2913300ac899f864f4234f` |
 | `x86_64.tar.gz` | `1c9a37a8bd678df34d630494ebf7a055d2365d320bb3d2e317b7d992cf603f0b` |
+
+### Live approval preflight qualification
+
+Revision `d8040cdf0` passed the native fleet suite and all 27 package protocol
+test files. The fleet fixture refused a wrong approval digest, changed lock,
+changed or missing reviewed pin, and incomplete approved proposal before SSH.
+It verified that live free space and the cache-dependent disk estimate can
+change while the terms still match. Insufficient free space independently
+produced exit status 3. A changed fingerprint or package row also produced
+status 3. An unavailable result took precedence and the other host was
+still checked.
+
+Two pinned packaged OpenSSH guests passed on each architecture. The AArch64
+suite took 80 seconds and the x86-64 suite took 192 seconds, including
+guest tool builds and boot media assembly. Both checked matching proposals,
+an unavailable result from the second host when its staged lock changed,
+and the first host's stale approval after it applied during a partial rollout.
+The initial fixture setup refused the group-writable mount root. Both runs
+started after the private APFS volume root was set to mode `0700`.
+
+The durable compact qualification archive is
+`~/.local/state/vinix/section18-fleet-preflight.7XK539/qualification.tar.gz`
+with SHA-256
+`f9d6e06ee26a97ff24417293961892cada31355782ac3236eadbd0c9c3dbd1bc`.
+It retains the source patch, executable identities, logs and receipt data.
+Both complete guest archives passed byte and metadata comparison and are
+retained on the private RAM volume under
+`/Volumes/V18FleetCheck/preflight.pcjiK3/qualified`. Their adjacent checksum
+and inventory files are also included in the durable archive.
+
+| Complete archive | SHA-256 |
+| --- | --- |
+| `aarch64.tar.gz` | `5d3411e7eaf4295d0a9c43661cca52973d00274749781877969011d342aa9194` |
+| `x86_64.tar.gz` | `c56078a944bc3dcb6070712191d7cf8845ac5fbdfcec94d520f2c3e121d1571a` |
