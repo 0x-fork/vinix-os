@@ -599,8 +599,12 @@ The verified compact archive
 `~/.local/state/vinix/section18-fleet-review-all.y2awP7TX.tar.gz` retains the
 source patch, executable identities, inputs, logs and receipts. Its SHA-256
 is `a2ef3d4290a797bf2e089a8462c184243bb7a03690b97d5123631c4c071e5857`.
-The complete guest archives passed byte and metadata verification and are
-retained on private RAM volumes at
-`/Volumes/V18FleetReviewAll/qualified/aarch64.tar.gz` and
-`/Volumes/V18FleetReviewX/qualified/x86_64.tar.gz`. The compact archive
-includes their checksums, inventories and verification results.
+The complete guest archives are in
+`~/.local/state/vinix/section18-fleet-review-full.GZJH2A`. Both durable copies
+passed byte and metadata verification against the retained workspaces. The
+compact archive includes their original inventories and verification results.
+
+| Complete archive | SHA-256 |
+| --- | --- |
+| `aarch64.tar.gz` | `ce13de7a4a5a7927caa4e1a4c05bd598b19b52313c2913300ac899f864f4234f` |
+| `x86_64.tar.gz` | `1c9a37a8bd678df34d630494ebf7a055d2365d320bb3d2e317b7d992cf603f0b` |
