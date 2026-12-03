@@ -65,6 +65,12 @@ Both guest transports checked that disconnect wakes the consent wait, a stale
 approval leaves the connection silent, and a fresh invitation still works.
 [Pending viewer disconnect qualification](remote-screen-sharing.md#pending-viewer-disconnect-qualification)
 
+An approved share stops when the valid framebuffer size changes. Its private
+journal records the cause without recording the dimensions or viewer data.
+Both guest architectures verified that a new share at the new size requires
+fresh consent. The headless compositor verified one fixed-field event.
+[Framebuffer resize stop qualification](remote-screen-sharing.md#framebuffer-resize-stop-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -658,6 +664,12 @@ The test workspaces and their verified `.inventory.json` receipts are under
 | x86_64 | `section18-admin-amd64` | `abf7d8415665e8d86f47adab7bfb3622284d545d13a98e59e1e7fc7f40f9e193` |
 | AArch64 | `section18-admin-arm64-qualified` | `e07ce30e7ac480db6ed08cfc95b3ff2410706c3738356d8c3a5e3c428e9d60ab` |
 
+`vinix-admin users list-json` reads human accounts in ascending UID pages
+through the administrator authorization path. Both guest architectures
+verified roles, password states, cursor handling, text compatibility, audit
+attribution and ordinary-account denial.
+[Account inventory qualification](../tests/accounts/README.md#account-inventory-qualification)
+
 Revision `4fd6d3575` passed the account `admin` and `audit` scenarios on both
 architectures. The installed daemon migrated an oversized legacy log, kept
 the two slots private and continued to report to the kernel when the file
@@ -1173,6 +1185,12 @@ every reviewed host in alias order. The command checks complete dependency
 coverage. Both packaged OpenSSH guest pairs returned the other host's
 verified status when the second host's lock changed.
 [Full fleet JSON audit qualification](fleet-deployment.md#full-fleet-json-audit-qualification)
+
+`vinix-fleet review-all` saves one review for every pinned host in inventory
+alias order, up to the existing eight-host receipt limit. Both packaged
+OpenSSH guest pairs matched the explicitly ordered review terms and refused
+publication when the second host's lock changed.
+[Full inventory review qualification](fleet-deployment.md#full-inventory-review-qualification)
 
 `vinix-fleet compare-audit` verifies both audit digests and the common
 deployment lock before comparing package coverage on the same pinned hosts.
