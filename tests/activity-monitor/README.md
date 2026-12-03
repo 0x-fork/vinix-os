@@ -977,6 +977,36 @@ published app and isolated guest record are in
 Restoration verified 3,307 entries, including file contents, paths, modes,
 ownership, symlinks and hardlinks.
 
+### Group disk operation rate qualification
+
+Revision `b995d1385` passed four native reader test files, 100 Activity Monitor
+integration cases, and 16 lifetime and heap cases. The Groups view showed
+fractional operation rates, measured zero and an unavailable interval after
+controller loss, group replacement or counter rollback. The translated labels
+passed the six-language font and width checks. Twenty-four sampling and drawing
+cycles retained zero heap bytes.
+
+The focused `disk-throughput` fixture passed on AArch64 HVF in 6.1 seconds and
+x86-64 TCG in 27.1 seconds using the retained `14021c7db` kernels. The verified
+operation rates matched one completed read and one completed write divided by
+the measured interval. Both rates returned to zero in the following idle
+interval. The host verified the expected write and unchanged input disk.
+
+The standard hook published AArch64 version `2257670858 18540248` from the
+exact feature revision. The stock host package server returned the published
+executable and version byte for byte. An isolated AArch64 HVF desktop guest
+installed that build in 13.6 seconds. It verified the version, ownership,
+mode, executable SHA-256
+`476c097fb6545bea61f0a80689dcabbeecb1e74fd2a0a4704c0eaf8715c229b7`,
+and unchanged packaged desktop. QMP recorded guest-initiated shutdown.
+
+The source, logs, linked fixtures and published executable are in
+`~/.local/state/vinix/section18-activity-group-iops.T419r5/group-disk-iops.tar.gz`.
+Its SHA-256 is `dc34e1737c0e8d4631ba1f776c5f445f219d9fdfcf94019237d432b153b9ea81`.
+The inventory SHA-256 is
+`6e8d997af3f2552424dc3e7436472842e2d5194ee141265bbb3b093d89d8a292`.
+A fresh restoration matched the complete byte and metadata inventory.
+
 ### Group disk limit device qualification
 
 Revision `6f76e8da0` passed on AArch64 HVF and x86-64 TCG with the retained
