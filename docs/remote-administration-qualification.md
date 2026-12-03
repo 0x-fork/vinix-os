@@ -84,6 +84,12 @@ Expiry records contain only the fixed event fields. The compositor and
 guest transport fixtures checked the four deadlines and cleanup.
 [Transfer expiry qualification](remote-screen-sharing.md#transfer-expiry-qualification)
 
+The private sharing journal also records when an approved viewer-audio upload
+expires before playback. The headless compositor checked one fixed-field event
+per expired grant and payload-free aggregate counts. Both guest architectures
+verified the upload deadline and closure of the expired audio socket.
+[Viewer audio upload expiry qualification](remote-screen-sharing.md#viewer-audio-upload-expiry-qualification)
+
 The same journal now records local approvals to send or receive clipboard
 text or files, and to receive an audio clip. Native compositor tests checked
 the approval counts, fixed fields and owner-only journal mode.
@@ -414,6 +420,13 @@ checked delegation, revocation, ordinary namespace-root access, and
 refusal of substituted control files.
 An isolated AArch64 desktop installed the exact hook-published build.
 [Activity Monitor group controller lists qualification](../tests/activity-monitor/README.md#group-controller-lists-qualification) · [Live installation qualification](../tests/activity-monitor/live-sync/README.md#group-controller-lists-build)
+
+Activity Monitor shows the verified effective CPU and memory-node ID lists for
+each displayed group. The values include inherited settings and describe what
+the kernel reports. Current Vinix scheduler and NUMA placement can differ.
+Both guest architectures checked the inherited lists and refusal of substitute
+controls. An isolated AArch64 desktop installed the exact published build.
+[Activity Monitor effective cpuset qualification](../tests/activity-monitor/README.md#effective-cpuset-qualification)
 
 Both guests verified hierarchical CPU time through the kernel cgroup
 controller, including CPU use retained after a descendant exited. The
@@ -856,6 +869,13 @@ refusal of altered boot identity and stale mapping state even after slot reuse,
 and unchanged backing disk bytes. The full storage host runner passed its
 three test files with AddressSanitizer and UndefinedBehaviorSanitizer.
 [Reviewed volume verification](../tests/storage-volumes/managed-map/README.md#reviewed-growth-and-removal)
+
+`vinix-admin storage status-json DEVICE` exposes the block status snapshot as
+versioned JSON under the caller's device permissions. AArch64 and x86-64 guests
+checked mapper geometry and generation across growth, readable raw devices and
+denial on a restricted path. On the physical M1 both ANS targets denied the
+ordinary account and produced no JSON.
+[Block status JSON qualification](../tests/storage-volumes/managed-map/README.md#block-status-json-qualification)
 
 `vinix-admin storage mounts-json` reports the caller's mount namespace,
 including mount and parent IDs, device numbers, and read-only state. AArch64
