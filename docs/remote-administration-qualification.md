@@ -452,6 +452,11 @@ escaped text. The guest checks cover the existing text command, the JSON
 alias, and refusal across account boundaries.
 [Service log JSON qualification](../tests/accounts/README.md#service-log-json-qualification)
 
+`vinix-admin services export-log-counts` reports the line count and clipping
+flag for a private service tail. The same-account session broker sends only
+the summary to the CLI.
+[Service log count qualification](../tests/accounts/README.md#service-log-count-qualification)
+
 `vinix-admin services status-detail-json` reports the current restart budget,
 remaining backoff and last service outcome through the same-account broker.
 Both guest architectures verified an actual service exit and refused the
@@ -1554,6 +1559,11 @@ entire pinned scope offline. Both retained OpenSSH and TLS LDAP captures
 passed the replay and preserved the separate withdrawal selector results.
 [Fleet absence list qualification](fleet-directory-comparison.md#fleet-absence-list-qualification)
 
+`vinix-ssh-directory --list-fleet-drift` lists the reviewed host and account
+with its enrolled principal and the principal returned by LDAP. It verifies
+the approved receipt and every selected host pin offline.
+[Fleet drift list qualification](fleet-directory-comparison.md#fleet-drift-list-qualification)
+
 ## Release verification
 
 `vinix-system-update compare-images` authenticates two approved cached releases
@@ -1750,6 +1760,10 @@ Both production V layers recorded the four Alpine TinyCC APKs and their
 declared licenses. The unbooted ISO fixtures matched the original package
 files and recorded the patched header separately in the file inventory.
 [TinyCC verification](alpine-userland-provenance.md#tinycc-verification)
+
+The V layer builders authenticate the Alpine 3.24 repository index and all
+four pinned TinyCC APKs before extraction on AArch64 and x86-64.
+[TinyCC APK authentication qualification](alpine-userland-provenance.md#tinycc-apk-authentication-qualification)
 
 The AArch64 developer-tools overlay records source hashes and declared
 licenses for its 77 Alpine APKs. A production replay reproduced its receipt,
