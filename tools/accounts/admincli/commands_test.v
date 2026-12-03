@@ -18,6 +18,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['users', 'list-json-after'], ['users', 'list-json-after', '1', '2'], ['services', 'list', 'service.enable'],
 		['storage', 'create', '/dev/vda'], ['network', 'hostname', 'a', 'b'],
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
+		['storage', 'capacity-json'], ['storage', 'capacity-json', '/tmp', 'extra'],
 		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
 		['storage', 'health-json', '/dev/vda', 'other'],
 		['storage', 'review-map-json', '/dev/vda', '0', '1048576', '4096'],
@@ -96,6 +97,14 @@ fn test_mount_inventory_runs_with_the_callers_credentials() ! {
 	assert mounts.program == '/usr/sbin/vinix-system'
 	assert mounts.argv([], false) == ['mounts-json']
 	assert mounts.argv([], true) == ['mounts-json']
+}
+
+fn test_filesystem_capacity_uses_the_callers_path_and_credentials() ! {
+	path := '/path with spaces'
+	command := find(['storage', 'capacity-json', path])!
+	assert command.program == '/usr/sbin/vinix-system'
+	assert command.argv([path], false) == ['filesystem-capacity-json', path]
+	assert command.argv([path], true) == ['filesystem-capacity-json', path]
 }
 
 fn test_block_status_json_runs_with_the_callers_credentials() ! {

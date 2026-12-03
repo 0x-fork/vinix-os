@@ -16,9 +16,10 @@ fn main() {
 		directories:  ['tmp:1777']
 		scenarios:    [hwhost.Scenario{
 			name:     'mounts-json'
-			about:    'ordinary mount inventory reads inside a copied namespace'
+			about:    'ordinary mount inventory and capacity reads inside a copied namespace'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START mounts-json',
+				'HWTEST CAPACITY PASS caller namespace, read-only bind, and restricted path',
 				'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind']
 			ending:   .poweroff
 			timeout:  150

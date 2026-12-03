@@ -26,6 +26,7 @@ const source_path = r'/tmp/source mount\part'
 const escaped_source = r'/tmp/source\040mount\134part'
 const bind_path = '/tmp/bind mount'
 const escaped_bind = r'/tmp/bind\040mount'
+const private_path = '/tmp/private-capacity/child'
 
 fn run(command string, args []string) os.Result {
 	mut child := os.new_process(command)
@@ -47,6 +48,42 @@ fn snapshot() !mountinventory.Inventory {
 		return error('invalid mount snapshot. ${result.output}')
 	}
 	return report
+}
+
+fn capacity_report(result os.Result) !mountinventory.Capacity {
+	if result.exit_code != 0 { return error('filesystem capacity failed. ${result.output}') }
+	report := json2.decode[mountinventory.Capacity](result.output)!
+	if report.version != 1 || report.allocation_unit_bytes == 0
+		|| report.available_bytes > report.free_bytes || report.free_bytes > report.total_bytes
+		|| result.output != json2.encode(report) + '\n' {
+		return error('invalid filesystem capacity. ${result.output}')
+	}
+	return report
+}
+
+fn check_capacity() ! {
+	read_write := capacity_report(run(admin, ['storage', 'capacity-json', source_path]))!
+	read_only := capacity_report(run(admin, ['storage', 'capacity-json', bind_path]))!
+	if read_write.read_only || !read_only.read_only || read_write.total_bytes == 0
+		|| read_only.total_bytes != read_write.total_bytes
+		|| read_only.allocation_unit_bytes != read_write.allocation_unit_bytes {
+		return error('capacity did not use the caller’s private mounts and their read-only flags')
+	}
+	proc_args := ['storage', 'capacity-json', '/proc']
+	proc_result := run(admin, proc_args)
+	proc := capacity_report(proc_result)!
+	if proc.total_bytes != 0 || proc_result != run('/usr/sbin/vinix-system', ['filesystem-capacity-json', '/proc']) {
+		return error('capacity did not preserve zero counters or direct command output')
+	}
+	denied := run(admin, ['storage', 'capacity-json', private_path])
+	missing := run(admin, ['storage', 'capacity-json', '/tmp/nonexistent-capacity'])
+	extra := run(admin, [...proc_args, 'extra'])
+	help := run(admin, ['help', 'storage'])
+	if denied.exit_code != 1 || missing.exit_code != 1 || denied.output.contains('{')
+		|| missing.output.contains('{') || extra.exit_code != 2 || help.exit_code != 0
+		|| !help.output.contains('storage capacity-json PATH') {
+		return error('filesystem capacity access, error handling or discoverability differed')
+	}
 }
 
 fn ordinary_namespace() ! {
@@ -85,6 +122,7 @@ fn ordinary_namespace() ! {
 	if text.exit_code != 0 || !text.output.contains(escaped_bind) || extra.exit_code != 2 {
 		return error('mount text or fixed argument dispatch failed')
 	}
+	check_capacity()!
 }
 
 fn qualify() ! {
@@ -92,6 +130,10 @@ fn qualify() ! {
 	if C.mkdir(&char(source_path.str), 0o755) != 0 || C.mkdir(&char(bind_path.str), 0o755) != 0 {
 		return error('could not create the namespace mountpoints: ${os.last_error()}')
 	}
+	if C.mkdir(c'/tmp/private-capacity', 0o700) != 0 || C.mkdir(private_path.str, 0o755) != 0 {
+		return error('could not create the restricted capacity path: ${os.last_error()}')
+	}
+	capacity_report(run(admin, ['storage', 'capacity-json', private_path]))!
 	child := run('/sbin/init', ['--ordinary-namespace'])
 	if child.exit_code != 0 { return error(child.output.trim_space()) }
 	parent := snapshot()!
@@ -112,7 +154,8 @@ fn main() {
 	serial := if fd >= 0 { fd } else { 1 }
 	start := 'HWTEST START mounts-json\n'
 	C.write(serial, start.str, uint(start.len))
-	mut message := 'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind\n'
+	mut message := 'HWTEST CAPACITY PASS caller namespace, read-only bind, and restricted path\n' +
+		'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind\n'
 	qualify() or {
 		message = 'HWTEST FAIL mounts-json. ${err.msg()}\n'
 	}
