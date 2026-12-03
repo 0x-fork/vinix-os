@@ -748,6 +748,33 @@ entries. The archive is at
 Its SHA-256 is
 `3670ffc91104f0dcfb351497f4a72209422118a8891887555dd3b63a2e3d6381`.
 
+### Read a process group's memory and swap
+
+```sh
+vinix-admin diagnostics process-group-memory-json PID
+vinix-diagnostics process-group-memory-json PID
+```
+
+The version 1 report includes `pid` and the caller-relative `cgroup` path.
+`current_bytes` and `peak_bytes` are hierarchical memory charges from the
+verified pressure snapshot. `anonymous_bytes` and `kernel_bytes` are the
+separately measured breakdown. `swap_bytes` is the group's logical swap charge.
+The report also includes cumulative memory high, memory max, and swap max
+events, plus `oom_events`, `oom_kill_targets`, and the verified `oom_policy`
+of `largest_process` or `whole_group`.
+
+`memory_high`, `memory_max`, and `swap_max` are omitted when unavailable.
+A finite setting includes `bytes` and `unlimited: false`, including a zero
+swap limit. An unlimited setting has `unlimited: true` and omits `bytes`.
+The global root has no group swap limit, so the command also leaves its swap
+usage unavailable to avoid a walk of all process page tables.
+
+The command verifies the caller's process-inspection access and the cgroup
+identity before and after reading. Each control is resolved from the verified
+group directory. An unreadable, invalid, or substituted control leaves its
+fields unavailable independently. An identity or access failure leaves
+standard output empty. The report stays outside the journal.
+
 ### Measure process group activity over an interval
 
 ```sh

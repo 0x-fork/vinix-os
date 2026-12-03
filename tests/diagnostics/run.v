@@ -122,6 +122,7 @@ fn main() {
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-group-report', 'HWTEST PROCESS GROUP PASS',
 				'HWTEST PROCESS GROUP PLACEMENT PASS',
+				'HWTEST PROCESS GROUP MEMORY PASS',
 				'HWTEST PASS process-group-report']
 			ending:   .poweroff
 			timeout:  45

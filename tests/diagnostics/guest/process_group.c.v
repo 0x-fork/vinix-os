@@ -125,6 +125,8 @@ fn check_group_ordinary(target int, nested int) ! {
 	verify_group_placement(admin_program, ['diagnostics', 'process-group-placement-json', nested.str()],
 		expected_nested_placement(nested))!
 	check_denied(admin_program, ['diagnostics', 'process-group-placement-json', '1'])!
+	verify_group_memory(run(admin_program, ['diagnostics', 'process-group-memory-json', target.str()]), target, '')!
+	check_denied(admin_program, ['diagnostics', 'process-group-memory-json', '1'])!
 }
 
 fn check_group_control_substitution(target int, control string, content string, counts bool) ! {
@@ -141,6 +143,7 @@ fn check_group_control_substitution(target int, control string, content string, 
 			return error('resource group report accepted a substitute count file')
 		}
 		check_no_process_counter_report(['process-group-placement-json', target.str()])!
+		check_no_process_counter_report(['process-group-memory-json', target.str()])!
 	} else {
 		verify_group_report(result, target, control)!
 	}
@@ -166,9 +169,11 @@ fn test_process_group_guest() ! {
 	defer { stop_group_worker(nested) }
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	check_group_placement(target, nested)!
+	check_group_memory(target)!
 	help := run(admin_program, ['help', 'diagnostics'])
 	if !help.output.contains('diagnostics process-group-json PID')
-		|| !help.output.contains('diagnostics process-group-placement-json PID') {
+		|| !help.output.contains('diagnostics process-group-placement-json PID')
+		|| !help.output.contains('diagnostics process-group-memory-json PID') {
 		return error('resource group report missing from help')
 	}
 	for invalid in [run(program, ['process-group-json', '0']),
@@ -180,6 +185,8 @@ fn test_process_group_guest() ! {
 	for args in [['process-group-placement-json', '0'], ['process-group-placement-json', target.str(), '/tmp']] {
 		check_no_process_counter_report(args)!
 	}
+	check_no_process_counter_report(['process-group-memory-json', '1/../2'])!
+	check_no_process_counter_report(['process-group-memory-json', target.str(), '/tmp'])!
 	observer := C.fork()
 	if observer == 0 {
 		check_group_ordinary(target, nested) or {
@@ -201,4 +208,5 @@ fn test_process_group_guest() ! {
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	report('HWTEST PROCESS GROUP PASS verified subtree counters, zero pressure events, caller credentials and mount substitution')
 	report('HWTEST PROCESS GROUP PLACEMENT PASS configured and inherited placement, controller lists and access checks')
+	report('HWTEST PROCESS GROUP MEMORY PASS verified usage, limits, OOM policy and caller scope')
 }

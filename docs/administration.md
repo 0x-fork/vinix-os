@@ -427,6 +427,9 @@ the process's resource group under the caller's inspection permissions.
 `vinix-admin diagnostics process-group-placement-json PID` reads its
 configured and effective CPU and memory-node lists and its controllers.
 [Process group placement](system-diagnostics.md#read-a-process-groups-cpu-and-memory-node-placement)
+`vinix-admin diagnostics process-group-memory-json PID` reads charged and
+peak memory, swap, configured limits, and OOM policy for the verified group.
+[Process group memory and swap](system-diagnostics.md#read-a-process-groups-memory-and-swap)
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 changes in that group's CPU, task quota denials and completed disk I/O.
 `vinix-admin diagnostics wait-process-group-pressure PID SECONDS` waits for
