@@ -1476,3 +1476,25 @@ transcript were checked against
 `~/.local/state/vinix/section18-system-io.1k6Pq0/system-io.tar.gz`.
 Its SHA-256 is
 `c0baab7a904288e5c454b3816adc87ffb60fbf9867538d21b2f64976085bc70b`.
+
+### Final process exit counters qualification
+
+Revision `690d32c74` passed all 11 native diagnostics and administrative
+CLI test files. The two new cases also passed under AddressSanitizer and
+UndefinedBehaviorSanitizer with manual allocation. They covered exact
+64-bit serialization, zero and unavailable GPU time, valid process exit
+statuses, and invalid records and arguments.
+
+With the pinned `14021c7db` kernels, the new scenario passed on AArch64
+HVF in 6.1 seconds and x86-64 TCG in 30.3 seconds. The direct root command
+and the UID 1000 administrative CLI matched the retained kernel records.
+The ordinary account saw a successful worker with exactly 256 loopback
+bytes sent and received, a nonzero exit, and a signal death in order.
+Both guests verified that the caller could not see foreign or non-dumpable
+exits or override the data path or caller scope. The existing
+`process-diagnostics` regression scenario also passed on both guests.
+
+The source patch, native logs, pinned kernels and full guest workspaces
+are in `~/.local/state/vinix/section18-process-exit-counters.YWg2S1/process-exit-counters.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`f0c1b80418808be7028167f8a6a564ca1bb9ddf7198309807b8585b3c12b71a3`.
