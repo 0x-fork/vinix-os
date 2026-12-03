@@ -1295,3 +1295,25 @@ The verified archive retains the native logs and successful guest workspaces
 from the runner's `--failures-only` mode, which omits regenerated boot media.
 It is `~/.local/state/vinix/section18-journal-timeline.sec6x6/journal-timeline.tar.gz`
 with SHA-256 `8a2bd170e3d17d888d29b6cc49684508ea94ba41484a89c73b9d691c03ec7ec4`.
+
+### Live CPU utilization qualification
+
+Revision `b7c99a218` passed all nine native diagnostics, administrative CLI,
+and activity history test files. The four CPU cases passed under
+AddressSanitizer and UndefinedBehaviorSanitizer with manual allocation.
+The three activity history collector cases also passed with heap tracking.
+
+The packaged `cpu-report` scenario passed on AArch64 HVF in 11.6 seconds
+and x86-64 TCG in 61.6 seconds using the pinned `14021c7db` kernels. Both
+guests measured a worker pinned to CPU 0 through the direct and admin
+commands as root and as UID 1000. They matched the reported CPU IDs to
+`/proc/stat` and checked invalid arguments. Both guests also passed the
+memory report with the shared bounded procfs reader.
+
+The verified evidence is in
+`~/.local/state/vinix/section18-cpu-report.dqoL59/cpu-report.tar.gz`.
+Its SHA-256 is
+`468f7386c62282da4d1a5ce775de01d37e8059d7b75fb59bb490d7af0b154496`.
+The archive retains the native logs and guest workspaces from the runner's
+`--failures-only` mode. The activity history heap replay is in the sibling
+`collector-heap.log` with its checksum receipt.
