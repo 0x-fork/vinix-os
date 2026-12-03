@@ -56,6 +56,7 @@ with the same authentication and audit rules as other `vinix-admin` actions.
 
     vinix-admin services audit-status
     vinix-admin services audit-status-json
+    vinix-admin services audit-retention-json
     vinix-admin services audit-flush
 
 Status reads one kernel snapshot and reports aggregate fields. `log-through`
@@ -82,6 +83,22 @@ The output contains aggregate counts and the boot identifier. Reading status
 does not create the log directory or append to the security event log.
 
 Root can also read this status with `vinix-security-events --status-json`.
+
+### JSON retention report
+
+`vinix-admin services audit-retention-json` reports the configured
+`max_bytes`, `keep_files` and `max_age_days` alongside a snapshot of the log
+files. The version 1 object gives `active_files` and `active_bytes` for
+`events.log`, and `archived_files` and `archived_bytes` for slots
+`events.log.1` through `events.log.64`. Counts and byte totals are zero
+when their slots are missing. A valid empty active file counts as one file.
+The inventory reflects files still present after a policy change.
+
+The command shares the directory lock with the writer, reads file metadata,
+and leaves the log untouched. A managed slot with unsafe ownership, mode or
+file type prevents publication of the entire report. Only aggregate settings
+and sizes are printed. Root can request the same report directly with
+`vinix-security-events --retention-json`.
 
 ### Continuous collection
 

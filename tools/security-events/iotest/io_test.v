@@ -29,9 +29,77 @@ fn run(dir string, extra string) int {
 }
 
 fn command(dir string, operation string) os.Result {
-	return os.exec([os.join_path(dir, 'collector'), operation, '--source', os.join_path(dir,
+	return os.exec([os.join_path(dir, 'collector'), ...fixture_arguments(dir, operation)])
+}
+
+fn fixture_arguments(dir string, operation string) []string {
+	return [operation, '--source', os.join_path(dir,
 		'source'), '--directory', os.join_path(dir, 'log'), '--settings',
-		os.join_path(dir, 'audit.conf')])
+		os.join_path(dir, 'audit.conf')]
+}
+
+fn require_retention_refusal(dir string) {
+	mut collector := os.new_process(os.join_path(dir, 'collector'))
+	defer { collector.close() }
+	collector.set_redirect_stdio()
+	collector.set_args(fixture_arguments(dir, '--retention-json'))
+	collector.run()
+	collector.wait()
+	assert collector.code != 0
+	assert collector.stdout_slurp() == ''
+}
+
+fn test_retention_describes_the_private_log_slots_without_collecting() ! {
+	dir := os.join_path(os.temp_dir(), 'vinix-events-retention-${os.getpid()}')
+	os.mkdir(dir, mode: 0o700)!
+	defer { os.rmdir_all(dir) or {} }
+	built := os.exec([@VEXE, '-cc', 'cc', '-gc', 'none', '-manualfree', '-o', os.join_path(dir,
+		'collector'), os.join_path(os.dir(os.dir(@FILE)), 'events.v')])
+	assert built.exit_code == 0, built.output
+	log_directory := os.join_path(dir, 'log')
+	// A missing source proves this deployment probe never reads the kernel ring.
+	empty := command(dir, '--retention-json')
+	assert empty.exit_code == 0, empty.output
+	assert empty.output == '{"version":1,"max_bytes":4194304,"keep_files":8,"max_age_days":90,"active_files":0,"active_bytes":0,"archived_files":0,"archived_bytes":0}\n'
+	assert !os.exists(log_directory)
+
+	os.mkdir(log_directory, mode: 0o700)!
+	settings := os.join_path(dir, 'audit.conf')
+	os.write_file(settings, 'max_bytes = 4096\nkeep_files = 1\nmax_age_days = 1\n')!
+	os.chmod(settings, 0o644)!
+	active := 'private payload'.repeat(400)
+	files := {'events.log': active, 'events.log.2': 'abc', 'events.log.64': 'retained',
+		'events.log.02': 'unmanaged', 'events.log.65': 'unmanaged'}
+	for name, text in files {
+		path := os.join_path(log_directory, name)
+		os.write_file(path, text)!
+		os.chmod(path, 0o600)!
+	}
+	retention := command(dir, '--retention-json')
+	assert retention.exit_code == 0, retention.output
+	assert retention.output == '{"version":1,"max_bytes":4096,"keep_files":1,"max_age_days":1,"active_files":1,"active_bytes":${active.len},"archived_files":2,"archived_bytes":11}\n'
+	assert os.ls(log_directory)!.len == files.len
+	for name, text in files {
+		assert os.read_file(os.join_path(log_directory, name))! == text
+	}
+
+	unsafe_slot := os.join_path(log_directory, 'events.log.1')
+	target := os.join_path(log_directory, 'events.log.2')
+	os.symlink(target, unsafe_slot)!
+	require_retention_refusal(dir)
+	os.rm(unsafe_slot)!
+	os.link(target, unsafe_slot)!
+	require_retention_refusal(dir)
+	os.rm(unsafe_slot)!
+	os.chmod(target, 0o644)!
+	require_retention_refusal(dir)
+	os.chmod(target, 0o600)!
+	os.chmod(log_directory, 0o755)!
+	require_retention_refusal(dir)
+	os.chmod(log_directory, 0o700)!
+	os.rename(settings, settings + '.real')!
+	os.symlink(settings + '.real', settings)!
+	require_retention_refusal(dir)
 }
 
 fn replace_fixture_file(path string, text string) ! {

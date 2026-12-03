@@ -270,6 +270,8 @@ fn log_field(line string, key string) ?string {
 // the next number; more than `keep_files` set aside, or one older than
 // `max_age_days`, is deleted. Deleting evidence is a decision: it is made
 // here, by numbers an administrator can read and change, and nowhere else.
+pub const max_archive_slots = 64
+
 pub struct Retention {
 pub:
 	max_bytes    i64 = 4 * 1024 * 1024
@@ -302,8 +304,8 @@ pub fn parse_retention(text string) !Retention {
 				max_bytes = i64(value)
 			}
 			'keep_files' {
-				if value < 1 || value > 64 {
-					return error('keep_files must be between 1 and 64')
+				if value < 1 || value > max_archive_slots {
+					return error('keep_files must be between 1 and ${max_archive_slots}')
 				}
 				keep_files = int(value)
 			}

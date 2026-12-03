@@ -1,0 +1,4 @@
+description = Read kernel security audit log retention and sizes as JSON
+auth = admin
+exec = /usr/sbin/vinix-security-events
+arg = --retention-json

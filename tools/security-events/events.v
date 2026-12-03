@@ -15,6 +15,7 @@
 //	vinix-security-events --once     one pass, for a test or a shutdown
 //	vinix-security-events --status   show the kernel and log watermarks
 //	vinix-security-events --status-json   show collector state and watermarks as JSON
+//	vinix-security-events --retention-json   show configured retention and log sizes
 //	vinix-security-events --flush    collect once and print the watermarks
 //
 // --source FILE, --directory DIR and --settings FILE name other places, for
@@ -72,6 +73,18 @@ struct CollectionStatus {
 	pending            u64
 }
 
+struct RetentionReport {
+	version       int = 1
+	max_bytes     i64
+	keep_files    int
+	max_age_days  int
+mut:
+	active_files   int
+	active_bytes   u64
+	archived_files int
+	archived_bytes u64
+}
+
 fn fail(message string) {
 	eprintln('vinix-security-events: ${message}')
 	exit(1)
@@ -91,6 +104,10 @@ fn read_bounded(path string, limit int) !string {
 	if C.fstat(fd, &info) != 0 || info.st_mode & 0o170000 != 0o100000 {
 		return error('${path} must be a regular file')
 	}
+	return read_bounded_file(fd, path, limit)
+}
+
+fn read_bounded_file(fd int, path string, limit int) !string {
 	buffer := []u8{len: limit + 1}
 	defer { unsafe { buffer.free() } }
 	mut used := 0
@@ -102,6 +119,22 @@ fn read_bounded(path string, limit int) !string {
 		used += int(count)
 	}
 	return error('${path} exceeds ${limit} bytes')
+}
+
+fn read_retention(path string, owned bool) !eventcore.Retention {
+	fd := C.open(path.str, C.O_RDONLY | C.O_NOFOLLOW | C.O_NONBLOCK | C.O_CLOEXEC)
+	if fd < 0 {
+		if C.errno == C.ENOENT { return eventcore.Retention{} }
+		return error('cannot open ${path}')
+	}
+	defer { C.close(fd) }
+	mut info := C.stat{}
+	if C.fstat(fd, &info) != 0 || info.st_mode & 0o170022 != 0o100000 || (owned && info.st_uid != 0) {
+		return error("${path} is not root's alone")
+	}
+	config := read_bounded_file(fd, path, 4096)!
+	defer { unsafe { config.free() } }
+	return eventcore.parse_retention(config) or { return error('${path}: ${err.msg()}') }
 }
 
 // The directory inode is also the lock, covering both log slots during rotation.
@@ -146,6 +179,36 @@ fn open_log(dir int, name string, flags int) !(int, i64) {
 		return error('${name} must be a private log owned by the collector')
 	}
 	return fd, info.st_size
+}
+
+fn (c &Collector) retention_report() !RetentionReport {
+	mut report := RetentionReport{
+		max_bytes: c.retention.max_bytes
+		keep_files: c.retention.keep_files
+		max_age_days: c.retention.max_age_days
+	}
+	dir := c.lock_directory(false)!
+	if dir < 0 { return report }
+	defer { C.close(dir) }
+	// Scan every managed slot, including files still present after a policy reduction.
+	for index in 0 .. eventcore.max_archive_slots + 1 {
+		name := if index == 0 { 'events.log' } else { 'events.log.${index}' }
+		defer { if index != 0 { unsafe { name.free() } } }
+		fd, size := open_log(dir, name, C.O_RDONLY)!
+		if fd < 0 { continue }
+		C.close(fd)
+		if index == 0 {
+			report.active_files = 1
+			report.active_bytes = u64(size)
+			continue
+		}
+		if u64(size) > max_u64 - report.archived_bytes {
+			return error('archived audit log byte total overflows')
+		}
+		report.archived_files++
+		report.archived_bytes += u64(size)
+	}
+	return report
 }
 
 fn try_collector_lock(fd int, operation int) !bool {
@@ -250,7 +313,7 @@ fn (c &Collector) rotate() {
 		os.rename(path, '${path}.1') or {}
 	}
 	// Beyond the count: a setting that was lowered.
-	for index in c.retention.keep_files + 1 .. 65 {
+	for index in c.retention.keep_files + 1 .. eventcore.max_archive_slots + 1 {
 		os.rm('${path}.${index}') or {}
 	}
 	if c.retention.max_age_days > 0 {
@@ -337,8 +400,8 @@ fn main() {
 	for i < os.args.len {
 		option := os.args[i]
 		i++
-		if option in ['--once', '--status', '--status-json', '--flush'] {
-			if mode != '' { fail('choose one of --once, --status, --status-json or --flush') }
+		if option in ['--once', '--status', '--status-json', '--retention-json', '--flush'] {
+			if mode != '' { fail('choose one of --once, --status, --status-json, --retention-json or --flush') }
 			mode = option
 			continue
 		}
@@ -358,26 +421,15 @@ fn main() {
 		fail('--interval-ms must be between 10 and 60000')
 	}
 	owned := C.geteuid() == 0
-	if !owned && (source == kernel_source || directory == log_directory) {
+	if !owned && (source == kernel_source || directory == log_directory
+		|| (mode == '--retention-json' && settings == settings_path)) {
 		fail('system audit requires root')
 	}
-	read_only := mode in ['--status', '--status-json']
+	status_only := mode in ['--status', '--status-json']
 	mut retention := eventcore.Retention{}
-	if !read_only && (os.exists(settings) || os.is_link(settings)) {
-		info := os.lstat(settings) or {
-			fail('cannot inspect ${settings}')
-			return
-		}
-		if info.get_filetype() != .regular || info.mode & 0o022 != 0 || (owned && info.uid != 0) {
-			fail("${settings} is not root's alone")
-		}
-		config := read_bounded(settings, 4096) or {
+	if !status_only {
+		retention = read_retention(settings, owned) or {
 			fail(err.msg())
-			return
-		}
-		defer { unsafe { config.free() } }
-		retention = eventcore.parse_retention(config) or {
-			fail('${settings}: ${err.msg()}')
 			return
 		}
 	}
@@ -386,12 +438,19 @@ fn main() {
 		directory: directory
 		retention: retention
 	}
+	if mode == '--retention-json' {
+		report := collector.retention_report() or { fail(err.msg()); return }
+		line := json2.encode(report)
+		defer { unsafe { line.free() } }
+		println(line)
+		return
+	}
 	if mode != '' {
-		snapshot, cursor := collector.sample(!read_only) or {
+		snapshot, cursor := collector.sample(!status_only) or {
 			fail(err.msg())
 			return
 		}
-		if read_only {
+		if status_only {
 			running := collector.continuous_running() or { fail(err.msg()); return }
 			status := collection_status(snapshot, cursor, running)
 			if mode == '--status-json' {

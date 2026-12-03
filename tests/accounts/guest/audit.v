@@ -200,7 +200,54 @@ fn scenario_audit(mut t Test) {
 	}
 	final := os.ls('/var/log/vinix-audit') or { []string{} }
 	t.check(final.len == 3 && 'events.log.2' in final && 'events.log.3' !in final, 'after more records the directory holds ${final}')
+	qualify_audit_retention(mut t, db, alex, sam, log)
 	qualify_audit_commands(mut t, db, alex, sam, log)
+}
+
+fn qualify_audit_retention(mut t Test, db accountcore.Database, alex accountcore.User, sam accountcore.User,
+	log string) {
+	binary := '/usr/sbin/vinix-security-events'
+	help := run([admin_program, 'help', 'services'], '', db, sam)
+	t.check(help.status == 0 && '  services audit-retention-json' in help.output.split_into_lines(),
+		'the audit retention command appears in help')
+	override := run([admin_program, 'services', 'audit-retention-json', '--directory', '/tmp'], '', none, none)
+	t.check(override.status != 0 && !override.output.contains('"archived_bytes"'), 'the administrator action refuses a log directory override')
+	for invocation in [[binary, '--retention-json'], [admin_program, 'services', 'audit-retention-json']] {
+		denied := run(invocation, sam_password + '\n', db, sam)
+		t.check(denied.status != 0 && !denied.output.contains('"archived_bytes"'),
+			'an ordinary account cannot report system retention through ${invocation[0]}')
+	}
+	wire := probe(['audit-retention-json'], db, sam)
+	t.check(wire.status == 0, 'the daemon rejects an ordinary account\'s direct retention request')
+	// A managed slot still on disk after lowering the retention count remains visible.
+	late_slot := log + '.64'
+	os.write_file(late_slot, 'frozen-fixture\n') or {
+		t.check(false, err.msg())
+		return
+	}
+	defer { os.rm(late_slot) or {} }
+	os.chmod(late_slot, 0o600) or { t.check(false, err.msg()); return }
+	contents := [read_text(log), read_text(log + '.1'), read_text(log + '.2'), read_text(late_slot)]
+	archived_bytes := contents[1].len + contents[2].len + contents[3].len
+	expected := '{"version":1,"max_bytes":8192,"keep_files":2,"max_age_days":0,"active_files":1,"active_bytes":${contents[0].len},"archived_files":3,"archived_bytes":${archived_bytes}}'
+	for result in [run([binary, '--retention-json'], '', none, none),
+		run([admin_program, 'services', 'audit-retention-json'], '', none, none),
+		run([admin_program, 'services', 'audit-retention-json'], alex_password + '\n', db, alex)] {
+		rows := result.output.split_into_lines().filter(it.starts_with('{'))
+		t.check(result.status == 0 && rows == [expected] && !result.output.contains('frozen-fixture')
+			&& !result.output.contains('label='), 'the report matches the private log inventory: ${result.output}')
+	}
+	t.check([read_text(log), read_text(log + '.1'), read_text(log + '.2'), read_text(late_slot)] == contents,
+		'retention reads leave every managed log byte unchanged')
+	os.chown(late_slot, int(sam.uid), int(sam.gid)) or { t.check(false, err.msg()); return }
+	unsafe_report := run([binary, '--retention-json'], '', none, none)
+	t.check(unsafe_report.status != 0 && !unsafe_report.output.contains('"archived_files"'),
+		'an unsafe archive prevents the entire report')
+	audit := read_text('/var/log/vinix/auth.log')
+	t.check(audit.contains('uid=${alex.uid} run system-audit-retention-json as alex: exit 0')
+		&& audit.contains('uid=${sam.uid} run system-audit-retention-json: denied'),
+		'the authentication log attributes authorized and denied retention requests')
+	t.say('HWTEST AUDIT RETENTION PASS authorized totals, retained slots, read-only inspection, and private file checks')
 }
 
 fn qualify_audit_commands(mut t Test, db accountcore.Database, alex accountcore.User, sam accountcore.User, log string) {
@@ -271,9 +318,9 @@ fn valid_audit_status_json(result Ran, boot string, running bool) bool {
 		&& status.pending == status.kernel_total - status.log_through
 }
 
-fn probe_audit_flush() int {
+fn probe_audit_action(verb string) int {
 	mut response := authclient.ask_root(authclient.default_socket, authproto.op_run,
-		'system-audit-flush'.bytes(), []u8{}, []u8{}) or { return 1 }
+		'system-${verb}'.bytes(), []u8{}, []u8{}) or { return 1 }
 	defer { response.close() }
 	return if response.code == authproto.status_denied { 0 } else { 2 }
 }
