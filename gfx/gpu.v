@@ -109,17 +109,22 @@ fn (mut d Device) release(memory GpuMemory) {
 	}
 }
 
-// scratch_memory finds room for `bytes` of scratch.
-fn (mut d Device) scratch_memory(bytes u64) ?(voidptr, u64) {
+// scratch_memory finds room for `bytes` of scratch. With allow_transient
+// disabled, it can reuse existing storage and grow the retained pool.
+fn (mut d Device) scratch_memory(bytes u64, allow_transient bool) ?(voidptr, u64) {
 	need := (bytes + 63) & ~u64(63)
-	for d.gpu.chunk < d.gpu.scratch.len {
-		mut chunk := &d.gpu.scratch[d.gpu.chunk]
+	for index in d.gpu.chunk .. d.gpu.scratch.len {
+		mut chunk := &d.gpu.scratch[index]
 		if chunk.memory.bytes - chunk.used >= need {
 			at := chunk.used
 			chunk.used += need
+			d.gpu.chunk = index
 			return unsafe { voidptr(&u8(chunk.memory.cpu) + at) }, chunk.memory.address + at
 		}
-		d.gpu.chunk++
+	}
+	if !allow_transient && (need > scratch_chunk_bytes
+		|| u64(d.gpu.scratch.len) * scratch_chunk_bytes >= scratch_keep_bytes) {
+		return none
 	}
 	size := if need > scratch_chunk_bytes { need } else { scratch_chunk_bytes }
 	memory := d.allocate(size) or {
@@ -162,7 +167,7 @@ pub fn (mut cb CommandBuffer) scratch(width int, height int, format Format) ?Tex
 	element := format.bytes_per_element()
 	stride := ((width * element + 3) & ~3) / element
 	mut device := cb.device
-	data, address := device.scratch_memory(u64(stride) * u64(height) * u64(element))?
+	data, address := device.scratch_memory(u64(stride) * u64(height) * u64(element), true)?
 	return Texture{
 		width:       width
 		height:      height
@@ -206,7 +211,14 @@ fn (mut d Device) stage(mut c Command) bool {
 	element := c.src.format.bytes_per_element()
 	stride := ((c.source.w * element + 3) & ~3) / element
 	rows := last - first + 1
-	memory, address := d.scratch_memory(u64(stride) * u64(rows) * u64(element)) or { return false }
+	// A copy or an exact HiDPI expansion is already fast on the CPU. On AGX,
+	// staging large client windows can map and unmap a GPU buffer every frame.
+	// Mesa suballocates from one persistent mapping.
+	cheap_blit := c.op == .copy || (c.op == .scale && c.filter == .nearest
+		&& c.target.w == 2 * c.source.w && c.target.h == 2 * c.source.h
+		&& c.src.format == c.dst.format)
+	allow_transient := !cheap_blit || d.info.backend == .mesa
+	memory, address := d.scratch_memory(u64(stride) * u64(rows) * u64(element), allow_transient) or { return false }
 	row_bytes := c.source.w * element
 	for row in 0 .. rows {
 		from := unsafe { &u8(c.src.data) + (i64(first + row) * c.src.stride + c.source.x) * element }

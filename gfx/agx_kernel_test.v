@@ -568,17 +568,52 @@ fn test_gpu_scratch_commit_retains_two_chunks() {
 	mut commands := device.new_command_buffer()
 	defer { commands.free() }
 
-	assert device.scratch_memory(3 * scratch_chunk_bytes) != none
-	_, first := device.scratch_memory(scratch_chunk_bytes) or { panic('missing scratch chunk') }
-	assert device.scratch_memory(scratch_chunk_bytes) != none
-	assert device.scratch_memory(scratch_chunk_bytes) != none
+	assert device.scratch_memory(3 * scratch_chunk_bytes, true) != none
+	_, first := device.scratch_memory(scratch_chunk_bytes, true) or { panic('missing scratch chunk') }
+	assert device.scratch_memory(scratch_chunk_bytes, true) != none
+	assert device.scratch_memory(scratch_chunk_bytes, true) != none
 	commands.flush()
 	assert device.statistics().scratch_bytes == 6 * scratch_chunk_bytes
 	commands.commit()!
 	assert device.statistics().scratch_bytes == 2 * scratch_chunk_bytes
 
-	_, reused := device.scratch_memory(scratch_chunk_bytes) or { panic('missing scratch chunk') }
+	_, reused := device.scratch_memory(scratch_chunk_bytes, true) or { panic('missing scratch chunk') }
 	assert reused == first
+}
+
+fn test_large_client_blits_avoid_transient_scratch() {
+	mut device := recording_device()
+	defer { device.close() }
+	mut cpu := new_cpu_device()
+	defer { cpu.close() }
+	mut target := device.new_texture(2048, 2048, .xrgb8888)!
+	defer { device.free_texture(mut target) }
+	mut source := cpu.new_texture(1024, 1025, .xrgb8888)!
+	defer { cpu.free_texture(mut source) }
+	mut cb := device.new_command_buffer()
+	defer { cb.free() }
+	unsafe { vmemset(source.data, 0x34, source.stride * source.height * 4) }
+	for frame in 0 .. 3 {
+		scratch_before := device.statistics().scratch_bytes
+		cb.fill(target, target.bounds(), u32(frame))
+		cb.copy_opaque(source, source.bounds(), target, 4, 4)
+		assert cb.pending() == 0
+		assert device.statistics().scratch_bytes == scratch_before
+		assert unsafe { (&u32(target.row(4)))[4] } == 0x343434
+		assert unsafe { (&u32(target.row(3)))[4] } == u32(frame)
+
+		from := Rect{0, 0, 1024, 1024}
+		to := target.bounds()
+		cb.scale_opaque(source, from, target, to, .nearest)
+		cb.scale_opaque(source, from, target, to, .nearest)
+		assert cb.pending() == 2
+		assert device.statistics().scratch_bytes == scratch_keep_bytes
+		cb.scale_opaque(source, from, target, to, .nearest)
+		assert cb.pending() == 0
+		assert device.statistics().scratch_bytes == scratch_keep_bytes
+		assert unsafe { (&u32(target.row(2047)))[2047] } == 0x343434
+		cb.commit()!
+	}
 }
 
 // Sources in the program's own memory are copied while they are recorded, and

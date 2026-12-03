@@ -104,6 +104,10 @@ to draw into itself. `flush` runs what has been recorded, for a program that is
 about to read or write the destination. A batch of fewer than 32768 pixels is
 drawn by the CPU, because waking the GPU takes longer than that.
 
+On AGX, a copy or an exact 2x expansion of pixels in the program's own
+memory can run directly on the CPU when staging it would allocate a
+temporary GPU buffer. Earlier commands finish before the CPU draws it.
+
 ### When a GPU is trusted
 
 Opening a GPU device draws a test picture with every operation and compares it
