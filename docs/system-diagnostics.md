@@ -1627,6 +1627,31 @@ process and denial for a foreign process. The verified replay archive is
 Its SHA-256 is
 `a2bb2baa8a0a884dff3b51a6e27bf2276b52167bdc5ee72905716216ae5a6d67`.
 
+### Count-only thread group observation qualification
+
+Revision `1c3b1b784` passed all 17 native diagnostics and administrative
+CLI test files. The three focused thread cases also passed with
+AddressSanitizer and UndefinedBehaviorSanitizer and manual allocation. They
+covered directory bounds, duration and arity, independent sleeping runs,
+and a reset after a sample without a known syscall.
+
+The full `process-diagnostics` scenario passed from the detached revision
+with pinned `14021c7db` kernels on AArch64 HVF in 25.5 seconds and x86-64
+TCG in 60.8 seconds. The guests verified the exact count-only schema and
+the repeated wait of a worker blocked in `read` through the direct and
+administrative paths. Both withheld standard output after the worker
+exited or the target disabled dumpability during the interval. They
+refused a foreign process and a same-procfs bind over a worker's syscall
+file. The single-task observation and thread inventory regressions passed
+in the same runs.
+
+The source patch, native and guest logs, guest build workspaces, and kernel
+pins are in
+`~/.local/state/vinix/section18-thread-observation.5hJ3rS/thread-observation.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. Archive SHA-256 is
+`c332f9feef2c882854a6a1471ef958386c51e5257e35c23cee7303603c52d6a4`.
+
 ### Live memory report qualification
 
 Revision `2594fe630` passed all seven native diagnostics and administrative
