@@ -1,7 +1,29 @@
 diff --git a/configpkg/configpkg.v b/configpkg/configpkg.v
 --- a/configpkg/configpkg.v
 +++ b/configpkg/configpkg.v
-@@ -9677,7 +9677,15 @@ pub fn (mut c Config) finalize() ! {
+@@ -6458,9 +6458,11 @@
+ 	return entry
+ }
+ 
++const default_shell_cursor = $if vinix ? { false } $else { true }
++
+ // ShellIntegrationFeatures controls which shell integration features are enabled.
+ pub struct ShellIntegrationFeatures {
+-	value u8 = 0x25
++	value u8 = 0x24 | u8(default_shell_cursor)
+ }
+ 
+ pub fn ShellIntegrationFeatures.init(cursor bool, sudo bool, title bool, ssh_env bool, ssh_terminfo bool, path bool) ShellIntegrationFeatures {
+@@ -9337,7 +9339,7 @@ fn parse_shell_integration_features(value string) ?ShellIntegrationFeatures {
+ 	if b := parse_bool_opt(value) {
+ 		return ShellIntegrationFeatures.init(b, b, b, b, b, b)
+ 	}
+-	mut cursor := true
++	mut cursor := default_shell_cursor
+ 	mut sudo := false
+ 	mut title := true
+ 	mut ssh_env := false
+@@ -9677,7 +9679,15 @@ pub fn (mut c Config) finalize() ! {
  			} $else {
  				passwd := internal_os.get()!
  				if c.command == none {
@@ -19,3 +41,14 @@ diff --git a/configpkg/configpkg.v b/configpkg/configpkg.v
 +						log.info('default shell value=${shell}')
  						c.command = Command(ShellCmd{ shell: shell })
  					}
+@@ -9863,6 +9873,10 @@ pub fn Config.default_config() Config {
+ 	mut result := Config{}
++	$if vinix ? {
++		// Match the steady block cursor of the built-in Terminal.
++		result.cursor_style_blink = false
++	}
+ 	$if !macos {
+ 		result.alpha_blending = .linear_corrected
+ 	}
+ 	$if !macos && !linux {
+ 		result.copy_on_select = .false_

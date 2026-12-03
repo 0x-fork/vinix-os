@@ -89,7 +89,14 @@ fn rss_kib(pid int) !u64 {
 	return fields[1].u64() * u64(C.getpagesize()) / 1024
 }
 
-fn check_redraws(executable string, btop bool) ! {
+struct WittyConnection {
+	send    int
+	receive int
+mut:
+	child &os.Process
+}
+
+fn connect_witty(executable string, args []string, mut env map[string]string) !WittyConnection {
 	mut requests := [2]i32{}
 	mut replies := [2]i32{}
 	if C.pipe(&requests[0]) != 0 {
@@ -100,40 +107,54 @@ fn check_redraws(executable string, btop bool) ! {
 		os.fd_close(requests[1])
 		return error('could not open Witty response pipe')
 	}
-	defer {
-		os.fd_close(requests[1])
-		os.fd_close(replies[0])
-	}
 	if C.fcntl(requests[1], C.F_SETFD, C.FD_CLOEXEC) != 0
 		|| C.fcntl(replies[0], C.F_SETFD, C.FD_CLOEXEC) != 0 {
 		os.fd_close(requests[0])
+		os.fd_close(requests[1])
+		os.fd_close(replies[0])
 		os.fd_close(replies[1])
 		return error('could not isolate the compositor pipe ends')
 	}
 	mut child := os.new_process(executable)
-	mut env := os.environ()
 	env['VINIX_REQUEST_FD'] = requests[0].str()
 	env['VINIX_RESPONSE_FD'] = replies[1].str()
 	child.set_environment(env)
-	child.set_args(if btop {
-		['-e', '/usr/bin/btop', '--utf-force']
-	} else {
-		['-e', os.executable(), '--output']
-	})
+	child.set_args(args)
 	child.run()
 	os.fd_close(requests[0])
 	os.fd_close(replies[1])
-	defer {
-		if child.is_alive() {
-			child.signal_kill()
-		}
-		child.wait()
-		child.close()
+	mut connection := WittyConnection{ send: requests[1], receive: replies[0], child: child }
+	hello := response(connection.receive) or {
+		connection.close()
+		return err
 	}
-	hello := response(replies[0])!
 	if !hello.bytestr().starts_with('VEXT') {
+		connection.close()
 		return error('missing Witty handshake')
 	}
+	return connection
+}
+
+fn (mut connection WittyConnection) close() {
+	os.fd_close(connection.send)
+	os.fd_close(connection.receive)
+	if connection.child.is_alive() {
+		connection.child.signal_kill()
+	}
+	connection.child.wait()
+	connection.child.close()
+}
+
+fn check_redraws(executable string, btop bool) ! {
+	args := if btop {
+		['-e', '/usr/bin/btop', '--utf-force']
+	} else {
+		['-e', os.executable(), '--output']
+	}
+	mut env := os.environ()
+	mut connection := connect_witty(executable, args, mut env)!
+	defer { connection.close() }
+	mut child := connection.child
 	mut path := ''
 	mut last_sequence := u32(0)
 	mut frames := 0
@@ -146,12 +167,12 @@ fn check_redraws(executable string, btop bool) ! {
 		dimensions := if i < 80 { 0 } else { 1 }
 		width := widths[dimensions]
 		height := heights[dimensions]
-		poll := request(requests[1], replies[0], 4, width, height)!
+		poll := request(connection.send, connection.receive, 4, width, height)!
 		if poll.len != 1 {
 			return error('invalid Witty poll response')
 		}
 		// The compositor can ask for a tree on its own redraw cadence.
-		tree := request(requests[1], replies[0], 1, width, height)!
+		tree := request(connection.send, connection.receive, 1, width, height)!
 		next_path := surface_path(tree)!
 		if next_path != '' {
 			state := surface_state(next_path)!
@@ -172,19 +193,74 @@ fn check_redraws(executable string, btop bool) ! {
 			rss := rss_kib(child.pid)!
 			println('builds=${i + 1} frames=${frames} rss_kib=${rss}')
 			if rss > warm_rss + 24 * 1024 {
-				_ = request(requests[1], replies[0], 6, 0, 0)!
+				_ = request(connection.send, connection.receive, 6, 0, 0)!
 				child.wait()
 				return error('Witty RSS grew from ${warm_rss} to ${rss} KiB')
 			}
 		}
 		time.sleep(8 * time.millisecond)
 	}
-	_ = request(requests[1], replies[0], 6, 0, 0)!
+	_ = request(connection.send, connection.receive, 6, 0, 0)!
 	child.wait()
 	if child.code != 0 || frames < minimum_frames || warm_rss == 0 {
 		return error('Witty did not render and close successfully')
 	}
 	println('Witty redraw memory: PASS')
+}
+
+// ZLE calls this widget after Witty's cursor hook, when that hook is enabled.
+const cursor_zshrc = 'function probe_witty_cursor() {
+    local fd reply
+    zmodload zsh/system || return
+    sysopen -ru fd -- "$TTY" || return
+    printf \'\\033P\$q q\\033\\\\\' >&"\$_witty_fd"
+    sysread -i "$fd" -t 3 -s 64 reply || reply=timeout
+    exec {fd}<&-
+    print -r -- "$reply" > "$VINIX_CURSOR_REPLY"
+}
+zle -N zle-line-init probe_witty_cursor
+'
+
+fn check_prompt_cursor(executable string, directory string, config string, expected int) ! {
+	os.write_file(os.join_path(directory, 'witty', 'config.witty'), config)!
+	reply_path := os.join_path(directory, 'reply')
+	if os.exists(reply_path) { os.rm(reply_path)! }
+	mut env := os.environ()
+	env['ZDOTDIR'] = directory
+	env['XDG_CONFIG_HOME'] = directory
+	env['VINIX_CURSOR_REPLY'] = reply_path
+	mut connection := connect_witty(executable, ['--command=/bin/zsh'], mut env)!
+	defer { connection.close() }
+	_ = request(connection.send, connection.receive, 1, 640, 360)!
+	stopwatch := time.new_stopwatch()
+	for stopwatch.elapsed() < 5 * time.second {
+		reply := os.read_file(reply_path) or { '' }
+		if reply.ends_with('\n') {
+			_ = request(connection.send, connection.receive, 6, 0, 0)!
+			connection.child.wait()
+			if reply != '\x1bP1\$r${expected} q\x1b\\\n' {
+				return error('expected prompt cursor ${expected}, got bytes ${reply.bytes()}')
+			}
+			println('Witty prompt cursor ${expected}: PASS')
+			return
+		}
+		time.sleep(20 * time.millisecond)
+	}
+	return error('Zsh prompt did not report its cursor style')
+}
+
+fn check_cursors(executable string) ! {
+	temp := os.exec(['/bin/mktemp', '-d'])
+	if temp.exit_code != 0 { return error(temp.output) }
+	directory := temp.output.trim_space()
+	defer { os.rmdir_all(directory) or {} }
+	os.mkdir(os.join_path(directory, 'witty'))!
+	os.write_file(os.join_path(directory, '.zshrc'), cursor_zshrc)!
+	check_prompt_cursor(executable, directory, '', 2)!
+	check_prompt_cursor(executable, directory,
+		'cursor-style = underline\ncursor-style-blink = true\nshell-integration-features = title\n',
+		3)!
+	check_prompt_cursor(executable, directory, 'shell-integration-features = cursor\n', 5)!
 }
 
 fn main() {
@@ -199,9 +275,17 @@ fn main() {
 		return
 	}
 	btop := os.args.len == 3 && os.args[2] == '--btop'
-	if os.args.len != 2 && !btop {
-		eprintln('usage: redraw-memory /path/to/witty [--btop]')
+	cursor := os.args.len == 3 && os.args[2] == '--cursor'
+	if os.args.len != 2 && !btop && !cursor {
+		eprintln('usage: redraw-memory /path/to/witty [--btop | --cursor]')
 		exit(2)
+	}
+	if cursor {
+		check_cursors(os.args[1]) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
 	}
 	check_redraws(os.args[1], btop) or {
 		eprintln(err)

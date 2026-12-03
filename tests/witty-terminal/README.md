@@ -113,6 +113,25 @@ An explicit `command = /bin/sh` in the Witty configuration still opened
 cache tests verified that editing the patch invalidates the image cache.
 [Screenshots, serial logs and checksums](/Users/alex/.local/state/vinix/witty-history.26IlpJ)
 
+## Zsh prompt cursor
+
+Run `redraw-memory /usr/bin/witty --cursor` on Vinix with Witty's shell
+integration installed. The fixture queries the cursor from the interactive
+Zsh prompt. It expects a steady block with the default configuration, a
+blinking underline when configured, and a blinking bar when the shell
+cursor feature is explicitly enabled.
+
+The previous M1 executable reported a blinking bar at the default Zsh prompt.
+The ARM64 build from Witty `a5f12f2422fd1717dace27e33771b42545b42055` and
+Vinix `90df094ed844cd6056cbabf4ff24d9bdd49b27c3` with this change passed all
+three prompt cases on the physical M1. The live installation matched the
+staged executable's SHA-256 and passed 3,000 redraw requests. The desktop
+cache-key tests passed on the host.
+
+The evidence archive has SHA-256
+`f01ee1f5b0a1a665b6b2f019a110fd8e5d693b0574ce3847bf182870d33f0715`.
+[Evidence archive](/Users/alex/.local/state/vinix/m1-witty-cursor.m4Dxmb/cursor-evidence.tar.gz)
+
 ## Redraw memory on the M1
 
 Build `redraw_memory.c.v` as a Linux executable for the guest architecture

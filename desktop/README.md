@@ -701,6 +701,10 @@ applies `build-support/witty/v-cross-gc.patch` before building V. The builders
 also stage Witty's terminfo, shell integration and themes from its installation
 prefix.
 
+Witty on Vinix defaults to a steady block cursor. The shell integration leaves
+the cursor style to Witty's settings unless `shell-integration-features = cursor`
+is enabled in `~/.config/witty/config.witty`.
+
 The built-in terminal handles first-run installs, desktop rebuild recovery,
 and the Software command console. It also opens on images without Witty.
 It supports mouse selection of UTF-8 cells across physical output rows,
