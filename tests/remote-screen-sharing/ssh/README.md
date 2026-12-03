@@ -292,6 +292,15 @@ connection. It checks that the private journal contains one deadline
 decision and one local lock stop. The transport fixture separately checks
 expiry at the deadline.
 
+Use `--expire-view` to choose **End in 5 min** on an untimed, view-only
+share and wait for the production countdown. The same viewer requests a
+matching frame near the deadline, then sees EOF before the local user locks
+the desktop. A fresh RFB channel through the still-connected, host-key-pinned
+SSH forward refuses the retired invitation. The guest verifies the exact
+owner-only journal sequence and independently measures the interval between
+the limit decision and `screen_share_view_expired`. Allow about seven minutes
+for the entire run.
+
 The SSH fixtures opt the test accounts into `AllowStreamLocalForwarding local`
 and `AllowTcpForwarding local`. The latter also permits client-initiated TCP
 forwarding for those accounts. In the packaged OpenSSH version, disabling

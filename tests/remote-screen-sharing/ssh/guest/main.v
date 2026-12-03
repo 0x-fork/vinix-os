@@ -395,7 +395,7 @@ fn smoke() ! {
 	}
 	$if graphical_ssh ? {
 		graphical_share(uid)!
-		$if graphical_ssh_file_send ? || graphical_ssh_pause_clipboard ? {
+		$if graphical_ssh_file_send ? || graphical_ssh_pause_clipboard ? || graphical_ssh_expire_view ? {
 			// QEMU owns cleanup after the host observes viewer EOF and
 			// verifies that SSH stays live.
 			keep_listener = true

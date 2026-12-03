@@ -192,7 +192,11 @@ fn sharing_records(journal string) ![]string {
 }
 
 fn wait_sharing_record(journal string, kind string, count int) ! {
-	deadline := sessionipc.monotonic_millis() + 20000
+	wait_sharing_record_for(journal, kind, count, 20_000)!
+}
+
+fn wait_sharing_record_for(journal string, kind string, count int, timeout_ms i64) ! {
+	deadline := sessionipc.monotonic_millis() + timeout_ms
 	for sessionipc.monotonic_millis() < deadline {
 		if records := sharing_records(journal) {
 			mut matches := 0
@@ -210,6 +214,10 @@ fn wait_sharing_record(journal string, kind string, count int) ! {
 fn check_sharing_journal(active string, uid u32, journal string, expected []string) ! {
 	wait_path(active, false, sessionipc.monotonic_millis() + 15000)!
 	wait_sharing_record(journal, 'screen_share_stopped_session_switch', 1)!
+	check_sharing_records(journal, uid, expected)!
+}
+
+fn check_sharing_records(journal string, uid u32, expected []string) ![]i64 {
 	dir_info := os.lstat(os.dir(journal))!
 	info := os.lstat(journal)!
 	if dir_info.uid != uid || dir_info.mode & 0o777 != 0o700
@@ -217,6 +225,7 @@ fn check_sharing_journal(active string, uid u32, journal string, expected []stri
 		return error('screen sharing journal is not owner-only')
 	}
 	mut kinds := []string{}
+	mut uptimes := []i64{}
 	for line in sharing_records(journal)! {
 		record := json2.decode[json2.Any](line)!.as_map()
 		for field in record.keys() {
@@ -229,11 +238,13 @@ fn check_sharing_journal(active string, uid u32, journal string, expected []stri
 			return error('screen sharing journal fields changed')
 		}
 		kinds << record['kind']!.str()
+		uptimes << record['uptime_ms']!.str().i64()
 		report('GRAPHICAL SSH private journal ${line}')
 	}
 	if kinds != expected {
 		return error('unexpected screen sharing journal sequence ${kinds}')
 	}
+	return uptimes
 }
 
 fn graphical_clipboard(active string, uid u32) ! {
@@ -410,6 +421,31 @@ fn graphical_limit_view(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one viewing deadline and one lock stop')
 }
 
+fn graphical_expire_view(path string, active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_view_limited', 1)!
+	report('GRAPHICAL SSH local viewing deadline recorded')
+	// The fixture runs without a collector. Avoid repeatedly parsing retained
+	// journal records during the five minutes before expiry is expected.
+	time.sleep(280 * time.second)
+	report('GRAPHICAL SSH checking the journal near the viewing deadline')
+	wait_sharing_record_for(journal, 'screen_share_view_expired', 1, 35_000)!
+	if os.read_file(active)!.trim_space() != uid.str() || os.exists(path) {
+		return error('viewing expiry changed the active seat or left an invitation available')
+	}
+	report('GRAPHICAL SSH viewing limit expired with active seat and retired invitation')
+	// The host locks only after checking EOF and probing the original SSH forward.
+	wait_path(active, false, sessionipc.monotonic_millis() + 15000)!
+	uptimes := check_sharing_records(journal, uid, ['screen_share_started',
+		'screen_share_handshake_completed', 'screen_share_view_limited', 'screen_share_stopped',
+		'screen_share_view_expired'])!
+	elapsed_ms := uptimes[4] - uptimes[2]
+	if uptimes[2] <= 0 || elapsed_ms < 299_750 || elapsed_ms > 305_000 {
+		return error('guest journal recorded viewing expiry ${elapsed_ms} ms after choosing the five-minute limit')
+	}
+	report('GRAPHICAL SSH owner-only journal recorded expiry at ${elapsed_ms} ms')
+}
+
 fn graphical_reinvite(path string, active string, uid u32) ! {
 	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
 	wait_sharing_record(journal, 'screen_share_viewer_disconnected', 1)!
@@ -429,7 +465,7 @@ fn graphical_reinvite(path string, active string, uid u32) ! {
 
 fn graphical_share(uid u32) ! {
 	configure_graphical_password()!
-	$if (amd64 && graphical_ssh_file_send ?) || graphical_ssh_pause_clipboard ? {
+	$if (amd64 && graphical_ssh_file_send ?) || graphical_ssh_pause_clipboard ? || graphical_ssh_expire_view ? {
 		// QMP captures the desktop after RFB sends the frame. Hide clock
 		// seconds in fixtures that compare every pixel across those captures.
 		preferences := '/home/${owner}/.vinix-desktop-settings'
@@ -477,6 +513,8 @@ fn graphical_share(uid u32) ! {
 			graphical_pause_clipboard(active, uid)!
 		} $else $if graphical_ssh_limit_view ? {
 			graphical_limit_view(active, uid)!
+		} $else $if graphical_ssh_expire_view ? {
+			graphical_expire_view(path, active, uid)!
 		} $else {
 			wait_path(active, false, sessionipc.monotonic_millis() + 15000)!
 		}
