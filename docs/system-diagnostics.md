@@ -479,6 +479,25 @@ prints only the listed fields and erases the temporary raw read buffers. Its
 output stays separate from the diagnostic journals and aggregate exports.
 [Process inspection on Vinix](../tests/process-inspection/README.md#blocked-syscall-snapshots)
 
+### List the threads of one live process
+
+```sh
+vinix-admin diagnostics process-threads-json PID
+vinix-diagnostics process-threads-json PID
+```
+
+The version 1 JSON object contains the selected `pid` and a `threads` array
+ordered by numeric `tid`. Each thread has a scheduling `state` and a
+`syscall_number` when the kernel has a live syscall sample. Use its `tid`
+with `inspect`, `observe`, or `stack` to investigate further. The inventory
+omits syscall arguments, stack addresses, and command names.
+
+The command checks the caller's process-inspection permissions and the
+selected process identity. It reads the member list before and after sampling
+up to 128 threads. Detected membership changes, a failed permission or
+identity check, or a process exceeding the limit return an error with empty
+standard output. Thread states describe successive samples from one process.
+
 ### Read per-process I/O counters
 
 `vinix-diagnostics process-io-json PID` and `vinix-admin diagnostics

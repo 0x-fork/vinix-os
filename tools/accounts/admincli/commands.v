@@ -160,6 +160,7 @@ pub const commands = [
 	Command{'diagnostics', 'desktop-health-receipt', ['CHALLENGE'], '/usr/bin/vinix-session', [
 		'--desktop-health-receipt'], false},
 	Command{'diagnostics', 'inspect', ['PID'], '/usr/bin/vinix-diagnostics', ['inspect'], false},
+	Command{'diagnostics', 'process-threads-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-threads-json'], false},
 	Command{'diagnostics', 'process-io-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-io-json'], false},
 	Command{'diagnostics', 'process-group-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-group-json'], false},
 	Command{'diagnostics', 'process-group-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [

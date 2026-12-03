@@ -28,6 +28,18 @@ struct ObservedTask {
 	syscall_number ?int
 }
 
+struct ObservedThreadInventory {
+	version int @[required]
+	pid     int @[required]
+	threads []ObservedThreadMember @[required]
+}
+
+struct ObservedThreadMember {
+	tid            int @[required]
+	state          string @[required]
+	syscall_number ?int
+}
+
 struct ObservedSeries {
 	version int
 	samples []TimedObservation
@@ -326,6 +338,46 @@ fn inspect_own_process() ! {
 	}
 }
 
+fn require_thread_inventory(executable string, args []string, pid int, worker_tid int) ! {
+	result := run(executable, args)
+	if result.exit_code != 0 { return error('thread inventory failed: ${result.output}') }
+	view := json2.decode[ObservedThreadInventory](result.output, strict: true)!
+	expected_count := if worker_tid == 0 { 1 } else { 2 }
+	if view.version != 1 || view.pid != pid || view.threads.len != expected_count {
+		return error('thread inventory has a wrong version, process or size: ${result.output}')
+	}
+	if worker_tid != 0 {
+		mut expected := [pid, worker_tid]
+		expected.sort()
+		if view.threads.map(it.tid) != expected {
+			return error('thread inventory did not report both numeric thread IDs in order')
+		}
+		worker := if view.threads[0].tid == worker_tid { view.threads[0] } else { view.threads[1] }
+		if worker.state != 'sleeping' || worker.syscall_number != ?int(C.SYS_read) {
+			return error('thread inventory did not report the waiting worker: ${result.output}')
+		}
+	} else if view.threads[0].tid != pid {
+		return error('thread inventory retained a joined worker')
+	}
+}
+
+fn check_no_thread_inventory(args []string) ! {
+	result := run(program, args)
+	if result.exit_code != 1 || result.output.contains('"threads"') {
+		return error('thread inventory did not refuse an invalid request: ${result.output}')
+	}
+}
+
+fn check_thread_inventory_bind_mount(pid int, tid int) ! {
+	source := '/proc/${pid}/syscall'
+	destination := '/proc/${pid}/task/${tid}/syscall'
+	if C.mount(source.str, destination.str, unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+		return error('could not bind the thread syscall fixture: errno ${C.errno}')
+	}
+	defer { C.umount2(destination.str, 0) }
+	check_no_thread_inventory(['process-threads-json', pid.str()])!
+}
+
 fn inspect_own_thread() ! {
 	mut gate := [2]i32{}
 	mut ready := [2]i32{}
@@ -337,19 +389,29 @@ fn inspect_own_thread() ! {
 	if C.pthread_create(&worker, unsafe { nil }, observed_thread, unsafe { &reader }) != 0 {
 		return error('could not start task thread')
 	}
+	mut released := false
 	defer {
-		byte := u8(`x`)
-		C.write(gate[1], &byte, 1)
-		C.pthread_join(worker, unsafe { nil })
+		if !released {
+			byte := u8(`x`)
+			C.write(gate[1], &byte, 1)
+			C.pthread_join(worker, unsafe { nil })
+		}
 		for fd in [gate[0], gate[1], ready[0], ready[1]]! { C.close(fd) }
 	}
 	pid := int(C.getpid())
 	tid := awaiting_tid(ready[0])!
 	if tid == pid { return error('worker has no separate task identity') }
 	require_wait_report(program, pid, tid, 2, ['inspect', pid.str(), '--thread', tid.str()])!
+	require_thread_inventory(program, ['process-threads-json', pid.str()], pid, tid)!
+	require_thread_inventory(admin_program, ['diagnostics', 'process-threads-json', pid.str()], pid, tid)!
+	if C.getuid() == 0 { check_thread_inventory_bind_mount(pid, tid)! }
 	require_stack_report(program, pid, tid, ['stack', pid.str(), '--thread', tid.str()])!
 	require_observation(program, pid, tid, 2, ['observe', pid.str(), '--thread', tid.str(), '1', '--stack'])!
 	require_observation_summary(program, ['observe-summary', pid.str(), '--thread', tid.str(), '1'], true)!
+	release_wait(gate[1], `x`)!
+	released = true
+	if C.pthread_join(worker, unsafe { nil }) != 0 { return error('could not join observed thread') }
+	require_thread_inventory(program, ['process-threads-json', pid.str()], pid, 0)!
 }
 
 fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
@@ -360,6 +422,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	admin := '/usr/bin/vinix-admin'
 	help := run(admin, ['help', 'diagnostics'])
 	if help.exit_code != 0 || !help.output.contains('diagnostics inspect PID')
+		|| !help.output.contains('diagnostics process-threads-json PID')
 		|| !help.output.contains('diagnostics process-io-json PID')
 		|| !help.output.contains('diagnostics process-io-delta-json PID SECONDS')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
@@ -377,6 +440,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	before := run(program, ['export'])
 	if before.exit_code != 0 { return error('could not read initial diagnostics summary') }
 	check_denied(admin, ['diagnostics', 'inspect', '1'])!
+	check_denied(admin, ['diagnostics', 'process-threads-json', '1'])!
 	check_denied(admin, ['diagnostics', 'process-io-json', '1'])!
 	check_denied(admin, ['diagnostics', 'process-io-delta-json', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
@@ -398,6 +462,10 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 			return error('process I/O accepted invalid arguments')
 		}
 	}
+	for bad_args in [['process-threads-json', '1/../2'], ['process-threads-json', '0'],
+		['process-threads-json', '1', '--system']] {
+		check_no_thread_inventory(bad_args)!
+	}
 	after := run(program, ['export'])
 	if before != after { return error('task stack collection changed the aggregate journal') }
 	return frames
@@ -407,6 +475,7 @@ fn test_process_guest() ! {
 	os.chown(private_home, 1000, 1000)!
 	self := int(C.getpid())
 	require_process_io('/usr/bin/vinix-admin', self, ['diagnostics', 'process-io-json', self.str()])!
+	inspect_own_thread()!
 	foreign := reaped_exit(29, true)!
 	foreign_crash := reaped_crash(true, true)!
 	private_crash := reaped_crash(false, true)!
@@ -447,6 +516,7 @@ fn test_process_guest() ! {
 	report('HWTEST OBSERVATION SUMMARY PASS task state counts and no output after access revocation')
 	report('HWTEST PROCESS IO PASS kernel counters with caller scope and live identity')
 	report('HWTEST PROCESS IO DELTA PASS new file I/O isolated and revoked output withheld')
+	report('HWTEST PROCESS THREAD INVENTORY PASS verified worker state, join, caller scope and mount substitution')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')
 	report('HWTEST OBSERVE STACK PASS process-and-thread frames matched procfs and no partial report after revocation')
 	report('HWTEST CRASH STACK PASS frames=${frames} signal=${crash_signal()}')

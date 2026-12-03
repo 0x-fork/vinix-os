@@ -180,6 +180,10 @@ fn open_task_file(path string, source string) !int {
 fn task_status(path string) !TaskStatus {
 	fd := open_task_file(path, 'status')!
 	defer { C.close(fd) }
+	return read_task_status(fd)
+}
+
+fn read_task_status(fd int) !TaskStatus {
 	capacity := 2048
 	data := unsafe { malloc(capacity) }
 	defer { release_task_bytes(data, uint(capacity)) }
@@ -212,19 +216,22 @@ fn (reader TaskReader) snapshot() !TaskSnapshot {
 	// The pinned read checks permission and rejects a task replaced by
 	// exit, reuse, or exec after status was read by name.
 	status := task_status(reader.status_path)!
+	return task_snapshot(reader.target, status, reader.syscall_fd)
+}
+
+fn task_snapshot(target TaskTarget, status TaskStatus, syscall_fd int) !TaskSnapshot {
 	capacity := 256
 	data := unsafe { malloc(capacity) }
 	defer { release_task_bytes(data, uint(capacity)) }
-	count := C.diagnostics_pread(reader.syscall_fd, data, capacity, 0)
+	count := C.diagnostics_pread(syscall_fd, data, capacity, 0)
 	if count < 0 { return task_read_error('syscall', C.errno) }
-	if count == 0 || count >= capacity || status.pid != reader.target.pid
-		|| status.tid != reader.target.tid {
+	if count == 0 || count >= capacity || status.pid != target.pid || status.tid != target.tid {
 		return error('task changed during inspection')
 	}
 	number := parse_task_syscall(unsafe { tos(data, count) })!
 	return TaskSnapshot{
-		pid:            reader.target.pid
-		tid:            reader.target.tid
+		pid:            target.pid
+		tid:            target.tid
 		threads:        status.threads
 		state:          status.state
 		syscall_number: if number >= 0 { ?int(number) } else { none }

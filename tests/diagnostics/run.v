@@ -138,7 +138,7 @@ fn main() {
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-diagnostics', 'HWTEST EXIT EXPORT PASS', 'HWTEST OBSERVE STACK PASS',
-				'HWTEST PROCESS IO PASS', 'HWTEST PROCESS IO DELTA PASS',
+				'HWTEST PROCESS IO PASS', 'HWTEST PROCESS IO DELTA PASS', 'HWTEST PROCESS THREAD INVENTORY PASS',
 				'HWTEST OBSERVATION SUMMARY PASS',
 				'HWTEST CRASH STACK PASS', 'HWTEST CRASH EXPORT PASS', 'HWTEST PASS process-diagnostics']
 			ending:   .poweroff
