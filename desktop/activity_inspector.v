@@ -433,6 +433,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		|| (first_accounting_id != 0 && first_accounting_id != row.accounting_id)
 	if reused || first_accounting_id != accounting_id {
 		unsafe { path.free() }
+		inspector.diagnostics.gpu_baseline_id = 0
 		inspector.clear_details()
 		if reused { inspector.mark_exited() }
 		inspector.rebuild_lines()

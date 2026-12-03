@@ -19,6 +19,7 @@ struct ActivityDiagnosticSample {
 	at_ns            u64
 	cpu_ns           u64
 	gpu_ns           u64
+	gpu_percent      ?f64
 	rss_bytes        u64
 	received_bytes   ?u64
 	sent_bytes       ?u64
@@ -36,22 +37,45 @@ mut:
 	first_ns u64
 	next     int
 	count    int
+	// The identity of the last live, verified GPU baseline. A missed sample
+	// clears it without dropping any completed intervals from History.
+	gpu_baseline_id u64
 }
 
 fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 	io ActivityInspectorIoSnapshot, identity_verified bool, wakeups ?u64, idle_dispatches ?u64,
 	accounting ?activityproc.ProcessAccounting) {
-	if at_ns == 0 { return }
+	gpu_id := if identity_verified && row.state != `Z` && row.gpu_time_ns != activity_gpu_unavailable {
+		row.accounting_id
+	} else {
+		u64(0)
+	}
+	if at_ns == 0 {
+		history.gpu_baseline_id = 0
+		return
+	}
+	mut gpu_percent := ?f64(none)
 	if history.count > 0 {
 		latest := history.sample_at(0)
-		if at_ns == latest.at_ns { return }
-		if at_ns < latest.at_ns { history = ActivityDiagnostics{} }
+		if at_ns == latest.at_ns {
+			if gpu_id != history.gpu_baseline_id || row.gpu_time_ns != latest.gpu_ns {
+				history.gpu_baseline_id = 0
+			}
+			return
+		}
+		if at_ns < latest.at_ns {
+			history = ActivityDiagnostics{}
+		} else if gpu_id != 0 && gpu_id == history.gpu_baseline_id {
+			gpu_percent = activity_gpu_engine_percent(row.gpu_time_ns, latest.gpu_ns,
+				at_ns - latest.at_ns)
+		}
 	}
 	if history.count == 0 { history.first_ns = at_ns }
 	history.samples[history.next] = ActivityDiagnosticSample{
 		at_ns:           at_ns
 		cpu_ns:          row.cpu_time_ns
 		gpu_ns:          row.gpu_time_ns
+		gpu_percent:     gpu_percent
 		rss_bytes:       row.memory_bytes
 		received_bytes:  if io.valid[4] { io.values[4] } else { none }
 		sent_bytes:      if io.valid[5] { io.values[5] } else { none }
@@ -64,6 +88,7 @@ fn (mut history ActivityDiagnostics) apply(row &ActivityRow, at_ns u64,
 	}
 	history.next = (history.next + 1) % activity_diagnostic_samples
 	if history.count < activity_diagnostic_samples { history.count++ }
+	history.gpu_baseline_id = gpu_id
 }
 
 fn (history &ActivityDiagnostics) sample_at(index int) ActivityDiagnosticSample {
@@ -223,6 +248,12 @@ fn (mut inspector ActivityInspector) rebuild_diagnostics() {
 		counters := tr_fill3('activity.inspector.history_counters', received, sent, wakeups)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, timestamp, columns)
 		activity_inspector_append_lines(mut inspector.diagnostic_lines, usage, columns)
+		if percent := point.gpu_percent {
+			number := percent_text(percent)
+			line := tr_fill('activity.inspector.history_gpu_percent', number)
+			activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+			unsafe { number.free() line.free() }
+		}
 		if accounting := point.accounting {
 			if times := accounting.cpu_times {
 				user := activity_cpu_time_text(times.user_ns)

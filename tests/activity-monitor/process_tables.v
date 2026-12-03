@@ -222,6 +222,7 @@ fn main() {
 			C.close(serial)
 		}
 	}
+	println('HWTEST START process-tables')
 	println('ACTIVITY-RSS START')
 	old, legacy_self := snapshot('/dev/processes', 1, 96)
 	first, current_self := snapshot('/dev/processes-v2', 2, 112)

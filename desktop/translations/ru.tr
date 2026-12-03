@@ -2711,6 +2711,9 @@ activity.inspector.history_cpu_rates
 activity.inspector.history_cpu_percent
 {0} %
 -----
+activity.inspector.history_gpu_percent
+Загрузка движков GPU {0} % (100 % = один движок)
+-----
 activity.inspector.final_usage
 При завершении · Время ЦП {0} · Время ГП {1} · Пик памяти {2}
 -----

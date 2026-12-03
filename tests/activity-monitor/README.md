@@ -28,15 +28,12 @@ that slept repeatedly, checks that an unprivileged reader cannot see another
 account's record, and fills the fixed exit ring to verify eviction.
 
 ```sh
-v -os linux -arch arm64 -cc aarch64-linux-musl-gcc -gc none -cflags -static \
-    -o /tmp/check-process-tables tests/activity-monitor/process_tables.v
-VINIX_KERNEL_DIR=/tmp/worktree/kernel scripts/run-aarch64.sh --no-build \
-    --no-persist --serial --guest-init=/tmp/check-process-tables
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/activity-monitor/process-tables/run.v \
+    --arch aarch64 --kernel /path/to/vinix --state-dir /path/to/new-state
 ```
 
-For x86-64, compile with `-arch amd64 -cc x86_64-linux-musl-gcc` and use the
-binary as `/sbin/init` in a test initramfs. The guest prints
-`ACTIVITY-EXIT PASS` and `ACTIVITY-GPU-PROCDEV PASS` and remains available for inspection.
+Use `--arch x86_64` and a matching kernel for the other target. The controller
+stops the guest after the RSS, exit accounting, and unavailable GPU checks pass.
 
 ## Inspector history
 
@@ -48,6 +45,14 @@ wakeups count completed waits that entered the scheduler through the native
 event wait path, including timer and signal returns. They exclude immediate
 reads, scheduler preemption, and the number of physical CPU wakeups. The GPU
 counter is available on backends that publish per-process engine time.
+
+**GPU engine usage** compares completed engine time in adjacent live
+process snapshots with the same verified accounting identity. An unchanged
+counter displays **0%**. An unavailable reading, a counter reset, or an
+ambiguous sampling interval leaves a gap. **100%** represents one engine's
+worth of time over the sampling interval. Overlapping engine work or work
+credited when it completes can produce a value over 100%. Verified
+intervals remain visible after the process exits.
 
 The **OOM adjustment** row shows the selected live process's
 `/proc/PID/oom_score_adj` value. The kernel uses it when choosing a process

@@ -408,9 +408,17 @@ fn (mut m ActivityMonitor) set_error(message string) {
 	m.error = message
 }
 
-// CPU is measured in units of one core. GPU is the completed engine time
-// within one sampling interval, capped at 100% when engines overlap or a
-// command spans multiple intervals and has just retired.
+// Completed GPU engine time is summed before division by the sampling interval.
+fn activity_gpu_engine_percent(current_ns u64, previous_ns u64, elapsed_ns u64) ?f64 {
+	if elapsed_ns == 0 || current_ns == activity_gpu_unavailable
+		|| previous_ns == activity_gpu_unavailable || current_ns < previous_ns {
+		return none
+	}
+	return f64(current_ns - previous_ns) * 100.0 / f64(elapsed_ns)
+}
+
+// CPU is measured in units of one core. The live GPU column caps its display
+// at 100% when engines overlap or a command spanning several intervals retires.
 fn (m &ActivityMonitor) rates_for(pid int, accounting_id u64, cpu_time_ns u64, gpu_time_ns u64, elapsed_ns u64) (f64, f64) {
 	if elapsed_ns == 0 {
 		return 0.0, -1.0
@@ -422,12 +430,10 @@ fn (m &ActivityMonitor) rates_for(pid int, accounting_id u64, cpu_time_ns u64, g
 		cpu := if cpu_time_ns > entry.cpu_time_ns {
 			f64(cpu_time_ns - entry.cpu_time_ns) * 100.0 / f64(elapsed_ns)
 		} else { 0.0 }
-		if gpu_time_ns == activity_gpu_unavailable || entry.gpu_time_ns == activity_gpu_unavailable
-			|| gpu_time_ns < entry.gpu_time_ns {
+		gpu := activity_gpu_engine_percent(gpu_time_ns, entry.gpu_time_ns, elapsed_ns) or {
 			return cpu, -1.0
 		}
-		delta := gpu_time_ns - entry.gpu_time_ns
-		return cpu, if delta >= elapsed_ns { 100.0 } else { f64(delta) * 100.0 / f64(elapsed_ns) }
+		return cpu, if gpu > 100.0 { 100.0 } else { gpu }
 	}
 	return 0.0, -1.0
 }
@@ -862,7 +868,11 @@ fn (mut a ActivityApp) inspect_selected() {
 }
 
 fn (mut a ActivityApp) refresh_inspector() {
-	if a.inspector.pid <= 0 || a.monitor.error != '' { return }
+	if a.inspector.pid <= 0 { return }
+	if a.monitor.error != '' {
+		a.inspector.diagnostics.gpu_baseline_id = 0
+		return
+	}
 	if a.inspector.exited {
 		a.inspector.refresh_exit()
 		return
@@ -875,8 +885,11 @@ fn (mut a ActivityApp) refresh_inspector() {
 		} else {
 			a.inspector.mark_exited()
 		}
-	} else if u32(a.monitor.rows.len) == a.monitor.process_total {
-		a.inspector.mark_exited()
+	} else {
+		a.inspector.diagnostics.gpu_baseline_id = 0
+		if u32(a.monitor.rows.len) == a.monitor.process_total {
+			a.inspector.mark_exited()
+		}
 	}
 }
 

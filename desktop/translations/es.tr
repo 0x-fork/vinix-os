@@ -2711,6 +2711,9 @@ Uso de CPU de usuario {0} · Uso de CPU de sistema {1}
 activity.inspector.history_cpu_percent
 {0} %
 -----
+activity.inspector.history_gpu_percent
+Uso de motores GPU {0} % (100 % = un motor)
+-----
 activity.inspector.final_usage
 Al terminar · Tiempo de CPU {0} · Tiempo de GPU {1} · Pico de memoria {2}
 -----

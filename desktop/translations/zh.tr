@@ -2710,6 +2710,9 @@ activity.inspector.history_cpu_rates
 activity.inspector.history_cpu_percent
 {0}%
 -----
+activity.inspector.history_gpu_percent
+GPU 处理单元使用率 {0}% (100% = 一个处理单元)
+-----
 activity.inspector.final_usage
 退出时 · CPU 时间 {0} · GPU 时间 {1} · 最大内存 {2}
 -----

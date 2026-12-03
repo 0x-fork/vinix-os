@@ -2710,6 +2710,9 @@ activity.inspector.history_cpu_rates
 activity.inspector.history_cpu_percent
 {0}%
 -----
+activity.inspector.history_gpu_percent
+GPUエンジン使用率 {0}% (100% = 1エンジン)
+-----
 activity.inspector.final_usage
 終了時 · CPU 時間 {0} · GPU 時間 {1} · 最大メモリ {2}
 -----

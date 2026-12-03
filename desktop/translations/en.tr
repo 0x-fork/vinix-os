@@ -2711,6 +2711,9 @@ User CPU usage {0} · System CPU usage {1}
 activity.inspector.history_cpu_percent
 {0}%
 -----
+activity.inspector.history_gpu_percent
+GPU engine usage {0}% (100% = one engine)
+-----
 activity.inspector.final_usage
 At exit · CPU time {0} · GPU time {1} · Peak memory {2}
 -----

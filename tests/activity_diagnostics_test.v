@@ -285,6 +285,105 @@ fn test_activity_history_cpu_utilization_translations_use_drawable_glyphs() {
 	}
 }
 
+fn test_activity_history_shows_gpu_engine_usage_for_verified_live_samples() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`, gpu_time_ns: 0}
+	io := ActivityInspectorIoSnapshot{}
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	inspector.diagnostics.apply(&row, 2_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == ?f64(0)
+	row.gpu_time_ns = 3_000_000_000
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == ?f64(150)
+	inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.count == 3
+	assert inspector.diagnostics.sample_at(0).gpu_percent == ?f64(150)
+
+	row.gpu_time_ns = 60_000_000
+	inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	row.gpu_time_ns += 125_000_000
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == ?f64(12.5)
+
+	row.gpu_time_ns = activity_gpu_unavailable
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	row.gpu_time_ns = 0
+	inspector.diagnostics.apply(&row, 8_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	inspector.diagnostics.apply(&row, 9_000_000_000, io, false, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	inspector.diagnostics.apply(&row, 10_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	row.accounting_id = 301
+	inspector.diagnostics.apply(&row, 11_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+	row.state = `Z`
+	inspector.diagnostics.apply(&row, 12_000_000_000, io, true, none, none, none)
+	assert inspector.diagnostics.sample_at(0).gpu_percent == none
+
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.filter(it.starts_with('GPU engine usage')) ==
+		['GPU engine usage 12.5% (100% = one engine)', 'GPU engine usage 150% (100% = one engine)',
+		'GPU engine usage 0% (100% = one engine)']
+	assert inspector.diagnostic_lines.any(it.contains('GPU time Unknown'))
+}
+
+fn test_activity_history_gpu_gaps_survive_without_reusing_a_baseline() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 300
+	mut row := ActivityRow{pid: 42, accounting_id: 300, gpu_time_ns: 0}
+	io := ActivityInspectorIoSnapshot{}
+	app.inspector.diagnostics.apply(&row, 1_000_000_000, io, true, none, none, none)
+	app.monitor.process_total = 1
+	app.refresh_inspector()
+	assert !app.inspector.exited
+	row.gpu_time_ns = 250_000_000
+	app.inspector.diagnostics.apply(&row, 2_000_000_000, io, true, none, none, none)
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+	app.inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, none)
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == ?f64(0)
+	row.gpu_time_ns += 1
+	app.inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, none)
+	app.inspector.diagnostics.apply(&row, 4_000_000_000, io, true, none, none, none)
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+	app.inspector.diagnostics.apply(&row, 0, io, true, none, none, none)
+	app.inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, none)
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+	app.inspector.diagnostics.apply(&row, 1, io, true, none, none, none)
+	assert app.inspector.diagnostics.count == 1
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+	row.accounting_id = 0
+	app.inspector.diagnostics.apply(&row, 2, io, true, none, none, none)
+	app.inspector.diagnostics.apply(&row, 3, io, true, none, none, none)
+	assert app.inspector.diagnostics.sample_at(0).gpu_percent == none
+}
+
+fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {
+	prior := desktop_language
+	defer { set_desktop_language(prior) }
+	fonts := load_fonts()
+	for language in desktop_languages {
+		set_desktop_language(language)
+		line := tr_fill('activity.inspector.history_gpu_percent', '150')
+		defer { unsafe { line.free() } }
+		assert line.contains('150') && line.contains('100') && line.contains('%')
+		assert !line.contains('{0}')
+		for character in line.runes() {
+			if character == ` ` { continue }
+			for face in fonts {
+				glyph := face.glyph_for(u32(character))
+				assert glyph.width > 0 && glyph.height > 0, '${language.code()} GPU engine usage: no glyph for ${character}'
+			}
+		}
+	}
+}
+
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
 	mut app := ActivityApp{}
 	defer { app.close_app() }
@@ -293,13 +392,14 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.inspector.width = 1000
 	app.inspector.cgroup = '/workload/team'.clone()
 	app.inspector.oom_adjustment = 21
-	row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20}
+	mut row := ActivityRow{pid: 42, accounting_id: 100, cpu_time_ns: 20, gpu_time_ns: 0}
 	app.inspector.diagnostics.apply(&row, 1_000_000_000,
 		activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true),
 		true, u64(3), u64(0), activityproc.ProcessAccounting{
 			page_faults: activityproc.ProcessPageFaults{minor: 8}
 			cpu_times: activityproc.ProcessCpuTimes{system_ns: 500_000_000}
 		})
+	row.gpu_time_ns = 250_000_000
 	app.inspector.diagnostics.apply(&row, 2_000_000_000,
 		activity_inspector_io_snapshot('net_recv_bytes: 0\nnet_send_bytes: 16\nread_bytes: 64\nwrite_bytes: 0\n', true), true,
 		u64(3), u64(0), activityproc.ProcessAccounting{
@@ -309,7 +409,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	app.monitor.process_total = 1
 	app.refresh_inspector()
 	assert !app.inspector.exited
-	app.monitor.rows << ActivityRow{ pid: 42, accounting_id: 101, cpu_time_ns: 500 }
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 101, cpu_time_ns: 500, gpu_time_ns: 900_000_000}
 	app.refresh_inspector()
 	assert app.inspector.exited
 	assert app.inspector.oom_adjustment == none
@@ -325,6 +425,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	assert joined.contains('Minor page faults 2.0/s · Major page faults 0/s')
 	assert joined.contains('User CPU 0.00 s · System CPU 0.51 s')
 	assert joined.contains('User CPU usage 0% · System CPU usage 1.0%')
+	assert joined.contains('GPU engine usage 25.0% (100% = one engine)')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

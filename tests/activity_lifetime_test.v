@@ -50,7 +50,7 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 		files: '0: /dev/tty\n1: socket:[123]'.clone()}
 	inspector.tab = .diagnostics
 	inspector.cgroup = '/session/desktop'.clone()
-	row := ActivityRow{memory_bytes: 4000}
+	mut row := ActivityRow{accounting_id: 42, memory_bytes: 4000, gpu_time_ns: 0}
 	first := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\nnet_recv_bytes: 0\nnet_send_bytes: 0\n', true)
 	busy := activity_inspector_io_snapshot('read_bytes: 2048\nwrite_bytes: 0\nnet_recv_bytes: 2048\nnet_send_bytes: 0\n', true)
 	slow := activity_inspector_io_snapshot('read_bytes: 2049\nnet_recv_bytes: 2049\n', true)
@@ -59,6 +59,7 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 			page_faults: activityproc.ProcessPageFaults{major: 1}
 			cpu_times: activityproc.ProcessCpuTimes{}
 		})
+	row.gpu_time_ns = 3_000_000_000
 	inspector.diagnostics.apply(&row, 3_000_000_000, busy, true, u64(6), u64(0),
 		activityproc.ProcessAccounting{
 			page_faults: activityproc.ProcessPageFaults{minor: 3, major: 1}
