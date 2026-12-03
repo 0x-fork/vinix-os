@@ -3,11 +3,12 @@ module alpinecore
 
 pub struct Package {
 pub:
-	name         string
-	version      string
-	dependencies []string
-	provides     []string
-	repository   string
+	name             string
+	version          string
+	dependencies     []string
+	provides         []string
+	repository       string
+	archive_identity string
 }
 
 pub struct Index {

@@ -117,12 +117,14 @@ The resolver parses the authenticated archive snapshot and writes the same
 tab-separated repository and APK filenames as `--index`. A signed run requires
 `--signed-index` for every repository. A signature, parsing, or resolution
 failure produces no manifest. Standalone `--index` continues to accept raw
-unpacked indexes.
+unpacked indexes. The opt-in `--with-apk-identities` mode requires signed
+indexes and appends each selected package's APKINDEX `Q1` identity as a third
+column for `alpine-provenance verify-packages`.
 
 Use a trusted release input record for the desired branch, architecture and
-index revision. The Minecraft support builder uses signed resolution.
-Per-APK signature verification and adoption by other layer builders remain
-open.
+index revision. The Minecraft support builder uses signed resolution and
+[authenticates each selected package](#minecraft-support-libraries). Adoption
+by other layer builders remains open.
 
 ### AArch64 developer tools overlay
 
@@ -521,12 +523,22 @@ APK's SHA-256, declared license, and available Alpine recipe metadata.
 
 The build uses `alpine-resolve --signed-index` for `main` and `community`.
 It pins the Alpine 3.21 AArch64 public key from the Alpine keyring and keeps
-the original compressed indexes after verifying both signatures. The build
-requires OpenSSL or LibreSSL and replaces its package selection and stage only
-after successful index authentication. Use `ALPINE_MIRROR` to select a mirror.
+the original compressed indexes after verifying both signatures.
+`alpine-provenance verify-packages` matches each package's compressed control
+member to its identity in the signed index and verifies its own RSA
+signature with the pinned key. The SHA-256 `datahash` from the authenticated
+`.PKGINFO` verifies the compressed payload. The build requires OpenSSL or
+LibreSSL. It keeps private copies of the APKs, verifies the entire selection
+before replacing the stage or its retained inputs, and extracts the checked
+payloads from that private workspace. [Alpine APK v2 format](https://github.com/alpinelinux/apk-tools/blob/master/doc/apk-v2.5.scd) ·
+[APK v2 signature and payload verification](https://github.com/alpinelinux/apk-tools/blob/v2.14.9/src/package.c) ·
+[APKINDEX identity encoding](https://github.com/alpinelinux/apk-tools/blob/v2.14.9/src/blob.c#L339-L348)
+
+Use `ALPINE_MIRROR` to select a mirror.
 To use a different signing key, set `VINIX_MINECRAFT_ALPINE_INDEX_KEY` to a
 local PEM under its published filename and
 `VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256` to its independently pinned digest.
+The same key must sign both indexes and every selected APK.
 Use a trusted release input record to pin the exact index revision for a
 reproducible build. [Official Alpine 3.21 keyring recipe](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/APKBUILD)
 

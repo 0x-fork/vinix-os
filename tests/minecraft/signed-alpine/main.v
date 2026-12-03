@@ -11,11 +11,27 @@ const repositories = ['main', 'community']
 const key_override = 'VINIX_MINECRAFT_ALPINE_INDEX_KEY'
 const pin_override = 'VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256'
 
-fn builder_case(builder string, work string, name string, env map[string]string, status int, diagnostic string) ! {
+fn builder_case(builder string, work string, name string, env map[string]string, status int, diagnostic string) !sourcecommand.Output {
 	result := sourcecommand.capture([builder, '--alpine-only'], env, 180, 128 * 1024, unsafe { nil })!
 	os.write_file(work + '/' + name + '.json', json2.encode(result))!
 	if result.status != status || !result.stderr.contains(diagnostic) {
 		return error('${name}: unexpected status ${result.status}: ${result.stderr}')
+	}
+	return result
+}
+
+fn check_preserved(build string, downloads string, retained string, selection string, generated string,
+	sentinel string) ! {
+	if os.read_file(build + '/packages')! != selection || os.read_file(build + receipt)! != generated
+		|| os.read_file(sentinel)! != 'previous verified stage'
+		|| os.ls(build)!.any(it.starts_with('.alpine-resolution.')) {
+		return error('authentication failure changed the staged result or left partial inputs')
+	}
+	for repository in repositories {
+		name := '${repository}_APKINDEX.tar.gz'
+		if os.read_bytes(downloads + '/' + name)! != os.read_bytes(retained + '/downloads/' + name)! {
+			return error('authentication failure replaced a retained index')
+		}
 	}
 }
 
@@ -55,10 +71,11 @@ fn qualify(args []string) ! {
 	env['ALPINE_MIRROR'] = 'file://${mirror.split('/').map(urllib.path_escape(it)).join('/')}'
 	env.delete(key_override)
 	env.delete(pin_override)
-	builder_case(builder, work, 'valid', env, 0, '')!
+	valid := builder_case(builder, work, 'valid', env, 0, '')!
 	if os.read_file(build + '/packages')! != selection || os.exists(build + '/staging')
 		|| os.exists(build + '/game-cache') || !os.is_file(build + '/alpine-staging/lib/libgcompat.so.0')
-		|| !os.is_file(build + '/alpine-staging/usr/lib/gallium-pipe/pipe_swrast.so') {
+		|| !os.is_file(build + '/alpine-staging/usr/lib/gallium-pipe/pipe_swrast.so')
+		|| !valid.stdout.contains('verified 55 selected Alpine packages') {
 		return error('signed support stage differs from the retained selection or lacks its runtime')
 	}
 	mut expected := json2.decode[json2.Any](os.read_file(retained + receipt)!)!.as_map()
@@ -67,29 +84,44 @@ fn qualify(args []string) ! {
 	if json2.decode[json2.Any](generated)! != json2.Any(expected) {
 		return error('package provenance differs from the retained stage')
 	}
-	println('PASS signed main and community indexes staged the 55 retained APKs')
+	println('PASS signed main and community indexes authenticated the 55 retained APKs before staging')
 
+	sentinel := build + '/alpine-staging/.qualification-sentinel'
+	os.write_file(sentinel, 'previous verified stage')!
 	mut custom := env.clone()
 	custom[key_override] = os.dir(os.dir(builder)) + '/build-support/minecraft/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub'
 	builder_case(builder, work, 'missing-pin', custom, 2, 'Set both VINIX_MINECRAFT_ALPINE_INDEX_KEY')!
 	custom[pin_override] = '0'.repeat(64)
 	builder_case(builder, work, 'wrong-pin', custom, 1, 'Alpine public key SHA-256 pin mismatch')!
-	mut changed := os.read_bytes(mirror + '/community/aarch64/APKINDEX.tar.gz')!
+	community := mirror + '/community/aarch64/APKINDEX.tar.gz'
+	mut changed := os.read_bytes(community)!
 	if changed.len < 1024 { return error('retained community index is incomplete') }
 	changed[changed.len - 24] ^= 1
-	os.write_file_array(mirror + '/community/aarch64/APKINDEX.tar.gz', changed)!
+	os.write_file_array(community, changed)!
 	builder_case(builder, work, 'tampered-community', env, 1, 'Alpine index RSA signature verification failed')!
-	if os.read_file(build + '/packages')! != selection || os.read_file(build + receipt)! != generated
-		|| os.ls(build)!.any(it.starts_with('.alpine-resolution.')) {
-		return error('signature failure changed the staged result or left a partial selection')
-	}
-	for repository in repositories {
-		name := '${repository}_APKINDEX.tar.gz'
-		if os.read_bytes(downloads + '/' + name)! != os.read_bytes(retained + '/downloads/' + name)! {
-			return error('signature failure replaced a retained index')
-		}
-	}
+	check_preserved(build, downloads, retained, selection, generated, sentinel)!
 	println('PASS missing pin, wrong pin, and tampered community index preserved the verified stage')
+	os.cp(retained + '/downloads/community_APKINDEX.tar.gz', community)!
+
+	// Corrupt the final selected APK so every earlier archive can verify first.
+	// Keep the genuine file on the mirror to detect a fallback after refusal.
+	repository, filename := package_lines.last().split_once('\t') or { return error('invalid saved selection') }
+	_, substituted := package_lines[0].split_once('\t') or { return error('invalid saved selection') }
+	retained_apk := '${retained}/downloads/${filename}'
+	cached_apk := '${downloads}/${filename}'
+	os.cp(retained_apk, '${mirror}/${repository}/aarch64/${filename}')!
+	os.cp('${retained}/downloads/${substituted}', cached_apk)!
+	builder_case(builder, work, 'swapped-apk', env, 1, 'APK control digest differs from the signed repository index')!
+	check_preserved(build, downloads, retained, selection, generated, sentinel)!
+
+	mut corrupt := os.read_bytes(retained_apk)!
+	corrupt[corrupt.len - 9] ^= 1
+	os.write_file_array(cached_apk, corrupt)!
+	builder_case(builder, work, 'tampered-apk-payload', env, 1, 'APK payload SHA-256 mismatch')!
+	check_preserved(build, downloads, retained, selection, generated, sentinel)!
+	os.cp(retained_apk, cached_apk)!
+	os.rm(sentinel)!
+	println('PASS substituted and tampered final APKs preserved the complete verified stage')
 }
 
 fn main() {

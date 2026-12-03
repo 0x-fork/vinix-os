@@ -15,7 +15,7 @@ struct IndexArgument {
 
 fn usage() {
 	println('Usage: alpine-resolve --index REPOSITORY APKINDEX [--index REPOSITORY APKINDEX ...] PACKAGE ...')
-	println('       alpine-resolve --signed-index REPOSITORY APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256 [...] PACKAGE ...')
+	println('       alpine-resolve [--with-apk-identities] --signed-index REPOSITORY APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256 [...] PACKAGE ...')
 	println('Resolve an Alpine runtime dependency closure. Repeat an index option for each repository in search order.')
 }
 
@@ -41,7 +41,7 @@ fn index_argument(option string, values []string) !(IndexArgument, int) {
 	}, count
 }
 
-fn manifest(indexes []IndexArgument, requests []string) !string {
+fn manifest(indexes []IndexArgument, requests []string, with_identities bool) !string {
 	mut packages := []alpinecore.Package{}
 	for index in indexes {
 		if index.signed {
@@ -51,7 +51,13 @@ fn manifest(indexes []IndexArgument, requests []string) !string {
 			packages << alpinecore.parse_index(index.path, index.repository)!
 		}
 	}
-	return alpinecore.resolve_manifest(packages, requests)
+	if !with_identities { return alpinecore.resolve_manifest(packages, requests) }
+	mut result := ''
+	for package in alpinecore.resolve(packages, requests)! {
+		result += apkprovenance.signed_package_row(package.repository, '${package.name}-${package.version}.apk',
+			package.archive_identity)!
+	}
+	return result
 }
 
 fn run(args []string) int {
@@ -59,6 +65,7 @@ fn run(args []string) int {
 	mut requests := []string{}
 	mut position := 0
 	mut positional := false
+	mut with_identities := false
 	for position < args.len {
 		arg := args[position]
 		position++
@@ -69,6 +76,14 @@ fn run(args []string) int {
 		if !positional && arg in ['-h', '--help'] {
 			usage()
 			return 0
+		}
+		if !positional && arg == '--with-apk-identities' {
+			if with_identities {
+				eprintln('use --with-apk-identities once')
+				return 2
+			}
+			with_identities = true
+			continue
 		}
 		if !positional && arg.all_before('=') in ['--index', '--signed-index'] {
 			index, consumed := index_argument(arg, args[position..]) or {
@@ -93,7 +108,11 @@ fn run(args []string) int {
 		eprintln('alpine-resolve requires at least one --index or --signed-index and one package')
 		return 2
 	}
-	output := manifest(indexes, requests) or {
+	if with_identities && !indexes[0].signed {
+		eprintln('--with-apk-identities requires signed indexes')
+		return 2
+	}
+	output := manifest(indexes, requests, with_identities) or {
 		eprintln(err)
 		return 1
 	}

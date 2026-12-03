@@ -74,12 +74,11 @@ fn index_snapshot(path string, maximum int, label string) ![]u8 {
 	return bytes
 }
 
-// The RSA signature covers the second gzip member in its original compressed
-// form. zlib stops at the exact end of each member after checking its trailer.
+// zlib stops at the exact end of each member after checking its trailer.
 fn gzip_member_size(data []u8, maximum int) !int {
 	mut stream := C.z_stream{ next_in: data.data, avail_in: u32(data.len) }
 	if C.inflateInit2_(&stream, 15 + 16, C.zlibVersion(), i32(sizeof(C.z_stream))) != C.Z_OK {
-		return error('cannot initialize Alpine index gzip reader')
+		return error('cannot initialize Alpine gzip reader')
 	}
 	defer { C.inflateEnd(&stream) }
 	mut buffer := []u8{len: 64 * 1024}
@@ -88,24 +87,24 @@ fn gzip_member_size(data []u8, maximum int) !int {
 		stream.avail_out = u32(buffer.len)
 		code := C.inflate(&stream, C.Z_NO_FLUSH)
 		if stream.total_out > u64(maximum) {
-			return error('Alpine index gzip member exceeds its expanded size limit')
+			return error('Alpine gzip member exceeds its expanded size limit')
 		}
 		match code {
 			C.Z_STREAM_END { return data.len - int(stream.avail_in) }
 			C.Z_OK {}
-			else { return error('invalid or truncated Alpine index gzip member') }
+			else { return error('invalid or truncated Alpine gzip member') }
 		}
 	}
-	return error('invalid Alpine index gzip member')
+	return error('invalid Alpine gzip member')
 }
 
-struct IndexSignature {
+struct AlpineSignature {
 	algorithm string
 	digest    string
 	bytes     []u8
 }
 
-fn index_signature(path string, key_name string) !IndexSignature {
+fn alpine_signature(path string, key_name string, label string) !AlpineSignature {
 	mut reader := tarstream.open_concatenated_bounded(path, max_signature_tar)!
 	defer { reader.close() }
 	entry := reader.next()!
@@ -113,21 +112,30 @@ fn index_signature(path string, key_name string) !IndexSignature {
 	digest := match algorithm {
 		'RSA' { '-sha1' }
 		'RSA256' { '-sha256' }
-		else { return error('unsupported Alpine index signature algorithm') }
+		else { return error('unsupported ${label} signature algorithm') }
 	}
 	if entry.name != '.SIGN.${algorithm}.${key_name}' {
-		return error('Alpine index signature does not name the pinned public key')
+		return error('${label} signature does not name the pinned public key')
 	}
 	if !entry.regular() || entry.size <= 0 || entry.size > max_key_bytes {
-		return error('invalid Alpine index signature entry')
+		return error('invalid ${label} signature entry')
 	}
 	mut bytes := []u8{len: int(entry.size)}
 	reader.read(mut bytes)!
 	reader.next() or {
-		if err is tarstream.End { return IndexSignature{algorithm, digest, bytes} }
+		if err is tarstream.End { return AlpineSignature{algorithm, digest, bytes} }
 		return err
 	}
-	return error('Alpine index signature member must contain exactly one signature')
+	return error('${label} signature member must contain exactly one signature')
+}
+
+fn verify_alpine_rsa(signature AlpineSignature, key_path string, signature_path string, compressed_path string,
+	label string) ! {
+	os.write_file_array(signature_path, signature.bytes)!
+	result := sourcecommand.capture(['openssl', 'dgst', signature.digest, '-verify', key_path,
+		'-sigopt', 'rsa_padding_mode:pkcs1', '-signature', signature_path, compressed_path],
+		os.environ(), 10, 4096, unsafe { nil })!
+	if result.status != 0 { return error('${label} RSA signature verification failed') }
 }
 
 fn index_payload(path string, include_content bool) !(i64, string, []u8) {
@@ -184,9 +192,7 @@ pub fn read_signed_index(archive_path string, key_path string, key_sha256 string
 	return content.bytestr()
 }
 
-// Read both inputs once. Every hash and the RSA verification then use those
-// exact bytes, even if a mirror cache or the key path is replaced concurrently.
-fn signed_index(archive_path string, key_path string, key_sha256 string, include_content bool) !(IndexVerification, []u8) {
+fn pinned_alpine_key(key_path string, key_sha256 string) !(string, []u8) {
 	if !hexadecimal(key_sha256, 64) {
 		return error('pinned Alpine public key SHA-256 must be 64 lowercase hex digits')
 	}
@@ -199,6 +205,13 @@ fn signed_index(archive_path string, key_path string, key_sha256 string, include
 	if sha256.sum(key).hex() != key_sha256 {
 		return error('Alpine public key SHA-256 pin mismatch')
 	}
+	return key_name, key
+}
+
+// Read both inputs once. Every hash and the RSA verification then use those
+// exact bytes, even if a mirror cache or the key path is replaced concurrently.
+fn signed_index(archive_path string, key_path string, key_sha256 string, include_content bool) !(IndexVerification, []u8) {
+	key_name, key := pinned_alpine_key(key_path, key_sha256)!
 	archive := index_snapshot(archive_path, max_index_archive, 'Alpine index archive')!
 	signature_size := gzip_member_size(archive, max_signature_tar)!
 	if signature_size == archive.len { return error('missing signed Alpine index gzip member') }
@@ -209,18 +222,14 @@ fn signed_index(archive_path string, key_path string, key_sha256 string, include
 	defer { os.rmdir_all(work) or {} }
 	signature_archive := os.join_path(work, 'signature.tar.gz')
 	os.write_file_array(signature_archive, archive[..signature_size])!
-	signature := index_signature(signature_archive, key_name)!
+	signature := alpine_signature(signature_archive, key_name, 'Alpine index')!
 
 	key_copy := os.join_path(work, 'key.pem')
 	signature_copy := os.join_path(work, 'signature')
 	signed_copy := os.join_path(work, 'index.tar.gz')
 	os.write_file_array(key_copy, key)!
-	os.write_file_array(signature_copy, signature.bytes)!
 	os.write_file_array(signed_copy, signed)!
-	result := sourcecommand.capture(['openssl', 'dgst', signature.digest, '-verify', key_copy,
-		'-sigopt', 'rsa_padding_mode:pkcs1', '-signature', signature_copy, signed_copy],
-		os.environ(), 10, 4096, unsafe { nil })!
-	if result.status != 0 { return error('Alpine index RSA signature verification failed') }
+	verify_alpine_rsa(signature, key_copy, signature_copy, signed_copy, 'Alpine index')!
 	if gzip_member_size(signed, max_index_tar)! != signed.len {
 		return error('unexpected data after the signed Alpine index gzip member')
 	}

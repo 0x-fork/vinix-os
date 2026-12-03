@@ -76,33 +76,44 @@ echo "=== resolving the Minecraft runtime for $ALPINE_ARCH ==="
 # client requires. wayland-libs-server is a server-side edge of Mesa's gbm
 # loader that Alpine's dependency graph does not record.
 "$SCRIPT_DIR/build-support/alpine-resolve" \
+    --with-apk-identities \
     --signed-index main "$resolution/main_APKINDEX.tar.gz" "$ALPINE_INDEX_KEY" "$ALPINE_INDEX_KEY_SHA256" \
     --signed-index community "$resolution/community_APKINDEX.tar.gz" "$ALPINE_INDEX_KEY" "$ALPINE_INDEX_KEY_SHA256" \
     gcompat jemalloc openal-soft-libs glfw freetype harfbuzz \
     mesa-dri-gallium mesa-gl mesa-egl mesa-gbm \
     libx11 libxcursor libxrandr libxinerama libxi libxxf86vm \
-    wayland-libs-server > "$resolution/packages"
+    wayland-libs-server > "$resolution/packages-with-identities"
+cut -f1,2 "$resolution/packages-with-identities" > "$resolution/packages"
 
-# Retain the original signed indexes only after both authenticate, then replace
-# the stage from this run's private package selection.
-mv -f "$resolution/main_APKINDEX.tar.gz" "$resolution/community_APKINDEX.tar.gz" "$DOWNLOADS/"
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
-
+mkdir "$resolution/archives"
 while IFS=$'\t' read -r repository filename; do
-    [ -n "$filename" ] || continue
-    archive="$DOWNLOADS/$filename"
-    if [ ! -f "$archive" ]; then
+    archive="$resolution/archives/$filename"
+    if [ -f "$DOWNLOADS/$filename" ]; then
+        cp "$DOWNLOADS/$filename" "$archive"
+    else
         echo "  downloading $filename"
         curl -fL --retry 3 -o "$archive" \
             "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
     fi
+done < "$resolution/packages"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$resolution/packages-with-identities" "$resolution/archives" "$resolution/payloads" \
+    "$ALPINE_INDEX_KEY" "$ALPINE_INDEX_KEY_SHA256"
+
+# Keep the previous stage until both indexes and all selected archives verify.
+# Extract only the verified payloads, and use the same private archives for
+# provenance even if the shared download cache changes.
+mv -f "$resolution/main_APKINDEX.tar.gz" "$resolution/community_APKINDEX.tar.gz" "$DOWNLOADS/"
+rm -rf "$STAGING"
+mkdir -p "$STAGING"
+
+while IFS=$'\t' read -r _ filename; do
+    if [ ! -f "$DOWNLOADS/$filename" ]; then
+        cp "$resolution/archives/$filename" "$DOWNLOADS/$filename"
+    fi
     echo "  extracting $filename"
-    # APK files concatenate signature, metadata and payload tar streams; the
-    # host tar reports the trailing stream after extracting the payload.
-    tar xzf "$archive" -C "$STAGING" 2>/dev/null || true
-    rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"* "$STAGING/.trigger"* \
-        "$STAGING/.pre-"* "$STAGING/.post-"*
+    tar xzf "$resolution/payloads/$filename.tar.gz" -C "$STAGING"
 done < "$resolution/packages"
 
 # Vinix's musl loader opens DT_NEEDED objects without following links, and
@@ -130,7 +141,7 @@ if [ -d "$STAGING/usr/lib/gallium-pipe" ]; then
 fi
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" stage minecraft \
-    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$resolution/packages" "$DOWNLOADS"
+    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$resolution/packages" "$resolution/archives"
 mv -f "$resolution/packages" "$BUILD_DIR/packages"
 
 if [ "$ALPINE_ONLY" = 1 ]; then
