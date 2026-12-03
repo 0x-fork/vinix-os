@@ -835,9 +835,9 @@ The guests also checked thaw, ordinary-user access, empty output on refusal,
 and independent field omission when same-device binds replaced controls.
 
 The complete archive and fresh restoration matched 79 typed entries.
-The host storage limit kept the full archive at
-`/Volumes/V18Fifth/diagnostics/audit/process-group-topology.tar.gz`, with
-SHA-256 `3b8c58201a5a272aa0638d8b822b6224577f1594b090438fd26c5404e60e528f`.
+The archive is at
+`~/.local/state/vinix/section18-group-topology.IC8viF/process-group-topology.tar.gz`,
+with SHA-256 `3b8c58201a5a272aa0638d8b822b6224577f1594b090438fd26c5404e60e528f`.
 A separately restored source and log summary is stored at
 `~/.local/state/vinix/section18-group-topology.IC8viF/process-group-topology-summary.tar.gz`,
 with SHA-256 `ef788081172bd36222ebd3c039a4a00f4b40f009417965ee988f956427bf80f8`.
