@@ -115,6 +115,12 @@ viewer connects. Both guest transports checked the last millisecond of
 each stage and the socket closure at consent expiry.
 [Invitation countdown qualification](remote-screen-sharing.md#invitation-countdown-qualification)
 
+The local sharing panel can pause and resume video during a view-only share.
+While paused, the viewer keeps the last completed frame and any timed share
+keeps its original deadline. Separate transfer approvals remain active.
+Pausing during a partial frame closes the viewer connection.
+[Video pause qualification](remote-screen-sharing.md#video-pause-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -1097,6 +1103,11 @@ exchange. An ordinary account also read the physical M1 counters with the
 same AArch64 system binary used in QEMU.
 [Traffic counter qualification](network-interface-inventory.md#traffic-counter-qualification)
 
+`vinix-admin network traffic-delta-json` reports per-interface counter changes
+over a measured interval. It checks link identities around both readings and
+requires every reported counter to be comparable.
+[Network traffic interval qualification](network-interface-inventory.md#network-traffic-interval-qualification)
+
 `vinix-admin network snapshot-json` joins the caller's link, address, route
 and traffic views in one report. Both guest architectures checked three
 link scenarios. The physical M1 returned the same topology as the
@@ -1718,6 +1729,11 @@ The AArch64 Chromium stage recorded 182 source APK hashes and declared
 licenses. The ISO inventory matched an unchanged resource pack to its
 APK and recorded the rewritten browser executable with its own digest.
 [Chromium runtime verification](alpine-userland-provenance.md#chromium-runtime-verification)
+
+The production Chromium builder authenticates the Alpine indexes and all
+182 selected APKs before extraction. The recorded package selection and
+provenance receipt matched the earlier production build.
+[Chromium APK authentication qualification](alpine-userland-provenance.md#chromium-apk-authentication-qualification)
 
 The production AArch64 LibreOffice stage recorded 281 source APK hashes and
 declared licenses. The ISO fixture matched the executable, license notice,
