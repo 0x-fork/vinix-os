@@ -108,11 +108,12 @@ fn reload(mut console os.File) {
 
 fn main() {
 	mut console := os.open_file('/dev/console', 'w') or { panic(err) }
-	if os.read_file('/etc/hwtest-scenario') or { '' } == 'reload\n' {
+	scenario := (os.read_file('/etc/hwtest-scenario') or { panic(err) }).trim_space()
+	if scenario == 'reload' {
 		reload(mut console)
 	} else {
-		console.writeln('HWTEST START entry') or { panic(err) }
-		console.writeln('HWTEST PASS entry') or { panic(err) }
+		console.writeln('HWTEST START ${scenario}') or { panic(err) }
+		console.writeln('HWTEST PASS ${scenario}') or { panic(err) }
 	}
 	console.close()
 	for {

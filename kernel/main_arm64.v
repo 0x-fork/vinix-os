@@ -51,6 +51,9 @@ import event
 import gpu.agx.driver as agx_driver
 import gpu.agx.fake as fake_agx
 import gpu.dcp
+$if dcp_handoff_selftest ? {
+	import apple.dart
+}
 import syscall as _
 import syscall.table
 import sysdisk
@@ -443,7 +446,7 @@ fn kmain_thread(qemu_platform bool, acpi_platform bool) {
 	typec.start()
 	is_m1 := cpu.on_apple_hardware() && (devicetree.adt_chip_id() == 0x8103
 		|| devicetree.find_compatible('apple,t8103') != none)
-	syspower.configure_warmboot(qemu_platform && firmware.is_qemu(), is_m1, dcp.dma_handoff_required())
+	syspower.configure_warmboot(qemu_platform && firmware.is_qemu(), is_m1)
 
 	userland.start_program(false, vfs_root, '/sbin/init', ['/sbin/init'], [], '/dev/console', '/dev/console', '/dev/console') or { panic('Could not start init process') }
 
@@ -994,6 +997,12 @@ fn kmain() {
 	fb_phys, fb_len := term.framebuffer_phys_span()
 	memory.declare_framebuffer(fb_phys, fb_len)
 	memory.vmm_init()
+	$if dcp_handoff_selftest ? {
+		if force_qemu_platform && firmware.is_qemu()
+			&& early_cmdline_has_token('vinix.dcp_handoff_selftest=1') {
+			dart.display_handoff_selftest()
+		}
+	}
 	if memory.arrived_from_warmboot() {
 		C.kprintf(c'WARMBOOT PASS replacement ARM64 kernel reached its own page tables\n')
 	}

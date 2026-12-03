@@ -30,6 +30,19 @@ fn main() {
 			ending:   .running
 			timeout:  60
 		}, hwhost.Scenario{
+			name: 'display-dma'
+			about: 'retire the DCP and PIODMA mappings while preserving inherited DART tables'
+			arches: ['aarch64']
+			cmdline: 'vinix.dcp_handoff_selftest=1'
+			qemu: ['-smp', '1']
+			required: [
+				'WARMBOOT PASS display DMA retirement preserved inherited tables and scanout',
+				'HWTEST START display-dma',
+				'HWTEST PASS display-dma',
+			]
+			ending: .running
+			timeout: 60
+		}, hwhost.Scenario{
 			name: 'reload'
 			about: 'stage a file from PID 1 and start a replacement four-CPU kernel twice without reset'
 			arches: ['aarch64']

@@ -63,3 +63,25 @@ second instance ran at `0x40940000`. The serial log records one firmware
 startup and the second kernel starting PID 1. The standard ARM64 build also
 passed the ICMP live patch test. The builds, loader tests, QEMU logs and
 checksums are under `/Volumes/V17KernelX86/warmboot.iPtkw6/`.
+
+## Display DMA retirement test
+
+The `display-dma` scenario uses memory-backed T8020 DART registers and page
+tables in a QEMU guest. It verifies that the reload code preserves inherited
+scanout mappings, removes the old kernel's leaves and shared tables, restores
+private roots and stream enable bits, and refuses an invalidation while the
+DART is busy. Physical DCP firmware and display hardware require an M1 test.
+
+Build the fixture in a separate checkout so the test flag takes effect.
+
+```sh
+make -C kernel ARCH=aarch64 CC=clang LIMINE_MP=1 VFLAGS='-d dcp_handoff_selftest'
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/warmboot/run.v \
+  --arch aarch64 --kernel kernel/bin/vinix --scenario display-dma
+```
+
+The ELF loader and display codec tests passed along with `display-dma`,
+`entry`, and `reload` under QEMU 11.1.3. The tested kernel changes were
+applied to `89c24180be0f435c2f554c59f54f4119ce8952de`. The retained bundle
+is `/Volumes/V17KernelX86/dcp-handoff-proof`. Its `SHA256SUMS` digest is
+`82216992e9349d30ec0917da5a5a4855cd7d8cd1281bfd1550b233cf5dd6db91`.

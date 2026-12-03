@@ -25,12 +25,16 @@ system. Use `--execute` to start the staged image or `--unload` to discard it.
 Loading or executing an image requires effective UID 0 and `CAP_SYS_BOOT`
 in the initial user namespace, with a securelevel of 0 or lower.
 
-The M1 path supports the bootloader's framebuffer. Boot with
-`vinix.apple_dcp=0` to keep that configuration. The loader refuses reload
-if native DCP acquired its DMA mappings, including during an incomplete
-display probe. It stops the M1 AGX firmware, speaker DMA, ANS storage and
-BCM4378 network DMA before handing memory to the replacement. Firmware
-scanout continues using the reserved framebuffer.
+On M1, the loader stops the native panel worker and waits for RTKit to
+acknowledge that DCP has quiesced. It removes the old kernel's DCP and PIODMA
+mappings, restores the original DART tables, and verifies translation cache
+invalidation. The bootloader's framebuffer and scanout mappings are
+preserved. The replacement can initialize native DCP from the inherited
+boot command line. If shutdown or invalidation fails, the loader aborts and
+native panel controls may stay offline.
+The running kernel needs this DCP handoff support when native DCP is enabled.
+The loader also stops the M1 AGX firmware, speaker DMA, ANS storage and
+BCM4378 network DMA before handing memory to the replacement.
 
 The utility is in `tools/kernel-reload/main.v`. To build a static AArch64
 binary from a development host with the repository's musl toolchain, set

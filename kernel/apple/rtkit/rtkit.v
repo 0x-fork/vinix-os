@@ -54,6 +54,7 @@ const app_endpoint_start = u8(0x20)
 const min_supported_version = u16(11)
 const max_supported_version = u16(12)
 const power_state_on = u16(0x20)
+const power_state_quiesced = u16(0x10)
 const power_state_init = u16(0x220)
 const boot_phase_timeout_ns = u64(1_000_000_000)
 const boot_irq_poll_us = u64(100)
@@ -368,6 +369,37 @@ fn management_message(kind u8, payload u64) u64 {
 
 fn (mut rtk RTKit) send_management(kind u8, payload u64) bool {
 	return rtk.send_message(ep_mgmt, management_message(kind, payload))
+}
+
+// As in m1n1's DCP handoff, quiesce the AP side first, then the IOP. A
+// fresh acknowledgment of each request is required before mappings can
+// be detached. The caller owns the receive FIFO until this returns.
+pub fn (mut rtk RTKit) quiesce() bool {
+	if !rtk.acknowledge_quiesce(msg_set_ap_power, msg_ap_power_ack)
+		|| !rtk.acknowledge_quiesce(msg_set_iop_power, msg_iop_power_ack) {
+		return false
+	}
+	rtk.state = .idle
+	rtk.refresh_application_ready()
+	return true
+}
+
+fn (mut rtk RTKit) acknowledge_quiesce(request u8, ack u8) bool {
+	if !rtk.send_management(request, u64(power_state_quiesced)) { return false }
+	started := timer.get_ns()
+	for timer.get_ns() - started < boot_phase_timeout_ns {
+		msg := rtk.recv_msg() or {
+			timer.busywait_us(10)
+			continue
+		}
+		endpoint := mailbox.msg_endpoint(&msg)
+		if endpoint < app_endpoint_start && !rtk.handle_system_message(msg) { return false }
+		if endpoint == ep_mgmt && management_type(msg.data0) == ack
+			&& u16(msg.data0) == power_state_quiesced {
+			return true
+		}
+	}
+	return false
 }
 
 fn (mut rtk RTKit) send_start_endpoint(ep u8, irq u32) bool {

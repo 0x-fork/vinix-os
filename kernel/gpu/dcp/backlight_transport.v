@@ -21,6 +21,7 @@ import devicetree
 import event
 import event.eventstruct
 import gpu.dcp.backlight
+import katomic
 import lib
 import memory
 import sched
@@ -124,15 +125,50 @@ mut:
 	device                   &backlight.Backlight = unsafe { nil }
 	native_panel             &NativePanel = unsafe { nil }
 	wake                     eventstruct.Event
+	stop_requested           u32
+	worker_running           u32
+	boot_requested           bool
+	quiesced                 bool
+	dma_retired              bool
 }
 
 __global (
 	real_panel_transport &RealTransport
-	real_dart_handoff_started bool
 )
 
-pub fn dma_handoff_required() bool {
-	return real_dart_handoff_started
+// Includes partially initialized transports, which may have attached DART
+// tables or passed system buffers to firmware before publishing a panel.
+pub fn stop_for_warmboot() bool {
+	mut transport := real_panel_transport
+	if transport == unsafe { nil } || transport.dma_retired { return true }
+	katomic.store(mut &transport.stop_requested, u32(1))
+	event.trigger(mut transport.wake, false)
+	if !devcore.sleep_until(real_worker_stopped, voidptr(transport), real_boot_timeout_ns, 1) {
+		println('dcp-backlight: warm reload refused while display worker is active')
+		return false
+	}
+	if transport.device != unsafe { nil } { transport.device.set_online(false) }
+	if transport.boot_requested && !transport.quiesced {
+		if !transport.rtk.quiesce() {
+			println('dcp-backlight: RTKit did not acknowledge quiescence')
+			return false
+		}
+		transport.quiesced = true
+	}
+	if !transport.disp_dart.retire_display_leaves() || !transport.dcp_dart.retire_display_leaves()
+		|| !transport.disp_dart.restore_display_tables() || !transport.dcp_dart.restore_display_tables()
+		|| !transport.disp_dart.invalidate_display_tables() || !transport.dcp_dart.invalidate_display_tables() {
+		println('dcp-backlight: could not retire display DMA tables')
+		return false
+	}
+	transport.dma_retired = true
+	println('dcp-backlight: retired DCP and PIODMA mappings for warm reload')
+	return true
+}
+
+fn real_worker_stopped(context voidptr) bool {
+	transport := unsafe { &RealTransport(context) }
+	return katomic.load(&transport.worker_running) == 0
 }
 
 fn has_compatible(node &devicetree.DTNode, wanted string) bool {
@@ -1356,14 +1392,16 @@ fn real_backlight_worker() {
 	mut poll_timer := time.new_timer(time.TimeSpec{ tv_nsec: real_worker_period_ns })
 	mut storage := [&transport.wake, &poll_timer.event]!
 	mut events := unsafe { event.stack_list(&storage[0], storage.len) }
-	for !transport.poisoned {
+	for !transport.poisoned && katomic.load(&transport.stop_requested) == 0 {
 		event.await(mut events, true) or {}
 		poll_timer.disarm()
-		for transport.receive_one() {
+		for katomic.load(&transport.stop_requested) == 0 && transport.receive_one() {
 		}
+		if katomic.load(&transport.stop_requested) != 0 { break }
 		if !transport.poisoned && transport.native_panel != unsafe { nil } {
 			transport.run_native_modeset()
 		}
+		if katomic.load(&transport.stop_requested) != 0 { break }
 		if !transport.poisoned && transport.device != unsafe { nil } {
 			if transport.submit_brightness() {
 				transport.brightness_failures = 0
@@ -1384,8 +1422,11 @@ fn real_backlight_worker() {
 	if transport.native_panel != unsafe { nil } {
 		transport.native_panel.finish(.faulted, transport.native_panel.active)
 	}
-	println('dcp-backlight: transport stopped after firmware/protocol failure')
+	if katomic.load(&transport.stop_requested) == 0 {
+		println('dcp-backlight: transport stopped after firmware/protocol failure')
+	}
 	unsafe { free(poll_timer) }
+	katomic.store(mut &transport.worker_running, u32(0))
 	sched.dequeue_and_die()
 }
 
@@ -1451,7 +1492,7 @@ fn initialise_real_backlight() bool {
 	}
 	// The first DART operation may attach fresh tables to live hardware.
 	// A failed probe can leave those tables and mappings installed too.
-	real_dart_handoff_started = true
+	real_panel_transport = transport
 	if !transport.dcp_dart.init_display_handoff() {
 		println('dcp-backlight: failed to initialize the DCP DART')
 		return false
@@ -1490,6 +1531,7 @@ fn initialise_real_backlight() bool {
 	kio.mmout32(control, value | real_asc_cpu_run)
 	cpu.dsb_sy()
 	cpu.isb()
+	transport.boot_requested = true
 	if !transport.rtk.boot() {
 		a2i, i2a := transport.rtk.mbox.control_status()
 		status := kio.mmin32(unsafe { &u32(coproc + real_asc_cpu_status) })
@@ -1525,7 +1567,7 @@ fn initialise_real_backlight() bool {
 	}
 	transport.publish_native_panel()
 	keep_native = true
-	real_panel_transport = transport
+	katomic.store(mut &transport.worker_running, u32(1))
 	spawn real_backlight_worker()
 	return true
 }

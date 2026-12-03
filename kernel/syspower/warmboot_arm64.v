@@ -10,6 +10,7 @@ import devcore
 import errno
 import file
 import gpu.agx.driver as agx
+import gpu.dcp
 import katomic
 import lib
 import memory
@@ -30,11 +31,9 @@ __global (
 	warm_result u64
 )
 
-pub fn configure_warmboot(qemu bool, m1 bool, native_display bool) {
+pub fn configure_warmboot(qemu bool, m1 bool) {
 	warm_qemu = qemu
-	// DCP can adopt a firmware-owned DART. Until its live mappings can be
-	// retired, starting that transport rules out reusing old kernel RAM.
-	warm_supported = (qemu || (m1 && !native_display)) && cpu_locals.len <= memory.warm_max_cpus
+	warm_supported = (qemu || m1) && cpu_locals.len <= memory.warm_max_cpus
 }
 
 fn begin_warm_transition() bool {
@@ -126,7 +125,8 @@ fn warm_handoff() u64 {
 	if security.securelevel() > 0 { return errno.eperm }
 	if !pagecache.sync_all() { return errno.eio }
 	if !warm_qemu {
-		if !agx.stop_for_warmboot() || !speakers.stop_for_warmboot() || !platform_prepare() {
+		if !dcp.stop_for_warmboot() || !agx.stop_for_warmboot()
+			|| !speakers.stop_for_warmboot() || !platform_prepare() {
 			return errno.eio
 		}
 	}
