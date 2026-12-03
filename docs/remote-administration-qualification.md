@@ -126,6 +126,14 @@ resumes. The count-only export includes both outcomes. Pausing during a
 partial frame records the existing local stop outcome.
 [Video pause journal qualification](remote-screen-sharing.md#video-pause-journal-qualification)
 
+The AArch64 and x86-64 graphical QEMU replays exercised the local pause
+and resume controls through the packaged OpenSSH path for an ordinary
+desktop account. The viewer received no frame bytes while the desktop
+changed, then received the new picture on the same connection. A local
+lock ended a second pause and closed the viewer while SSH stayed connected.
+Both guests checked the resulting private journal sequence.
+[Graphical video pause qualification](../tests/remote-screen-sharing/ssh/README.md#graphical-video-pause-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -328,6 +336,12 @@ outcome for a selected boot. It keeps deadline and console-probe counts if
 the first frame arrives late. AArch64 and x86-64 guests exercised the real
 console transition and checked the private system journal boundary.
 [Recorded boot probe qualification](system-diagnostics.md#recorded-boot-probe-qualification)
+
+`vinix-admin diagnostics compare-boot-status` compares the current and
+previous desktop boot probe outcomes from one retained system journal
+snapshot. It reports a first-frame timing difference when both boots have
+a valid ready outcome.
+[Boot probe comparison qualification](system-diagnostics.md#boot-probe-comparison-qualification)
 
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
@@ -1683,6 +1697,14 @@ Both X11 overlay builds staged separate receipts for their Alpine 3.21 and
 legacy GLX Alpine 3.20 inputs. The ISO fixtures checked original regular
 paths and bytes, including attribution of the older `libGL` payload where
 it replaced the newer one. [X11 and legacy GLX](alpine-userland-provenance.md#x11-and-legacy-glx)
+
+The X11 builders authenticate the Alpine 3.21 community index and all 15
+selected APKs on AArch64 and x86-64 before extracting their payloads.
+Both production layers reproduced the original receipts, and unbooted ISO
+fixtures verified the package provenance from the resulting stages.
+The remaining Alpine 3.21 main packages still use their recorded archive
+digests. Their historical signed identities are only partially available.
+[X11 community APK authentication qualification](alpine-userland-provenance.md#x11-community-apk-authentication-qualification)
 
 The X11 builders authenticate the signed Alpine 3.20 index and all four
 legacy GLX packages before extraction on AArch64 and x86-64. Both legacy
