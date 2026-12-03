@@ -407,7 +407,23 @@ fn qualify_ssh_readiness(update string, arguments []string, ready trialboot.Inst
 	state := work + '/managed-state'
 	os.mkdir(state, mode: 0o700)!
 	ticket := vmtrial.Ticket{format: 1, challenge: arguments[8], current_esp: previous.installed.slot.esp_guid,
-		candidate_esp: arguments[9], previous_boot_id: arguments[10], deadline_ns: vmtrial.now() + u64(40 * time.second)}
+		candidate_esp: arguments[9], candidate_slot: slot, previous_boot_id: arguments[10],
+		deadline_ns: vmtrial.now() + u64(60 * time.second)}
+	wrong_state := work + '/managed-wrong-state'
+	os.mkdir(wrong_state, mode: 0o700)!
+	wrong_ticket := vmtrial.Ticket{...ticket, candidate_slot: trialboot.InstalledSlot{...slot,
+		root_guid: wrong_slot_uuid}}
+	vmtrial.publish(wrong_state, wrong_ticket)!
+	manual := [update, 'confirm-managed-trial', ...arguments[1..8], wrong_state, arguments[11],
+		arguments[12], arguments[13]]
+	automatic := [update, 'confirm-managed-trial-ssh', ...arguments[1..8], wrong_state, arguments[12], arguments[13]]
+	for mode, argv in {'managed-wrong-root-manual': manual, 'managed-wrong-root-ssh': automatic} {
+		wrong := run_case(work, mode, argv, environment)!
+		require(wrong.status != 0 && wrong.stdout == '' && wrong.stderr.contains('expected GPT root partition UUID')
+			&& os.read_lines(work + '/${mode}.challenges')!.len == 0 && !vmtrial.accepted(wrong_state, wrong_ticket)!,
+			'${mode} sampled health or confirmed a different GPT root')!
+	}
+	vmtrial.close(wrong_state, wrong_ticket)!
 	vmtrial.publish(state, ticket)!
 	managed := [update, 'confirm-managed-trial-ssh', ...arguments[1..8], state, arguments[12], arguments[13]]
 	confirmed := run_case(work, 'managed-pending', managed, environment)!
@@ -418,6 +434,7 @@ fn qualify_ssh_readiness(update string, arguments []string, ready trialboot.Inst
 		&& managed_proof.health.receipt == ready, 'managed confirmation lost the readiness or ticket binding')!
 	verify_responsive(managed_proof.health, host, ready.boot_id, work + '/managed-pending.challenges')!
 	vmtrial.close(state, ticket)!
+	println('MANAGED GPT SLOT PINS PASS valid ticket confirmed and both paths rejected a mismatched GPT root')
 	println('SSH READINESS PASS pending, expiry, signed measurement and host binding, same-boot health and managed confirmation')
 }
 

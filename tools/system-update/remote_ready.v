@@ -40,8 +40,7 @@ fn confirm_managed_trial_ssh(request Request, fingerprint string, state string,
 	health_window_timeout(ticket.deadline_ns, readiness_reserve)!
 	media := open_installed_media(request, fingerprint)!
 	defer { media.close() }
-	installed := parse_installed_target(ticket.challenge, ticket.candidate_esp, [])!
-	target := ReadinessTarget{installed, ticket.previous_boot_id}
+	target := ReadinessTarget{managed_installed_target(ticket), ticket.previous_boot_id}
 	window := ReadinessWindow{
 		trial_deadline: ticket.deadline_ns
 		before_attempt: fn [state, ticket] () ! {

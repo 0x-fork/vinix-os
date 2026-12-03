@@ -89,10 +89,13 @@ fn (t BootOnceTrial) confirm_managed_slot(vm string, manager string, previous st
 	defer { identity.agent.stop() }
 	port := ssh_trial_port()!
 	seconds := if automatic { '62' } else { '42' }
+	slot := ready_receipt(t.reference, 'boot-alternate')!.installed.slot
 	mut owner := hwhost.start_child([manager, 'trial-slot', vm, review.fingerprint, old_guid, next_guid,
-		previous, seconds], {}, log)!
+		previous, seconds, '--slot-uuids', slot.disk_guid.to_upper(), slot.root_guid.to_upper()], {}, log)!
 	defer { stop_managed_child(vm, mut owner) }
 	ticket := wait_trial_ticket(vm, previous, mut owner)!
+	selected := ticket.candidate_slot or { return error('managed controller omitted the GPT slot pins') }
+	if selected != slot { return error('managed controller published a different GPT slot') }
 	probe := t.managed_trial_probe(name, ticket)!
 	mut serial := health_serial(vm + '/serial.sock', mut owner)!
 	defer { serial.close() or {} }
@@ -124,7 +127,8 @@ fn (t BootOnceTrial) confirm_managed_slot(vm string, manager string, previous st
 	if result.status != 0 { return error('managed SSH confirmation failed: ${result.stderr}') }
 	proof := json2.decode[ManagedConfirmation](result.stdout)!
 	if proof.format != 1 || proof.ticket.challenge != ticket.challenge || proof.ticket.candidate_esp != next_guid
-		|| proof.ticket.previous_boot_id != previous {
+		|| proof.ticket.previous_boot_id != previous || proof.ticket.candidate_slot != ticket.candidate_slot
+		|| proof.health.receipt.installed.slot != slot {
 		return error('confirmation does not name the active managed ticket')
 	}
 	if automatic {

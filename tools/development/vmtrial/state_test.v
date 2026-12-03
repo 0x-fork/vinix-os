@@ -5,6 +5,7 @@ import crypto.rand
 import json2
 import os
 import time
+import tools.accounts.trialboot
 import tools.sourcecommand
 
 const prior_boot = '11111111-2222-4333-8444-555555555555'
@@ -37,6 +38,7 @@ fn test_confirmation_is_bound_to_the_ticket_and_committed_once() {
 	assert !accepted(state, ticket)!
 	captured := read(state)!
 	assert json2.encode(captured) == json2.encode(ticket)
+	assert !json2.encode(captured).contains('candidate_slot')
 	assert os.stat(state + '/' + ticket_name)!.mode & 0o777 == 0o600
 	confirm(state, captured, prior_boot) or { assert err.msg().contains('fresh boot UUID') }
 	assert !accepted(state, ticket)!
@@ -51,6 +53,40 @@ fn test_confirmation_is_bound_to_the_ticket_and_committed_once() {
 	close(state, ticket)!
 	close(state, ticket)!
 	assert os.ls(state)!.len == 0
+}
+
+fn test_gpt_pins_are_validated_and_bound_to_the_active_ticket() ! {
+	state := vm_trial_workspace()!
+	defer { os.rmdir_all(state) or {} }
+	base := new_ticket(time.minute)!
+	slot := trialboot.InstalledSlot{'30000000-0000-4000-8000-000000000001', base.candidate_esp,
+		'40000000-0000-4000-8000-000000000001'}
+	for invalid in [trialboot.InstalledSlot{...slot, root_guid: ''},
+		trialboot.InstalledSlot{...slot, esp_guid: base.current_esp},
+		trialboot.InstalledSlot{...slot, disk_guid: base.current_esp},
+		trialboot.InstalledSlot{...slot, root_guid: slot.disk_guid}] {
+		if _ := publish(state, Ticket{...base, candidate_slot: invalid}) {
+			return error('published a trial with invalid GPT pins')
+		}
+		assert !os.exists(state + '/' + ticket_name)
+	}
+	ticket := Ticket{...base, candidate_slot: slot}
+	publish(state, ticket)!
+	active := read(state)!
+	assert active.candidate_slot == ?trialboot.InstalledSlot(slot)
+	changed := Ticket{...ticket, candidate_slot: trialboot.InstalledSlot{...slot,
+		root_guid: '50000000-0000-4000-8000-000000000001'}}
+	path := state + '/' + ticket_name
+	before := os.lstat(path)!
+	os.write_file(path, json2.encode(changed) + '\n')!
+	assert os.lstat(path)!.inode == before.inode
+	if _ := confirm(state, active, candidate_boot) {
+		return error('confirmed a trial after its GPT pins changed in place')
+	}
+	assert !accepted(state, changed)!
+	confirm(state, read(state)!, candidate_boot)!
+	assert accepted(state, changed)!
+	close(state, changed)!
 }
 
 fn test_expired_and_replaced_tickets_cannot_be_confirmed() {

@@ -31,6 +31,27 @@ pub fn valid_guid(value string) bool {
 	return true
 }
 
+pub fn (slot InstalledSlot) has_distinct_guids() bool {
+	return valid_guid(slot.disk_guid) && valid_guid(slot.esp_guid) && valid_guid(slot.root_guid)
+		&& slot.disk_guid != slot.esp_guid && slot.disk_guid != slot.root_guid
+		&& slot.esp_guid != slot.root_guid
+}
+
+// The EFI UUID is required. Optional disk and root pins are supplied together.
+pub fn parse_slot_pins(expected_esp string, options []string) !InstalledSlot {
+	esp := expected_esp.to_lower()
+	if !valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
+	if options.len == 0 { return InstalledSlot{disk_guid: '', esp_guid: esp, root_guid: ''} }
+	if options.len != 3 || options[0] != '--slot-uuids' {
+		return error('expected --slot-uuids DISK_UUID ROOT_PARTUUID after the command arguments')
+	}
+	slot := InstalledSlot{options[1].to_lower(), esp, options[2].to_lower()}
+	if !slot.has_distinct_guids() {
+		return error('expected distinct GPT disk, EFI partition and root partition UUIDs')
+	}
+	return slot
+}
+
 // The kernel writes each little-endian u64 of the GPT GUID in hexadecimal.
 fn prepared_guid(value string) !string {
 	encoded := hex.decode(value)!

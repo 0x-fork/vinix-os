@@ -7,6 +7,7 @@ import os
 import qmpclient
 import sourcecommand
 import time
+import tools.accounts.trialboot
 import tools.development.vmtrial
 import tools.ovmfboot
 
@@ -23,8 +24,13 @@ mut:
 }
 
 pub fn trial_slot(path string, fingerprint string, current_esp string, candidate_esp string,
-	previous_boot_id string, seconds int) !int {
+	previous_boot_id string, seconds int, slot_options []string) !int {
 	if seconds < 1 || seconds > 240 { return error('slot trial deadline must be 1 through 240 seconds') }
+	pins := trialboot.parse_slot_pins(candidate_esp, slot_options)!
+	original := current_esp.to_lower()
+	if pins.disk_guid != '' && (pins.disk_guid == original || pins.root_guid == original) {
+		return error('GPT slot pins overlap the original EFI partition UUID')
+	}
 	state, config := load(path)!
 	directory := os.lstat(state)!
 	if config.architecture != 'x86_64' || config.start_paused {
@@ -59,6 +65,7 @@ pub fn trial_slot(path string, fingerprint string, current_esp string, candidate
 		challenge: challenge
 		current_esp: plan.selection.current_esp
 		candidate_esp: plan.selection.next_esp
+		candidate_slot: if pins.disk_guid == '' { none } else { pins }
 		previous_boot_id: previous_boot_id
 		deadline_ns: vmtrial.now() + u64(seconds * time.second)
 	}

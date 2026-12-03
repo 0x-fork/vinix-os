@@ -77,8 +77,13 @@ original slot. Pass the approved firmware fingerprint and a deadline of 1 to
 ```sh
 vinix-uefi-boot-once review "$vm_state/vars.fd" "$original_esp" "$candidate_esp"
 vinix-vm trial-slot "$vm_state" "$firmware_fingerprint" "$original_esp" \
-  "$candidate_esp" "$previous_boot_id" 90
+  "$candidate_esp" "$previous_boot_id" 90 \
+  --slot-uuids "$disk_uuid" "$candidate_root_partuuid"
 ```
+
+Record the disk UUID and the candidate root partition UUID from the GPT
+table when using `--slot-uuids`. The manager stores both pins in the ticket
+alongside the candidate EFI UUID. An EFI-only trial is also valid.
 
 The manager retains the VM lease while running the candidate with `BootNext`
 in a private VARS copy. It writes `slot-trial.json` with the challenge and

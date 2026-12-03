@@ -43,9 +43,7 @@ fn verify_installed_receipt(receipt trialboot.InstalledReceipt, target Installed
 		return error('installed boot receipt does not report the approved release and architecture')
 	}
 	slot := receipt.slot
-	if !trialboot.valid_guid(slot.disk_guid) || !trialboot.valid_guid(slot.root_guid)
-		|| slot.esp_guid != target.esp || slot.disk_guid == target.esp || slot.root_guid == target.esp
-		|| slot.disk_guid == slot.root_guid {
+	if !slot.has_distinct_guids() || slot.esp_guid != target.esp {
 		return error('installed boot receipt does not identify the expected EFI partition and prepared root')
 	}
 	if target.disk != '' && slot.disk_guid != target.disk {
@@ -66,18 +64,8 @@ fn check_installed_measurement(request Request, fingerprint string, target Insta
 
 fn parse_installed_target(challenge string, expected_esp string, options []string) !InstalledTarget {
 	if !pkgcore.digest_valid(challenge) { return error('invalid expected installed boot challenge') }
-	esp := expected_esp.to_lower()
-	if !trialboot.valid_guid(esp) { return error('expected the EFI partition GPT UUID') }
-	if options.len == 0 { return InstalledTarget{challenge: challenge, esp: esp} }
-	if options.len != 3 || options[0] != '--slot-uuids' {
-		return error('expected --slot-uuids DISK_UUID ROOT_PARTUUID after the command arguments')
-	}
-	disk := options[1].to_lower()
-	root := options[2].to_lower()
-	if !trialboot.valid_guid(disk) || !trialboot.valid_guid(root) || disk == root || disk == esp || root == esp {
-		return error('expected distinct GPT disk, EFI partition and root partition UUIDs')
-	}
-	return InstalledTarget{challenge: challenge, esp: esp, disk: disk, root: root}
+	slot := trialboot.parse_slot_pins(expected_esp, options)!
+	return InstalledTarget{challenge: challenge, esp: slot.esp_guid, disk: slot.disk_guid, root: slot.root_guid}
 }
 
 fn open_installed_media(request Request, fingerprint string) !ReviewedMedia {

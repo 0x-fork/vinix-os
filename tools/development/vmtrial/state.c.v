@@ -45,6 +45,7 @@ pub:
 	challenge        string  @[required]
 	current_esp      string  @[required]
 	candidate_esp    string  @[required]
+	candidate_slot   ?trialboot.InstalledSlot @[omitempty]
 	previous_boot_id string  @[required]
 	deadline_ns      u64     @[required]
 }
@@ -210,6 +211,12 @@ fn validate(ticket Ticket) ! {
 		|| ticket.current_esp == ticket.candidate_esp
 		|| !diagnosticlog.valid_boot_id(ticket.previous_boot_id) || ticket.deadline_ns == 0 {
 		return error('invalid managed VM trial ticket')
+	}
+	if slot := ticket.candidate_slot {
+		if !slot.has_distinct_guids() || slot.esp_guid != ticket.candidate_esp
+			|| slot.disk_guid == ticket.current_esp || slot.root_guid == ticket.current_esp {
+			return error('invalid GPT slot pins in managed VM trial ticket')
+		}
 	}
 }
 

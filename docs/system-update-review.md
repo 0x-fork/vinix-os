@@ -324,8 +324,8 @@ expected EFI UUID and validates the other UUIDs as part of the reported slot.
 The option has the same trailing position on the local and SSH installed
 checks, the desktop health observers, and the two health-gated promotion
 commands. A mismatched slot prevents subsequent health requests and
-publication of promoted firmware. Managed trial confirmations use the EFI
-UUID recorded in their trial ticket.
+publication of promoted firmware. For managed trials, supply the pins when
+launching `vinix-vm trial-slot`.
 
 This command requires a disk boot of a prepared ext2 slot with the retained
 source marker. When rolling back to a slot installed with this feature, use
@@ -527,8 +527,10 @@ run `vinix-admin updates installed-ready CHALLENGE` in the guest.
     "$vm_state" ready.json fleet.tsv desktop-host
 ```
 
-The command takes the challenge, candidate EFI partition and previous boot
-UUID from the active ticket. It checks the signed image and then collects
+Both confirmation commands take the challenge, candidate EFI partition and
+previous boot UUID from the active ticket. When the manager was launched
+with `--slot-uuids`, they require matching GPT disk and root partition UUIDs
+before requesting health. They check the signed image and then collect
 three responsive SSH samples from the verified boot. The sample requests
 reserve time for the three-second spacing within the controller's deadline.
 Confirmation requires that the private state directory and the ticket still
