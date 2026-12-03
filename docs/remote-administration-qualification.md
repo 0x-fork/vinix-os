@@ -298,6 +298,12 @@ request without sending pixels or opening a transfer socket. The pinned
 OpenSSH tunnels stayed connected.
 [Graphical open-picker lock qualification](remote-screen-sharing.md#graphical-openssh-lock-with-an-open-picker-qualification)
 
+Both graphical guests refused a second SSH viewer authenticated as the
+desktop owner while the approved viewer was active. After the first viewer
+disconnected, the local desktop required a new invitation and separate local
+approval before the replacement viewer could receive a frame.
+[Graphical viewer reinvitation qualification](remote-screen-sharing.md#graphical-openssh-reinvitation-qualification)
+
 One-shot audio playback reached the emulated active-seat output on both
 architectures, using VirtIO sound on AArch64 and Intel HDA on x86-64. The
 guest checks rejected another UID and captured both a completed tone and
@@ -541,6 +547,13 @@ available and enabled controllers. Both guest architectures checked
 inherited placement, controller changes and omission of individually
 substituted controls while other verified fields stayed readable.
 [Process group placement qualification](system-diagnostics.md#process-group-placement-qualification)
+
+`vinix-admin diagnostics process-group-memory-json PID` reports charged and
+peak memory, swap usage and limits, and the OOM policy for an inspectable
+process group. Both guest architectures checked the limits and policy and
+omitted values from substituted controls. Older kernels without the peak
+field can still report the other verified values.
+[Process group memory qualification](system-diagnostics.md#process-group-memory-qualification)
 
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 CPU, task quota denials and completed disk changes for a verified cgroup.
@@ -1813,6 +1826,13 @@ review and validates each complete transition. All 14 retained native and
 packaged OpenSSH guest results replayed offline and matched their latest
 complete checkpoint. Invalid histories returned no report.
 [Offline rollout result inspection qualification](fleet-deployment.md#offline-rollout-result-inspection-qualification)
+
+`vinix-fleet compare-results` compares the latest complete checkpoint from
+each of two saved rollout journals under one approved fleet receipt. It
+reports each attempt's preflight and outcome and the host statuses that
+changed. Retained AArch64 and x86-64 rollout journals passed the offline
+replay and refusal checks.
+[Offline rollout comparison qualification](fleet-deployment.md#offline-rollout-comparison-qualification)
 
 `vinix-fleet export-result` validates the same saved history and reports
 confirmed, unconfirmed and skipped host counts. The offline replay checked

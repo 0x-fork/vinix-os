@@ -775,6 +775,27 @@ group directory. An unreadable, invalid, or substituted control leaves its
 fields unavailable independently. An identity or access failure leaves
 standard output empty. The report stays outside the journal.
 
+#### Process group memory qualification
+
+Revision `d57b4a33f` passed 26 native diagnostics, controller, and
+administrative CLI test files with manual memory management. Three focused
+test files passed AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The retained peak-memory kernels passed the packaged group report and
+pressure scenarios on AArch64 HVF and x86-64 TCG. Both guests matched the
+published peak and charges to the controls, distinguished a zero swap limit
+from an unlimited memory limit, and read the whole-group OOM policy. Binds
+over individual controls withheld those fields while the other values
+stayed readable. The group identity and ordinary-account checks also passed.
+Both architectures passed the report with the older `14021c7db` kernels,
+where the absent peak was omitted from the report.
+
+The complete proof and its fresh restoration matched 178 typed inventory
+entries. The archive is at
+`~/.local/state/vinix/section18-group-memory-report.xTIASx/process-group-memory.tar.gz`.
+Its SHA-256 is
+`ba78be96a5afeebaae90763b95426cc743af23597ace201b367327c97ecc91f9`.
+
 ### Measure process group activity over an interval
 
 ```sh
