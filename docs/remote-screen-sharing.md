@@ -1307,3 +1307,30 @@ Its SHA-256 is
 The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
 the delta base. A fresh restoration from durable storage matched the
 original tar byte-for-byte and its complete typed inventory.
+
+### Graphical OpenSSH control takeback qualification
+
+Fixture revision `c0d5849e4` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the retained `2618a06c5` compositor. The
+ordinary desktop user clicked **Share with control (5 min)**. The outside
+viewer typed `7` in Calculator after the local grant. The first local key
+appended `5` and revoked control. The later remote `9` left the display at
+`75`. Local Backspace returned the display to `7`. The checker compared the
+display to independent references entered with the local QEMU keyboard.
+
+The same viewer received a changed frame after takeback. All 307,200
+pixels matched the local desktop on each architecture. Local lock closed
+the viewer and retired the active seat while SSH stayed connected. The
+private journal recorded exactly one control grant, one handshake, one
+revocation and one stop attributed to the session switch. The journal
+recorded zero numeric detail. All 38 native RFB transport cases and the
+AArch64 outgoing clipboard regression passed.
+[Graphical control takeback fixture](../tests/remote-screen-sharing/ssh/README.md#local-keyboard-takeback)
+
+The complete evidence is in
+`~/.local/state/vinix/section18-graphical-control-takeback.c0d5849e4/graphical-control-takeback.zdelta`.
+Its SHA-256 is
+`6d216dc63a784d56d534624d0d697e771291eb3521932c4d78646b6f6b725a9c`.
+The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
+the delta base. A fresh restoration from durable storage matched the
+original tar byte-for-byte and its complete typed inventory.
