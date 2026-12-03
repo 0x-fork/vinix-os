@@ -2401,6 +2401,12 @@ activity.groups.populated
 activity.groups.empty
 空
 -----
+activity.groups.available_controllers
+利用可能なコントローラー
+-----
+activity.groups.enabled_controllers
+子グループで有効
+-----
 activity.groups.freeze_on
 有効
 -----

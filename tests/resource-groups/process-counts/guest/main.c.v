@@ -268,6 +268,65 @@ fn expect_population(directory i32, device u64, buffer &u8, expected bool) ! {
 	if populated != expected { return error('group population ${populated}, expected ${expected}') }
 }
 
+fn expect_controllers(directory i32, device u64, buffer &u8, available string, enabled string) ! {
+	actual_available := activitygroupio.available_controllers(directory, device, buffer) or {
+		return error('could not read the verified available controllers')
+	}
+	defer { unsafe { actual_available.free() } }
+	actual_enabled := activitygroupio.enabled_controllers(directory, device, buffer) or {
+		return error('could not read the verified enabled controllers')
+	}
+	defer { unsafe { actual_enabled.free() } }
+	if actual_available != available || actual_enabled != enabled {
+		return error('controllers available "${actual_available}", enabled "${actual_enabled}", expected "${available}" and "${enabled}"')
+	}
+}
+
+fn check_group_controllers() ! {
+	ancestor := open_group(parent)!
+	defer { C.close(ancestor) }
+	child := open_group(branch)!
+	defer { C.close(child) }
+	descendant := open_group(leaf)!
+	defer { C.close(descendant) }
+	device := u64(os.stat(parent + counts_name)!.dev)
+	mut data := [128]u8{}
+	expect_controllers(ancestor, device, &data[0], 'cpuset cpu io memory pids', '')!
+	expect_controllers(child, device, &data[0], '', '')!
+	write_control(parent + '/cgroup.subtree_control', '+cpu +memory', 0)!
+	expect_controllers(ancestor, device, &data[0], 'cpuset cpu io memory pids', 'cpu memory')!
+	expect_controllers(child, device, &data[0], 'cpu memory', '')!
+	write_control(branch + '/cgroup.subtree_control', '+memory', 0)!
+	expect_controllers(child, device, &data[0], 'cpu memory', 'memory')!
+	expect_controllers(descendant, device, &data[0], 'memory', '')!
+	for file in ['cgroup.controllers', 'cgroup.subtree_control']! {
+		source := parent + '/' + file
+		target := branch + '/' + file
+		if C.mount(&char(source.str), &char(target.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+			return error('bind ${file}: errno ${last_error()}')
+		}
+		available := activitygroupio.available_controllers(child, device, &data[0])
+		enabled := activitygroupio.enabled_controllers(child, device, &data[0])
+		defer {
+			if value := available { unsafe { value.free() } }
+			if value := enabled { unsafe { value.free() } }
+		}
+		if C.umount2(&char(target.str), 0) != 0 { return error('unmount ${file}: errno ${last_error()}') }
+		if file == 'cgroup.controllers' {
+			if available != none || enabled != ?string('memory') {
+				return error('mounted controllers file did not leave verified subtree control intact')
+			}
+		} else if enabled != none || available != ?string('cpu memory') {
+			return error('mounted subtree control did not leave verified available controllers intact')
+		}
+	}
+	write_control(branch + '/cgroup.subtree_control', '-memory', 0)!
+	write_control(parent + '/cgroup.subtree_control', '-cpu -memory', 0)!
+	expect_controllers(child, device, &data[0], '', '')!
+	expect_controllers(descendant, device, &data[0], '', '')!
+	report('HWTEST CASE verified group controller delegation, revocation and independent same-device bind refusal PASS')
+}
+
 fn check_group_local_freeze() ! {
 	ancestor := open_group(parent)!
 	defer { C.close(ancestor) }
@@ -1094,6 +1153,7 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	expect_local_freeze(directory, device, &data[0], false)!
 	expect_effective_freeze(directory, device, &data[0], false)!
 	expect_population(directory, device, &data[0], true)!
+	expect_controllers(directory, device, &data[0], 'cpuset cpu io memory pids', '')!
 	tasks := read_group_tasks(parent, true)!
 	peak := tasks.peak or { return error('ordinary namespace member could not read its task peak') }
 	denials := tasks.denials or { return error('ordinary namespace member could not read its task denials') }
@@ -1160,6 +1220,7 @@ fn check_namespaces(group_fd i32, ancestor_fd i32) ! {
 	report('HWTEST CASE ordinary UID read its namespace root local freeze PASS')
 	report('HWTEST CASE ordinary UID read its namespace root effective freeze PASS')
 	report('HWTEST CASE ordinary UID read its namespace root population PASS')
+	report('HWTEST CASE ordinary UID read both namespace root controller sets PASS')
 	report('HWTEST CASE caller PID and cgroup namespaces guard inherited count and identity descriptors PASS')
 }
 
@@ -1176,6 +1237,10 @@ fn check_retention(fd i32) ! {
 	defer { C.close(freeze_fd) }
 	group_events_fd := open_read(parent + '/cgroup.events')!
 	defer { C.close(group_events_fd) }
+	controllers_fd := open_read(parent + '/cgroup.controllers')!
+	defer { C.close(controllers_fd) }
+	subtree_fd := open_read(parent + '/cgroup.subtree_control')!
+	defer { C.close(subtree_fd) }
 	disk_fd := open_read(parent + '/io.stat')!
 	defer { C.close(disk_fd) }
 	disk_limit_fd := open_read(parent + '/io.max')!
@@ -1208,6 +1273,8 @@ fn check_retention(fd i32) ! {
 			|| C.pread(depth_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(freeze_fd, unsafe { &buffer[0] }, 64, 0) != 2
 			|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
+			|| C.pread(controllers_fd, unsafe { &buffer[0] }, 64, 0) <= 0
+			|| C.pread(subtree_fd, unsafe { &buffer[0] }, 64, 0) != 1
 			|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 			|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1233,6 +1300,8 @@ fn check_retention(fd i32) ! {
 				|| C.pread(depth_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(freeze_fd, unsafe { &buffer[0] }, 64, 0) != 2
 				|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
+				|| C.pread(controllers_fd, unsafe { &buffer[0] }, 64, 0) <= 0
+				|| C.pread(subtree_fd, unsafe { &buffer[0] }, 64, 0) != 1
 				|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 				|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1255,6 +1324,7 @@ fn check_retention(fd i32) ! {
 				report('HWTEST CASE the repeated read batches included cgroup topology and limits PASS')
 				report('HWTEST CASE the repeated read batches included cgroup local freeze PASS')
 				report('HWTEST CASE the repeated read batches included cgroup effective freeze PASS')
+				report('HWTEST CASE the repeated read batches included both cgroup controller sets PASS')
 				return
 			}
 		} else {
@@ -1287,6 +1357,7 @@ fn run(disk_only bool) ! {
 	check_group_descendants()!
 	check_group_topology_limits()!
 	check_group_local_freeze()!
+	check_group_controllers()!
 	{
 		descendant := open_group(leaf)!
 		defer { C.close(descendant) }

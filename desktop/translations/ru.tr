@@ -2402,6 +2402,12 @@ activity.groups.populated
 activity.groups.empty
 Пусто
 -----
+activity.groups.available_controllers
+Доступные контроллеры
+-----
+activity.groups.enabled_controllers
+Включены для дочерних групп
+-----
 activity.groups.freeze_on
 Включено
 -----

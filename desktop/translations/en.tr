@@ -2402,6 +2402,12 @@ Populated
 activity.groups.empty
 Empty
 -----
+activity.groups.available_controllers
+Available controllers
+-----
+activity.groups.enabled_controllers
+Enabled for child groups
+-----
 activity.groups.freeze_on
 On
 -----

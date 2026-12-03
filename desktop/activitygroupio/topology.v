@@ -69,3 +69,38 @@ pub fn group_events(directory int, device u64, buffer &u8) GroupEvents {
 pub fn effective_freeze(directory int, device u64, buffer &u8) ?bool {
 	return group_events(directory, device, buffer).frozen
 }
+
+fn controller_list(data string) ?string {
+	if data == '\n' { return '' }
+	if data.len < 2 || data[data.len - 1] != `\n` { return none }
+	mut names := [8]string{}
+	mut count := 0
+	mut start := 0
+	for index in 0 .. data.len {
+		ch := data[index]
+		if ch == ` ` || index == data.len - 1 {
+			if count == names.len || index == start { return none }
+			word := unsafe { tos(data.str + start, index - start) }
+			for previous in 0 .. count {
+				if names[previous] == word { return none }
+			}
+			names[count] = word
+			count++
+			start = index + 1
+		} else if (ch < `a` || ch > `z`)
+			&& (index == start || ((ch < `0` || ch > `9`) && ch != `_`)) {
+			return none
+		}
+	}
+	return unsafe { tos(data.str, data.len - 1) }.clone()
+}
+
+// The caller owns the returned list of controllers available to the group.
+pub fn available_controllers(directory int, device u64, buffer &u8) ?string {
+	return controller_list(verified_control_text(directory, c'cgroup.controllers', device, buffer, 128)?)
+}
+
+// The caller owns the returned list of controllers enabled for child groups.
+pub fn enabled_controllers(directory int, device u64, buffer &u8) ?string {
+	return controller_list(verified_control_text(directory, c'cgroup.subtree_control', device, buffer, 128)?)
+}

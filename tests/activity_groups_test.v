@@ -99,6 +99,58 @@ fn test_activity_group_unknown_and_overflow_do_not_become_known_totals() ! {
 	assert activity_group_sum(u64(5), 0)? == 5
 }
 
+fn test_activity_groups_read_controller_sets_only_in_their_viewport() ! {
+	workspace := os.join_path(os.temp_dir(), 'vinix-activity-controllers-${os.getpid()}')
+	defer { os.rmdir_all(workspace) or {} }
+	proc_root := workspace + '/proc'
+	self := proc_root + '/self'
+	hierarchy := workspace + '/cgroup'
+	directory := hierarchy + '/batch'
+	os.mkdir_all(self)!
+	os.mkdir_all(directory)!
+	os.write_file(self + '/mountinfo', '12 1 0:4 / ${hierarchy} rw - cgroup2 cgroup2 rw\n')!
+	activity_groups_test_process(proc_root, '22', '6', '0::/batch\n')!
+	counts := directory + '/' + activity_group_count_file
+	os.write_file(counts, 'direct 1\nsubtree 1\n')!
+	info := os.stat(counts)!
+	os.write_file(proc_root + '/22/cgroup_identity', '6 ${info.dev} ${info.inode}\n0::/batch\n')!
+	available := directory + '/cgroup.controllers'
+	enabled := directory + '/cgroup.subtree_control'
+	os.write_file(available, 'cpuset cpu io memory pids\n')!
+	os.write_file(enabled, '\n')!
+	monitor := ActivityMonitor{rows: [ActivityRow{pid: 22, pid_text: '22', accounting_id: 6}]}
+	mut groups := ActivityGroups{}
+	defer { groups.clear() }
+	groups.sample(&monitor, proc_root, height: 600)
+	assert groups.rows[0].live?.available_controllers == none
+	assert groups.rows[0].live?.enabled_controllers == none
+	available_top := activity_group_top + activity_group_available_controllers_top
+	enabled_top := activity_group_top + activity_group_enabled_controllers_top
+	groups.sample(&monitor, proc_root, scroll: available_top, height: 35)
+	assert groups.rows[0].live?.available_controllers? == 'cpuset cpu io memory pids'
+	assert groups.rows[0].live?.enabled_controllers == none
+	groups.sample(&monitor, proc_root, scroll: enabled_top, height: 35)
+	assert groups.rows[0].live?.available_controllers == none
+	assert groups.rows[0].live?.enabled_controllers? == ''
+	assert activity_group_controller_label(groups.rows[0].live?.enabled_controllers) == tr('activity.groups.empty')
+	os.write_file(enabled, 'cpu memory\n')!
+	groups.sample(&monitor, proc_root, scroll: available_top, height: 80)
+	begin_frame_elements()
+	view := groups.build(320, groups.content_height(), available_top, 80)
+	assert view.children.any(it.text == tr('activity.groups.available_controllers')
+		&& it.frame.y == f64(available_top) && it.frame.width == 296)
+	assert view.children.any(it.text == tr('activity.groups.enabled_controllers')
+		&& it.frame.y == f64(enabled_top) && it.frame.width == 296)
+	assert view.children.any(it.text == 'cpuset cpu io memory pids' && it.frame.y == f64(available_top + 18))
+	assert view.children.any(it.text == 'cpu memory' && it.frame.y == f64(enabled_top + 18))
+	free_tree(view)
+	os.rm(available)!
+	os.symlink(enabled, available)!
+	groups.sample(&monitor, proc_root, scroll: available_top, height: 80)
+	assert activity_group_controller_label(groups.rows[0].live?.available_controllers) == '—'
+	assert groups.rows[0].live?.enabled_controllers? == 'cpu memory'
+}
+
 fn activity_groups_test_disk_refresh(mut app ActivityApp, proc_root string, sampled_ms i64) {
 	app.groups.sample(&app.monitor, proc_root)
 	for mut row in app.groups.rows {
@@ -919,6 +971,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 		assert table['activity.groups.freeze_on'] != table['activity.groups.freeze_off']
 		assert table['activity.groups.local_freeze'] != table['activity.groups.effective_freeze']
 		assert table['activity.groups.populated'] != table['activity.groups.empty']
+		assert table['activity.groups.available_controllers'] != table['activity.groups.enabled_controllers']
 		for key in ['activity.view.groups', 'activity.groups.scope', 'activity.groups.skipped',
 			'activity.groups.rss', 'activity.groups.live_count', 'activity.groups.sampled_count',
 			'activity.groups.live_cpu', 'activity.groups.sampled_cpu', 'activity.groups.live_memory', 'activity.groups.memory_peak',
@@ -930,7 +983,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.descendant_limit', 'activity.groups.depth_limit',
 			'activity.groups.local_freeze', 'activity.groups.effective_freeze', 'activity.groups.freeze_on',
 			'activity.groups.freeze_off', 'activity.groups.population', 'activity.groups.populated',
-			'activity.groups.empty',
+			'activity.groups.empty', 'activity.groups.available_controllers', 'activity.groups.enabled_controllers',
 			'activity.groups.memory_high', 'activity.groups.memory_limit', 'activity.groups.memory_high_events',
 			'activity.groups.memory_limit_events', 'activity.groups.unlimited',
 			'activity.groups.memory_oom_events', 'activity.groups.memory_oom_targets',
@@ -950,6 +1003,13 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			text := table[key]
 			assert text != ''
 			assert text.contains('{0}') == (key == 'activity.groups.skipped')
+			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers']! {
+				for face in fonts {
+					if face.size == 11 && face.raster_scale == 1 && !face.bold && !face.mono {
+						assert face.text_width(text) <= 296, '${language.code()} ${key}: label exceeds its row'
+					}
+				}
+			}
 			if key in ['activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
 				'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 				'activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',

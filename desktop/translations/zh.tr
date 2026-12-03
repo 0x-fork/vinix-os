@@ -2401,6 +2401,12 @@ activity.groups.populated
 activity.groups.empty
 空
 -----
+activity.groups.available_controllers
+可用控制器
+-----
+activity.groups.enabled_controllers
+对子组启用
+-----
 activity.groups.freeze_on
 开启
 -----

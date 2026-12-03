@@ -46,6 +46,13 @@ shows **Empty** when the kernel reports zero for that state and a dash
 when the snapshot cannot verify it. Activity Monitor reads the file once
 per refresh when either field is visible.
 
+**Available controllers** reads `cgroup.controllers` for the displayed
+group. **Enabled for child groups** reads `cgroup.subtree_control`. Those
+enabled controllers become available to each direct child. Activity Monitor
+shows **Empty** for a verified empty list and a dash for an unavailable
+list. Each read uses the verified group directory and happens while its row
+is visible.
+
 | Control | Enforcement and accounting |
 | --- | --- |
 | `pids.max` | Atomic admission counts threads, including concurrent clones and `CLONE_INTO_CGROUP`, through every ancestor. Exec transfers its task reservation, so it succeeds at the ceiling. Exit releases the task reservation. |

@@ -56,3 +56,37 @@ fn test_group_event_fields_are_validated_independently() ! {
 	os.write_file(path, 'populated 1\nfrozen 0')!
 	assert group_events(directory, device, &buffer[0]) == GroupEvents{}
 }
+
+fn test_controller_lists_require_independently_verified_complete_files() ! {
+	root := os.join_path(os.temp_dir(), 'vinix-cgroup-controllers-${os.getpid()}')
+	os.mkdir(root)!
+	defer { os.rmdir_all(root) or {} }
+	directory := open_directory(root)
+	assert directory >= 0
+	defer { C.close(directory) }
+	device := u64(os.stat(root)!.dev)
+	available_path := root + '/cgroup.controllers'
+	enabled_path := root + '/cgroup.subtree_control'
+	mut buffer := [128]u8{}
+	assert available_controllers(directory, device, &buffer[0]) == none
+	os.write_file(available_path, 'cpuset cpu io memory pids\n')!
+	os.write_file(enabled_path, '\n')!
+	available := available_controllers(directory, device, &buffer[0])?
+	defer { unsafe { available.free() } }
+	enabled := enabled_controllers(directory, device, &buffer[0])?
+	assert available == 'cpuset cpu io memory pids'
+	assert enabled == ''
+	assert available_controllers(directory, device + 1, &buffer[0]) == none
+	os.write_file(enabled_path, 'memory io\n')!
+	for invalid in ['', 'cpu', ' cpu\n', 'cpu \n', 'cpu  io\n', 'cpu\tio\n', '+cpu\n',
+		'cpu\nother\n', 'cpu\r\n', 'cpu cpu\n', 'a b c d e f g h i\n', 'x'.repeat(128) + '\n'] {
+		os.write_file(available_path, invalid)!
+		assert available_controllers(directory, device, &buffer[0]) == none
+		subset := enabled_controllers(directory, device, &buffer[0])?
+		assert subset == 'memory io'
+		unsafe { subset.free() }
+	}
+	os.rm(available_path)!
+	os.symlink(enabled_path, available_path)!
+	assert available_controllers(directory, device, &buffer[0]) == none
+}

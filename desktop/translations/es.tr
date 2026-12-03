@@ -2402,6 +2402,12 @@ Con procesos
 activity.groups.empty
 Vacío
 -----
+activity.groups.available_controllers
+Controladores disponibles
+-----
+activity.groups.enabled_controllers
+Activos para los subgrupos
+-----
 activity.groups.freeze_on
 Activada
 -----

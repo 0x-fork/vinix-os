@@ -155,6 +155,12 @@ the group or a descendant contains a live process using `populated` from
 the same file. The one-second refresh reads `cgroup.events` once when
 either field is visible. A field scrolled into view gets its value on the
 next refresh.
+
+**Available controllers** lists the names in `cgroup.controllers`.
+**Enabled for child groups** lists the names in `cgroup.subtree_control`.
+An empty list displays **Empty**, and an unavailable list displays a dash.
+Each list refreshes while its own row is visible.
+
 **Group CPU time** reads the kernel's cumulative CPU time for the group and
 its descendants, including work retained after members exit. **Sampled CPU
 time** sums the cumulative time of currently sampled members when the kernel
@@ -275,9 +281,9 @@ unverified cgroup mounts use sampled counts.
 Activity Monitor opens `cpu.stat`, `cpu.max`, `resource.pressure`, `io.stat`,
 `io.max`, `memory.events`, `memory.oom.group`, `memory.swap.current`,
 `memory.swap.max`, `pids.current`, `pids.max`, `pids.peak`, `pids.events`,
-`cgroup.stat`, `cgroup.max.descendants`, `cgroup.max.depth`, `cgroup.freeze`
-and `cgroup.events` relative to the same pinned directory as the verified
-process-count file.
+`cgroup.stat`, `cgroup.max.descendants`, `cgroup.max.depth`, `cgroup.freeze`,
+`cgroup.events`, `cgroup.controllers` and `cgroup.subtree_control`
+relative to the same pinned directory as the verified process-count file.
 Live lookups refuse links and nested mounts.
 Reading the pressure snapshot avoids a fresh walk of process page tables.
 For the global cgroup root, Groups displays sampled CPU and resident memory

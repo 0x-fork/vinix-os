@@ -42,6 +42,11 @@ includes both controls in the slab checks. The migration case reads
 receives a process, while the descendant holds it, and after it moves
 to another branch. UID 1000 also checks population at its namespace root.
 
+The controller-list checks enable controllers in a parent and child, then
+verify the available sets below them and revoke the settings. A same-device
+bind over either file leaves the other list readable. UID 1000 reads both
+lists at its namespace root, and the repeated slab checks include both.
+
 The Activity Monitor task reader follows hierarchical counts through migration
 and thread exit. The checks cover finite, zero and unlimited configured
 limits, peak retention after migration and exit, and quota denials charged
