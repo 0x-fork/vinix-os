@@ -369,6 +369,12 @@ time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
 remained unchanged. [Task observation qualification](system-diagnostics.md#task-observation-qualification)
 
+`vinix-admin diagnostics process-threads-json PID` lists up to 128 threads
+for a caller-inspectable process, with scheduling states and available
+syscall numbers. Both guest architectures checked an actual blocked worker,
+its removal after joining, caller permissions and mount substitution.
+[Process thread inventory qualification](system-diagnostics.md#process-thread-inventory-qualification)
+
 `vinix-diagnostics observe-summary` reports scheduling-state counts and the
 longest run of consecutive sleeping samples at one syscall. Both guest
 architectures verified process and thread sampling, empty standard output
@@ -603,6 +609,13 @@ checks covered idle zeroes and unavailable readings. Both guest
 architectures verified the scheduler counters and caller permissions. An
 isolated AArch64 desktop installed and verified the published app.
 [Wakeup and idle dispatch rate qualification](../tests/activity-monitor/README.md#wakeup-and-idle-dispatch-rate-qualification)
+
+Activity Monitor History shows per-process completed disk read and write
+rates from adjacent verified samples. The rates distinguish idle zeroes from
+unavailable counters and remain in the retained live history after exit.
+Both guest architectures verified process-attributed I/O and caller scope.
+An isolated AArch64 desktop installed and verified the published app.
+[Process disk rate qualification](../tests/activity-monitor/README.md#process-disk-rate-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1209,6 +1222,12 @@ link scenarios. The physical M1 returned the same topology as the
 surrounding separate reads, with counters within the corresponding before
 and after values over pinned SSH as UID 1000.
 [Combined network snapshot qualification](network-interface-inventory.md#combined-network-snapshot-qualification)
+
+`vinix-admin network interface-snapshot-json NAME` joins the link, addresses,
+routes and counters for one named interface. It checks that the selected
+interface remains the same and handles unrelated link changes. Both guests
+verified loopback, unconfigured Ethernet, and static Ethernet as UID 1000.
+[Selected interface snapshot qualification](network-interface-inventory.md#selected-interface-snapshot-qualification)
 
 The reviewed live gateway checks changed and restored the route used by
 off-link TFTP, verified DNS and link-local IPv6 preservation, and rejected
