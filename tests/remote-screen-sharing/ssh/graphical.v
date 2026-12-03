@@ -24,6 +24,7 @@ const login_marker = 'GRAPHICAL SSH wait for login'
 enum ViewerCheck {
 	none_
 	audio
+	audio_failure
 	file
 	pause
 	limit_view
@@ -369,6 +370,52 @@ fn external_audio(mut monitor qmpclient.Monitor, mut child os.Process, state str
 	os.write_file('${state}/host-audio-check.log', 'Owner upload rejected before local consent\nWrong UID rejected while consent was active\nOwner received HTTP 204 after playback\nReplay rejected after one-shot consent\nLocal lock interrupted an active clip after observing ${audible} of its frames, returned EOF without success, and kept SSH connected\n')!
 }
 
+fn drive_audio_failure(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string, port u16, remote_socket string) !string {
+	wait_marker(mut child, state, 'GRAPHICAL SSH OSS playback device busy')!
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/audio-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, '04-live-sharing')!
+	first_matches := count_matching_pixels(before, local_before)!
+	socket := '${state}/audio-owner.sock'
+	ssh_log := '${state}/audio-owner-ssh.log'
+	audio_socket := remote_socket + '-audio'
+	mut tunnel := start_ssh_forward(state, port, 'viewer', 'share-owner', '${socket}:${audio_socket}',
+		'Local forwarding listening on path ${socket}', ssh_log)!
+	defer { tunnel.stop() }
+	clip := '${state}/unplayable.pcm'
+	write_audio_clip(clip, audio_frames, audio_frames, approved_level, approved_level)!
+	transfer_refused(state, 'audio-before-consent', 'audio', clip, socket, audio_socket, ssh_log, 'No such file or directory')!
+	click(mut monitor, 792, 752)!
+	shot(mut monitor, state, '04a-audio-panel')!
+	// The viewing limit button sits between the audio control and the bottom row.
+	click(mut monitor, 792, 630)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local audio consent opened')!
+	shot(mut monitor, state, '04b-audio-consent')!
+	upload_log := '${state}/audio-failed.log'
+	mut upload := hwhost.start_child(transfer_command(socket, 'audio', clip), {}, upload_log)!
+	defer { upload.stop() }
+	deadline := time.sys_mono_now() + 6 * time.second
+	for !upload.poll() && !hwhost.interrupted() && time.sys_mono_now() < deadline {
+		time.sleep(10 * time.millisecond)
+	}
+	// Curl code 52 means the endpoint closed the accepted request without a response.
+	if !upload.poll() || upload.exit_code() != 52 || os.read_file(upload_log)!.trim_space() != '000' {
+		return error('the approved clip did not receive EOF without HTTP success')
+	}
+	wait_marker(mut child, state, 'GRAPHICAL SSH playback failure recorded with active seat')!
+	transfer_refused(state, 'audio-replayed', 'audio', clip, socket, audio_socket, ssh_log, 'No such file or directory')!
+	request_desktop_picture(mut viewer)!
+	after := read_desktop_picture(mut viewer, state + '/audio-rfb-after.ppm')!
+	local_after := shot(mut monitor, state, '04c-audio-failed')!
+	last_matches := count_matching_pixels(after, local_after)!
+	changed := count_updated_pixels(before, local_before, after, local_after)
+	if changed < 256 { return error('only ${changed} changed desktop pixels reached the viewer after audio failed') }
+	if tunnel.poll() { return error('SSH audio forwarding disconnected during playback failure') }
+	os.write_file('${state}/host-audio-check.log', 'Owner upload rejected before local consent\nApproved PCM received EOF with curl exit 52 and no HTTP response\nOne-shot replay rejected while SSH stayed connected\n')!
+	key(mut monitor, ['meta_l', 'l'])!
+	return 'Before the upload ${first_matches} viewer pixels matched the local desktop\nAfter playback failed ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\n'
+}
+
 fn shot_ready_file(mut monitor qmpclient.Monitor, state string, name string) ! {
 	deadline := time.sys_mono_now() + 5 * time.second
 	for !hwhost.interrupted() && time.sys_mono_now() < deadline {
@@ -600,7 +647,7 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	wait_marker(mut child, state, 'GRAPHICAL SSH viewer waiting for local consent')!
 	expect_quiet(mut viewer, 300 * time.millisecond, 'RFB started before the local approval click')!
 	shot(mut monitor, state, '03-local-consent')!
-	click(mut monitor, 792, if check == .limit_view { 594 } else { 630 })!
+	click(mut monitor, 792, if check in [.limit_view, .audio_failure]! { 594 } else { 630 })!
 	viewer.set_read_deadline(time.now().add(5 * time.second))
 	version := 'RFB 003.008\n'
 	expect_rfb(mut viewer, version.bytes())!
@@ -617,6 +664,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		evidence = drive_paused_video(mut monitor, mut child, mut viewer, state)!
 	} else if check == .limit_view {
 		evidence = drive_limited_view(mut monitor, mut child, mut viewer, state)!
+	} else if check == .audio_failure {
+		evidence = drive_audio_failure(mut monitor, mut child, mut viewer, state, ssh_port, remote_socket)!
 	} else {
 		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
 		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
@@ -693,13 +742,14 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --file | --pause | --limit-view]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --file | --pause | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
 	kernel, input, services, desktop, state := os.abs_path(args[0]), os.abs_path(args[1]), os.abs_path(args[2]), os.abs_path(args[3]), os.abs_path(args[4])
 	check := match if args.len == 6 { args[5] } else { '' } {
 		'--audio' { ViewerCheck.audio }
+		'--audio-failure' { ViewerCheck.audio_failure }
 		'--file' { ViewerCheck.file }
 		'--pause' { ViewerCheck.pause }
 		'--limit-view' { ViewerCheck.limit_view }
@@ -758,10 +808,16 @@ fn run() ! {
 	if check == .file { guest_flags << ['-d', 'graphical_ssh_file'] }
 	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
 	if check == .limit_view { guest_flags << ['-d', 'graphical_ssh_limit_view'] }
+	if check == .audio_failure { guest_flags << ['-d', 'graphical_ssh_audio_failure'] }
 	mut sound := []string{}
-	if check == .audio {
-		guest_flags << ['-d', 'graphical_ssh_audio']
-		sound << ['-audiodev', 'wav,id=shareaudio,path=${state}/viewer.wav,out.frequency=48000']
+	if check in [.audio, .audio_failure]! {
+		backend := if check == .audio {
+			guest_flags << ['-d', 'graphical_ssh_audio']
+			'wav,id=shareaudio,path=${state}/viewer.wav,out.frequency=48000'
+		} else {
+			'none,id=shareaudio'
+		}
+		sound << ['-audiodev', backend]
 		sound << if arch == 'aarch64' {
 			['-device', 'virtio-sound-device,audiodev=shareaudio,streams=1']
 		} else {

@@ -113,6 +113,15 @@ The guest also checks that the desktop wrote exactly one private playback
 completion event, with fixed fields and zero numeric detail. The clip that
 lock interrupted contributes no completion.
 
+Use `--audio-failure` with a desktop that journals playback failures. The
+guest claims its real OSS device and verifies that format negotiation on a
+second open file description returns `EBUSY`. Local consent permits one valid
+PCM upload through OpenSSH. Curl receives EOF without HTTP success and the
+one-shot socket refuses a replay. The same view-only RFB connection delivers a
+fresh desktop frame after the failure and closes on local lock. The guest
+checks the owner-only journal for exactly one playback failure with fixed
+fields and zero numeric detail, and zero playback completions.
+
 ### One-shot incoming file
 
 Use `--file` with host curl and a desktop build that supports incoming files.

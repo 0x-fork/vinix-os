@@ -7,6 +7,12 @@ import os
 import time
 import x.json2
 
+#include <sys/ioctl.h>
+
+fn C.ioctl(int, u64, ...) int
+
+const sndctl_dsp_setfmt = u64(0xc0045005)
+
 fn configure_graphical_password() ! {
 	// The fixture creates disposable credentials. Use the same work factor as
 	// the account suite so CPU emulation does not dominate the login checks.
@@ -91,6 +97,47 @@ fn graphical_audio(path string, active string, uid u32) ! {
 	}
 	if completions != 1 { return error('expected one private playback completion, got ${completions}') }
 	report('GRAPHICAL SSH completed clip recorded once and locked clip omitted')
+}
+
+fn check_dsp_busy() ! {
+	probe := C.open(c'/dev/dsp', C.O_WRONLY | C.O_CLOEXEC | C.O_NONBLOCK)
+	if probe < 0 { return error('guest DSP probe could not open the playback device') }
+	defer { C.close(probe) }
+	mut format := i32(0x10) // AFMT_S16_LE
+	if C.ioctl(probe, sndctl_dsp_setfmt, &format) != -1 || C.errno != C.EBUSY {
+		return error('guest DSP probe did not get EBUSY from format negotiation')
+	}
+}
+
+fn graphical_audio_failure(path string, active string, uid u32) ! {
+	// A separate open file description claims the actual OSS device for the
+	// duration of the upload. A second descriptor hits the same format ioctl
+	// that the production playback worker uses.
+	dsp := C.open(c'/dev/dsp', C.O_WRONLY | C.O_CLOEXEC | C.O_NONBLOCK)
+	if dsp < 0 { return error('guest could not open the playback device') }
+	defer { C.close(dsp) }
+	mut format := i32(0x10)
+	if C.ioctl(dsp, sndctl_dsp_setfmt, &format) != 0 || format != 0x10 {
+		return error('guest could not claim the playback device as S16LE')
+	}
+	check_dsp_busy()!
+	report('GRAPHICAL SSH OSS playback device busy')
+	audio := path + '-audio'
+	if os.exists(audio) { return error('audio socket existed before the local consent action') }
+	wait_path(audio, true, sessionipc.monotonic_millis() + 20000)!
+	report('GRAPHICAL SSH local audio consent opened')
+	wait_path(audio, false, sessionipc.monotonic_millis() + 15000)!
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_audio_playback_failed', 1)!
+	check_dsp_busy()!
+	if os.read_file(active)!.trim_space() != uid.str() {
+		return error('playback failure retired the active seat')
+	}
+	report('GRAPHICAL SSH playback failure recorded with active seat')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_audio_receive_approved', 'screen_share_audio_playback_failed', 'screen_share_stopped',
+		'screen_share_stopped_session_switch'])!
+	report('GRAPHICAL SSH owner-only journal contains one audio failure and no completion')
 }
 
 fn graphical_file(path string, active string, uid u32) ! {
@@ -227,6 +274,8 @@ fn graphical_share(uid u32) ! {
 		report('GRAPHICAL SSH viewer waiting for local consent')
 		$if graphical_ssh_audio ? {
 			graphical_audio(path, active, uid)!
+		} $else $if graphical_ssh_audio_failure ? {
+			graphical_audio_failure(path, active, uid)!
 		} $else $if graphical_ssh_file ? {
 			graphical_file(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {
