@@ -1729,3 +1729,24 @@ The source patch, native logs, pinned kernels and full guest workspaces are
 in `~/.local/state/vinix/section18-process-group-pressure.TjWeuq/process-group-pressure.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `978fd155665e5ce41943fb2b78853b0fab746cbfb40ba68efc4afac9ec70a92d`.
+
+### Process group pressure observation qualification
+
+Revision `d69a73a4c` passed 19 native diagnostics and administrative CLI
+test files. The focused pressure and CLI files passed with AddressSanitizer
+and UndefinedBehaviorSanitizer. The native diagnostics executable also
+built with `-gc none -manualfree`.
+
+With the pinned `14021c7db` kernels, the pressure scenario passed on
+AArch64 HVF in 17.7 seconds and x86-64 TCG in 38.7 seconds. Both guests
+recorded two ordered quota changes up to the requested limit and returned
+one observed change at the deadline when the second did not arrive. They
+withheld output after a cgroup move or a same-device pressure-file
+substitution. The administrative observer reported an idle interval for
+UID 1000 and denied that account access to a foreign process. The single
+pressure wait and process group report also passed on both guests.
+
+The source patch, native logs, pinned kernels and full guest workspaces are
+in `~/.local/state/vinix/section18-pressure-observation.toNAy9/pressure-observation.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`b08b16b01fb581026cf520ae56da02d800e7cfdf9267a8f31445b2e4427b9fc3`.
