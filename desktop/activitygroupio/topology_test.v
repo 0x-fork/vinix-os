@@ -90,3 +90,37 @@ fn test_controller_lists_require_independently_verified_complete_files() ! {
 	os.symlink(enabled_path, available_path)!
 	assert available_controllers(directory, device, &buffer[0]) == none
 }
+
+fn test_effective_cpuset_lists_require_independently_verified_complete_files() ! {
+	root := os.join_path(os.temp_dir(), 'vinix-cgroup-cpusets-${os.getpid()}')
+	os.mkdir(root)!
+	defer { os.rmdir_all(root) or {} }
+	directory := open_directory(root)
+	assert directory >= 0
+	defer { C.close(directory) }
+	device := u64(os.stat(root)!.dev)
+	cpus := root + '/cpuset.cpus.effective'
+	nodes := root + '/cpuset.mems.effective'
+	mut buffer := [128]u8{}
+	assert effective_cpus(directory, device, &buffer[0], buffer.len) == none
+	os.write_file(cpus, '0-3,7,10-13\n')!
+	os.write_file(nodes, '\n')!
+	cpu_ids := effective_cpus(directory, device, &buffer[0], buffer.len)?
+	defer { unsafe { cpu_ids.free() } }
+	assert cpu_ids == '0-3,7,10-13'
+	assert effective_memory_nodes(directory, device, &buffer[0], buffer.len)? == ''
+	assert effective_cpus(directory, device + 1, &buffer[0], buffer.len) == none
+	os.write_file(nodes, '0\n')!
+	for invalid in ['', '0', ' 0\n', '0,\n', '0,,1\n', '0, 1\n', '0-\n', '-1\n',
+		'1-0\n', '0-1-2\n', '0\r\n', '0\n1\n', '0\x00\n', '4294967296\n',
+		'1-18446744073709551615\n', '0,'.repeat(64) + '0\n'] {
+		os.write_file(cpus, invalid)!
+		assert effective_cpus(directory, device, &buffer[0], buffer.len) == none
+		node_ids := effective_memory_nodes(directory, device, &buffer[0], buffer.len)?
+		assert node_ids == '0'
+		unsafe { node_ids.free() }
+	}
+	os.rm(cpus)!
+	os.symlink(nodes, cpus)!
+	assert effective_cpus(directory, device, &buffer[0], buffer.len) == none
+}

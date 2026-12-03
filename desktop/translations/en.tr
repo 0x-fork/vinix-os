@@ -2408,6 +2408,12 @@ Available controllers
 activity.groups.enabled_controllers
 Enabled for child groups
 -----
+activity.groups.effective_cpus
+Effective CPUs
+-----
+activity.groups.effective_memory_nodes
+Effective memory nodes
+-----
 activity.groups.freeze_on
 On
 -----

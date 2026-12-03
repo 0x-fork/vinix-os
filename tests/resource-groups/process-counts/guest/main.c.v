@@ -327,6 +327,66 @@ fn check_group_controllers() ! {
 	report('HWTEST CASE verified group controller delegation, revocation and independent same-device bind refusal PASS')
 }
 
+fn expect_effective_cpusets(directory int, device u64, buffer &u8, capacity int, cpus string, nodes string) ! {
+	actual_cpus := activitygroupio.effective_cpus(directory, device, buffer, capacity) or {
+		return error('could not read the verified effective CPUs')
+	}
+	defer { unsafe { actual_cpus.free() } }
+	actual_nodes := activitygroupio.effective_memory_nodes(directory, device, buffer, capacity) or {
+		return error('could not read the verified effective memory nodes')
+	}
+	defer { unsafe { actual_nodes.free() } }
+	if actual_cpus != cpus || actual_nodes != nodes {
+		return error('effective CPUs ${actual_cpus}, memory nodes ${actual_nodes}. Expected ${cpus}, ${nodes}')
+	}
+}
+
+fn check_group_effective_cpusets() ! {
+	ancestor := open_group(parent)!
+	defer { C.close(ancestor) }
+	descendant := open_group(leaf)!
+	defer { C.close(descendant) }
+	device := u64(os.stat(parent + counts_name)!.dev)
+	mut data := [128]u8{}
+	expect_effective_cpusets(ancestor, device, &data[0], data.len, '0', '0')!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0')!
+	// Both spellings select ID 0. A one-ID range makes inheritance observable
+	// in this single-CPU, single-node guest.
+	write_control(parent + '/cpuset.cpus', '0-0', 0)!
+	write_control(branch + '/cpuset.mems', '0-0', 0)!
+	expect_effective_cpusets(ancestor, device, &data[0], data.len, '0-0', '0')!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0-0', '0-0')!
+	write_control(leaf + '/cpuset.cpus', '0', 0)!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0-0')!
+	for file in ['cpuset.cpus.effective', 'cpuset.mems.effective']! {
+		source := parent + '/' + file
+		target := leaf + '/' + file
+		if C.mount(&char(source.str), &char(target.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+			return error('bind ${file}: errno ${last_error()}')
+		}
+		cpus := activitygroupio.effective_cpus(descendant, device, &data[0], data.len)
+		nodes := activitygroupio.effective_memory_nodes(descendant, device, &data[0], data.len)
+		defer {
+			if value := cpus { unsafe { value.free() } }
+			if value := nodes { unsafe { value.free() } }
+		}
+		if C.umount2(&char(target.str), 0) != 0 { return error('unmount ${file}: errno ${last_error()}') }
+		if file == 'cpuset.cpus.effective' {
+			if cpus != none || nodes != ?string('0-0') {
+				return error('mounted CPU list did not leave the memory-node list intact')
+			}
+		} else if nodes != none || cpus != ?string('0') {
+			return error('mounted memory-node list did not leave the CPU list intact')
+		}
+	}
+	write_control(leaf + '/cpuset.cpus', '\n', 0)!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0-0', '0-0')!
+	write_control(parent + '/cpuset.cpus', '\n', 0)!
+	write_control(branch + '/cpuset.mems', '\n', 0)!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0')!
+	report('HWTEST CASE verified effective CPU and memory-node sets, inheritance and independent bind refusal PASS')
+}
+
 fn check_group_local_freeze() ! {
 	ancestor := open_group(parent)!
 	defer { C.close(ancestor) }
@@ -627,8 +687,9 @@ fn check_memory_breakdown(ancestor i32, descendant i32, device u64, data &u8) ! 
 	measure_reads := 32
 	started := time.sys_mono_now()
 	for _ in 0 .. measure_reads {
-		if activitygroupio.memory_breakdown(descendant, device, data) != leaf_stat {
-			return error('the held leaf breakdown changed during repeated reads')
+		current := activitygroupio.memory_breakdown(descendant, device, data)
+		if current != leaf_stat {
+			return error('the held leaf breakdown changed from ${leaf_stat} to ${current} during repeated reads')
 		}
 	}
 	read_ns := (time.sys_mono_now() - started) / u64(measure_reads)
@@ -704,6 +765,9 @@ fn check_group_memory() ! {
 	if C.read(pipe[0], &ready, 1) != 1 || ready != 0xa5 {
 		return error('memory worker did not commit its mapping')
 	}
+	// The worker writes the marker before it closes the descriptor. Wait for
+	// EOF before measuring a workload whose kernel reservations must be stable.
+	if C.read(pipe[0], &ready, 1) != 0 { return error('memory worker did not close its readiness pipe') }
 	leaf_active, leaf_peak_active := await_memory_charge(descendant, device, leaf_before + memory_workload, max_u64, &data[0])!
 	parent_active, parent_peak_active := await_memory_charge(ancestor, device, parent_before + memory_workload, max_u64, &data[0])!
 	check_memory_breakdown(ancestor, descendant, device, &data[0])!
@@ -1154,6 +1218,7 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	expect_effective_freeze(directory, device, &data[0], false)!
 	expect_population(directory, device, &data[0], true)!
 	expect_controllers(directory, device, &data[0], 'cpuset cpu io memory pids', '')!
+	expect_effective_cpusets(directory, device, &data[0], data.len, '0', '0')!
 	tasks := read_group_tasks(parent, true)!
 	peak := tasks.peak or { return error('ordinary namespace member could not read its task peak') }
 	denials := tasks.denials or { return error('ordinary namespace member could not read its task denials') }
@@ -1221,6 +1286,7 @@ fn check_namespaces(group_fd i32, ancestor_fd i32) ! {
 	report('HWTEST CASE ordinary UID read its namespace root effective freeze PASS')
 	report('HWTEST CASE ordinary UID read its namespace root population PASS')
 	report('HWTEST CASE ordinary UID read both namespace root controller sets PASS')
+	report('HWTEST CASE ordinary UID read both namespace root effective cpusets PASS')
 	report('HWTEST CASE caller PID and cgroup namespaces guard inherited count and identity descriptors PASS')
 }
 
@@ -1241,6 +1307,10 @@ fn check_retention(fd i32) ! {
 	defer { C.close(controllers_fd) }
 	subtree_fd := open_read(parent + '/cgroup.subtree_control')!
 	defer { C.close(subtree_fd) }
+	cpus_fd := open_read(parent + '/cpuset.cpus.effective')!
+	defer { C.close(cpus_fd) }
+	memory_nodes_fd := open_read(parent + '/cpuset.mems.effective')!
+	defer { C.close(memory_nodes_fd) }
 	disk_fd := open_read(parent + '/io.stat')!
 	defer { C.close(disk_fd) }
 	disk_limit_fd := open_read(parent + '/io.max')!
@@ -1275,6 +1345,8 @@ fn check_retention(fd i32) ! {
 			|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
 			|| C.pread(controllers_fd, unsafe { &buffer[0] }, 64, 0) <= 0
 			|| C.pread(subtree_fd, unsafe { &buffer[0] }, 64, 0) != 1
+			|| C.pread(cpus_fd, unsafe { &buffer[0] }, 64, 0) != 2
+			|| C.pread(memory_nodes_fd, unsafe { &buffer[0] }, 64, 0) != 2
 			|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 			|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 			|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1302,6 +1374,8 @@ fn check_retention(fd i32) ! {
 				|| C.pread(group_events_fd, unsafe { &buffer[0] }, 64, 0) != 21
 				|| C.pread(controllers_fd, unsafe { &buffer[0] }, 64, 0) <= 0
 				|| C.pread(subtree_fd, unsafe { &buffer[0] }, 64, 0) != 1
+				|| C.pread(cpus_fd, unsafe { &buffer[0] }, 64, 0) != 2
+				|| C.pread(memory_nodes_fd, unsafe { &buffer[0] }, 64, 0) != 2
 				|| C.pread(tasks_fd, unsafe { &buffer[0] }, 64, 0) != 2
 				|| C.pread(task_limit_fd, unsafe { &buffer[0] }, 64, 0) != 4
 				|| C.pread(task_peak_fd, unsafe { &buffer[0] }, 64, 0) < 2
@@ -1325,6 +1399,7 @@ fn check_retention(fd i32) ! {
 				report('HWTEST CASE the repeated read batches included cgroup local freeze PASS')
 				report('HWTEST CASE the repeated read batches included cgroup effective freeze PASS')
 				report('HWTEST CASE the repeated read batches included both cgroup controller sets PASS')
+				report('HWTEST CASE the repeated read batches included both effective cpusets PASS')
 				return
 			}
 		} else {
@@ -1358,6 +1433,7 @@ fn run(disk_only bool) ! {
 	check_group_topology_limits()!
 	check_group_local_freeze()!
 	check_group_controllers()!
+	check_group_effective_cpusets()!
 	{
 		descendant := open_group(leaf)!
 		defer { C.close(descendant) }

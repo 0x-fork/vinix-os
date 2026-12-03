@@ -2407,6 +2407,12 @@ Contrôleurs disponibles
 activity.groups.enabled_controllers
 Activés pour les sous-groupes
 -----
+activity.groups.effective_cpus
+Processeurs effectifs
+-----
+activity.groups.effective_memory_nodes
+Nœuds mémoire effectifs
+-----
 activity.groups.freeze_on
 Activée
 -----

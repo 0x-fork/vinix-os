@@ -104,3 +104,44 @@ pub fn available_controllers(directory int, device u64, buffer &u8) ?string {
 pub fn enabled_controllers(directory int, device u64, buffer &u8) ?string {
 	return controller_list(verified_control_text(directory, c'cgroup.subtree_control', device, buffer, 128)?)
 }
+
+fn cpuset_id(data string, start int) ?(u64, int) {
+	mut end := start
+	mut id := u64(0)
+	for end < data.len && data[end] >= `0` && data[end] <= `9` {
+		id = id * 10 + u64(data[end] - `0`)
+		if id > max_u32 { return none }
+		end++
+	}
+	if end == start { return none }
+	return id, end
+}
+
+fn cpuset_list(data string) ?string {
+	if data == '\n' { return '' }
+	if data.len < 2 || data[data.len - 1] != `\n` { return none }
+	mut start := 0
+	for {
+		first, next := cpuset_id(data, start)?
+		mut end := next
+		if data[end] == `-` {
+			last, after_range := cpuset_id(data, end + 1)?
+			if last < first { return none }
+			end = after_range
+		}
+		if end == data.len - 1 { break }
+		if data[end] != `,` { return none }
+		start = end + 1
+	}
+	return unsafe { tos(data.str, data.len - 1) }.clone()
+}
+
+// The caller owns the returned effective CPU ID list.
+pub fn effective_cpus(directory int, device u64, buffer &u8, capacity int) ?string {
+	return cpuset_list(verified_control_text(directory, c'cpuset.cpus.effective', device, buffer, capacity)?)
+}
+
+// The caller owns the returned effective memory-node ID list.
+pub fn effective_memory_nodes(directory int, device u64, buffer &u8, capacity int) ?string {
+	return cpuset_list(verified_control_text(directory, c'cpuset.mems.effective', device, buffer, capacity)?)
+}

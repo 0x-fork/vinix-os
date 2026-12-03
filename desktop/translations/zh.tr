@@ -2407,6 +2407,12 @@ activity.groups.available_controllers
 activity.groups.enabled_controllers
 对子组启用
 -----
+activity.groups.effective_cpus
+有效 CPU 集合
+-----
+activity.groups.effective_memory_nodes
+有效内存节点
+-----
 activity.groups.freeze_on
 开启
 -----

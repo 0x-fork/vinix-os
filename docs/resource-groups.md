@@ -53,6 +53,14 @@ shows **Empty** for a verified empty list and a dash for an unavailable
 list. Each read uses the verified group directory and happens while its row
 is visible.
 
+**Effective CPUs** and **Effective memory nodes** show the ID lists from
+`cpuset.cpus.effective` and `cpuset.mems.effective`. The files can report an
+ancestor's selection when the group has no local selection. Vinix exposes
+these sets for compatibility reporting. Actual scheduler and memory
+placement can differ. Each field refreshes while visible and reports
+**Empty** for an empty verified list or a dash when the list is unavailable.
+`0` identifies CPU or memory node zero.
+
 | Control | Enforcement and accounting |
 | --- | --- |
 | `pids.max` | Atomic admission counts threads, including concurrent clones and `CLONE_INTO_CGROUP`, through every ancestor. Exec transfers its task reservation, so it succeeds at the ceiling. Exit releases the task reservation. |

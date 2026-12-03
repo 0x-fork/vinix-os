@@ -47,6 +47,12 @@ verify the available sets below them and revoke the settings. A same-device
 bind over either file leaves the other list readable. UID 1000 reads both
 lists at its namespace root, and the repeated slab checks include both.
 
+The effective CPU and memory-node set checks read the inherited selections,
+override the CPU list at a child, then clear the configurations. Binding a
+same-device file over one control leaves the other readable. UID 1000 reads
+both effective lists at its namespace root, and repeated slab checks include
+both files.
+
 The Activity Monitor task reader follows hierarchical counts through migration
 and thread exit. The checks cover finite, zero and unlimited configured
 limits, peak retention after migration and exit, and quota denials charged

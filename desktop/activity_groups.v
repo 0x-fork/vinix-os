@@ -5,7 +5,7 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 952
+const activity_group_height = 1032
 const activity_group_empty_height = 22
 const activity_group_control_row_height = 40
 const activity_group_status_top = 260
@@ -15,6 +15,8 @@ const activity_group_population_top = activity_group_freeze_top + activity_group
 const activity_group_memory_breakdown_top = activity_group_control_top + 11 * activity_group_control_row_height
 const activity_group_available_controllers_top = activity_group_memory_breakdown_top + activity_group_control_row_height
 const activity_group_enabled_controllers_top = activity_group_available_controllers_top + activity_group_control_row_height
+const activity_group_effective_cpus_top = activity_group_enabled_controllers_top + activity_group_control_row_height
+const activity_group_effective_memory_nodes_top = activity_group_effective_cpus_top + activity_group_control_row_height
 const activity_group_field_height = 38
 // A supported surface is at most 8,192 pixels high, with at most ten
 // memory-breakdown rows visible at this card spacing.
@@ -59,6 +61,8 @@ struct ActivityGroupAccounting {
 	populated ?bool
 	available_controllers ?string
 	enabled_controllers ?string
+	effective_cpus ?string
+	effective_memory_nodes ?string
 	cpu_ns       ?u64
 	cpu_user_ns  ?u64
 	cpu_system_ns ?u64
@@ -269,6 +273,8 @@ struct ActivityGroupReadOptions {
 	read_events bool
 	read_available_controllers bool
 	read_enabled_controllers bool
+	read_effective_cpus bool
+	read_effective_memory_nodes bool
 	read_memory_breakdown bool
 	previous_memory ActivityGroupMemorySample
 }
@@ -337,6 +343,16 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 		}
 		enabled_controllers: if siblings_verified && options.read_enabled_controllers {
 			activitygroupio.enabled_controllers(directory, identity.device, buffer)
+		} else {
+			none
+		}
+		effective_cpus: if siblings_verified && options.read_effective_cpus {
+			activitygroupio.effective_cpus(directory, identity.device, buffer, activity_group_read_limit)
+		} else {
+			none
+		}
+		effective_memory_nodes: if siblings_verified && options.read_effective_memory_nodes {
+			activitygroupio.effective_memory_nodes(directory, identity.device, buffer, activity_group_read_limit)
 		} else {
 			none
 		}
@@ -486,6 +502,8 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 				|| activity_group_field_visible(top + activity_group_population_top, scroll, viewport.height)
 			read_available_controllers: activity_group_field_visible(top + activity_group_available_controllers_top, scroll, viewport.height)
 			read_enabled_controllers: activity_group_field_visible(top + activity_group_enabled_controllers_top, scroll, viewport.height)
+			read_effective_cpus: activity_group_field_visible(top + activity_group_effective_cpus_top, scroll, viewport.height)
+			read_effective_memory_nodes: activity_group_field_visible(top + activity_group_effective_memory_nodes_top, scroll, viewport.height)
 			read_memory_breakdown: memory_visible && memory_slot == groups.memory_next
 			previous_memory: if memory_visible { groups.memory_samples[memory_slot] } else { ActivityGroupMemorySample{} })
 		if memory_visible {
@@ -624,6 +642,8 @@ fn (mut groups ActivityGroups) clear_rows() {
 		if live := row.live {
 			if available := live.available_controllers { unsafe { available.free() } }
 			if enabled := live.enabled_controllers { unsafe { enabled.free() } }
+			if cpus := live.effective_cpus { unsafe { cpus.free() } }
+			if nodes := live.effective_memory_nodes { unsafe { nodes.free() } }
 		}
 		unsafe {
 			row.path.free()
@@ -731,9 +751,9 @@ fn (row &ActivityGroupRow) population_label() string {
 	return if populated { tr('activity.groups.populated') } else { tr('activity.groups.empty') }
 }
 
-fn activity_group_controller_label(controllers ?string) string {
-	names := controllers or { return '—' }
-	return if names == '' { tr('activity.groups.empty') } else { names }
+fn activity_group_list_label(value ?string) string {
+	list := value or { return '—' }
+	return if list == '' { tr('activity.groups.empty') } else { list }
 }
 
 fn (row &ActivityGroupRow) disk_limit_types_label() string {
@@ -894,10 +914,13 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 		}
 		available := if live := row.live { live.available_controllers } else { none }
 		enabled := if live := row.live { live.enabled_controllers } else { none }
-		controller_values := [available, enabled]!
-		for field, title in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers']! {
+		cpus := if live := row.live { live.effective_cpus } else { none }
+		nodes := if live := row.live { live.effective_memory_nodes } else { none }
+		list_values := [available, enabled, cpus, nodes]!
+		for field, title in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
+			'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {
 			top := y + activity_group_available_controllers_top + field * activity_group_control_row_height
-			text := activity_group_controller_label(controller_values[field])
+			text := activity_group_list_label(list_values[field])
 			children << ui2.label('', tr(title), ui2.rect(f64(pad), f64(top), f64(inner), 18),
 				ui2.TextStyle{ color: body_muted, size: 11 })
 			children << ui2.Element{

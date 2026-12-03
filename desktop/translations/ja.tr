@@ -2407,6 +2407,12 @@ activity.groups.available_controllers
 activity.groups.enabled_controllers
 子グループで有効
 -----
+activity.groups.effective_cpus
+有効なCPUセット
+-----
+activity.groups.effective_memory_nodes
+有効なメモリノード
+-----
 activity.groups.freeze_on
 有効
 -----
