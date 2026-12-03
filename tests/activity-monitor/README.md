@@ -88,6 +88,27 @@ real zero, both signed bounds, and a stable process accounting ID. A child
 drops to UID 1000 and verifies the inherited adjustment under its own
 accounting ID.
 
+Revision `06ecf8b10` passed 86 native integration cases and 16 heap and
+lifetime cases. The native suite checks malformed input, unavailable reads,
+real zero and the signed bounds. It also checks missing, unreadable and
+changed identities on the second status read. One hundred repeated
+inspector frames retained zero bytes. The kernel fixture passed on AArch64
+HVF and x86-64 TCG with retained kernels from `14021c7db`.
+
+The normal Activity Monitor hook published AArch64 version
+`1347628121 18475944`. An isolated guest booted the retained production
+desktop baseline and installed the exact published executable with SHA-256
+`90297ed3c9f56f5d510ed04a4fe3a0c55f091099e9f7d12d6219a0f580ddc4ad`.
+The observer checked the installed version, ownership and mode and verified
+the packaged desktop's checksum. QMP recorded guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, kernel pins, native logs, both kernel guests and the live
+installation workspace are in
+`~/.local/state/vinix/section18-activity-oom-adjustment.0z6N5z.tar.gz`.
+The archive matched the complete source inventory and has SHA-256
+`3386eb1210b4a83a095110718bda42e2a709d318ea003ede7d8f428c3daa23fb`.
+
 ### Idle dispatch qualification
 
 ```sh
