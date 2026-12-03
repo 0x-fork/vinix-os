@@ -80,12 +80,17 @@ mkdir "$LEGACY_GLX_WORK"
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-legacy-glx-alpine.v" \
     "$ALPINE_ARCH" "$LEGACY_GLX_MIRROR/main/$ALPINE_ARCH" "$DOWNLOADS" "$LEGACY_GLX_WORK"
 LEGACY_GLX_ROOT="$LEGACY_GLX_WORK/staging"
+X11_COMMUNITY_WORK="$PROVENANCE_SELECTION/community"
+mkdir "$X11_COMMUNITY_WORK"
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-x11-community-alpine.v" \
+    "$ALPINE_ARCH" "$ALPINE_MIRROR/community/$ALPINE_ARCH" "$DOWNLOADS" "$X11_COMMUNITY_WORK"
+X11_ARCHIVES="$X11_COMMUNITY_WORK/archives"
 rm -f "$STAGING/usr/share/vinix/provenance/alpine-x11.json" \
     "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
 
 # ── Helper: download and extract Alpine package ──
 download_apk() {
-    local repo="$1"  # main or community
+    local repo="$1"
     local pkg="$2"
     local index_file="$DOWNLOADS/${repo}_APKINDEX"
 
@@ -121,9 +126,11 @@ download_apk() {
         }
     fi
 
+    # Use the same snapshot for extraction and the final provenance receipt.
+    cp -p "$local_file" "$X11_ARCHIVES/$filename" || exit 1
     # Extract to sysroot (APK files are just gzipped tars)
     echo "  Extracting ${filename} -> sysroot/"
-    tar --ignore-zeros -xzf "$local_file" -C "$SYSROOT" 2>/dev/null || true
+    tar --ignore-zeros -xzf "$X11_ARCHIVES/$filename" -C "$SYSROOT" 2>/dev/null || true
     # Clean up APK metadata
     rm -f "$SYSROOT/.PKGINFO" "$SYSROOT/.SIGN"*
     printf '%s\t%s\n' "$repo" "$filename" >> "$PROVENANCE_SELECTION/x11" || exit 1
@@ -205,24 +212,6 @@ MAIN_PKGS=(
     font-cursor-misc
 )
 
-COMMUNITY_PKGS=(
-    libxfont2
-    libxfont2-dev
-    libxcvt
-    libxcvt-dev
-    xclock
-    xinit
-    xauth
-    xmodmap
-    xrdb
-    xset
-    xorg-server-common
-    freeglut
-    freeglut-dev
-    mesa-demos
-    mesa-utils
-)
-
 # Mesa's DRI megadriver carries the Radeon drivers (and on x86 the Intel ones,
 # through libdrm_intel and its libpciaccess), which link libelf: without them
 # swrast_dri.so fails to dlopen, and Xorg and Xvfb lose GLX. libSM, which
@@ -235,10 +224,12 @@ for pkg in "${MAIN_PKGS[@]}"; do
     download_apk "main" "$pkg" || true
 done
 
-echo "--- Downloading community packages ---"
-for pkg in "${COMMUNITY_PKGS[@]}"; do
-    download_apk "community" "$pkg" || true
-done
+echo "--- Extracting verified community packages ---"
+while IFS=$'\t' read -r repository filename; do
+    echo "  Extracting ${filename} -> sysroot/"
+    tar -xzf "$X11_COMMUNITY_WORK/payloads/$filename.tar.gz" -C "$SYSROOT"
+done < "$X11_COMMUNITY_WORK/packages"
+cat "$X11_COMMUNITY_WORK/packages" >> "$PROVENANCE_SELECTION/x11"
 
 # ── Step 2: Fix up sysroot ──
 echo ""
@@ -596,7 +587,7 @@ XINITEOF
 chmod +x "$STAGING/root/.xinitrc"
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage x11 "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$PROVENANCE_SELECTION/x11" "$DOWNLOADS"
+    stage x11 "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$PROVENANCE_SELECTION/x11" "$X11_ARCHIVES"
 install -m644 "$LEGACY_GLX_WORK/alpine-x11-legacy-glx.json" \
     "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
 

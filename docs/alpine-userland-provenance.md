@@ -189,13 +189,25 @@ The signed index is cached as `downloads/legacy-glx-main-APKINDEX.tar.gz`.
 A complete signed cache supports offline preparation. An existing cache of
 the four APKs needs to fetch the signed index once.
 
+The 15 Alpine 3.21 community APKs also require a signed index for the target
+architecture. The builder verifies every selected APK's control signature,
+index identity and payload digest before changing the previous stage or
+extracting packages into the X11 sysroot. It extracts the authenticated
+payloads and records provenance from the corresponding private archive
+copies. The signed index is cached as `downloads/x11-community-APKINDEX.tar.gz`.
+A complete signed cache supports offline preparation. For a cache that still
+contains `downloads/community_APKINDEX`, the signed version and control
+identity of every selected package must agree with the earlier selection.
+For the 108 Alpine 3.21 main APKs, receipt digests identify the exact
+archives selected by the original build.
+
 An image that includes these receipts reports `alpine_x11` and
 `alpine_x11_legacy_glx` independently. A match requires the original regular
 path and the same contents in the final boot archive. For example, when
 the legacy runtime replaces the newer `libGL.so.1.2.0`, only the legacy APK
 matches that path. Build-only headers, pruned files, symlinks, relocated
 libraries and source-built Xorg and Vinix bridge programs may fall outside
-these matches. Alpine 3.21 X11 signature verification remains open.
+these matches.
 
 Rebuild the X11 layer to add the receipts to its staging directory. A compact
 AArch64 or amd64 desktop build that includes this layer copies the receipts
