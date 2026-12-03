@@ -676,3 +676,25 @@ event omitted the socket path and audio bytes.
 The source patch, native and compositor logs, input pins, and guest
 workspaces matched `~/.local/state/vinix/section18-audio-expiry.d8fzDn.tar.gz`.
 The archive SHA-256 is `30b801e662aeb7863622f45ccb284d14f2bb0d82926fab46adf2a2bca7ee1651`.
+
+### Local control return qualification
+
+Revision `a37e3a38a` passed all 22 native RFB transport cases in standard
+and AddressSanitizer/UndefinedBehaviorSanitizer builds. The packaged
+transport fixture passed in AArch64 HVF and x86-64 TCG using the pinned
+kernels from the viewer audio upload expiry qualification. Both guests
+checked the control-revoked state, ignored later viewer input, and cleared
+the state for a new view-only approval.
+
+All 12 headless compositor cases passed. The viewer's click at the taskbar
+badge could only move the pointer. A local keyboard event cleared queued
+viewer input and the held button before the local badge click opened the
+panel. It reported returned control alongside a pending audio grant and
+refused a stale control command. The same RFB connection delivered another
+frame, and the private journal recorded exactly one control revocation. The
+new status fit the panel in all six locales at both display scales.
+
+The archive matched the complete retained workspace, including the source
+patch, native logs, kernel pins and both guest workspaces. It is
+`~/.local/state/vinix/section18-share-control-return.wkJZ92.tar.gz` with SHA-256
+`d7d3c169f6061e6738ba4438379f40bc63bf0e1b4646608a7a3e049d88b24f9c`.
