@@ -1,4 +1,39 @@
-# ARM64 warm kernel entry
+# ARM64 warm kernel reload
+
+The runtime test starts on a four-CPU QEMU machine with VirtIO block storage
+and Ethernet. PID 1 checks the privilege gate, malformed ELF rejection and
+unloading before it runs the administrator command with a replacement ELF on
+the root filesystem. It runs on each logical CPU and submits the reload from
+CPU 3. Two handoffs must produce new boot IDs, bring up all four CPUs and
+preserve the round counter on the block device. QEMU runs with reset disabled.
+
+```sh
+make -C kernel ARCH=aarch64 CC=clang LIMINE_MP=1
+VINIX_WARMBOOT_REPLACEMENT=/path/to/replacement.elf \
+  v -path '@vlib|@vmodules|tests/hardware-platform' run tests/warmboot/run.v \
+  --arch aarch64 --kernel kernel/bin/vinix --scenario reload
+```
+
+Build the replacement with the same `LIMINE_MP` setting. Use
+`VINIX_HWTEST_TCG=1` to select TCG and `--state-dir` to retain the test evidence.
+See the [administrator instructions](../../docs/kernel-reload.md) for M1
+support and how to run the command over SSH.
+
+## Qualification
+
+The ELF loader tests and both QEMU scenarios passed with the kernel changes
+applied to `5bfe76a899a6cbf9f2f19c299d00c9d6eaff6941`. The runtime test used
+separately linked ELFs under QEMU 11.1.3. The serial log records one firmware
+startup, two handoffs and three starts of PID 1. The guest ran on every CPU
+after each handoff, checked the real-time clock and boot IDs, and left the
+expected counter on the VirtIO disk. Physical M1 device shutdown remains
+unverified.
+
+The retained bundle is `/Volumes/V18RebuildProof/warm-reload`. Its
+`SHA256SUMS` digest is
+`52a15a017fb7724411ade20aa3229adf79c5a86ab02e7c55487b5f855b29cadf`.
+
+## Early entry test
 
 The opt-in entry test loads a second copy of the ARM64 Vinix ELF into a
 separate physical range. It builds the replacement memory map and page tables,
@@ -12,7 +47,7 @@ Run the V loader tests and build the entry-test kernel in a separate checkout.
 v -gc none test kernel/warmboot/image
 make -C kernel ARCH=aarch64 CC=clang LIMINE_MP=0 VFLAGS='-d warmboot_selftest'
 v -path '@vlib|@vmodules|tests/hardware-platform' run tests/warmboot/run.v \
-  --arch aarch64 --kernel kernel/bin/vinix
+  --arch aarch64 --kernel kernel/bin/vinix --scenario entry
 ```
 
 Set `VINIX_AARCH64_SYSROOT` if the musl sysroot is outside the default
@@ -20,12 +55,9 @@ repository location. To exercise the ELF parser and staging against the
 linked kernel, set `VINIX_WARMBOOT_TEST_KERNEL` to its absolute path when
 running the V tests.
 
-The test runs before device initialization on a one-CPU QEMU machine. A
-handoff from an SSH session on Apple Silicon also needs to park the other CPUs
-and ensure that storage, display, GPU and networking controllers have finished
-using the old kernel's memory.
+The entry test runs before device initialization on a one-CPU QEMU machine.
 
-The entry test passed on ARM64 QEMU with the changes tested against
+The original entry test passed on ARM64 QEMU with the changes tested against
 `c316ea6ef`. The resident kernel ran at physical address `0x77120000` and the
 second instance ran at `0x40940000`. The serial log records one firmware
 startup and the second kernel starting PID 1. The standard ARM64 build also

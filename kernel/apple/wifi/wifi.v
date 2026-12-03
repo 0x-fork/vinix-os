@@ -637,6 +637,10 @@ pub fn initialise() {
 	}
 }
 
+pub fn stop_for_warmboot() bool {
+	return m1core.stop_for_warmboot()
+}
+
 // A device of the seat: who is at the machine may open it, and only they. What they
 // may do with it is in ioctl().
 fn publish_device() {

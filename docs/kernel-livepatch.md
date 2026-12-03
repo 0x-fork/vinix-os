@@ -43,8 +43,9 @@ The verifier checks the target version, instruction count and operand stack
 before a program is published. A program reads scalar inputs and runs to
 completion at one call site. This interface covers changes expressible at its
 versioned hooks. A new native kernel build, a new hook, driver changes, and
-kernel data-layout changes take effect on boot. The packaged desktop can be
-updated independently with `vinix-desktop-reload BINARY`.
+kernel data-layout changes take effect on boot. ARM64 can
+[load a replacement kernel](kernel-reload.md) from a running session. The
+packaged desktop can be updated independently with `vinix-desktop-reload BINARY`.
 
 ## Verification
 

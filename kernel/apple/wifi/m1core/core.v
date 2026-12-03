@@ -316,6 +316,27 @@ pub fn m1_stop_dma(unused voidptr) {
 	}
 }
 
+// Final handoff with every old driver thread stopped. Close both DMA gates
+// and leave the endpoint in reset so the next kernel can probe it afresh.
+pub fn stop_for_warmboot() bool {
+	if !bw_m1_host.prepared {
+		return true
+	}
+	plan := bw_m1_host.p
+	if bw_m1_host.endpoint_valid && m1_r32(plan.port + 520) & 1 != 0 {
+		command := bw_m1_host.endpoint + 4
+		m1_w16(command, u16(m1_r32(command)) & ~u16(4))
+		if m1_r32(command) & 4 != 0 { return false }
+	}
+	stream := plan.dart + 256 + u64(plan.sid) * 4
+	m1_w32(stream, 0)
+	if m1_r32(stream) != 0 || m1_flush_dart() != 0 { return false }
+	reset := m1_r32(plan.gpio) & ~u32(1)
+	m1_w32(plan.gpio, reset | if plan.gpio_active_low { u32(0) } else { u32(1) })
+	m1_w32(plan.port + 128, 0)
+	return m1_wait_bits(plan.port + 520, 1, 0, 1000) == 0
+}
+
 @[export: 'vinix_m1_core_bus_read']
 pub fn m1_bus_read(unused voidptr, space u32, off u32, width u32) u32 {
 	unsafe {

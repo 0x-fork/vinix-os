@@ -16,14 +16,16 @@ __global (
 	}
 )
 
-pub fn initialise() {
-	epoch := if boottime_req.response != unsafe { nil } {
+pub fn boot_epoch() i64 {
+	return if boottime_req.response != unsafe { nil } {
 		boottime_req.response.boot_time
 	} else {
-		0
+		i64(0)
 	}
+}
 
-	initialize_clocks(i64(epoch))
+pub fn initialise() {
+	initialize_clocks(boot_epoch())
 	clock_origin_ns = timer.get_ns()
 	clock_last_ns = clock_origin_ns
 }

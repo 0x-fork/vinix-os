@@ -4,11 +4,13 @@ module smp
 import limine
 import memory
 import katomic
+import aarch64.cpu
 import aarch64.cpu.local as cpulocal
 import aarch64.cpu.initialisation as cpuinit
 
 __global (
 	smp_ready = false
+	warm_ap_records [memory.warm_max_cpus]&limine.LimineSMPInfo
 )
 
 // True when the bootloader was asked to start the other cores and answered.
@@ -16,6 +18,11 @@ __global (
 // -d limine_mp never asks: see request_notd_limine_mp.v for why.
 pub fn available() bool {
 	return limine_response() != unsafe { nil }
+}
+
+pub fn has_secondaries() bool {
+	tag := limine_response()
+	return tag != unsafe { nil } && tag.cpu_count > 1
 }
 
 // Bring up at most max_cpus logical CPUs. A limit of zero means every CPU in
@@ -75,6 +82,9 @@ pub fn initialise(max_cpus u64) {
 		smp_info.extra_argument = u64(cpu_local)
 		cpu_local.cpu_number = logical_cpu
 		cpu_local.mpidr = smp_info.mpidr
+		if logical_cpu < memory.warm_max_cpus {
+			warm_ap_records[logical_cpu] = smp_info
+		}
 
 		// The Limine MP contract requires release ordering: extra_argument and
 		// the Local contents must be visible before the parked AP observes its
@@ -85,6 +95,7 @@ pub fn initialise(max_cpus u64) {
 		// katomic.store's width-checked release semantics.
 		mut goto_slot := unsafe { &u64(u64(smp_info) + 24) }
 		katomic.store(mut goto_slot, u64(voidptr(cpuinit.initialise)))
+		cpu.sev()
 
 		for katomic.load(&cpu_local.online) == 0 {}
 		logical_cpu++
@@ -95,4 +106,17 @@ pub fn initialise(max_cpus u64) {
 	smp_ready = true
 
 	C.kprintf(c'smp: %llu CPUs online\n', u64(logical_cpu))
+}
+
+// Only records whose CPUs entered this kernel are rearmed. Limine still
+// owns the wait loop on every processor left offline at the original boot.
+pub fn rearm_warm_aps() {
+	for i in 1 .. cpu_locals.len {
+		mut slot := unsafe { &u64(u64(warm_ap_records[i]) + 24) }
+		katomic.store(mut slot, u64(0))
+	}
+}
+
+pub fn warm_ap_record(cpu_number u64) &limine.LimineSMPInfo {
+	return warm_ap_records[cpu_number]
 }

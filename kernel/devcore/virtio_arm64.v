@@ -13,6 +13,7 @@
 module devcore
 
 import aarch64.kio
+import aarch64.cpu
 import lib
 
 // QEMU's `virt` machine: where the slots are and how big each is.
@@ -26,6 +27,43 @@ const virtio_reg_vendor = u64(0x00c)
 const virtio_reg_status = u64(0x070)
 const virtio_status_driver_ok = u32(4)
 const virtio_status_failed = u32(0x80)
+
+// Call after the old kernel has stopped submitting requests. A readback of
+// zero is VirtIO's completion indication that the queues are no longer live.
+pub fn reset_virtio_mmio(hhdm u64) bool {
+	for slot := u64(0); slot < virtio_mmio_slots; slot++ {
+		base := hhdm + virtio_mmio_base + slot * virtio_mmio_slot
+		if kio.mmin32(unsafe { &u32(base) }) != virtio_magic
+			|| kio.mmin32(unsafe { &u32(base + virtio_reg_device) }) == 0 {
+			continue
+		}
+		status := unsafe { &u32(base + virtio_reg_status) }
+		kio.mmout32(status, 0)
+		started := cpu.read_cntvct_el0()
+		for kio.mmin32(status) != 0 {
+			if cpu.read_cntvct_el0() - started >= cpu.read_cntfrq_el0() {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// The QEMU firmware's boot disk may be on PCI even when Vinix uses only
+// MMIO queues. Remove permission to initiate DMA from every scanned function.
+// The caller holds the device binding gate and has paused PCI hotplug.
+pub fn disable_pci_bus_mastering() bool {
+	const_bus_master := u32(1 << 2)
+	for device in scanned_devices {
+		mut command := u32(0)
+		if device.update_command(u16(const_bus_master), 0) != 0
+			|| device.config_read(4, 2, unsafe { &command }) != 0
+			|| command & const_bus_master != 0 {
+			return false
+		}
+	}
+	return true
+}
 
 // The driver for a VirtIO device type, or '' for a type nothing here drives.
 fn virtio_driver(kind u32) string {

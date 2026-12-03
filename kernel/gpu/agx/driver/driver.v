@@ -1299,3 +1299,11 @@ pub fn shutdown() {
 	agx_driver_inst.initialized = false
 	println('agx: GPU driver shutdown complete')
 }
+
+// Keep the DRM bookkeeping alive until all old CPUs are parked. The manager
+// closes submissions under its lock and confirms that every G13 ASC stopped.
+pub fn stop_for_warmboot() bool {
+	if !agx_driver_inst.retry_probe_cleanup() { return false }
+	mut mgr := unsafe { agx_driver_inst.gpu }
+	return mgr == unsafe { nil } || (mgr.hw_config.gpu_gen == .g13 && mgr.shutdown())
+}

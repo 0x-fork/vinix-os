@@ -492,6 +492,7 @@ fn scheduler_timer_handler(_gpr_state voidptr) {
 
 	gpr_state := unsafe { &cpulocal.GPRState(_gpr_state) }
 	timer.stop()
+	warmboot_checkpoint(cpu.read_tpidr_el1())
 	if trace_gpu_dispatch {
 		println('exec[gpu]/sched: scheduler interrupts disabled and timer stopped')
 	}

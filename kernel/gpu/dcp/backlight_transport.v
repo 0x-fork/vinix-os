@@ -128,7 +128,12 @@ mut:
 
 __global (
 	real_panel_transport &RealTransport
+	real_dart_handoff_started bool
 )
+
+pub fn dma_handoff_required() bool {
+	return real_dart_handoff_started
+}
 
 fn has_compatible(node &devicetree.DTNode, wanted string) bool {
 	mut values := devicetree.get_string_list(node, 'compatible') or { return false }
@@ -1444,6 +1449,9 @@ fn initialise_real_backlight() bool {
 	for index, register in plan.registers {
 		transport.registers[index] = register
 	}
+	// The first DART operation may attach fresh tables to live hardware.
+	// A failed probe can leave those tables and mappings installed too.
+	real_dart_handoff_started = true
 	if !transport.dcp_dart.init_display_handoff() {
 		println('dcp-backlight: failed to initialize the DCP DART')
 		return false

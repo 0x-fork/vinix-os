@@ -195,6 +195,7 @@ __global (
 	speaker_stream  SpeakerStream
 	speaker_plan    Plan
 	speaker_present = false
+	speaker_handoff = false
 	// For sysrq 't': the service thread, how many times its loop has gone
 	// round, and where the thread inside the driver for a program is.
 	speaker_service      voidptr
@@ -953,6 +954,10 @@ fn service_thread() {
 		katomic.inc(mut &speaker_service_laps)
 		mut s := &speaker_stream
 		s.lock()
+		if speaker_handoff {
+			s.unlock()
+			return
+		}
 		if C.vinix_apple_speakers_wants_start() != 0 {
 			start_locked()
 		}
@@ -973,6 +978,21 @@ fn service_thread() {
 		}
 		sys.nsleep(if flags & service_running != 0 { running_period_ns } else { idle_period_ns })
 	}
+}
+
+pub fn stop_for_warmboot() bool {
+	if !speaker_present { return true }
+	mut s := &speaker_stream
+	s.lock()
+	defer { s.unlock() }
+	if speaker_handoff { return true }
+	C.vinix_apple_speakers_stop()
+	// Reset the owned ADMAC controller so pending descriptors cannot refer
+	// to the old TX and sense buffers after its page tables are discarded.
+	reset := speaker_plan.reset
+	if !pmgr.reset_region(reset.region.base, reset.region.size, reset.offset) { return false }
+	speaker_handoff = true
+	return true
 }
 
 // ---- oss.OssAudioDevice ----

@@ -52,3 +52,11 @@ fn test_refuses_partial_record() {
 	mut partial := replacement[..replacement.len - 1].clone()
 	assert !bind_requests(current, mut partial, [])
 }
+
+fn test_refuses_an_image_missing_a_required_response() {
+	optional := RequestId{0x1234, 0x1}
+	required := RequestId{0x1234, 0x2}
+	current := request_records([optional, required], [u64(0x8888), 0])
+	mut replacement := request_records([optional], [u64(0)])
+	assert !bind_requests(current, mut replacement, [Response{required, 0x9999}])
+}

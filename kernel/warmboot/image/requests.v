@@ -46,6 +46,11 @@ fn find_request(records []u8, id RequestId) ?int {
 	return found
 }
 
+pub fn has_request(records []u8, id RequestId) bool {
+	_ := find_request(records, id) or { return false }
+	return true
+}
+
 fn matching_address(current []u8, id RequestId, revision u64, overrides []Response) ?u64 {
 	index := find_request(current, id)?
 	// A boot response for a newer request revision may have different semantics.
@@ -71,6 +76,11 @@ fn write_word(mut records []u8, index int, value u64) {
 // image- or CPU-specific responses. The caller discards the staged image if
 // any of its requests cannot be satisfied.
 pub fn bind_requests(current []u8, mut staged []u8, overrides []Response) bool {
+	for response in overrides {
+		if !has_request(staged, response.id) {
+			return false
+		}
+	}
 	mut found_base := false
 	mut requests := 0
 	for index := 0; index + 16 <= staged.len; index += 8 {

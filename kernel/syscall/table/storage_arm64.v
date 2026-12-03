@@ -26,6 +26,7 @@ pub fn init_storage_syscalls() {
 	syscall_table[83] = voidptr(storage_fsync) // fdatasync: stronger full flush
 	syscall_table[267] = voidptr(storage_syncfs)
 	syscall_table[142] = voidptr(storage_reboot)
+	syscall_table[294] = voidptr(storage_kexec_file_load)
 	syscall_table[222] = voidptr(security_linux_mmap)
 	// asm-generic intentionally leaves 245-259 unused. Vinix already uses
 	// 245/246 for native arm64 extensions; keep mimmutable in that reserved
@@ -61,6 +62,10 @@ fn storage_reboot(_ voidptr, magic1 u32, magic2 u32, command u32, _arg voidptr) 
 	if !security.permitted(security.system_reboot) { return errno.err, errno.eperm }
 	if magic1 != 0xfee1dead || (magic2 != 0x28121969 && magic2 != 0x05121996
 		&& magic2 != 0x16041998 && magic2 != 0x20112000) { return errno.err, errno.einval }
+	if command == 0x45584543 { // LINUX_REBOOT_CMD_KEXEC
+		if security.securelevel() > 0 { return errno.err, errno.eperm }
+		return errno.err, syspower.execute_warm_kernel()
+	}
 	if command != 0x01234567 && command != 0xcdef0123 && command != 0x4321fedc {
 		return errno.err, errno.einval
 	}
@@ -75,4 +80,19 @@ fn storage_reboot(_ voidptr, magic1 u32, magic2 u32, command u32, _arg voidptr) 
 	// not return.
 	syspower.transition(reboot_action(command))
 	return errno.err, errno.eio
+}
+
+fn storage_kexec_file_load(_ voidptr, kernel_fd i32, _initrd_fd i32, cmdline_size u64,
+	_cmdline voidptr, flags u64) (u64, u64) {
+	if !security.permitted(security.system_reboot) || security.securelevel() > 0 {
+		return errno.err, errno.eperm
+	}
+	// KEXEC_FILE_UNLOAD and KEXEC_FILE_NO_INITRAMFS. Inherit the boot
+	// parameters and modules that describe this machine's installed system.
+	if flags != 1 && (flags != 4 || cmdline_size != 0) {
+		return errno.err, errno.einval
+	}
+	err := syspower.load_warm_kernel(int(kernel_fd), flags == 1)
+	if err != 0 { return errno.err, err }
+	return 0, 0
 }
