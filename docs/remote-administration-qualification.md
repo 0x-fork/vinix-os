@@ -466,6 +466,14 @@ guest architectures matched the limits to `getrlimit` and observed a live
 ordinary process's locked memory rise and return to zero.
 [Process memory limits qualification](../tests/activity-monitor/README.md#process-memory-limits-qualification)
 
+The Activity Monitor Memory inspector shows verified minor and major page
+faults for the selected live process. Both guest architectures matched the
+process totals to raw kernel counters, including faults from a sibling thread
+and excluding reaped children's faults. Ordinary callers were denied the
+protected counters of a foreign process. An isolated AArch64 desktop installed
+the exact binary published through the normal app hook.
+[Process page fault qualification](../tests/activity-monitor/README.md#process-page-fault-qualification)
+
 The Activity Monitor Overview inspector shows the verified process's
 no-new-privileges state, seccomp mode and installed filter count. Both guest
 architectures checked disabled and strict seccomp modes and an ordinary
@@ -1095,6 +1103,12 @@ architectures distinguished a writable mount from its read-only bind and
 refused an ordinary account's lookup through a restricted directory.
 [Filesystem capacity qualification](administration.md#filesystem-capacity-qualification)
 
+`vinix-admin storage mounts-capacity-json` ties each capacity reading to the
+mount ID and device numbers on its open descriptor. Both QEMU architectures
+checked escaped paths, a read-only bind, zero procfs totals, and missing
+capacity for covered and inaccessible mounts in an ordinary caller's namespace.
+[Mount capacity inventory qualification](administration.md#mount-capacity-inventory-qualification)
+
 The x86-64 UEFI alternate-slot fixture installed an original ext2 system,
 refused an occupied alternate and interrupted a separate install after a
 partial EFI write. It booted the original from disk, retried the alternate,
@@ -1554,6 +1568,13 @@ The AArch64 Minecraft support layer records its 55 Alpine package inputs
 and declared licenses. The ISO fixture matched stock gcompat and software
 Mesa files to their APKs and verified the separate OpenJDK receipt.
 [Minecraft support library verification](alpine-userland-provenance.md#minecraft-support-library-verification)
+
+The `alpine-provenance verify-index` workstation command checks a saved APK v2
+repository index against an independently pinned Alpine public key. With both
+OpenSSL and LibreSSL it authenticated the retained Alpine 3.21 AArch64 `main`
+and `community` indexes and matched the unpacked `APKINDEX` digests. The tests
+rejected wrong keys, tampering, and unsigned indexes.
+[Signed Alpine index verification](alpine-userland-provenance.md#signed-repository-index-verification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
