@@ -1247,3 +1247,35 @@ The adjacent `RESTORE.txt` pins the graphical video-pause tar used as the
 Zstandard delta base. Decoding the durable copy reproduced the complete
 original archive byte-for-byte, and a fresh restoration matched the typed
 inventory.
+
+### Graphical OpenSSH clipboard qualification
+
+Fixture revision `ca6c68e43` passed on AArch64 QEMU HVF and x86-64 QEMU TCG.
+Both guests used packaged OpenSSH 9.9p2 and the retained compositor built
+from `2618a06c5`. The host RFB client used a pinned SSH forward into the
+ordinary desktop account. The sharing panel stayed unchanged when the
+viewer sent unsolicited text. A local click approved one request and a
+separate local click copied the delivered text. A second local approval
+was canceled before delivery, and its late response left the panel unchanged.
+
+The Start search field rendered the same pixels for local paste and an
+independent keyboard entry of the approved value. The reference's final
+keystroke used a distinct suffix to rule out a match against a partially
+painted query. After cancellation, all 307,200 pixels in the same viewer's
+frame matched the local desktop on each architecture. Local lock closed
+the viewer, retired the active seat and returned to the greeter while the
+SSH tunnel remained connected.
+
+The owner-only journal contained exactly two receive approvals, one copy,
+one receive cancellation and one lock stop. It recorded fixed fields with
+zero numeric detail. All 38 native RFB transport cases passed with their
+existing socket-root override pointed at RAM scratch.
+[Graphical clipboard fixture](../tests/remote-screen-sharing/ssh/README.md#one-shot-incoming-clipboard)
+
+The complete evidence is in
+`~/.local/state/vinix/section18-graphical-clipboard.ca6c68e43/graphical-clipboard.zdelta`.
+Its SHA-256 is
+`9764c40927408d6ae488057e3f2ff161b289ecb3e796848eb52ed261ab21b3b7`.
+The adjacent `RESTORE.txt` pins and decodes the retained playback failure
+archive used as the Zstandard delta base. A fresh restoration from durable
+storage matched the entire original tar and its complete typed inventory.
