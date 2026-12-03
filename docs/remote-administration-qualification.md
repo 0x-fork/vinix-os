@@ -399,6 +399,11 @@ or deadline. Both pressure commands are available through `vinix-admin`
 under the caller's process-inspection permissions.
 [Pressure observation qualification](system-diagnostics.md#process-group-pressure-observation-qualification)
 
+`observe-process-group-pressure-for` restricts the reported updates to one
+resource. The observer acknowledges unrelated notifications without using
+the update limit or extending the deadline.
+[Pressure resource filter qualification](system-diagnostics.md#process-group-pressure-filter-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1469,6 +1474,11 @@ and reports the audit status and counts of matching, missing and changed
 package rows.
 [Checkpoint recovery audit export qualification](fleet-deployment.md#checkpoint-recovery-audit-export-qualification)
 
+`vinix-fleet export-audit-all` checks the full approved package set on every
+pinned host in a review. It reports aggregate counts of matching, drifting
+and unavailable hosts.
+[Live audit count export qualification](fleet-deployment.md#live-audit-count-export-qualification)
+
 `vinix-fleet review-remaining` uses the last complete rollout checkpoint to
 request fresh proposals for skipped and unconfirmed hosts. It checks the
 approved lock and selected host pins before connecting and publishes one new
@@ -1687,6 +1697,12 @@ architecture with their declared licenses. Independent receipt replay
 matched the staged receipts, and both small ISO fixtures matched the
 interpreter to its source APK and excluded a deliberately replaced library.
 [Python runtime verification](alpine-userland-provenance.md#python-runtime-verification)
+
+The production Python builder verifies the signed Alpine repository indexes
+and selected APKs on AArch64 and x86-64 before extracting the runtime. Both
+stages rebuilt byte-for-byte with the mirror unavailable and preserved the
+previous stage after a forced publication failure.
+[Python APK authentication qualification](alpine-userland-provenance.md#python-apk-authentication-qualification)
 
 The AArch64 Chromium stage recorded 182 source APK hashes and declared
 licenses. The ISO inventory matched an unchanged resource pack to its
