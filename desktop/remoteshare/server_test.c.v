@@ -404,6 +404,57 @@ fn test_control_delivers_ordered_input_and_can_be_revoked() ! {
 	assert !server.approve_with_access(frame, 260, .control)
 }
 
+fn test_control_expiry_clears_queued_input_and_keeps_video_on_the_same_socket() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0x123456)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .control)!
+	deadline := i64(300_200)
+	key := [u8(4), 1, 0, 0, 0, 0, 0, 97]
+	send_bytes(peer.fd, key)
+	server.tick(frame, false, deadline - 2)
+	assert server.take_input()?.key == 97
+	send_bytes(peer.fd, key)
+	server.tick(frame, false, deadline - 1)
+	assert server.controlling() && server.input_pending() && !server.take_control_expired()
+	share_fd := server.input_fd()
+	send_bytes(peer.fd, key)
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])
+	server.tick(frame, true, deadline)
+	assert server.input_fd() == share_fd && server.control_revoked()
+	assert !server.input_pending() && server.take_input() == none
+	assert server.take_control_expired() && !server.take_control_expired()
+	assert server.take_stop_reason() == .unspecified
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0x56), 0x34, 0x12, 0]
+	assert !server.approve_with_access(frame, deadline + 1, .control)
+
+	server.stop_for(.local_request)
+	mut fresh := connect_test_peer(mut server, deadline + 2)!
+	defer { fresh.close() }
+	finish_handshake(mut server, fresh.fd, frame, deadline + 3, .control)!
+	server.tick(frame, false, deadline + 300_002)
+	assert server.controlling() && !server.take_control_expired()
+	server.revoke_control()
+	server.tick(frame, false, deadline + 300_003)
+	assert server.control_revoked() && !server.take_control_expired()
+}
+
+fn test_control_deadline_does_not_replace_a_connection_stop() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	pixels := [u32(0)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	finish_handshake(mut server, peer.fd, frame, 200, .control)!
+	peer.close()
+	server.tick(frame, false, 300_200)
+	assert server.phase() == .off && server.take_stop_reason() == .viewer_disconnected
+	assert !server.take_control_expired()
+}
+
 fn test_clipboard_requires_one_local_send_or_receive_per_transfer() ! {
 	mut server := Server{}
 	defer { server.stop() }

@@ -11,6 +11,7 @@ import math { max, min }
 const invitation_ms = 120_000
 const consent_ms = 30_000
 const handshake_ms = 10_000
+const control_grant_ms = 5 * 60_000
 const write_timeout_ms = 10_000
 const write_budget = 128 * 1024
 const input_capacity = 8
@@ -93,6 +94,8 @@ mut:
 	state         Phase
 	access        Access
 	control_granted bool
+	control_deadline i64
+	control_expired bool
 	deadline      i64
 	protocol      Protocol
 	handshake_write HandshakeWrite
@@ -156,12 +159,19 @@ pub fn (mut s Server) take_transfer_expirations() TransferExpirations {
 	return expirations
 }
 
+pub fn (mut s Server) take_control_expired() bool {
+	expired := s.control_expired
+	s.control_expired = false
+	return expired
+}
+
 pub fn (mut s Server) revoke_control() {
 	s.revoke_clipboard()
 	s.cancel_file()
 	s.cancel_upload()
 	s.cancel_audio()
 	s.access = .view_only
+	s.control_deadline = 0
 	s.inputs = [input_capacity]InputEvent{}
 	s.input_head = 0
 	s.input_count = 0
@@ -303,6 +313,7 @@ pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) b
 	s.output = []u8{len: max(cut_text_header + extended_wire_limit, 16 + s.width * s.height * 4)}
 	s.access = access
 	s.control_granted = access == .control
+	if s.control_granted { s.control_deadline = now + control_grant_ms }
 	s.state = .sharing
 	s.deadline = now + handshake_ms
 	for i, byte in version { s.output[i] = byte }
@@ -567,6 +578,12 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 				return
 			}
 		}
+	}
+	// Enforce local consent before processing or delivering viewer input.
+	if s.controlling() && now >= s.control_deadline {
+		s.revoke_control()
+		if s.state == .off { return }
+		s.control_expired = true
 	}
 	defer {
 		if s.file_available() {

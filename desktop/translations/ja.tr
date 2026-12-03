@@ -5431,7 +5431,7 @@ tray.share.failed
 画面共有ソケットを開けませんでした。
 -----
 tray.share.control
-操作も共有
+操作も共有 (5分)
 -----
 tray.share.control_active
 キーボードとポインタを操作できます。

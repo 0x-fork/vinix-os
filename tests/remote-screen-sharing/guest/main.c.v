@@ -413,28 +413,59 @@ fn desktop_stop_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
 	}
 }
 
+fn finish_test_handshake(mut server remoteshare.Server, frame remoteshare.Frame, now i64, access remoteshare.Access) !&windowfb.Connection {
+	server.invite(now)!
+	mut peer := windowfb.connect(socket_path)!
+	mut connected := false
+	defer { if !connected { peer.close() } }
+	server.tick(frame, false, now)
+	if !server.approve_with_access(frame, now, access) { return error('local sharing approval failed') }
+	server.tick(frame, false, now)
+	if read_bytes(peer.fd, version.len)!.bytestr() != version {
+		return error('locally approved peer did not receive RFB version')
+	}
+	send_bytes(peer.fd, version.bytes())!
+	for size in [2, 4, 44] {
+		server.tick(frame, false, now)
+		server.tick(frame, false, now)
+		read_bytes(peer.fd, size)!
+		if size < 44 { send_bytes(peer.fd, [u8(1)])! }
+	}
+	if !server.take_handshake_completed() { return error('peer did not complete its handshake') }
+	connected = true
+	return peer
+}
+
+fn control_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	now := i64(40_000)
+	mut peer := finish_test_handshake(mut server, frame, now, .control)!
+	defer { peer.close() }
+	key := [u8(4), 1, 0, 0, 0, 0, 0, 98]
+	send_bytes(peer.fd, key)!
+	server.tick(frame, false, now + 299_999)
+	if !server.controlling() || !server.input_pending() || server.take_control_expired() {
+		return error('control expired before the five-minute deadline')
+	}
+	send_bytes(peer.fd, key)!
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1])!
+	server.tick(frame, true, now + 300_000)
+	if !server.control_revoked() || server.take_input() != none || server.input_pending()
+		|| !server.take_control_expired() || server.take_control_expired() {
+		return error('control deadline failed to clear input and report one expiry')
+	}
+	if read_bytes(peer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('control expiry interrupted the original RFB connection')
+	}
+	server.stop()
+}
+
 fn write_stall_test(mut server remoteshare.Server) ! {
 	pixels := []u32{len: 640 * 480}
 	defer { unsafe { pixels.free() } }
 	frame := remoteshare.Frame{ pixels: pixels.data, width: 640, height: 480, stride: 640 }
 	now := i64(20_000)
-	server.invite(now)!
-	mut stalled := windowfb.connect(socket_path)!
+	mut stalled := finish_test_handshake(mut server, frame, now, .view_only)!
 	defer { stalled.close() }
-	server.tick(frame, false, now)
-	if !server.approve(frame, now) { return error('fresh approval for write-stall check failed') }
-	server.tick(frame, false, now)
-	if read_bytes(stalled.fd, version.len)!.bytestr() != version {
-		return error('write-stall peer did not receive RFB version')
-	}
-	send_bytes(stalled.fd, version.bytes())!
-	for size in [2, 4, 44] {
-		server.tick(frame, false, now)
-		server.tick(frame, false, now)
-		read_bytes(stalled.fd, size)!
-		if size < 44 { send_bytes(stalled.fd, [u8(1)])! }
-	}
-	if !server.take_handshake_completed() { return error('write-stall peer did not complete its handshake') }
 	send_bytes(stalled.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])!
 	// Without a reader, a full-size frame fills Vinix's Unix socket buffer.
 	for _ in 0 .. 12 { server.tick(frame, false, now) }
@@ -593,6 +624,7 @@ fn session_test(ready_pipe int) ! {
 	expect_eof(incompatible.fd)!
 	desktop_stop_test(mut server, resized)!
 	write_stall_test(mut server)!
+	control_expiry_test(mut server, frame)!
 }
 
 fn guest() ! {
@@ -637,6 +669,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing recorded distinct approved handshake and write deadlines')
 	report('HWTEST STEP screen-sharing recorded one approved protocol rejection')
 	report('HWTEST STEP screen-sharing retained approved session end and display handoff stops')
+	report('HWTEST STEP screen-sharing control expired with video still active')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

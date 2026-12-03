@@ -5431,7 +5431,7 @@ tray.share.failed
 无法打开屏幕查看套接字。
 -----
 tray.share.control
-允许操控
+允许操控 (5分钟)
 -----
 tray.share.control_active
 观看者可以操作键盘和指针。

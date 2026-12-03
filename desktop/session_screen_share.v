@@ -45,6 +45,7 @@ fn (mut d Desktop) report_screen_share_change() {
 		ScreenShareLogState.view_only
 	}
 	previous := d.screen_share_log_state
+	control_expired := d.screen_share.take_control_expired()
 	handshake_completed := d.screen_share.take_handshake_completed()
 	stop_reason := d.screen_share.take_stop_reason()
 	if previous == state && !handshake_completed { return }
@@ -64,6 +65,9 @@ fn (mut d Desktop) report_screen_share_change() {
 		journal.report(diagnosticlog.event(.screen_share_control_granted, 'screen-share', 0, 0))
 	} else if previous == .control {
 		journal.report(diagnosticlog.event(.screen_share_control_revoked, 'screen-share', 0, 0))
+		if control_expired {
+			journal.report(diagnosticlog.event(.screen_share_control_expired, 'screen-share', 0, 0))
+		}
 	}
 	if state == .inactive {
 		journal.report(diagnosticlog.event(.screen_share_stopped, 'screen-share', 0, 0))
@@ -151,11 +155,19 @@ fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 		d.stop_screen_share_for(.display_privacy)
 		return
 	}
+	if d.screen_share.controlling() && d.screen_share_input_blocked() {
+		d.revoke_screen_share_control()
+	}
+	control_before := d.screen_share.controlling()
 	if d.tray.flyout != .share || !d.hub.policy.clipboard_apps {
 		d.screen_share.revoke_clipboard()
 	}
 	if d.tray.flyout != .share { d.screen_share.cancel_audio() }
 	d.screen_share.tick(d.screen_share_frame(), presented, now)
+	if control_before && d.screen_share.control_revoked() {
+		d.release_screen_share_input()
+		d.dirty = true
+	}
 	file_after := d.screen_share.file_phase()
 	if file_before != .complete && file_after == .complete {
 		d.report_screen_share_transfer(.screen_share_file_send_completed)
@@ -170,15 +182,11 @@ fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 		d.finish_shell_dialog('')
 	}
 	after := d.screen_share.phase()
-	if d.screen_share.controlling() {
-		if d.screen_share_input_blocked() {
-			d.revoke_screen_share_control()
-		} else if event := d.screen_share.take_input() {
-			if !d.screen_share_input.wait_for_local_release {
-				match event.kind {
-					.key { d.screen_share_key(event.key, event.down) }
-					.pointer { d.screen_share_pointer(event) }
-				}
+	if event := d.screen_share.take_input() {
+		if !d.screen_share_input.wait_for_local_release {
+			match event.kind {
+				.key { d.screen_share_key(event.key, event.down) }
+				.pointer { d.screen_share_pointer(event) }
 			}
 		}
 	}

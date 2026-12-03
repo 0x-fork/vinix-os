@@ -692,11 +692,11 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			'tray.share.upload.failed', 'tray.share.upload.saved', action_screen_share_allow_audio,
 			action_screen_share_cancel_audio, action_screen_share_cancel_send,
 			'tray.share.text.cancel_receive', 'tray.share.audio.waiting',
-			'tray.share.audio.playing', 'tray.share.control_revoked',
+			'tray.share.audio.playing', 'tray.share.control', 'tray.share.control_revoked',
 			'tray.share.audio.complete', 'tray.share.audio.failed']! {
 			text := desktop_translations[language.code()][key]
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
-			if key == 'tray.share.control_revoked' {
+			if key in ['tray.share.control', 'tray.share.control_revoked']! {
 				for scale in [1, 2]! {
 					desktop := Desktop{fonts: fonts, canvas: Canvas{scale: scale}}
 					width := desktop.face_for(ui2.TextStyle{size: 12}).text_width(text)

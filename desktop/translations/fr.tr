@@ -5431,7 +5431,7 @@ tray.share.failed
 Impossible d’ouvrir le socket de partage.
 -----
 tray.share.control
-Partager avec contrôle
+Donner le contrôle (5 min)
 -----
 tray.share.control_active
 Clavier et souris contrôlés à distance.

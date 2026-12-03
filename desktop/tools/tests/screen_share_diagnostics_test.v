@@ -45,6 +45,21 @@ fn assert_screen_share_peer_closed(fd int) {
 	assert false
 }
 
+fn finish_screen_share_test_handshake(mut desktop Desktop, fd int, now i64) ! {
+	mut response := [44]u8{}
+	desktop.tick_screen_share_at(false, now)
+	sessionipc.session_read_exact(fd, &response[0], 12, 100)!
+	assert unsafe { tos(&response[0], 12) } == 'RFB 003.008\n'
+	assert desktop_write_all(fd, &response[0], 12)
+	choice := u8(1)
+	for size in [2, 4, response.len] {
+		desktop.tick_screen_share_at(false, now)
+		desktop.tick_screen_share_at(false, now)
+		sessionipc.session_read_exact(fd, &response[0], size, 100)!
+		if size < response.len { assert desktop_write_all(fd, &choice, 1) }
+	}
+}
+
 fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	base := os.getenv_opt('VINIX_SCREEN_SHARE_TEST_ROOT') or { os.temp_dir() }
 	home := os.join_path(os.real_path(base), 'vix-log-${os.getpid()}')
@@ -245,6 +260,33 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
 
+	mut expiring := invite_screen_share_test_peer(mut desktop)!
+	defer { expiring.close() }
+	desktop.handle_screen_share_action(action_screen_share_control)
+	grant_now := monotonic_millis()
+	finish_screen_share_test_handshake(mut desktop, expiring.fd, grant_now)!
+	control_key := [u8(4), 1, 0, 0, 0, 0, 0xff, 0xe3]!
+	assert desktop_write_all(expiring.fd, &control_key[0], u64(control_key.len))
+	assert desktop_write_all(expiring.fd, &viewer_click[0], u64(viewer_click.len))
+	desktop.tick_screen_share_at(false, grant_now + 1)
+	desktop.tick_screen_share_at(false, grant_now + 2)
+	assert desktop.screen_share_input.modifiers != 0 && desktop.screen_share_input.buttons == 1
+	assert desktop_write_all(expiring.fd, &queued_key[0], u64(queued_key.len))
+	assert desktop_write_all(expiring.fd, &update[0], u64(update.len))
+	desktop.tick_screen_share_at(true, grant_now + 300_000)
+	assert desktop.running && desktop.screen_share.control_revoked()
+	assert desktop.screen_share_input.modifiers == 0 && desktop.screen_share_input.buttons == 0
+	assert desktop.buttons == 0 && !desktop.screen_share.input_pending()
+	sessionipc.session_read_exact(expiring.fd, &response[0], 32, 100)!
+	assert response[..20] == [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 2,
+		0, 0, 0, 0, 0x56, 0x34, 0x12, 0]
+	desktop.tick_screen_share_at(false, grant_now + 300_001)
+	assert journal.summary(kind: .screen_share_control_expired)!.events == [
+		diagnosticlog.Count{.screen_share_control_expired, 1},
+	]
+	desktop.stop_screen_share_for(.local_request)
+	assert_screen_share_peer_closed(expiring.fd)
+
 	mut display_blank := invite_screen_share_test_peer(mut desktop)!
 	defer { display_blank.close() }
 	desktop.handle_screen_share_action(action_screen_share_approve)
@@ -317,15 +359,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	desktop.handle_screen_share_action(action_screen_share_approve)
 	assert desktop.screen_share.phase() == .sharing
 	now := monotonic_millis()
-	desktop.tick_screen_share_at(false, now)
-	sessionipc.session_read_exact(stalled.fd, &response[0], 12, 100)!
-	assert desktop_write_all(stalled.fd, &response[0], 12)
-	for size in [2, 4, response.len] {
-		desktop.tick_screen_share_at(false, now)
-		desktop.tick_screen_share_at(false, now)
-		sessionipc.session_read_exact(stalled.fd, &response[0], size, 100)!
-		if size < response.len { assert desktop_write_all(stalled.fd, &choice, 1) }
-	}
+	finish_screen_share_test_handshake(mut desktop, stalled.fd, now)!
 	buffer_size := 4096
 	assert C.setsockopt(desktop.screen_share.input_fd(), C.SOL_SOCKET, C.SO_SNDBUF,
 		&buffer_size, u32(sizeof(int))) == 0
@@ -393,7 +427,9 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_stopped,
 		.screen_share_stopped_session_switch, .screen_share_started, .screen_share_stopped,
 		.screen_share_viewer_disconnected, .screen_share_started, .screen_share_stopped,
-		.screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,
+		.screen_share_stopped_locally, .screen_share_started, .screen_share_control_granted,
+		.screen_share_handshake_completed, .screen_share_control_revoked, .screen_share_control_expired,
+		.screen_share_stopped, .screen_share_stopped_locally, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_resize, .screen_share_started, .screen_share_stopped,

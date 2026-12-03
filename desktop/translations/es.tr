@@ -5432,7 +5432,7 @@ tray.share.failed
 No se pudo abrir el socket de pantalla.
 -----
 tray.share.control
-Compartir con control
+Dar control (5 min)
 -----
 tray.share.control_active
 El visitante controla el teclado y el ratón.

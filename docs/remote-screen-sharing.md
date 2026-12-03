@@ -20,15 +20,18 @@ login and encrypts the connection to the machine.
    ```
 
 3. Connect an RFB 3.8 viewer to `127.0.0.1` on port `5901`. On Vinix, select
-   **Share screen** for view-only access or **Share with control** to give this
-   viewer keyboard and pointer access to your open application windows. The
-   invitation lasts two minutes. Once a viewer connects, the approval prompt
-   expires after 30 seconds. The prompt closes if the viewer disconnects or
-   sends data before approval. Use a fresh invitation to reconnect.
-4. Move the local pointer or press a local key to take control back while
-   keeping the viewer connected in view-only mode. Select the red taskbar badge
-   to see **Control returned. Still sharing.** The panel keeps this status visible
-   during audio transfers. Sharing with control again requires a new invitation.
+   **Share screen** for view-only access or **Share with control (5 min)** to
+   give this viewer keyboard and pointer access to your open application
+   windows for five minutes from approval. The invitation lasts two minutes.
+   Once a viewer connects, the approval prompt expires after 30 seconds. The
+   prompt closes if the viewer disconnects or sends data before approval.
+   Use a fresh invitation to reconnect.
+4. Move the local pointer or press a local key to take control back before
+   the five minutes end. The viewer stays connected in view-only mode after
+   either the local takeover or the deadline. Input from the viewer leaves
+   the deadline fixed. Select the red taskbar badge to see **Control returned.
+   Still sharing.** The panel keeps this status visible during audio transfers.
+   A new control grant requires a fresh invitation and local approval.
    To end sharing, choose **Stop sharing**. **Super+L** or **Switch user**
    also ends the share before handing the seat to the password greeter.
    Resuming the session requires its account password and a new invitation.
@@ -47,6 +50,7 @@ Read the session journal from the graphical account to review sharing activity.
 ```sh
 vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
+vinix-diagnostics export --session --current-boot --kind screen_share_control_expired
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_stopped_display_resize
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_timed_out
@@ -64,6 +68,9 @@ the server finishes writing the initialization response to the approved
 viewer socket. `screen_share_control_granted` records approval with keyboard
 and pointer access. `screen_share_control_revoked` marks the return to
 view-only access or the end of an approved share that still had control.
+`screen_share_control_expired` follows the revocation when the five-minute
+deadline returns a live share to view-only. It has the same zero PID and
+detail fields as the other sharing events.
 `screen_share_stopped` marks the end of an approved share observed by the
 compositor. It is followed by one of these events when the compositor can
 attribute the stop.
