@@ -34,7 +34,8 @@ fn qualify_iso(args []string) ! {
 	staging := build + '/staging'
 	root := state + '/tree'
 	os.mkdir_all(root + '/boot')!
-	command(['tar', '-czf', root + '/boot/initramfs.tar.gz', '-C', staging, '.'])!
+	command(['env', 'COPYFILE_DISABLE=1', 'tar', '--format=ustar', '-czf',
+		root + '/boot/initramfs.tar.gz', '-C', staging, '.'])!
 	iso := state + '/network-layer.iso'
 	os.write_file(state + '/assembly.log', command(['xorriso', '-as', 'mkisofs', '-o', iso, root])!)!
 	checkout := command(['git', 'rev-parse', '--show-toplevel'])!.trim_space()

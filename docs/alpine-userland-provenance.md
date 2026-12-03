@@ -1069,3 +1069,30 @@ evidence were verified in
 `~/.local/state/vinix/section18-minecraft-apk-integrity.zP34CH/minecraft-apk-integrity.tar.gz`.
 Its SHA-256 is
 `64f2ddc0c5eda1122a3559c95819c879b493d2e05de372abaccab37a17d90b5a`.
+
+### Network tools APK authentication qualification
+
+Revision `abea7cde7` authenticated the `main` and `community` indexes and all
+39 selected Alpine 3.21 APKs per architecture. The AArch64 and x86-64 builds
+ran on macOS with retained release inputs. Both builds matched the previous
+package list and staged paths, modes, link targets and file bytes.
+
+Both builders rejected a modified cached community index, a substituted final
+APK and a final APK with a changed payload before extraction. The full prior
+stage and publication files survived all refusals. A real stage exchange
+failure on an immutable destination preserved the prior stage and restored the
+package list and GTK helper. Both concurrent warm builds finished with the
+mirror unavailable and published the expected output.
+
+The unbooted ISO inventory matched 371 files to the 39 APKs for each
+architecture, including the PAM OpenSSH server, curl, Git and ping. The same
+inventory verified on repeat capture. Six native test files passed, and the
+Minecraft replay checked the shared public-key location against all 55 of its
+retained APKs. The publisher linked as a static Linux/musl ELF for both
+architectures. Publication behavior was exercised on macOS.
+
+The complete 3,133-entry network replay inventory and archive were verified
+against the retained workspace. The archive is
+`~/.local/state/vinix/section18-network-apk-integrity.U9dBTe/network-apk-integrity.tar.gz`
+with SHA-256
+`bf7cde1798e00543eba409e3827c852a62a80be0c84ebb30eb77be4dabc38800`.
