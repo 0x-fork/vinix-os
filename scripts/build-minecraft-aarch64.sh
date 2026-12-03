@@ -16,6 +16,15 @@ JAVA_STAGING="${VINIX_JAVA_STAGING:-$SCRIPT_DIR/build-aarch64-java/staging}"
 
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/v3.21}"
 ALPINE_ARCH=aarch64
+ALPINE_INDEX_KEY="${VINIX_MINECRAFT_ALPINE_INDEX_KEY:-}"
+ALPINE_INDEX_KEY_SHA256="${VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256:-}"
+if [ -z "$ALPINE_INDEX_KEY" ] && [ -z "$ALPINE_INDEX_KEY_SHA256" ]; then
+    ALPINE_INDEX_KEY="$SCRIPT_DIR/build-support/minecraft/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
+    ALPINE_INDEX_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
+elif [ -z "$ALPINE_INDEX_KEY" ] || [ -z "$ALPINE_INDEX_KEY_SHA256" ]; then
+    echo 'Set both VINIX_MINECRAFT_ALPINE_INDEX_KEY and VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256 to replace the pinned Alpine index key.' >&2
+    exit 2
+fi
 
 ALPINE_ONLY=0
 if [ "$#" -eq 1 ] && [ "$1" = --alpine-only ]; then
@@ -36,7 +45,7 @@ if [ "${VINIX_MINECRAFT_ASSETS:-full}" = none ]; then
     FETCH_ARGS+=(--no-assets)
 fi
 
-for tool in curl tar; do
+for tool in curl openssl tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool" >&2
         exit 1
@@ -49,16 +58,13 @@ if [ "$ALPINE_ONLY" = 0 ] && [ ! -x "$JAVA_STAGING/usr/bin/java" ]; then
 fi
 
 mkdir -p "$DOWNLOADS"
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
+resolution=$(mktemp -d "$BUILD_DIR/.alpine-resolution.XXXXXX")
+trap 'rm -rf "$resolution"' EXIT
 
 for repository in main community; do
-    index="$DOWNLOADS/${repository}_APKINDEX"
-    archive="$DOWNLOADS/${repository}_APKINDEX.tar.gz"
     echo "  fetching ${repository} index"
-    curl -fL --retry 3 -o "$archive" \
+    curl -fL --retry 3 -o "$resolution/${repository}_APKINDEX.tar.gz" \
         "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz"
-    tar xOf "$archive" APKINDEX > "$index"
 done
 
 echo "=== resolving the Minecraft runtime for $ALPINE_ARCH ==="
@@ -70,12 +76,18 @@ echo "=== resolving the Minecraft runtime for $ALPINE_ARCH ==="
 # client requires. wayland-libs-server is a server-side edge of Mesa's gbm
 # loader that Alpine's dependency graph does not record.
 "$SCRIPT_DIR/build-support/alpine-resolve" \
-    --index main "$DOWNLOADS/main_APKINDEX" \
-    --index community "$DOWNLOADS/community_APKINDEX" \
+    --signed-index main "$resolution/main_APKINDEX.tar.gz" "$ALPINE_INDEX_KEY" "$ALPINE_INDEX_KEY_SHA256" \
+    --signed-index community "$resolution/community_APKINDEX.tar.gz" "$ALPINE_INDEX_KEY" "$ALPINE_INDEX_KEY_SHA256" \
     gcompat jemalloc openal-soft-libs glfw freetype harfbuzz \
     mesa-dri-gallium mesa-gl mesa-egl mesa-gbm \
     libx11 libxcursor libxrandr libxinerama libxi libxxf86vm \
-    wayland-libs-server > "$BUILD_DIR/packages"
+    wayland-libs-server > "$resolution/packages"
+
+# Retain the original signed indexes only after both authenticate, then replace
+# the stage from this run's private package selection.
+mv -f "$resolution/main_APKINDEX.tar.gz" "$resolution/community_APKINDEX.tar.gz" "$DOWNLOADS/"
+rm -rf "$STAGING"
+mkdir -p "$STAGING"
 
 while IFS=$'\t' read -r repository filename; do
     [ -n "$filename" ] || continue
@@ -91,7 +103,7 @@ while IFS=$'\t' read -r repository filename; do
     tar xzf "$archive" -C "$STAGING" 2>/dev/null || true
     rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"* "$STAGING/.trigger"* \
         "$STAGING/.pre-"* "$STAGING/.post-"*
-done < "$BUILD_DIR/packages"
+done < "$resolution/packages"
 
 # Vinix's musl loader opens DT_NEEDED objects without following links, and
 # gcompat ships its glibc ABI entirely as aliases of libgcompat. Turn every
@@ -118,7 +130,8 @@ if [ -d "$STAGING/usr/lib/gallium-pipe" ]; then
 fi
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" stage minecraft \
-    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$BUILD_DIR/packages" "$DOWNLOADS"
+    "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$resolution/packages" "$DOWNLOADS"
+mv -f "$resolution/packages" "$BUILD_DIR/packages"
 
 if [ "$ALPINE_ONLY" = 1 ]; then
     echo "staged Alpine dependencies: $STAGING"

@@ -120,8 +120,9 @@ failure produces no manifest. Standalone `--index` continues to accept raw
 unpacked indexes.
 
 Use a trusted release input record for the desired branch, architecture and
-index revision. Per-APK signature verification and adoption of signed indexes
-by the layer builders remain open.
+index revision. The Minecraft support builder uses signed resolution.
+Per-APK signature verification and adoption by other layer builders remain
+open.
 
 ### AArch64 developer tools overlay
 
@@ -518,6 +519,17 @@ The AArch64 Minecraft builder records its Alpine support libraries in
 selected package list and original APK archives. The receipt records each
 APK's SHA-256, declared license, and available Alpine recipe metadata.
 
+The build uses `alpine-resolve --signed-index` for `main` and `community`.
+It pins the Alpine 3.21 AArch64 public key from the Alpine keyring and keeps
+the original compressed indexes after verifying both signatures. The build
+requires OpenSSL or LibreSSL and replaces its package selection and stage only
+after successful index authentication. Use `ALPINE_MIRROR` to select a mirror.
+To use a different signing key, set `VINIX_MINECRAFT_ALPINE_INDEX_KEY` to a
+local PEM under its published filename and
+`VINIX_MINECRAFT_ALPINE_INDEX_KEY_SHA256` to its independently pinned digest.
+Use a trusted release input record to pin the exact index revision for a
+reproducible build. [Official Alpine 3.21 keyring recipe](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/APKBUILD)
+
 The optional `alpine_minecraft` image manifest field lists regular files
 whose paths and bytes match those APKs. It omits materialized aliases,
 removed Gallium drivers, and paths overwritten by later layers. The Mojang
@@ -536,6 +548,14 @@ v -cc clang -path '@vlib|@vmodules|.|build-support|tools/accounts' \
 v -cc clang -path '@vlib|@vmodules|build-support' \
   run tests/iso-minecraft-provenance /tmp/vinix-image-manifest \
   build-aarch64-minecraft/alpine-staging build-aarch64-java/staging /path/to/new-state
+```
+
+Replay the production `--alpine-only` path with the retained signed indexes,
+APKs, package list and receipt from the Minecraft support qualification.
+
+```sh
+v -cc cc -path '@vlib|@vmodules|build-support' run tests/minecraft/signed-alpine \
+  scripts/build-minecraft-aarch64.sh /path/to/retained-stage /path/to/new-state
 ```
 
 ## Verification
