@@ -40,6 +40,6 @@ fn test_group_directory_must_match_the_count_file_identity() ! {
 	os.write_file(file, 'direct 1\nsubtree 2\n')!
 	info := os.stat(file)!
 	binding := ProcessGroupBinding{u64(info.dev), u64(info.inode), '/batch'}
-	assert sample_group_directory(workspace, ProcessGroupBinding{ ...binding, inode: binding.inode + 1 }, 42) == none
-	assert sample_group_directory(workspace, ProcessGroupBinding{ ...binding, device: binding.device + 1 }, 42) == none
+	assert open_bound_group_directory(workspace, ProcessGroupBinding{ ...binding, inode: binding.inode + 1 }) == none
+	assert open_bound_group_directory(workspace, ProcessGroupBinding{ ...binding, device: binding.device + 1 }) == none
 }

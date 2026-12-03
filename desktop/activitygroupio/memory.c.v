@@ -25,6 +25,16 @@ pub:
 	summary           ?PressureSummary
 }
 
+pub struct PressureNotice {
+pub:
+	generation    u64
+	pressure      PressureSnapshot
+	swap_bytes    ?u64
+	tasks         ?u64
+	task_limit    ?u64
+	task_denials  ?u64
+}
+
 pub struct MemoryControls {
 pub:
 	// The controller uses max_u64 for an unlimited threshold or limit.
@@ -105,6 +115,10 @@ fn pressure_summary(data string) ?PressureSummary {
 // Reading memory.current would walk process page tables on every refresh.
 pub fn pressure_snapshot(directory int, device u64, buffer &u8) ?PressureSnapshot {
 	data := verified_control_text(directory, c'resource.pressure', device, buffer, 768)?
+	return parse_pressure_snapshot(data)
+}
+
+fn parse_pressure_snapshot(data string) ?PressureSnapshot {
 	if data.len == 0 || data[data.len - 1] != `\n` { return none }
 	return PressureSnapshot{
 		memory_bytes: control_number(data, 'memory_current ')
@@ -117,6 +131,26 @@ pub fn pressure_snapshot(directory int, device u64, buffer &u8) ?PressureSnapsho
 		}
 		swap_limit_events: control_number(data, 'swap_max_events ')
 		summary: pressure_summary(data)
+	}
+}
+
+// Keep the same verified open description while acknowledging and waiting
+// for successive generations of the kernel pressure snapshot.
+pub fn open_pressure_control(directory int, device u64) ?int {
+	return open_verified_control(directory, c'resource.pressure', device)
+}
+
+pub fn parse_pressure_notice(data string) ?PressureNotice {
+	pressure := parse_pressure_snapshot(data)?
+	generation := control_number(data, 'generation ')?
+	if generation == 0 || pressure.summary == none { return none }
+	return PressureNotice{
+		generation:   generation
+		pressure:     pressure
+		swap_bytes:   control_number(data, 'swap_current ')
+		tasks:        control_number(data, 'pids_current ')
+		task_limit:   control_number(data, 'pids_max ')
+		task_denials: control_number(data, 'pids_max_events ')
 	}
 }
 

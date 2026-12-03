@@ -25,6 +25,11 @@ struct GroupProcessCounts {
 	subtree u64
 }
 
+struct BoundGroupDirectory {
+	fd        int
+	processes GroupProcessCounts
+}
+
 struct ProcessGroupReport {
 	version           int = 1
 	pid               int
@@ -138,10 +143,11 @@ fn group_mount_point(line string) ?string {
 	return decode_group_mount_path(unsafe { tos(line.str + start, end - start) })
 }
 
-fn sample_group_directory(path string, binding ProcessGroupBinding, pid int) ?ProcessGroupReport {
+fn open_bound_group_directory(path string, binding ProcessGroupBinding) ?BoundGroupDirectory {
 	directory := activitygroupio.open_directory(path)
 	if directory < 0 { return none }
-	defer { C.close(directory) }
+	mut opened := false
+	defer { if !opened { C.close(directory) } }
 	fd := activitygroupio.open_control(directory, c'cgroup.vinix.processes')
 	if fd < 0 { return none }
 	defer { C.close(fd) }
@@ -150,10 +156,19 @@ fn sample_group_directory(path string, binding ProcessGroupBinding, pid int) ?Pr
 		|| info.st_mode & C.S_IFMT != C.S_IFREG {
 		return none
 	}
-	mut data := [group_path_limit]u8{}
-	length := C.diagnostics_pread(fd, &data[0], 64, 0)
-	if length <= 0 || length >= 64 { return none }
+	mut data := [64]u8{}
+	length := C.diagnostics_pread(fd, &data[0], data.len, 0)
+	if length <= 0 || length >= data.len { return none }
 	processes := parse_group_counts(unsafe { tos(&data[0], length) })?
+	opened = true
+	return BoundGroupDirectory{directory, processes}
+}
+
+fn sample_process_group(pid int, binding ProcessGroupBinding) !ProcessGroupReport {
+	bound := find_bound_group_directory(binding)!
+	directory := bound.fd
+	defer { C.close(directory) }
+	mut data := [group_path_limit]u8{}
 	is_root := binding.path == '/'
 	pressure := activitygroupio.pressure_snapshot(directory, binding.device, &data[0]) or {
 		activitygroupio.PressureSnapshot{}
@@ -161,7 +176,7 @@ fn sample_group_directory(path string, binding ProcessGroupBinding, pid int) ?Pr
 	return ProcessGroupReport{
 		pid:               pid
 		cgroup:            binding.path
-		processes:         processes
+		processes:         bound.processes
 		cpu:               activitygroupio.cpu_times(directory, binding.device, is_root, &data[0])
 		cpu_limit:         activitygroupio.cpu_limit(directory, binding.device, &data[0])
 		tasks:             activitygroupio.task_snapshot(directory, binding.device, is_root, &data[0])
@@ -171,7 +186,7 @@ fn sample_group_directory(path string, binding ProcessGroupBinding, pid int) ?Pr
 	}
 }
 
-fn sample_process_group(pid int, binding ProcessGroupBinding) !ProcessGroupReport {
+fn find_bound_group_directory(binding ProcessGroupBinding) !BoundGroupDirectory {
 	mut inventory := [group_mount_limit]u8{}
 	length := read_proc_snapshot('/proc/self/mountinfo', &inventory[0], inventory.len)!
 	if length == 0 || inventory[length - 1] != `\n` {
@@ -187,14 +202,14 @@ fn sample_process_group(pid int, binding ProcessGroupBinding) !ProcessGroupRepor
 		if binding.path != '/' && mount != '/' {
 			candidate := mount + binding.path
 			defer { unsafe { candidate.free() } }
-			if report := sample_group_directory(candidate, binding, pid) { return report }
+			if bound := open_bound_group_directory(candidate, binding) { return bound }
 		} else {
 			candidate := if binding.path == '/' { mount } else { binding.path }
-			if report := sample_group_directory(candidate, binding, pid) { return report }
+			if bound := open_bound_group_directory(candidate, binding) { return bound }
 		}
 		// A visible bind mount can expose the exact group under a new name.
 		if binding.path != '/' && mount != '/' {
-			if report := sample_group_directory(mount, binding, pid) { return report }
+			if bound := open_bound_group_directory(mount, binding) { return bound }
 		}
 	}
 	return error('no visible cgroup mount matched the process group identity')

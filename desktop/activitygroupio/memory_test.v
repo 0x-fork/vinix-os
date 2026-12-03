@@ -3,6 +3,22 @@ module activitygroupio
 
 import os
 
+fn test_pressure_notice_reads_generation_and_coalesced_state() ? {
+	data := 'level warning\ngeneration 19\nmemory_current 0\nmemory_peak 4096\nswap_current 1024\npids_current 3\npids_max 7\npids_max_events 4\ncpu_throttled_events 5\nio_throttled_events 6\n'
+	notice := parse_pressure_notice(data)?
+	assert notice.generation == 19
+	assert notice.pressure.summary?.memory == .warning
+	assert notice.pressure.summary?.cpu_throttles == 5 && notice.pressure.summary?.io_throttles == 6
+	assert notice.pressure.memory_bytes == ?u64(0) && notice.pressure.memory_peak_bytes == ?u64(4096)
+	assert notice.swap_bytes == ?u64(1024) && notice.tasks == ?u64(3)
+	assert notice.task_limit == ?u64(7) && notice.task_denials == ?u64(4)
+	for invalid in [data + 'generation 20\n', data.replace('generation 19', 'generation 0'),
+		data.replace('level warning', 'level unknown'), data.replace('io_throttled_events 6\n', ''),
+		data.trim_right('\n')] {
+		assert parse_pressure_notice(invalid) == none
+	}
+}
+
 fn test_memory_breakdown_reads_only_verified_anonymous_and_kernel_fields() ! {
 	root := os.join_path(os.temp_dir(), 'vinix-group-memory-breakdown-${os.getpid()}')
 	os.mkdir(root)!

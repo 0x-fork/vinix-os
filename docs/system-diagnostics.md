@@ -498,6 +498,27 @@ the selected process and its group. The report requires the same process
 identity, cgroup path and count-file identity at both endpoints. A counter
 rollback or a failed verification leaves standard output empty.
 
+### Wait for a process group pressure notification
+
+```sh
+vinix-diagnostics wait-process-group-pressure PID SECONDS
+```
+
+The command acknowledges the initial `resource.pressure` snapshot of a
+verified cgroup and waits 1 to 30 seconds for its next notification. The
+version 1 JSON gives the initial generation, the elapsed wait in
+milliseconds, and a status of `changed` or `timeout`. A change includes
+the new generation and the controller snapshot, including pressure level,
+memory and task limits, and throttle and quota event counters.
+An unlimited memory or task limit is encoded as `18446744073709551615`.
+
+The read and wait use the same open pressure file. The kernel can coalesce
+several changes into one notification. The command checks the caller's
+process-inspection permissions and the cgroup again before printing,
+including on timeout. The watched group needs a visible `resource.pressure`
+control, which is available for groups below the global cgroup root.
+[Resource pressure notifications](resource-groups.md)
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

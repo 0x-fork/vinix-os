@@ -121,6 +121,14 @@ fn main() {
 				'HWTEST PASS process-group-report']
 			ending:   .poweroff
 			timeout:  45
+		}, hwhost.Scenario{
+			name:     'process-group-pressure'
+			about:    'bounded notifications from a verified process resource group'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START process-group-pressure', 'HWTEST PROCESS GROUP PRESSURE PASS',
+				'HWTEST PASS process-group-pressure']
+			ending:   .poweroff
+			timeout:  70
 		}, process_group_interval_scenario('aarch64'), process_group_interval_scenario('x86_64'), hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
