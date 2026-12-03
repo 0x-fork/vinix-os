@@ -444,3 +444,19 @@ JSON output when a substituted log made the snapshot unsafe.
 The source patch, input hashes, test logs and guest workspaces matched
 `~/.local/state/vinix/section18-auth-audit-summary.xLPGXT.tar.gz`.
 Its SHA-256 is `65235d688e99c9445b69cd1c201cd63f4a0955e11de881a45e5f1fd40908f803`.
+
+### Audit retention report qualification
+
+Revision `b31359ed8` passed five focused native test files. The collector
+fixture checked empty and missing logs, exact byte totals, archives still
+present after a policy reduction, and refusal of symlinks, hard links and
+overly permissive files. Both AArch64 and x86-64 QEMU guests passed the full
+account `audit` scenario with kernels from `14021c7db`. Both verified direct
+root and audited administrator access, ordinary-account denial through the
+CLI and daemon, refusal of path overrides and an archive with the wrong
+owner, and unchanged bytes in every managed log after repeated reports.
+
+The source patch, kernel inputs, native results and both full guest workspaces
+matched `~/.local/state/vinix/section18-audit-retention.rXsbgb/audit-retention.tar.gz`
+by content and metadata. Its SHA-256 is
+`a89e5e017bd4e994a594c82b3b366df0e7d87a293679789d48bb473553df073c`.
