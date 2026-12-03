@@ -1039,3 +1039,23 @@ workspaces matched
 `~/.local/state/vinix/section18-fleet-review-remaining.uevjdJ/review-remaining.tar.gz`
 by content and metadata. Its SHA-256 is
 `54a70548cf1486b3bbbe9f4bffcd565a60a9c6593b7a7aca629c7e4a266ef6a3`.
+
+### Checkpoint recovery audit export qualification
+
+Revision `f16408bb3` passed the standard native PTY fixture and a replay with
+AddressSanitizer and UndefinedBehaviorSanitizer. Exact JSON comparisons
+checked matching, missing, and changed rows. Malformed result histories, changed
+approvals, local locks or host pins, and incomplete audit coverage left standard
+output empty. Completed and blocked checkpoints worked with SSH absent. The
+shared package-audit decoder tests passed, and the x86-64 Linux workstation
+binary linked statically.
+
+Fresh packaged OpenSSH pairs in AArch64 and x86-64 QEMU returned two missing
+rows for the unconfirmed host, refused a substituted remote lock, and returned
+two matching rows after a separately approved rollout. Both pairs passed the
+full fleet fixture using checksum-verified kernel and packaged OpenSSH inputs.
+
+The retained source patch, executable hashes, native results, and two guest
+workspaces matched their archive by content and metadata. The archive is
+`~/.local/state/vinix/section18-fleet-export-result-audit.HpuBvq/export-result-audit.tar.gz`
+with SHA-256 `729e9d4462c19ca1686ac375eba09a82571344eb5a0a0c1dab95680c50c7217b`.
