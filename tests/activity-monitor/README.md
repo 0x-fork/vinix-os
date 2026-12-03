@@ -1014,6 +1014,37 @@ The inventory SHA-256 is
 `6e8d997af3f2552424dc3e7436472842e2d5194ee141265bbb3b093d89d8a292`.
 A fresh restoration matched the complete byte and metadata inventory.
 
+### Group top disk device qualification
+
+Revision `4039b99f0` passed four native reader test files, all 100 Activity
+Monitor integration cases and all 16 lifetime and heap cases. The checks
+covered separate read and write devices, numeric tie-breaking independent of
+row order, measured zero, unavailable snapshots and all six label translations.
+The Groups lifetime check retained zero bytes over 24 refreshes.
+
+The focused `disk-throughput` fixture passed on AArch64 HVF in 5.7 seconds
+and x86-64 TCG in 25.7 seconds using retained `14021c7db` kernels. Each guest
+attributed the 4 KiB read and write to different devices in the leaf and
+ancestor after the worker exited and refused the same-device bind replacement.
+The host verified the expected write and the unchanged read disk. The x86-64
+retry used APFS for its sparse boot template after HFS+ ran out of space.
+
+The normal Activity Monitor commit hook published AArch64 version
+`2524954595 18544128`. The stock host package server returned the exact
+binary and version. In 11.8 seconds the isolated AArch64 HVF desktop fixture
+installed the binary with SHA-256
+`81d9e3f280041e86ccf4150b62a5a1d8281e47218481eb5613c9260107022ffe`.
+The guest verified its version, mode and ownership and the unchanged
+packaged desktop. QMP recorded guest-initiated shutdown.
+
+The source, input pins, linked fixtures, logs and published executable are in
+`~/.local/state/vinix/section18-activity-disk-devices.yKbDTU/disk-devices.tar.gz`.
+The archive SHA-256 is
+`a089d33c630e3ef2129b841a1fbb10e4a07e2ff4c3fd52bbd2b8f6f1e07a844a`.
+Its inventory SHA-256 is
+`daea5370c8cf163832c1cf0eee218945eb0cde7166f87927a924d38cc81177a9`.
+A fresh restore matched the complete archive inventory.
+
 ### Group disk limit device qualification
 
 Revision `6f76e8da0` passed on AArch64 HVF and x86-64 TCG with the retained
