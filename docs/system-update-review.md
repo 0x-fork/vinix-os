@@ -229,6 +229,38 @@ populated one. Zero counts and false comparisons appear explicitly. The
 summary omits selection IDs, publisher pins, digests, and release identities.
 Verification failures exit nonzero with empty stdout.
 
+#### Signed package change export qualification
+
+Revision `9e24bae16` verified the two retained signed package selections
+for AArch64 and x86-64. Each forward export counted seven added applications
+and one added publisher. The reverse checks counted their removals. Each
+self-comparison returned zero counts and false change flags. A wrong approval
+and a same-length edit to the signed receipt each exited with status 1 and
+empty stdout on both architectures. Both detailed reports matched the earlier
+qualified output byte-for-byte. The complete signed inputs matched their
+original archive before and after the replay. The signed boot archive export
+passed its x86-64 regression replay as well.
+
+Six native test files passed on APFS. All five system update test files
+passed again with AddressSanitizer and UndefinedBehaviorSanitizer. The
+existing trial selector fixture also reproduced its previously documented
+failure on the HFS+ RAM volume.
+
+Replay with the extracted `section18-compare-package-receipts.k5TNKu`
+archive and a fresh state directory.
+
+```sh
+v -cc clang -path '@vlib|@vmodules|.|tools/accounts|build-support' run \
+    tests/system-update-review export-package-changes "$vinix_system_update" \
+    "$retained_package_comparison" "$new_state"
+```
+
+The new replay and the full restored inventory were verified in
+`~/.local/state/vinix/section18-package-change-counts.tUTqeo/package-change-counts.tar.gz`.
+Its SHA-256 is
+`fe6b13127fe789039473a1773b6c61ca54c7480e5f713ca8571e05610d912b20`.
+The original signed inputs remain in the retained comparison archive below.
+
 ### Signed package comparison qualification
 
 Revision `e4a13b52bcaad86c3bd46892a87bb8cbe5429ff0` passed nine native test
