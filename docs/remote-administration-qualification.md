@@ -71,6 +71,12 @@ Both guest architectures verified that a new share at the new size requires
 fresh consent. The headless compositor verified one fixed-field event.
 [Framebuffer resize stop qualification](remote-screen-sharing.md#framebuffer-resize-stop-qualification)
 
+After local approval, the private session journal distinguishes an RFB
+handshake deadline from outgoing writes that stall. Both guest transports
+verified the timeout reasons, and the headless compositor checked the
+fixed event fields and silence before consent.
+[Approved connection timeout qualification](remote-screen-sharing.md#approved-connection-timeout-qualification)
+
 The stock LibVNCClient `ppmtest` client on the macOS QEMU host connected to
 the AArch64 guest through packaged OpenSSH, waited for local consent,
 matched the captured frame against the compositor, and saw EOF at Super+L
@@ -307,6 +313,12 @@ service owner's broker. Over pinned SSH, the direct command on the physical
 M1 returned an empty services array that matched its text status.
 [Service status JSON qualification](../tests/accounts/README.md#service-status-json-qualification)
 
+`vinix-admin services logs-json` reads a private service tail through the
+same-account broker. The byte-limit flag stays separate from the service's
+escaped text. The guest checks cover the existing text command, the JSON
+alias, and refusal across account boundaries.
+[Service log JSON qualification](../tests/accounts/README.md#service-log-json-qualification)
+
 The AArch64 and x86-64 diagnostics guests also ran the explicit user-stack
 command for a blocked process and thread. The reports matched the kernel's
 address list, access to foreign and non-dumpable tasks was refused, and the
@@ -401,6 +413,13 @@ no-new-privileges state, seccomp mode and installed filter count. Both guest
 architectures checked disabled and strict seccomp modes and an ordinary
 process with two installed filters.
 [Process security qualification](../tests/activity-monitor/README.md#process-security-qualification)
+
+The Activity Monitor Overview inspector shows the selected process leader's
+CPU affinity under the existing process-inspection permissions and accounting
+identity checks. Both guests matched the affinity data to the kernel's mask
+and checked denial for a foreign process. The x86-64 guest also checked a
+narrowed mask.
+[Leader CPU affinity qualification](../tests/activity-monitor/README.md#leader-cpu-affinity-qualification)
 
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
