@@ -324,3 +324,41 @@ checks are in `~/.local/state/vinix/section18-active-audio/active-audio.tar.zst`
 The decoded archive matched the retained paths, bytes, modes, types and
 link targets. Its SHA-256 is
 `7240a7bbe9ebe3b710da317e27fad7739dd45925c3643549e90ad013ff71af8b`.
+
+### Graphical video pause qualification
+
+On 2026-12-03, fixture revision `2180b0a3ba883200ed272d67f58dcd67b87219a1`
+passed on AArch64 QEMU HVF and x86-64 QEMU TCG. The rebuilt desktops
+included the pause controls from `33e36fd37` and private journal events
+from `6d83ae33b`. Both guests reused the qualified kernels from
+`c69c7fb04` and the packaged OpenSSH, PAM, account and session services
+from the graphical incoming-file check. The in-fixture RFB viewer and
+OpenSSH client ran on the same physical host as the QEMU guests.
+
+The first viewer frame matched all 307,200 downsampled local pixels in
+each guest. Both viewers stayed quiet while the local panel closed during
+pause. Each resumed frame satisfied the pending request and matched the
+current composed desktop, including pixels that changed since the first
+frame.
+
+| QEMU guest | Local pixels changed while paused | Resumed pixels matching the local desktop | Changed pixels matching both viewer frames |
+| --- | ---: | ---: | ---: |
+| AArch64 HVF | 101,348 | 305,970 | 38,299 |
+| x86-64 TCG | 101,353 | 305,936 | 38,267 |
+
+Local lock during the second pause closed the pending RFB request while
+SSH stayed connected. The guest returned to the greeter and retired the
+active seat and invitation. Each owner-only journal recorded exactly two
+pauses, one resume, and one lock stop. The AArch64 `--file` regression also
+passed using the earlier incoming-file desktop.
+
+The compact proof includes the complete logs, screenshots, RFB frames,
+exact executable files, input pins, and build commands. It is stored at
+`~/.local/state/vinix/section18-graphical-video-pause.jMdWuQ/graphical-video-pause.tar.gz`.
+The archive and its fresh restoration matched the complete proof
+inventory, including paths, bytes, types, modes and link targets.
+
+| Receipt | SHA-256 |
+| --- | --- |
+| `graphical-video-pause.tar.gz` | `5d175076c35936ae9bae69944b1da5c5bba1b52e6592dea707d573e8701778d0` |
+| `graphical-video-pause.tar.gz.inventory.txt` | `6ae93d94cceacd719e8aaa6fd8dc805322610194080e46b51e088454f530f76d` |
