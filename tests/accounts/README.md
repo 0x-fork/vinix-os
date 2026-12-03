@@ -167,6 +167,30 @@ The complete workspaces, native logs and input pins are in
 The durable archive matched every entry in the retained workspace. Its SHA-256
 is `490a22b7ba6dad6ebd0895f682fd84af1e3b32634577a62b9ed301d16e1c1d9c`.
 
+### Service dependency qualification
+
+Revision `65266229d` passed six focused native test files and three native
+lifecycle cases with freshly built broker and runner executables. The parser
+and broker authorization tests passed with AddressSanitizer and
+UndefinedBehaviorSanitizer. All six broker heap tests passed, including 100
+dependency requests with zero retained allocations. A native snapshot also
+showed a running intermediary as unready while its transitive provider was
+down.
+
+The packaged `service-admin` scenario passed with pinned `14021c7db` kernels
+in 9.4 seconds on AArch64 HVF and 94.4 seconds on x86-64 TCG. The ordinary
+account received byte-identical reports through the administrative alias and
+direct command. Both guests observed an initially blocked service, the full
+chain ready after the provider started, and the service blocked again after
+the provider stopped. The privileged and another ordinary account received
+no dependency report from the owner's broker.
+
+The complete guest workspaces, native logs and kernel pins are in
+`~/.local/state/vinix/section18-service-dependencies.G5ZOzp/service-dependencies.tar.gz`.
+The archive matched the retained bytes, paths, types, modes and link targets
+after the durable copy. Its SHA-256 is
+`30e11661981364748bbad3c5c327db1857b62b2c4ebed6af5575fbf25ecfee82`.
+
 ## Account inventory qualification
 
 Revision `1619ade8d` passed all 11 native account, administrator CLI and
