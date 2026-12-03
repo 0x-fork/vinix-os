@@ -32,6 +32,16 @@ struct ProcessThreadReading {
 	syscall_number ?int
 }
 
+struct ProcessThreadScope {
+	proc_fd    int
+	syscall_fd int
+	status_fd  int
+	pid        int
+	directory  string
+	identity   u64
+	count      int
+}
+
 fn open_thread_procfs() !int {
 	$if linux {
 		fd := C.open(c'/proc', C.O_RDONLY | C.O_DIRECTORY | C.O_NOFOLLOW | C.O_CLOEXEC, 0)
@@ -96,54 +106,85 @@ fn read_thread_ids(proc_fd int, directory string, pid int, expected_count int) !
 	return tids
 }
 
-fn sample_proc_thread(proc_fd int, directory string, pid int, tid int, identity u64,
-	count int) !ProcessThreadReading {
-	syscall_fd := open_thread_entry(proc_fd, directory, 'syscall')!
-	defer { C.close(syscall_fd) }
-	status_fd := open_thread_entry(proc_fd, directory, 'status')!
+fn (scope ProcessThreadScope) sample_thread(directory string, tid int, syscall_fd int) !ProcessThreadReading {
+	status_fd := open_thread_entry(scope.proc_fd, directory, 'status')!
 	defer { C.close(status_fd) }
 	status := read_task_status(status_fd)!
-	if status.accounting_id != identity || status.threads != count {
+	if status.accounting_id != scope.identity || status.threads != scope.count {
 		return error('process thread membership changed during inspection')
 	}
-	sample := task_snapshot(TaskTarget{pid: pid, tid: tid}, status, syscall_fd)!
+	sample := task_snapshot(TaskTarget{pid: scope.pid, tid: tid}, status, syscall_fd)!
 	return ProcessThreadReading{tid: tid, state: sample.state, syscall_number: sample.syscall_number}
+}
+
+fn open_thread_scope(pid int) !ProcessThreadScope {
+	mut opened := false
+	proc_fd := open_thread_procfs()!
+	defer { if !opened { C.close(proc_fd) } }
+	directory := pid.str()
+	defer { if !opened { unsafe { directory.free() } } }
+	syscall_fd := open_thread_entry(proc_fd, directory, 'syscall')!
+	defer { if !opened { C.close(syscall_fd) } }
+	status_fd := open_thread_entry(proc_fd, directory, 'status')!
+	defer { if !opened { C.close(status_fd) } }
+	initial := read_task_status(status_fd)!
+	identity := process_io_identity(pid, initial)!
+	// Authorize the pinned leader before enumerating IDs in the process.
+	task_snapshot(TaskTarget{pid: pid, tid: pid}, initial, syscall_fd)!
+	opened = true
+	return ProcessThreadScope{
+		proc_fd: proc_fd
+		syscall_fd: syscall_fd
+		status_fd: status_fd
+		pid: pid
+		directory: directory
+		identity: identity
+		count: initial.threads
+	}
+}
+
+fn (scope ProcessThreadScope) close() {
+	C.close(scope.status_fd)
+	C.close(scope.syscall_fd)
+	C.close(scope.proc_fd)
+	unsafe { scope.directory.free() }
+}
+
+fn (scope ProcessThreadScope) thread_ids() ![]int {
+	return read_thread_ids(scope.proc_fd, scope.directory, scope.pid, scope.count)
+}
+
+fn (scope ProcessThreadScope) verify_threads(tids []int) ! {
+	remaining := scope.thread_ids()!
+	defer { unsafe { remaining.free() } }
+	status := read_task_status(scope.status_fd)!
+	if remaining != tids || status.threads != scope.count || process_io_identity(scope.pid, status)! != scope.identity {
+		return error('process thread membership changed during inspection')
+	}
+	task_snapshot(TaskTarget{pid: scope.pid, tid: scope.pid}, status, scope.syscall_fd)!
+}
+
+fn (scope ProcessThreadScope) member_directory(tid int) string {
+	return '${scope.directory}/task/${tid}'
 }
 
 fn process_threads(args []string) !ProcessThreadsReport {
 	if args.len != 1 { return error('usage: vinix-diagnostics ${process_threads_syntax}') }
-	pid := positive_id(args[0])!
-	proc_fd := open_thread_procfs()!
-	defer { C.close(proc_fd) }
-	directory := pid.str()
-	defer { unsafe { directory.free() } }
-	syscall_fd := open_thread_entry(proc_fd, directory, 'syscall')!
-	defer { C.close(syscall_fd) }
-	status_fd := open_thread_entry(proc_fd, directory, 'status')!
-	defer { C.close(status_fd) }
-	initial := read_task_status(status_fd)!
-	identity := process_io_identity(pid, initial)!
-	leader := TaskTarget{pid: pid, tid: pid}
-	// Authorize the leader through its pinned kernel inspection descriptor
-	// before enumerating any thread IDs, and test it again before publication.
-	task_snapshot(leader, initial, syscall_fd)!
-	tids := read_thread_ids(proc_fd, directory, pid, initial.threads)!
+	scope := open_thread_scope(positive_id(args[0])!)!
+	defer { scope.close() }
+	tids := scope.thread_ids()!
 	defer { unsafe { tids.free() } }
 	mut threads := []ProcessThreadReading{cap: tids.len}
 	mut complete := false
 	defer { if !complete { unsafe { threads.free() } } }
 	for tid in tids {
-		member := '${directory}/task/${tid}'
+		member := scope.member_directory(tid)
 		defer { unsafe { member.free() } }
-		threads << sample_proc_thread(proc_fd, member, pid, tid, identity, tids.len)!
+		syscall_fd := open_thread_entry(scope.proc_fd, member, 'syscall')!
+		defer { C.close(syscall_fd) }
+		threads << scope.sample_thread(member, tid, syscall_fd)!
 	}
-	remaining := read_thread_ids(proc_fd, directory, pid, tids.len)!
-	defer { unsafe { remaining.free() } }
-	final_status := read_task_status(status_fd)!
-	if remaining != tids || final_status.threads != tids.len || process_io_identity(pid, final_status)! != identity {
-		return error('process thread membership changed during inspection')
-	}
-	task_snapshot(leader, final_status, syscall_fd)!
+	scope.verify_threads(tids)!
 	complete = true
-	return ProcessThreadsReport{pid: pid, threads: threads}
+	return ProcessThreadsReport{pid: scope.pid, threads: threads}
 }

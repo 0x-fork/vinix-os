@@ -38,3 +38,28 @@ fn assert_thread_list_error(fd int, pid int, count int, message string) ! {
 		assert err.msg().contains(message), err.msg()
 	}
 }
+
+fn test_thread_observation_requires_a_process_and_bounded_duration() ! {
+	first_pid, shortest := parse_thread_observation(['14', '1'])!
+	last_pid, longest := parse_thread_observation(['2147483647', '10'])!
+	assert first_pid == 14 && shortest == 1
+	assert last_pid == 2147483647 && longest == 10
+	for args in [[]string{}, ['14'], ['14', '0'], ['14', '11'], ['0', '1'], ['14', '-1'],
+		['14', '--thread', '15', '1'], ['14', '1', '--system']] {
+		if _, _ := parse_thread_observation(args) { assert false, 'accepted invalid thread observation operands' }
+	}
+}
+
+fn test_sleeping_runs_stay_separate_and_require_a_known_syscall() {
+	mut first := SleepingSyscallRun{}
+	mut second := SleepingSyscallRun{}
+	first.include('sleeping', 0)
+	second.include('sleeping', 0)
+	assert first.longest == 1 && second.longest == 1
+	first.include('sleeping', none)
+	second.include('sleeping', 0)
+	first.include('sleeping', 0)
+	second.include('running', 0)
+	assert first.longest == 1 && first.length == 1
+	assert second.longest == 2 && second.length == 0
+}

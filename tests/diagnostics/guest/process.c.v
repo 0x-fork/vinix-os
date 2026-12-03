@@ -40,6 +40,22 @@ struct ObservedThreadMember {
 	syscall_number ?int
 }
 
+struct ObservedThreadSummary {
+	version                               int @[required]
+	samples                               int @[required]
+	thread_count                          int @[required]
+	states                                ObservedThreadCounts @[required]
+	threads_with_repeated_sleeping_syscall int @[required]
+	longest_sleeping_syscall_run           int @[required]
+}
+
+struct ObservedThreadCounts {
+	running  int @[required]
+	sleeping int @[required]
+	stopped  int @[required]
+	zombie   int @[required]
+}
+
 struct ObservedSeries {
 	version int
 	samples []TimedObservation
@@ -189,15 +205,19 @@ fn revoke_during_observation(pid int, gate int, ready int) ! {
 	defer {
 		close_observer(mut aggregate)
 	}
+	mut threads := start_observer(['observe-threads-summary', pid.str(), '3'])
+	defer { close_observer(mut threads) }
 	mut sampler := start_observer(['process-io-delta-json', pid.str(), '3'])
 	defer { close_observer(mut sampler) }
 	wait_for_diagnostics_sleep(mut observer)!
 	wait_for_diagnostics_sleep(mut aggregate)!
+	wait_for_diagnostics_sleep(mut threads)!
 	wait_for_diagnostics_sleep(mut sampler)!
 	release_wait(gate, `d`)!
 	awaiting_tid(ready)!
 	require_revoked_observation(mut observer)!
 	require_revoked_observation(mut aggregate)!
+	require_revoked_observation(mut threads)!
 	require_revoked_observation(mut sampler)!
 }
 
@@ -361,10 +381,23 @@ fn require_thread_inventory(executable string, args []string, pid int, worker_ti
 	}
 }
 
-fn check_no_thread_inventory(args []string) ! {
+fn require_thread_observation(executable string, args []string) ! {
+	result := run(executable, args)
+	if result.exit_code != 0 { return error('thread observation failed: ${result.output}') }
+	view := json2.decode[ObservedThreadSummary](result.output, strict: true)!
+	states := view.states
+	if view.version != 1 || view.samples != 2 || view.thread_count != 2
+		|| states.running + states.sleeping + states.stopped + states.zombie != 4
+		|| states.sleeping < 2 || view.threads_with_repeated_sleeping_syscall !in [1, 2]!
+		|| view.longest_sleeping_syscall_run != 2 {
+		return error('thread observation did not count the repeated worker wait: ${result.output}')
+	}
+}
+
+fn check_no_thread_report(args []string) ! {
 	result := run(program, args)
-	if result.exit_code != 1 || result.output.contains('"threads"') {
-		return error('thread inventory did not refuse an invalid request: ${result.output}')
+	if result.exit_code != 1 || result.output.contains('"version"') {
+		return error('thread inspection did not refuse an invalid request: ${result.output}')
 	}
 }
 
@@ -375,7 +408,8 @@ fn check_thread_inventory_bind_mount(pid int, tid int) ! {
 		return error('could not bind the thread syscall fixture: errno ${C.errno}')
 	}
 	defer { C.umount2(destination.str, 0) }
-	check_no_thread_inventory(['process-threads-json', pid.str()])!
+	check_no_thread_report(['process-threads-json', pid.str()])!
+	check_no_thread_report(['observe-threads-summary', pid.str(), '1'])!
 }
 
 fn inspect_own_thread() ! {
@@ -408,9 +442,21 @@ fn inspect_own_thread() ! {
 	require_stack_report(program, pid, tid, ['stack', pid.str(), '--thread', tid.str()])!
 	require_observation(program, pid, tid, 2, ['observe', pid.str(), '--thread', tid.str(), '1', '--stack'])!
 	require_observation_summary(program, ['observe-summary', pid.str(), '--thread', tid.str(), '1'], true)!
+	if C.getuid() == 0 {
+		require_thread_observation(program, ['observe-threads-summary', pid.str(), '1'])!
+	} else {
+		require_thread_observation(admin_program, ['diagnostics', 'observe-threads-summary', pid.str(), '1'])!
+	}
+	mut observer := start_observer(['observe-threads-summary', pid.str(), '2'])
+	defer { close_observer(mut observer) }
+	wait_for_diagnostics_sleep(mut observer)!
 	release_wait(gate[1], `x`)!
 	released = true
 	if C.pthread_join(worker, unsafe { nil }) != 0 { return error('could not join observed thread') }
+	observer.wait()
+	if observer.code != 1 || observer.stdout_slurp() != '' {
+		return error('thread observation printed a report after its worker exited')
+	}
 	require_thread_inventory(program, ['process-threads-json', pid.str()], pid, 0)!
 }
 
@@ -427,6 +473,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 		|| !help.output.contains('diagnostics process-io-delta-json PID SECONDS')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
 		|| !help.output.contains('diagnostics observe-summary PID SECONDS')
+		|| !help.output.contains('diagnostics observe-threads-summary PID SECONDS')
 		|| !help.output.contains('diagnostics follow SECONDS') || !help.output.contains('diagnostics export-crashes')
 		|| !help.output.contains('diagnostics failures') || !help.output.contains('diagnostics export-failures') {
 		return error('administrative help does not list task inspection')
@@ -446,6 +493,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'observe-summary', '1', '1'])!
+	check_denied(admin, ['diagnostics', 'observe-threads-summary', '1', '1'])!
 	check_denied(program, ['observe', '1', '1', '--stack'])!
 	check_denied(program, ['observe-summary', '1', '1'])!
 	inspect_own_process()!
@@ -463,8 +511,9 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 		}
 	}
 	for bad_args in [['process-threads-json', '1/../2'], ['process-threads-json', '0'],
-		['process-threads-json', '1', '--system']] {
-		check_no_thread_inventory(bad_args)!
+		['process-threads-json', '1', '--system'], ['observe-threads-summary', '1', '11'],
+		['observe-threads-summary', '1', '1', '--system']] {
+		check_no_thread_report(bad_args)!
 	}
 	after := run(program, ['export'])
 	if before != after { return error('task stack collection changed the aggregate journal') }
@@ -517,6 +566,7 @@ fn test_process_guest() ! {
 	report('HWTEST PROCESS IO PASS kernel counters with caller scope and live identity')
 	report('HWTEST PROCESS IO DELTA PASS new file I/O isolated and revoked output withheld')
 	report('HWTEST PROCESS THREAD INVENTORY PASS verified worker state, join, caller scope and mount substitution')
+	report('HWTEST PROCESS THREAD OBSERVATION PASS repeated waits and caller, membership and mount checks')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')
 	report('HWTEST OBSERVE STACK PASS process-and-thread frames matched procfs and no partial report after revocation')
 	report('HWTEST CRASH STACK PASS frames=${frames} signal=${crash_signal()}')

@@ -10,3 +10,13 @@ fn test_process_thread_inventory_uses_the_callers_permissions() ! {
 		assert false, 'the administrative alias accepted a scope override'
 	}
 }
+
+fn test_thread_observation_runs_as_the_caller_with_fixed_operands() ! {
+	command := find(['diagnostics', 'observe-threads-summary', '25', '10'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert !command.approves
+	assert command.argv(['25', '10'], false) == ['observe-threads-summary', '25', '10']
+	if _ := find(['diagnostics', 'observe-threads-summary', '25', '10', '--system']) {
+		assert false, 'the administrative alias accepted a scope override'
+	}
+}

@@ -139,10 +139,11 @@ fn main() {
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-diagnostics', 'HWTEST EXIT EXPORT PASS', 'HWTEST OBSERVE STACK PASS',
 				'HWTEST PROCESS IO PASS', 'HWTEST PROCESS IO DELTA PASS', 'HWTEST PROCESS THREAD INVENTORY PASS',
+				'HWTEST PROCESS THREAD OBSERVATION PASS',
 				'HWTEST OBSERVATION SUMMARY PASS',
 				'HWTEST CRASH STACK PASS', 'HWTEST CRASH EXPORT PASS', 'HWTEST PASS process-diagnostics']
 			ending:   .poweroff
-			timeout:  60
+			timeout:  75
 		}, hwhost.Scenario{
 			name:     'syscall-policy-crash'
 			about:    'retained syscall-site stack for a seccomp process kill, limited to the eligible account'

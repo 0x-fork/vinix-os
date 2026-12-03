@@ -686,6 +686,29 @@ and run length. It is printed after every sample succeeds.
 Use `vinix-admin diagnostics observe-summary PID SECONDS` for a process summary
 through the administration CLI.
 
+### Export scheduling counts for all threads in a process
+
+```sh
+vinix-admin diagnostics observe-threads-summary PID SECONDS
+vinix-diagnostics observe-threads-summary PID SECONDS
+```
+
+Choose an interval from 1 to 10 seconds. The command takes an initial
+sample of up to 128 threads and samples the same group once per second.
+The version 1 JSON reports `thread_count`, the number of `samples` per
+thread, and `states` summed across all threads and samples.
+`threads_with_repeated_sleeping_syscall` counts threads with at least two
+consecutive sleeping samples at the same known syscall. The longest such
+run, including a single known sleeping sample, is reported in
+`longest_sleeping_syscall_run`. Repeated waits can occur during normal idle
+operation.
+
+The collector pins the kernel inspection descriptor for every thread and
+checks process identity, thread membership and the caller's permissions
+throughout the interval. A failed check, including a thread exit, returns an
+error with empty standard output. The report contains only counts and
+omits process and thread IDs, syscall numbers, addresses and raw samples.
+
 ### Sample a user stack
 
 Use `stack` when investigating a blocked process or thread. It needs a kernel
