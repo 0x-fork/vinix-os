@@ -541,6 +541,13 @@ architectures verified recovery after a stopped prerequisite starts, and
 denial across accounts.
 [Service dependency qualification](../tests/accounts/README.md#service-dependency-qualification)
 
+`vinix-admin services restart NAME` lets an ordinary user authenticate a
+restart in their running desktop session. Native tests verified dependency
+ordering and that a subsequent stop can cancel the queued restart. Both QEMU
+architectures verified new PIDs for a three-service chain, an unchanged saved
+registry, and audit records for successful and refused requests.
+[Authenticated service restart qualification](../tests/accounts/README.md#authenticated-service-restart-qualification)
+
 The AArch64 and x86-64 diagnostics guests also ran the explicit user-stack
 command for a blocked process and thread. The reports matched the kernel's
 address list, access to foreign and non-dumpable tasks was refused, and the
@@ -629,6 +636,13 @@ rates from adjacent verified samples. Both QEMU architectures matched the
 payload transfer and idle counters under the ordinary process identity. An
 isolated AArch64 desktop installed and verified the published app.
 [Process network rate qualification](../tests/activity-monitor/README.md#process-network-rate-qualification)
+
+Activity Monitor History reports minor and major page faults per second from
+adjacent live samples with verified process identity. Both guest architectures
+observed minor faults from new anonymous pages and zero major faults in the
+same workload. Native tests covered missing counters, resets, exit and PID reuse.
+An isolated AArch64 desktop installed and verified the published app.
+[Process page-fault rate qualification](../tests/activity-monitor/README.md#process-page-fault-rate-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1836,6 +1850,13 @@ The X11 builders authenticate the signed Alpine 3.20 index and all four
 legacy GLX packages before extraction on AArch64 and x86-64. Both legacy
 receipts and package lists matched the prior stages.
 [Legacy GLX APK authentication qualification](alpine-userland-provenance.md#legacy-glx-apk-authentication-qualification)
+
+Both production X11 entrypoints verify the announced SHA-256 values for the
+X.Org Server and fbdev source archives before extraction. The X11 layer carries
+the upstream archive identities and original license notices. Both production
+layer builds and both unbooted ISO manifest fixtures passed. The measured X11
+payloads and existing Alpine receipts matched the retained builds.
+[X.Org source archive qualification](alpine-userland-provenance.md#xorg-source-archive-qualification)
 
 The AArch64 Ruby runtime builder recorded its 17 Alpine APKs. A small ISO
 fixture matched the included Ruby executable, excluded the replaced Rake
