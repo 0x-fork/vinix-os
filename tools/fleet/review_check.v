@@ -85,7 +85,7 @@ fn check_review_host(ssh string, pins string, receipt Receipt, host fleetcore.Ho
 	}
 }
 
-fn live_review_operation(args []string, mode ReviewCheckMode) !int {
+fn live_review_operation(args []string, mode ReviewCheckMode, result_path string) !int {
 	receipt, hosts := approved_hosts(args[0], args[1], args[2], [])!
 	if mode == .rollout { require_apply_terminal('apply-all')! }
 	versions := locked_versions(args[3], receipt.lock_sha256, receipt.architecture, receipt.names)!
@@ -105,6 +105,12 @@ fn live_review_operation(args []string, mode ReviewCheckMode) !int {
 	work := sourcecommand.temporary('vinix-fleet')!
 	defer { os.rmdir_all(work) or {} }
 	pins := fleetcore.ssh_pins(work, hosts)!
+	mut progress := if mode == .rollout {
+		start_apply_run(result_path, args[2], hosts, 'checking')!
+	} else {
+		FleetApplyRun{}
+	}
+	defer { progress.close() }
 	mut statuses := []ReviewHostCheck{cap: hosts.len}
 	for index, host in hosts {
 		status, space := check_review_host(ssh, pins, receipt, host, approved[index], versions) or {
@@ -133,12 +139,13 @@ fn live_review_operation(args []string, mode ReviewCheckMode) !int {
 		}
 		if code != 0 {
 			eprintln('vinix-fleet: fleet preflight withheld the rollout')
-			apply_summary(hosts, 0, false)
-			return code
+			progress.result.preflight = 'blocked'
+			return progress.finish(code)
 		}
 		// Reuse the verified receipt and pinned hosts for the interactive phase.
 		// The remote application still checks each original fingerprint.
-		return apply_all(ssh, pins, receipt, hosts, args[2])
+		progress.result.preflight = 'passed'
+		return apply_all(ssh, pins, receipt, hosts, mut progress)
 	}
 	println(json2.encode(FleetReviewCheck{
 		architecture:  receipt.architecture

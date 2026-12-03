@@ -215,6 +215,34 @@ host as skipped. Successful checks lead to the usual interactive approvals
 and per-host fingerprint revalidation. If a later apply fails, the existing
 rollout summary identifies confirmed, unconfirmed and skipped hosts.
 
+### Save interactive rollout checkpoints
+
+Add `--save-result NEW_RESULT_FILE` to keep a private, mode `0600` JSON Lines
+record alongside the existing terminal output. Supply a new file in an
+existing writable directory. Fleet creates the file exclusively and saves
+the first checkpoint before the first SSH connection.
+
+```sh
+/tmp/vinix-fleet apply-all inventory.tsv nightly-review "$approved_receipt_sha256" \
+    --preflight editor-lock.json --save-result nightly-rollout.jsonl
+```
+
+Each line is a complete format-1 snapshot. `review_sha256` identifies the
+approved receipt and `hosts` lists each alias and its status in rollout
+order. An alias starts as `skipped`, becomes `unconfirmed` before its SSH
+apply starts, and becomes `confirmed` after the client reports success.
+`preflight` is `not_requested`, `checking`, `blocked`, or `passed`. A blocked
+preflight leaves all aliases skipped. The terminal checkpoint adds
+`exit_status` with the same status as the command.
+
+After an interruption, ignore any incomplete trailing line and use the last
+newline-terminated record. An `unconfirmed` alias may have reached this
+state before its SSH connection opened. Audit it before retrying. A
+checkpoint write or flush failure stops the rollout before a further apply
+and returns status 1. The file contains the receipt digest, host aliases
+and outcomes. Each apply still prompts for Vinix administrator approval in
+the terminal.
+
 ### Check coverage
 
 ```sh

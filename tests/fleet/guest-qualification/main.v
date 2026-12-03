@@ -105,6 +105,37 @@ fn require_status(result sourcecommand.Output, status int, markers []string) ! {
 	}
 }
 
+struct SavedGuestHost {
+	host   string
+	status string
+}
+
+struct SavedGuestRollout {
+	format        int
+	review_sha256 string
+	preflight     string
+	exit_status   ?int
+	hosts         []SavedGuestHost
+}
+
+fn require_saved_rollout(path string, digest string, preflight string, code int, statuses []string) ! {
+	info := os.lstat(path)!
+	if info.get_filetype() != .regular || info.mode & 0o777 != 0o600 {
+		return error('fleet result was not saved as a private regular file')
+	}
+	lines := os.read_lines(path)!
+	if lines.len < 2 { return error('fleet result is missing a checkpoint') }
+	initial := json2.decode[SavedGuestRollout](lines.first())!
+	final := json2.decode[SavedGuestRollout](lines.last())!
+	exit_status := final.exit_status or { return error('fleet result is missing its final exit status') }
+	if initial.exit_status != none || initial.hosts.map(it.status) != ['skipped', 'skipped']
+		|| final.format != 1 || final.review_sha256 != digest || final.preflight != preflight
+		|| exit_status != code || final.hosts.map(it.host) != ['first', 'second']
+		|| final.hosts.map(it.status) != statuses {
+		return error('saved rollout did not match the packaged OpenSSH result')
+	}
+}
+
 fn (fixture &Fixture) audit(audit []string, digest string, matches []bool) ! {
 	result := fixture.command('audit', audit)!
 	check_audit_rows(result, result.stdout.split_into_lines(), digest, matches)!
@@ -282,8 +313,10 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	fixture.audit(audit, lock_digest, [false, false])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'drift'])!
 	fixture.saved_audit(saved_audit, 'before', lock_digest, [false, false])!
-	require_status(fixture.apply(rollout, [wrong_password])!, 1, ['password was rejected',
+	denied_result := work + '/rollout-denied.jsonl'
+	require_status(fixture.apply([...rollout, '--save-result', denied_result], [wrong_password])!, 1, ['password was rejected',
 		'first unconfirmed', 'second skipped'])!
+	require_saved_rollout(denied_result, digest, 'not_requested', 1, ['unconfirmed', 'skipped'])!
 	fixture.audit(audit, lock_digest, [false, false])!
 	changed := work + '/changed-lock.json'
 	os.write_file(changed, bytes + ' ')!
@@ -293,8 +326,10 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 		deployment_path, incomplete])!, 1, ['second returned status', 'SHA-256 differs'])!
 	if os.exists(incomplete) { return error('second host failure published a partial review') }
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['match', 'unavailable'])!
-	require_status(fixture.apply(checked_rollout, [])!, 1, ['first match, space sufficient',
+	blocked_result := work + '/rollout-blocked.jsonl'
+	require_status(fixture.apply([...checked_rollout, '--save-result', blocked_result], [])!, 1, ['first match, space sufficient',
 		'second unavailable', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
+	require_saved_rollout(blocked_result, digest, 'blocked', 1, ['skipped', 'skipped'])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
 	require_status(fixture.command('refuse partial coverage', ['audit-save-all', ...saved_audit, partial])!,
@@ -306,8 +341,10 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	first.stage_lock(work, env, deployment_path)!
 	fixture.audit(audit, lock_digest, [false, false])!
 	second.stage_lock(work, env, changed)!
-	require_status(fixture.apply(rollout, [test_password, test_password])!, 1, ['first confirmed',
+	partial_result := work + '/rollout-partial.jsonl'
+	require_status(fixture.apply([...rollout, '--save-result', partial_result], [test_password, test_password])!, 1, ['first confirmed',
 		'second unconfirmed', 'SHA-256 differs'])!
+	require_saved_rollout(partial_result, digest, 'not_requested', 1, ['confirmed', 'unconfirmed'])!
 	second.stage_lock(work, env, deployment_path)!
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['changed', 'match'])!
 	require_status(fixture.apply(checked_rollout, [])!, 3, ['first changed, space sufficient',
@@ -319,9 +356,12 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.command('review after interrupted rollout', ['review', inventory,
 		deployment_path, retry, second.name, first.name])!, 0, ['Captured 2 host reviews.'])!
 	retry_digest := sha256.hexhash(os.read_file(retry + '/review.tsv')!)
-	require_status(fixture.apply(['apply-all', inventory, retry, retry_digest, '--preflight', deployment_path],
+	success_result := work + '/rollout-success.jsonl'
+	require_status(fixture.apply(['apply-all', inventory, retry, retry_digest, '--preflight', deployment_path,
+		'--save-result', success_result],
 		[test_password, test_password])!, 0, ['first match, space sufficient', 'second match, space sufficient',
 		'first confirmed', 'second confirmed'])!
+	require_saved_rollout(success_result, retry_digest, 'passed', 0, ['confirmed', 'confirmed'])!
 	fixture.audit(audit, lock_digest, [true, true])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'match'])!
 	fixture.saved_audit(saved_audit, 'after', lock_digest, [true, true])!

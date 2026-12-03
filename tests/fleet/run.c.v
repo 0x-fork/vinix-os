@@ -10,6 +10,7 @@ import tools.sourcecommand
 import x.json2
 
 #include <unistd.h>
+#include <signal.h>
 
 fn C.isatty(int) int
 
@@ -76,6 +77,38 @@ fn check(value bool, message string) ! {
 	if !value { return error(message) }
 }
 
+struct SavedApplyHost {
+	host   string
+	status string
+}
+
+struct SavedApplyResult {
+	format        int
+	review_sha256 string
+	preflight     string
+	exit_status   ?int
+	hosts         []SavedApplyHost
+}
+
+fn read_saved_apply(path string) ![]SavedApplyResult {
+	info := os.lstat(path)!
+	check(info.get_filetype() == .regular && info.mode & 0o777 == 0o600
+		&& info.uid == os.geteuid(), 'fleet result is not a private ordinary file')!
+	body := os.read_file(path)!
+	check(body.ends_with('\n'), 'fleet result ended with an incomplete record')!
+	mut records := []SavedApplyResult{}
+	for line in body.split_into_lines() {
+		if line == '' { continue }
+		record := json2.decode[SavedApplyResult](line)!
+		check(record.format == 1 && record.hosts.map(it.host) == ['first', 'second']
+			&& record.hosts.all(it.status in ['confirmed', 'unconfirmed', 'skipped'])
+			&& json2.encode(record) == line, 'fleet result schema, fields or ordered aliases differ')!
+		records << record
+	}
+	check(records.len > 0, 'fleet result has no checkpoints')!
+	return records
+}
+
 fn fake_ssh(args []string) !int {
 	separator := args.index('--')
 	check(separator > 0 && args.len >= separator + 5, 'missing SSH destination or remote command')!
@@ -102,6 +135,18 @@ fn fake_ssh(args []string) !int {
 	log.writeln(json2.encode(args))!
 	digest := sha256.hexhash(fixture_lock)
 	mode := os.getenv('VINIX_FLEET_FIXTURE_MODE')
+	if path := os.getenv_opt('VINIX_FLEET_RESULT_PATH') {
+		record := read_saved_apply(path)!.last()
+		check(record.exit_status == none, 'fleet result finalized before SSH')!
+		if command[0] == '--json' {
+			check(record.preflight == 'checking' && record.hosts.all(it.status == 'skipped'),
+				'fleet result had an attempted alias during preflight')!
+		} else {
+			expected := if name == 'first' { ['unconfirmed', 'skipped'] } else { ['confirmed', 'unconfirmed'] }
+			check(record.preflight in ['not_requested', 'passed'] && record.hosts.map(it.status) == expected,
+				'fleet result failed to checkpoint before invoking SSH')!
+		}
+	}
 	if command[0] == '--json' {
 		check(options.contains('-T') && options.contains('-n') && !options.contains('-t'), 'read unexpectedly uses a terminal')!
 		if command == ['--json', 'deployment-add-review', lock_location, digest] {
@@ -150,6 +195,10 @@ fn fake_ssh(args []string) !int {
 		digest] {
 		check(options.contains('-t') && !options.contains('-n') && C.isatty(0) == 1 && C.isatty(1) == 1,
 			'administrator action did not inherit its terminal')!
+		if mode == 'interrupt-result' && name == 'second' {
+			check(C.kill(C.getppid(), C.SIGTERM) == 0, 'could not interrupt the local fixture parent')!
+			return 255
+		}
 		return if mode == 'failed-apply' || mode == 'failed-${name}'
 			|| mode == 'preflight-failed-${name}' { 255 } else { 0 }
 	}
@@ -1059,6 +1108,80 @@ fn qualify_checked_rollout(fleet string, work string, inventory string, log stri
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
 }
 
+struct SavedApplyCase {
+	mode       string
+	checked    bool
+	preflight  string
+	exit_status ?int
+	connections int
+	statuses   []string
+}
+
+fn qualify_saved_apply(fleet string, work string, log string, mut env map[string]string) ! {
+	config := work + '/inventory.tsv'
+	receipt := work + '/rollout'
+	approved := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
+	args := ['apply-all', config, receipt, approved]
+	start := calls(log)!
+	existing := work + '/existing-rollout.jsonl'
+	link := work + '/symlink-rollout.jsonl'
+	nonexistent := work + '/missing-parent/rollout.jsonl'
+	os.write_file(existing, 'older rollout\n')!
+	os.symlink(existing, link)!
+	for path in [existing, link, nonexistent, work] {
+		result := capture_terminal(fleet, [...args, '--save-result', path], env, work)!
+		check(result.status == 1 && result.stdout.contains('fleet result'), 'unsafe fleet result path was accepted')!
+	}
+	missing := work + '/rejected-rollout.jsonl'
+	flags := ['--save-result', missing]
+	check(capture(fleet, [...args, ...flags], env)!.stderr.contains('requires an interactive terminal'),
+		'saved result bypassed the terminal requirement')!
+	check(capture_terminal(fleet, ['apply-all', config, receipt, '0'.repeat(64), ...flags], env, work)!.stdout.contains('approved SHA-256'),
+		'saved result bypassed receipt approval')!
+	for invalid in [[...args, '--save-result'], [...args, ...flags, ...flags],
+		[...args, ...flags, '--preflight']] {
+		check(capture_terminal(fleet, invalid, env, work)!.stdout.contains('Usage'),
+			'saved result accepted invalid flags')!
+	}
+	check(calls(log)! == start && !os.exists(missing) && os.read_file(existing)! == 'older rollout\n'
+		&& os.is_link(link), 'a rejected saved rollout reached SSH or changed its destination')!
+
+	for test in [
+		SavedApplyCase{'failed-first', false, 'not_requested', 1, 1, ['unconfirmed', 'skipped']},
+		SavedApplyCase{'failed-second', false, 'not_requested', 1, 2, ['confirmed', 'unconfirmed']},
+		SavedApplyCase{'preflight-fingerprint', true, 'blocked', 3, 2, ['skipped', 'skipped']},
+		SavedApplyCase{'preflight-incomplete', true, 'blocked', 1, 2, ['skipped', 'skipped']},
+		SavedApplyCase{'preflight-fit', true, 'passed', 0, 4, ['confirmed', 'confirmed']},
+		SavedApplyCase{'interrupt-result', false, 'not_requested', none, 2, ['confirmed', 'unconfirmed']},
+	] {
+		path := work + '/saved-rollout-${test.mode}.jsonl'
+		mut command := [...args, '--save-result', path]
+		if test.checked { command << ['--preflight', work + '/lock.json'] }
+		env['VINIX_FLEET_FIXTURE_MODE'] = test.mode
+		env['VINIX_FLEET_RESULT_PATH'] = path
+		before := calls(log)!
+		output := capture_terminal(fleet, command, env, work)!
+		if code := test.exit_status {
+			check(output.status == code, 'saved rollout changed the exit code for ${test.mode}: ${output.stdout}')!
+		} else {
+			check(output.status != 0 && !output.stdout.contains('Fleet apply summary'),
+				'interrupted rollout produced a terminal summary')!
+		}
+		check(calls(log)! == before + test.connections, 'saved rollout made unexpected SSH calls for ${test.mode}')!
+		records := read_saved_apply(path)!
+		first, final := records.first(), records.last()
+		check(records.all(it.review_sha256 == approved) && first.exit_status == none
+			&& first.preflight == (if test.checked { 'checking' } else { 'not_requested' })
+			&& first.hosts.all(it.status == 'skipped') && final.preflight == test.preflight
+			&& final.exit_status == test.exit_status && final.hosts.map(it.status) == test.statuses,
+			'saved rollout lost its initial or final outcome for ${test.mode}: ${output.stdout}')!
+		check(records[..records.len - 1].all(it.exit_status == none), 'saved rollout finalized an intermediate state')!
+		os.write_file(work + '/saved-rollout-${test.mode}.log', 'exit ${output.status}\n${output.stdout}')!
+	}
+	env.delete('VINIX_FLEET_RESULT_PATH')
+	env['VINIX_FLEET_FIXTURE_MODE'] = ''
+}
+
 fn qualify(fleet string, work string) ! {
 	os.mkdir(work, mode: 0o700)!
 	bin := work + '/bin'
@@ -1154,9 +1277,10 @@ fn qualify(fleet string, work string) ! {
 	qualify_check_review(fleet, work, inventory, log, mut env)!
 	qualify_apply_all(fleet, work, inventory, log, mut env)!
 	qualify_checked_rollout(fleet, work, inventory, log, mut env)!
+	qualify_saved_apply(fleet, work, log, mut env)!
 	qualify_review_comparison(fleet, work, log, env)!
 	qualify_review_all(fleet, work, inventory, log, mut env)!
-	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review and checked rollout')
+	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only exports and comparisons, ordered rollout, proposal comparison, full inventory review, checked rollout and saved rollout results')
 }
 
 fn retained_audit(directory string) ![]string {

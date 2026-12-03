@@ -16,7 +16,7 @@ fn C.isatty(int) int
 const remote_tool = '/usr/bin/vinix-package'
 const ssh_report_limit = 512 * 1024
 const receipt_limit = 8 * 1024 * 1024
-const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet export-review-check INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 [--preflight LOCK]\n'
+const usage = 'Usage\n  vinix-fleet review INVENTORY LOCK NEW_RECEIPT_DIR HOST [HOST ...]\n  vinix-fleet review-all INVENTORY LOCK NEW_RECEIPT_DIR\n  vinix-fleet inspect RECEIPT_DIR\n  vinix-fleet check-review INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet export-review-check INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet compare-reviews PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet export-review-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 LOCK\n  vinix-fleet audit INVENTORY RECEIPT_DIR SHA256 HOST [HOST ...]\n  vinix-fleet audit-all INVENTORY RECEIPT_DIR SHA256 LOCK\n  vinix-fleet audit-save INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR HOST [HOST ...]\n  vinix-fleet audit-save-all INVENTORY RECEIPT_DIR SHA256 LOCK NEW_AUDIT_DIR\n  vinix-fleet inspect-audit AUDIT_DIR LOCK [AUDIT_SHA256]\n  vinix-fleet verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet compare-audit PREVIOUS_AUDIT_DIR PREVIOUS_SHA256 CURRENT_AUDIT_DIR CURRENT_AUDIT_SHA256 LOCK\n  vinix-fleet export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK\n  vinix-fleet apply INVENTORY RECEIPT_DIR SHA256 HOST\n  vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 [--preflight LOCK] [--save-result NEW_RESULT_FILE]\n'
 
 fn read_ssh(args []string) !sourcecommand.Output {
 	return sourcecommand.capture(args, os.environ(), 120, ssh_report_limit, unsafe { nil })
@@ -169,31 +169,20 @@ fn approved_hosts(inventory string, directory string, approved string, selection
 	return receipt, hosts
 }
 
-fn apply_summary(hosts []fleetcore.Host, confirmed int, unconfirmed bool) {
-	println('Fleet apply summary')
+fn apply_all(ssh string, pins string, receipt Receipt, hosts []fleetcore.Host,
+	mut progress FleetApplyRun) !int {
+	println('Applying approved fleet receipt SHA-256 ${progress.result.review_sha256}')
 	for index, host in hosts {
-		status := if index < confirmed {
-			'confirmed'
-		} else if unconfirmed && index == confirmed {
-			'unconfirmed'
-		} else {
-			'skipped'
-		}
-		println('${host.name} ${status}')
-	}
-}
-
-fn apply_all(ssh string, pins string, receipt Receipt, hosts []fleetcore.Host, approved string) int {
-	println('Applying approved fleet receipt SHA-256 ${approved}')
-	for index, host in hosts {
+		progress.result.hosts[index].status = 'unconfirmed'
+		progress.checkpoint()!
 		apply_host(ssh, pins, receipt, host) or {
 			eprintln('vinix-fleet: ${err}')
-			apply_summary(hosts, index, true)
-			return 1
+			return progress.finish(1)
 		}
+		progress.result.hosts[index].status = 'confirmed'
+		if index + 1 < hosts.len { progress.checkpoint()! }
 	}
-	apply_summary(hosts, hosts.len, false)
-	return 0
+	return progress.finish(0)
 }
 
 fn require_apply_terminal(operation string) ! {
@@ -202,7 +191,7 @@ fn require_apply_terminal(operation string) ! {
 	}
 }
 
-fn read_operation(operation string, args []string) !int {
+fn read_operation(operation string, args []string, result_path string) !int {
 	receipt, hosts := approved_hosts(args[0], args[1], args[2], args[3..])!
 	if operation != 'audit' { require_apply_terminal(operation)! }
 	ssh := os.find_abs_path_of_executable('ssh')!
@@ -210,7 +199,11 @@ fn read_operation(operation string, args []string) !int {
 	defer { os.rmdir_all(work) or {} }
 	pins := fleetcore.ssh_pins(work, hosts)!
 	if operation == 'audit' { return audit_fleet(ssh, pins, receipt, hosts) }
-	if operation == 'apply-all' { return apply_all(ssh, pins, receipt, hosts, args[2]) }
+	if operation == 'apply-all' {
+		mut progress := start_apply_run(result_path, args[2], hosts, 'not_requested')!
+		defer { progress.close() }
+		return apply_all(ssh, pins, receipt, hosts, mut progress)
+	}
 	apply_host(ssh, pins, receipt, hosts[0])!
 	return 0
 }
@@ -243,18 +236,19 @@ fn run(args []string) !int {
 		}
 		'check-review', 'export-review-check' {
 			if args.len != 5 { return error(usage) }
-			return live_review_operation(args[1..], if args[0] == 'check-review' { .detailed } else { .counts })
+			return live_review_operation(args[1..], if args[0] == 'check-review' { .detailed } else { .counts }, '')
 		}
 		'audit', 'apply' {
 			if args.len < 5 || (args[0] == 'apply' && args.len != 5) { return error(usage) }
-			return read_operation(args[0], args[1..])
+			return read_operation(args[0], args[1..], '')
 		}
 		'apply-all' {
-			if args.len == 6 && args[4] == '--preflight' {
-				return live_review_operation([args[1], args[2], args[3], args[5]], .rollout)
+			options := apply_all_options(args[1..])!
+			if options.preflight != '' {
+				return live_review_operation([args[1], args[2], args[3], options.preflight], .rollout,
+					options.result_path)
 			}
-			if args.len != 4 { return error(usage) }
-			return read_operation(args[0], args[1..])
+			return read_operation(args[0], args[1..4], options.result_path)
 		}
 		'audit-all' {
 			if args.len != 5 { return error(usage) }
