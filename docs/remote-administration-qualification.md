@@ -166,6 +166,13 @@ private journal. Both QEMU transport guests kept the viewer connected until
 the shortened deadline and revoked pending transfers at expiry.
 [Five-minute viewing limit qualification](remote-screen-sharing.md#five-minute-viewing-limit-qualification)
 
+The AArch64 and x86-64 graphical OpenSSH fixtures ran the full five-minute
+countdown. Each viewer received a pixel-matched frame near the deadline,
+then reached EOF before local lock. The original SSH forward stayed up
+and refused a new viewer. The owner-only journal independently recorded
+expiry at about 300 seconds on both guests.
+[Graphical viewing expiry qualification](remote-screen-sharing.md#graphical-openssh-viewing-expiry-qualification)
+
 The local panel can cancel pending clipboard, file and audio transfers in
 one action. Both guest transports closed the transfer sockets and kept the
 same timed viewer receiving frames. Canceling a partly written clipboard
@@ -568,6 +575,12 @@ freeze state. Both guest architectures verified an empty descendant, a zero
 limit, inherited freeze, and omission of substituted fields under the
 caller's process-inspection permissions.
 [Process group topology qualification](system-diagnostics.md#process-group-topology-qualification)
+
+`vinix-admin diagnostics process-group-io-limits-json PID` reports the
+local disk bandwidth and operation-rate limits for each verified device.
+Both guests checked per-device values, a verified empty child control,
+same-device mount substitutions, and the caller's process-inspection scope.
+[Process group I/O limits qualification](system-diagnostics.md#process-group-io-limits-qualification)
 
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 CPU, task quota denials and completed disk changes for a verified cgroup.
@@ -1886,6 +1899,12 @@ against the original review, the saved rollout, and the approved package
 lock. The replay verified the exact unfinished hosts and their SSH pins
 from retained AArch64 and x86-64 OpenSSH rollout records.
 [Offline recovery review qualification](fleet-deployment.md#offline-recovery-review-qualification)
+
+`vinix-fleet export-recovery-review` verifies both approvals offline and
+reports the saved rollout outcome, host counts, and the locked package count
+per remaining host. Replays of retained AArch64 and x86-64 OpenSSH receipts
+verified the count-only output and generic refusal diagnostics.
+[Offline recovery review export qualification](fleet-deployment.md#offline-recovery-review-export-qualification)
 
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
