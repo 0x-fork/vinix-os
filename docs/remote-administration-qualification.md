@@ -382,6 +382,13 @@ when access was revoked during collection, and caller-scoped access through
 `vinix-admin diagnostics observe-summary`.
 [Count-only task observation qualification](system-diagnostics.md#count-only-task-observation-qualification)
 
+`vinix-admin diagnostics observe-threads-summary PID SECONDS` reports
+scheduling counts and repeated waits across one process's threads. The
+collector pins each thread for the interval and withholds the aggregate
+when a thread exits or permission changes. The report contains no task
+identifiers or syscall numbers.
+[Count-only thread group observation qualification](system-diagnostics.md#count-only-thread-group-observation-qualification)
+
 `vinix-admin diagnostics process-io-json PID` reports cumulative byte and
 event counters for an accessible live process. Both QEMU architectures
 matched the protected procfs counters and refused a foreign, non-dumpable or
@@ -616,6 +623,12 @@ unavailable counters and remain in the retained live history after exit.
 Both guest architectures verified process-attributed I/O and caller scope.
 An isolated AArch64 desktop installed and verified the published app.
 [Process disk rate qualification](../tests/activity-monitor/README.md#process-disk-rate-qualification)
+
+Activity Monitor History reports per-process received and sent INET payload
+rates from adjacent verified samples. Both QEMU architectures matched the
+payload transfer and idle counters under the ordinary process identity. An
+isolated AArch64 desktop installed and verified the published app.
+[Process network rate qualification](../tests/activity-monitor/README.md#process-network-rate-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
@@ -1434,6 +1447,12 @@ receipt from a pinned SSH host. The loopback OpenSSH fixture replayed signed
 installation evidence, retried a pending first frame, and matched the local
 verifier's JSON byte for byte with zero desktop health requests.
 [SSH first-frame qualification](../tests/installed-health-ssh/README.md#readiness-only-ssh-qualification)
+
+`vinix-system-update check-installed-ssh` verifies the signed installed slot
+with one disk receipt request over pinned SSH. The loopback OpenSSH replay
+matched the local verifier against retained signed x86-64 measurements,
+with zero desktop readiness or health requests.
+[Disk-only installed-slot SSH qualification](../tests/installed-health-ssh/README.md#disk-only-installed-slot-ssh-qualification)
 
 Both QEMU architectures also exercised packaged PAM OpenSSH with two
 ordinary UIDs. The production admin and session helpers returned fresh
