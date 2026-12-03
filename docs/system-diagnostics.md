@@ -1643,3 +1643,23 @@ The source patch, native logs, pinned kernels and full guest workspaces
 are in `~/.local/state/vinix/section18-process-group-interval.Tk4Lr6/process-group-interval.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `719eefefdc22718421bc07edd6b2ec659f14aad2f9b42b6d221fa547b723a00c`.
+
+### Process group pressure wait qualification
+
+Revision `85e5cd448` passed all 19 native resource group, diagnostics and
+administrative CLI test files. Two focused CLI cases and seven pressure
+and memory reader cases also passed with AddressSanitizer and
+UndefinedBehaviorSanitizer under manual allocation.
+
+The pinned `14021c7db` kernels passed the `process-group-pressure`
+scenario on AArch64 HVF in 10.3 seconds and x86-64 TCG in 33.7 seconds.
+Both guests acknowledged the initial generation and woke on a changed
+task quota. UID 1000 observed an idle timeout and could only inspect an
+eligible process. The command withheld output after a target moved cgroup
+and refused a same-device bind over `resource.pressure`. The existing
+single-snapshot and interval cgroup scenarios passed on both guests.
+
+The source patch, native logs, pinned kernels and full guest workspaces are
+in `~/.local/state/vinix/section18-process-group-pressure.TjWeuq/process-group-pressure.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`978fd155665e5ce41943fb2b78853b0fab746cbfb40ba68efc4afac9ec70a92d`.
