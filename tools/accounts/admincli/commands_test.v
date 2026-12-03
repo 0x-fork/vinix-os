@@ -17,7 +17,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 	for args in [['users'], ['users', 'sudo', 'id'], ['services', 'list', 'service.enable'],
 		['storage', 'create', '/dev/vda'], ['network', 'hostname', 'a', 'b'],
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
-		['storage', 'status-json', '/dev/vda', 'other'],
+		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
+		['storage', 'health-json', '/dev/vda', 'other'],
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
@@ -67,6 +68,14 @@ fn test_block_status_json_runs_with_the_callers_credentials() ! {
 	assert command.program == '/usr/sbin/vinix-volume'
 	assert command.argv([device], false) == ['status-json', device]
 	assert command.argv([device], true) == ['status-json', device]
+}
+
+fn test_block_health_json_runs_with_the_callers_credentials() ! {
+	device := '/dev/sd0'
+	command := find(['storage', 'health-json', device])!
+	assert command.program == '/usr/sbin/vinix-volume'
+	assert command.argv([device], false) == ['health-json', device]
+	assert command.argv([device], true) == ['health-json', device]
 }
 
 fn test_ssh_check_uses_the_fixed_administrator_action() ! {

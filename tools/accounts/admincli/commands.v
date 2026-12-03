@@ -49,6 +49,7 @@ pub const commands = [
 	Command{'storage', 'status', ['DEVICE'], '/usr/sbin/vinix-volume', ['status'], false},
 	Command{'storage', 'status-json', ['DEVICE'], '/usr/sbin/vinix-volume', ['status-json'], false},
 	Command{'storage', 'health', ['DEVICE'], '/usr/sbin/vinix-volume', ['health'], false},
+	Command{'storage', 'health-json', ['DEVICE'], '/usr/sbin/vinix-volume', ['health-json'], false},
 	Command{'storage', 'review-map', ['DEVICE', 'SLOT', 'OFFSET_BYTES', 'LENGTH_BYTES', 'ro|rw'],
 		'/usr/sbin/vinix-volume', ['review-map'], false},
 	Command{'storage', 'apply-map', ['DEVICE', 'SLOT', 'OFFSET_BYTES', 'LENGTH_BYTES', 'ro|rw', 'FINGERPRINT'],

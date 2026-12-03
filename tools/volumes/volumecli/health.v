@@ -93,13 +93,15 @@ fn show_health(report &Health) i32 {
 	return health_exit(report)
 }
 
-fn query_health(path &char) i32 {
-	fd := C.open(path, C.O_RDONLY | C.O_CLOEXEC)
+fn query_health(path &char, json bool) i32 {
+	flags := C.O_RDONLY | C.O_CLOEXEC | if json { C.O_NONBLOCK } else { 0 }
+	fd := C.open(path, flags)
 	if fd < 0 { C.perror(c'vinix-volume: open health device'); return 1 }
 	defer { C.close(fd) }
 	mut report := Health{}
 	if C.ioctl(fd, u64(0x56560005), unsafe { &report }) != 0 {
 		C.perror(c'vinix-volume: health'); return 1
 	}
+	if json { return show_health_json(unsafe { &report }) }
 	return show_health(unsafe { &report })
 }

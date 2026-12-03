@@ -2897,6 +2897,10 @@ failure prediction remain open. See [monitor qualification](../tests/storage-mon
 vinix-volume health /dev/sd0
 ```
 
+For the versioned summary, use `vinix-volume health-json DEVICE` or
+`vinix-admin storage health-json DEVICE`.
+[Device health JSON](#device-health-json)
+
 Whole AHCI ATA disks expose a read-only SMART query through ioctl `0x56560005`.
 It requires a readable descriptor and ordinary MAC read/ioctl access; it does
 not require volume-management privileges. Partitions, logical views and other
@@ -3029,6 +3033,31 @@ they do not qualify health-log accuracy or firmware support on a physical M1.
 See [ANS boot and hardware acceptance](apple-ans-rw-root.md) and
 [native health qualification](../tests/storage-health/README.md). The ANS NVMMU
 layout follows the [Linux Apple NVMe driver](https://github.com/torvalds/linux/blob/master/drivers/nvme/host/apple.c).
+
+### Device health JSON
+
+`vinix-volume health-json DEVICE` and `vinix-admin storage health-json DEVICE`
+open a readable device under the caller's existing permissions and print one
+version 1 JSON object after a validated health query. The object reports
+`protocol` and `status`. It omits device paths, disk IDs, model, serial, firmware,
+raw reports and vendor-specific attributes.
+
+For `ata`, the flags `smart_supported`, `smart_enabled`, and
+`smart_data_available` describe the queried drive. For `nvme`, including Apple
+ANS, `scope` is `controller`. That report includes `critical_warning` with all
+warning bits, `temperature_kelvin` with `null` for an unavailable reading,
+`available_spare_percent`, `spare_threshold_percent` and `percentage_used`.
+`media_errors` and `error_log_entries` are full unsigned 128-bit counters,
+each written as a `0x`-prefixed string with 32 lowercase hexadecimal digits.
+
+| Status | Exit status |
+| --- | --- |
+| `healthy` | 0 |
+| `warning` | 3 |
+| `unavailable` | 4 |
+
+A failed or unsupported query returns 1 with empty standard output. Invalid
+arguments return 2 with empty standard output.
 
 ## Apple ANS block status
 

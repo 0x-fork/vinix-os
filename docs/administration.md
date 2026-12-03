@@ -12,7 +12,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
 | `users` | `list`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
-| `storage` | `mounts`, `mounts-json`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, and reviewed mapping creation, growth and removal | Mount views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
+| `storage` | `mounts`, `mounts-json`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
 | `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
 | `updates` | `list`, `review-upgrade`, `apply-upgrade FINGERPRINT` manage application updates | Package service read permissions. Applying a reviewed change requires an administrator password or root |
@@ -135,6 +135,10 @@ actions also record the calling account and outcome.
 `vinix-admin storage status-json DEVICE` returns one snapshot of a readable
 block device's geometry, state, and cumulative I/O and error counters.
 [Block status JSON fields](storage-volumes.md#block-status-json)
+
+`vinix-admin storage health-json DEVICE` reports a health summary for a
+readable SMART-capable device. It omits model, serial, firmware and disk IDs.
+[Device health JSON fields and exit statuses](storage-volumes.md#device-health-json)
 
 ### Inspect the caller's mount namespace
 

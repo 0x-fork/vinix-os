@@ -12,7 +12,7 @@ fn status_json_usage() i32 {
 	return 2
 }
 
-fn status_json_flag(flags u64, bit u64) &char {
+fn json_flag(flags u64, bit u64) &char {
 	return if flags & bit != 0 { c'true' } else { c'false' }
 }
 
@@ -27,9 +27,9 @@ fn format_status_json(result &Status, output &char, capacity uint) i32 {
 	}
 	return C.snprintf(output, capacity, c'{"version":1,"size_bytes":%lu,"sector_bytes":%lu,"disk_id":%lu,"offset_bytes":%lu,"slot":%s,"generation":%lu,"read_only":%s,"offline":%s,"supports_flush":%s,"logical_volume":%s,"uses_parent_counters":%s,"supports_discard":%s,"encrypted":%s,"reads":%lu,"writes":%lu,"read_bytes":%lu,"write_bytes":%lu,"flushes":%lu,"errors":%lu,"last_error":%lu}\n',
 		result.bytes, result.sector, result.disk_id, result.start, slot_text, result.generation,
-		status_json_flag(result.flags, 1), status_json_flag(result.flags, 2), status_json_flag(result.flags, 4),
-		status_json_flag(result.flags, 8), status_json_flag(result.flags, 16), status_json_flag(result.flags, 32),
-		status_json_flag(result.flags, 64), result.reads, result.writes, result.read_bytes,
+		json_flag(result.flags, 1), json_flag(result.flags, 2), json_flag(result.flags, 4),
+		json_flag(result.flags, 8), json_flag(result.flags, 16), json_flag(result.flags, 32),
+		json_flag(result.flags, 64), result.reads, result.writes, result.read_bytes,
 		result.write_bytes, result.flushes, result.errors, result.last_error)
 }
 
