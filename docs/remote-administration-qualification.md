@@ -318,6 +318,13 @@ exited process. The physical M1 matched all eight counters over pinned SSH
 as UID 1000 and refused the root process.
 [Per-process I/O qualification](system-diagnostics.md#per-process-io-qualification)
 
+`vinix-admin diagnostics process-io-delta-json PID SECONDS` measures changes
+in the same process's counters over a bounded interval. Both QEMU
+architectures matched all eight changes to procfs and returned no report
+after access was revoked between samples. The physical M1 matched all eight
+changes over a four-second sample as UID 1000.
+[Per-process I/O interval qualification](system-diagnostics.md#per-process-io-interval-qualification)
+
 `vinix-admin diagnostics memory-json` reads live RAM, swap, and kernel
 pressure counters under the caller's credentials. Both QEMU architectures
 checked the report against `/proc/meminfo` as root and an ordinary user.
@@ -1342,6 +1349,14 @@ prevented changes to either host. A fresh review still required each host's
 administrator approval.
 [Checked rollout qualification](fleet-deployment.md#checked-rollout-qualification)
 
+`vinix-fleet apply-all --save-result` saves private JSON Lines checkpoints
+bound to the approved receipt. The last complete line identifies a blocked
+preflight or records the state of a partial rollout. Both packaged OpenSSH
+guest pairs checked refusal, partial rollout and a confirmed retry. A
+native interruption test preserved a confirmed first host and an
+unconfirmed second host.
+[Saved rollout result qualification](fleet-deployment.md#saved-rollout-result-qualification)
+
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
 OpenSSH guest pairs verified the counts and exit statuses for readiness,
@@ -1597,6 +1612,13 @@ both retained AArch64 repositories and reproduced the 55-package Minecraft
 selection byte for byte. The CLI rejected mixed signed and raw inputs and
 emitted no manifest after rejection of the second repository.
 [Signed Alpine resolution qualification](alpine-userland-provenance.md#signed-repository-resolution-qualification)
+
+The AArch64 Minecraft support builder authenticates both Alpine indexes
+before replacing the package stage. The production replay reproduced the
+retained 55-package selection and preserved the previous stage after a wrong
+key pin or altered index. The unbooted ISO replay matched packaged gcompat
+and Mesa files and kept the OpenJDK provenance separate.
+[Signed Minecraft build qualification](alpine-userland-provenance.md#signed-minecraft-build-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
