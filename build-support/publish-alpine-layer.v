@@ -137,7 +137,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
 		if !output.had_previous {
 			outputs << output
-		} else if layer in ['chromium', 'developer-tools', 'libreoffice', 'python', 'qemu-user'] {
+		} else if layer in ['chromium', 'developer-tools', 'docker', 'libreoffice', 'python', 'qemu-user'] {
 			// A concurrent build may have published a different signed snapshot.
 			// Only publish a stage replayable from the surviving cache.
 			if !os.is_file(output.destination)
@@ -184,6 +184,12 @@ fn publish(layer string, build string, work string) ! {
 		selection := if layer in ['firefox', 'python'] { 'resolved-packages.txt' } else { 'packages' }
 		outputs << output_path(build, work, selection, .regular)!
 	}
+	if layer == 'docker' {
+		for name in ['image-packages', 'provenance-packages', 'busybox-rootfs.tar'] {
+			outputs << output_path(build, work, name, .regular)!
+		}
+		outputs << output_path(build, work, 'image-root', .directory)!
+	}
 	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
 	if layer == 'qemu-system' { outputs << output_path(build, work, 'vinix-vnc-window.c', .regular)! }
 	outputs << output_path(build, work, 'staging', .directory)!
@@ -191,7 +197,7 @@ fn publish(layer string, build string, work string) ! {
 	// newly cached inputs and earlier outputs if that rename fails.
 	// These layers support build directories on filesystems without exchange.
 	// Retain rollback there by moving each prior entry aside.
-	allow_backup := layer in ['developer-tools', 'libreoffice']
+	allow_backup := layer in ['developer-tools', 'docker', 'libreoffice']
 	for index in 0 .. outputs.len {
 		outputs[index].transfer(false, allow_backup) or {
 			mut failures := [err.msg()]
@@ -208,8 +214,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['chromium', 'developer-tools', 'firefox', 'go', 'java', 'libreoffice', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
-		return error('usage: publish-alpine-layer chromium|developer-tools|firefox|go|java|libreoffice|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['chromium', 'developer-tools', 'docker', 'firefox', 'go', 'java', 'libreoffice', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer chromium|developer-tools|docker|firefox|go|java|libreoffice|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

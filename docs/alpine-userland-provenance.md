@@ -669,6 +669,16 @@ archive's SHA-256, declared license and available Alpine recipe metadata.
 The build directory retains both resolver selections, their combined
 selection and the downloaded APKs.
 
+Both Alpine indexes and all selected runtime and smoke-image APKs are
+authenticated before either payload is extracted. The builder uses the
+pinned Alpine AArch64 release key, verifies each APK control against the
+signed index and checks the compressed payload digest. A complete signed
+cache can rebuild offline. If the cache also has unpacked legacy indexes,
+their contents must match the signed snapshots. Verification failures
+leave the prior stage and offline image intact. The shared layer publisher
+rolls back Docker selections and payloads on publication failure. It retains
+the private workspace for recovery if rollback cannot finish.
+
 An image that includes this Docker stage carries the optional `alpine_docker`
 manifest field. It binds the receipt and lists regular files whose original
 paths and bytes match the APKs. The Vinix launcher and generated offline tar
