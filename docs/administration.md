@@ -271,6 +271,26 @@ device identity must match, including when a path is redirected to another
 bind of the same device. An inaccessible path, an unverifiable or changed
 mount, or an invalid reading yields an error before JSON output.
 
+#### Filesystem capacity interval qualification
+
+Revision `d974f7b5a` passed five native test files and four files under
+AddressSanitizer and UndefinedBehaviorSanitizer. The `mounts-json` scenario
+passed with kernel revision `14021c7db` on AArch64 HVF in 12.8 seconds and
+x86-64 TCG in 34.3 seconds.
+
+UID 1000 used the direct and administrative commands in a copied mount
+namespace. Both guests saw the free counters fall on a read-only bind after
+writing through its writable alias. Both preserved zero procfs block counts
+and refused an inaccessible path. The fixture recreated a symbolic link
+between the two readings so that it resolved to another bind of the same
+device. The sampler withheld the report in both guests.
+
+The source patch, native and guest logs, staged binaries, and pinned kernels
+are in `~/.local/state/vinix/section18-capacity-interval.qTSc7H/filesystem-capacity-interval.tar.gz`.
+The runner discarded successful boot images to conserve disk space. Byte and
+metadata comparison passed. The archive SHA-256 is
+`da9a47ed22aecc42234c94adaabbbf4ecd8d4c7cc32c386452feb039de82f6da`.
+
 ### Read capacity by mount
 
 `vinix-admin storage mounts-capacity-json` returns a version 1 JSON object
