@@ -39,6 +39,7 @@ fn test_image_comparison_reports_ordered_changes_for_contents_and_metadata() {
 	assert report.before == before.review
 	assert report.after == after.review
 	assert report.added == 1 && report.removed == 1 && report.changed == 3
+	assert json2.encode(report.counts()) == '{"format":1,"added":1,"removed":1,"changed":3}'
 	assert report.changes == [
 		ImageMemberChange{'/bin/tool', 'changed', old_file, new_file},
 		ImageMemberChange{'/dev/disk', 'changed', old_device, new_device},

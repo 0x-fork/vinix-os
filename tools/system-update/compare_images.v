@@ -49,6 +49,21 @@ mut:
 	changes []ImageMemberChange
 }
 
+struct ImageChangeCounts {
+	format  int = 1
+	added   int
+	removed int
+	changed int
+}
+
+fn (report ImageComparison) counts() ImageChangeCounts {
+	return ImageChangeCounts{
+		added:   report.added
+		removed: report.removed
+		changed: report.changed
+	}
+}
+
 fn open_approved_image(signers string, input ApprovedImage) !ReviewedMedia {
 	if !pkgcore.digest_valid(input.fingerprint) {
 		return error('invalid update review fingerprint')
