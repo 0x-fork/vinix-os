@@ -178,13 +178,24 @@ selected for the legacy software GLX runtime. Each receipt keeps the exact
 archive digest, declared license, available aports metadata and regular
 payload file digests.
 
+For legacy GLX the builder verifies the Alpine 3.20 main index with the
+repository-pinned key for the target architecture. The four selected APKs
+must match their existing SHA-256 pins. The builder checks their signatures,
+control identities and payload digests before extracting files. It records
+provenance from the same verified archives. A verification error stops the
+build before it changes the prior stage.
+
+The signed index is cached as `downloads/legacy-glx-main-APKINDEX.tar.gz`.
+A complete signed cache supports offline preparation. An existing cache of
+the four APKs needs to fetch the signed index once.
+
 An image that includes these receipts reports `alpine_x11` and
 `alpine_x11_legacy_glx` independently. A match requires the original regular
 path and the same contents in the final boot archive. For example, when
 the legacy runtime replaces the newer `libGL.so.1.2.0`, only the legacy APK
 matches that path. Build-only headers, pruned files, symlinks, relocated
 libraries and source-built Xorg and Vinix bridge programs may fall outside
-these matches. Upstream signature verification remains open.
+these matches. Alpine 3.21 X11 signature verification remains open.
 
 Rebuild the X11 layer to add the receipts to its staging directory. A compact
 AArch64 or amd64 desktop build that includes this layer copies the receipts

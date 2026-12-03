@@ -27,7 +27,6 @@ SYSROOT="$BUILD_DIR/sysroot"
 STAGING="$BUILD_DIR/staging"  # final output
 DOWNLOADS="$BUILD_DIR/downloads"
 SOURCES="$BUILD_DIR/sources"
-LEGACY_GLX_ROOT="$BUILD_DIR/legacy-glx"
 
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.21"
 ALPINE_ARCH="$VINIX_ARCH"
@@ -35,10 +34,6 @@ ALPINE_ARCH="$VINIX_ARCH"
 # embedded Xvfb needs a real server-side software context, so keep the last
 # Alpine Mesa release before that change alongside the current client stack.
 LEGACY_GLX_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
-LEGACY_MESA_APK="mesa-dri-gallium-24.0.9-r1.apk"
-LEGACY_MESA_GL_APK="mesa-gl-24.0.9-r1.apk"
-LEGACY_MESA_GLAPI_APK="mesa-glapi-24.0.9-r1.apk"
-LEGACY_LLVM_APK="llvm17-libs-17.0.6-r2.apk"
 
 # xorg-server and fbdev versions (matching x86 Vinix recipes)
 XORG_SERVER_VERSION="21.1.16"
@@ -80,7 +75,11 @@ mkdir -p "$BUILD_DIR" "$SYSROOT" "$STAGING" "$DOWNLOADS" "$SOURCES"
 PROVENANCE_SELECTION="$(mktemp -d "$BUILD_DIR/.alpine-x11.XXXXXX")"
 trap 'rm -rf "$PROVENANCE_SELECTION"' EXIT
 : > "$PROVENANCE_SELECTION/x11"
-: > "$PROVENANCE_SELECTION/x11-legacy-glx"
+LEGACY_GLX_WORK="$PROVENANCE_SELECTION/legacy-glx"
+mkdir "$LEGACY_GLX_WORK"
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/prepare-legacy-glx-alpine.v" \
+    "$ALPINE_ARCH" "$LEGACY_GLX_MIRROR/main/$ALPINE_ARCH" "$DOWNLOADS" "$LEGACY_GLX_WORK"
+LEGACY_GLX_ROOT="$LEGACY_GLX_WORK/staging"
 rm -f "$STAGING/usr/share/vinix/provenance/alpine-x11.json" \
     "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
 
@@ -128,21 +127,6 @@ download_apk() {
     # Clean up APK metadata
     rm -f "$SYSROOT/.PKGINFO" "$SYSROOT/.SIGN"*
     printf '%s\t%s\n' "$repo" "$filename" >> "$PROVENANCE_SELECTION/x11" || exit 1
-}
-
-download_legacy_glx_apk() {
-    local filename="$1"
-    local local_file="$DOWNLOADS/$filename"
-
-    if [ ! -f "$local_file" ]; then
-        echo "  Downloading legacy GLX runtime ${filename}..."
-        curl -fL -o "$local_file" "$LEGACY_GLX_MIRROR/main/$ALPINE_ARCH/$filename"
-    fi
-
-    echo "  Extracting ${filename} -> legacy-glx/"
-    tar --ignore-zeros -xzf "$local_file" -C "$LEGACY_GLX_ROOT" 2>/dev/null || true
-    rm -f "$LEGACY_GLX_ROOT/.PKGINFO" "$LEGACY_GLX_ROOT/.SIGN"*
-    printf 'main\t%s\n' "$filename" >> "$PROVENANCE_SELECTION/x11-legacy-glx"
 }
 
 # ── Step 1: Download Alpine packages ──
@@ -255,12 +239,6 @@ echo "--- Downloading community packages ---"
 for pkg in "${COMMUNITY_PKGS[@]}"; do
     download_apk "community" "$pkg" || true
 done
-
-mkdir -p "$LEGACY_GLX_ROOT"
-download_legacy_glx_apk "$LEGACY_MESA_APK"
-download_legacy_glx_apk "$LEGACY_MESA_GL_APK"
-download_legacy_glx_apk "$LEGACY_MESA_GLAPI_APK"
-download_legacy_glx_apk "$LEGACY_LLVM_APK"
 
 # ── Step 2: Fix up sysroot ──
 echo ""
@@ -617,15 +595,10 @@ exec xclock -geometry 400x400+50+50
 XINITEOF
 chmod +x "$STAGING/root/.xinitrc"
 
-for layer in x11 x11-legacy-glx; do
-    mirror="$ALPINE_MIRROR"
-    if [ "$layer" = x11-legacy-glx ]; then
-        mirror="$LEGACY_GLX_MIRROR"
-    fi
-    "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-        stage "$layer" "$STAGING" "$ALPINE_ARCH" "$mirror" \
-        "$PROVENANCE_SELECTION/$layer" "$DOWNLOADS"
-done
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
+    stage x11 "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$PROVENANCE_SELECTION/x11" "$DOWNLOADS"
+install -m644 "$LEGACY_GLX_WORK/alpine-x11-legacy-glx.json" \
+    "$STAGING/usr/share/vinix/provenance/alpine-x11-legacy-glx.json"
 
 echo ""
 echo "=== Build complete ==="
