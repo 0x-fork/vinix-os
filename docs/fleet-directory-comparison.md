@@ -292,3 +292,25 @@ The patch, binaries, input receipts and test logs are in
 The archive and a fresh restore matched all bytes and metadata. The restored
 command and inputs replayed successfully. The archive SHA-256 is
 `129419d5c736074baeb529a6dab0bf3c9ea174d96053717b5f36c485f89bba4f`.
+
+### Repeated fleet withdrawal qualification
+
+Revision `bcb763437` passed all three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The cases rejected changes
+to the selected UID, enrolled principal or revision, and absences recorded
+for the account on a different host. The separate live loopback TLS LDAP
+and reconciliation fixture passed all 36 checks.
+
+Each retained AArch64 and x86-64 OpenSSH and TLS LDAP capture produced four
+host-bound selections. Their standard output matched the single-review
+selector byte-for-byte. Standard error included both approved receipt digests
+and the exact destination pin. Nine controls per architecture refused with
+empty standard output, including a missing absence on either side, changed
+inventory or receipt host rows, mismatched approval, and a truncated receipt.
+The earlier comparison and list commands also passed their retained replays.
+
+The source patch, inputs, binaries and logs are in
+`~/.local/state/vinix/section18-fleet-repeated-selection.n8GZai/repeated-selection.tar.gz`.
+All 380 inventory entries matched the fresh restore. The restored command
+and fixtures passed the selection replay again. The archive SHA-256 is
+`273c014ac5ad7eb1e088202a3ccc4f08e647f5b3a2b348e37745b243f44ae5c6`.
