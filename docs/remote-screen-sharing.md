@@ -820,3 +820,29 @@ passed complete byte and metadata checks against their source workspaces.
 | --- | --- |
 | `qualification.tar.gz` | `b1a99a04f9583aea1de55bf878bd7fbeab9114b79f361a824fee6384cc779def` |
 | `guest-workspaces.tar.gz` | `ee72d369f46f4362ac67c07c321cff88f9fee14a752862bf982285dd2d8d7d89` |
+
+### Approved desktop teardown qualification
+
+Revision `f6eb8a2ce` passed 25 native transport cases in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds, 36 journal cases,
+and 26 heap-tracked journal cases. The diagnostics command listed both
+new event names.
+
+All five headless suites passed with RAM-backed staging. The compositor
+kept an approved share active when a client vetoed reload. It closed the
+viewer on accepted reload, exclusive display handoff, and a main-loop exit
+with an exclusive app still queued. Each stop produced one cause event
+after the generic stop. An unapproved invitation ended without a record.
+The private file used mode `0600`, and the records omitted the executable
+path and app title. The headless handoff stopped at the compositor helper
+that returns the command to the main loop.
+
+The AArch64 HVF and x86-64 TCG transport guests passed in 7.8 and 65.1
+seconds. Both verified socket closure, one-shot attribution after
+approval, and no attribution before consent.
+
+The durable archive at
+`~/.local/state/vinix/section18-share-teardown.hx1CUQ/share-teardown-proof.tar.gz`
+passed complete byte and metadata checks against the source workspace.
+Its SHA-256 is
+`2e35c36f8b4bf184842d7df528153948d0981895196ac6c92ee917033580d177`.
