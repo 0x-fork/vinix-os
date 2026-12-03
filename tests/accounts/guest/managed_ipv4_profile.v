@@ -131,6 +131,7 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 	isolated := run(['/sbin/init', 'profile-ioctl-denial', 'namespace'], '', none, none)
 	t.check(ordinary.status == 0 && isolated.status == 0,
 		'kernel denies ordinary and isolated root writes and isolated JSON reads')
+	require_ipv4_apply_outcomes([])!
 	changed_request := run([...cli, 'ipv4-profile-apply', fingerprint, '10.0.2.21/29,10.0.2.18'],
 		alex_password + '\n', db, alex)
 	t.check(changed_request.status != 0 && changed_request.output.contains('review differs'), 'review binds the proposed address')
@@ -198,6 +199,11 @@ fn qualify_live_ipv4_profile(mut t Test) ! {
 	t.check(help.status == 0 && help.output.contains('  network ipv4-profile-json\n')
 		&& help.output.contains('  network ipv4-profile-review-json ADDRESS/PREFIX,GATEWAY\n'),
 		'network help lists live IPv4 JSON status and review')
+	require_ipv4_apply_outcomes([.ipv4_profile_apply_failed, .ipv4_profile_applied, .ipv4_profile_applied,
+		.ipv4_profile_apply_failed])!
+	journal_denied := run(['/sbin/init', 'ipv4-apply-journal-denial'], '', db, sam)
+	t.check(journal_denied.status == 0, 'ordinary account cannot read the private IPv4 apply journal')
+	t.info('IPv4 profile applies recorded private success and failure outcomes and count-only export')
 	t.info('TFTP completed from each assigned address and again after restoration')
 	t.info('IPv4 JSON status and reviews preserved authorization, scope and fingerprints')
 }

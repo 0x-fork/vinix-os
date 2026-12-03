@@ -116,6 +116,20 @@ the text commands. Pass the JSON review fingerprint with the proposed
 profile to the authenticated `ipv4-profile-apply` or `ipv4-profile-trial`
 command.
 
+### Review immediate IPv4 apply outcomes
+
+Authorized gateway and profile applies through `vinix-authd` record a
+success or failure in the private system journal under `ipv4-apply`.
+The gateway kinds are `ipv4_gateway_applied` and `ipv4_gateway_apply_failed`.
+The profile kinds are `ipv4_profile_applied` and `ipv4_profile_apply_failed`.
+Records include timestamps and a boot ID, with zero PID and detail fields.
+The authentication audit records the requesting account and exit status.
+
+```sh
+vinix-diagnostics show --system --component ipv4-apply
+vinix-diagnostics export --system --component ipv4-apply
+```
+
 ## Try a live profile with automatic recovery
 
 Record the fingerprint from a fresh profile review and choose a window

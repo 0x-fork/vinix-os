@@ -43,6 +43,14 @@ fn action_outcome(action Action) ?ActionOutcome {
 			return ActionOutcome{'hosts-mapping', .hosts_remove_applied, .hosts_remove_apply_failed}
 		}
 	}
+	if action.args[0] == 'ipv4' && !action.input {
+		if action.name == 'network-ipv4-gateway' && action.args[1] == 'gateway-apply' {
+			return ActionOutcome{'ipv4-apply', .ipv4_gateway_applied, .ipv4_gateway_apply_failed}
+		}
+		if action.name == 'network-ipv4-profile' && action.args[1] == 'profile-apply' {
+			return ActionOutcome{'ipv4-apply', .ipv4_profile_applied, .ipv4_profile_apply_failed}
+		}
+	}
 	return none
 }
 

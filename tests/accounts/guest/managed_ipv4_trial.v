@@ -138,6 +138,8 @@ fn qualify_managed_ipv4_trial(mut t Test) ! {
 	require_trial_outcome_counts([diagnosticlog.Count{.service_exited, 3},
 		diagnosticlog.Count{.ipv4_trial_confirmed, 1}, diagnosticlog.Count{.ipv4_trial_expired, 1},
 		diagnosticlog.Count{.ipv4_trial_superseded, 1}])!
+	require_ipv4_apply_outcomes([])!
+	t.info('IPv4 trial actions and direct root applies emitted no immediate apply outcome')
 	t.info('IPv4 journal distinguished confirmation, expiry and supersession')
 }
 

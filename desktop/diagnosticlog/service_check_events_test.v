@@ -88,3 +88,24 @@ fn test_storage_mapping_outcomes_preserve_existing_kind_ordinals() {
 		assert record.kind == kind && record.component == 'storage-mapping' && record.pid == 0 && record.value == 0
 	}
 }
+
+fn test_immediate_ipv4_outcomes_preserve_trial_and_storage_ordinals() {
+	trial := stored_kind('42') or { panic('missing legacy IPv4 trial kind') }
+	assert trial == .ipv4_trial_restore_failed
+	for index, kind in [Kind.storage_map_applied, .storage_map_apply_failed, .storage_grow_applied,
+		.storage_grow_apply_failed, .storage_remove_applied, .storage_remove_apply_failed] {
+		legacy := stored_kind((62 + index).str()) or { panic('missing legacy storage outcome kind') }
+		assert legacy == kind
+	}
+	for index, name in ['ipv4_gateway_applied', 'ipv4_gateway_apply_failed', 'ipv4_profile_applied',
+		'ipv4_profile_apply_failed'] {
+		kind := kind_named(name) or { panic('missing immediate IPv4 outcome kind') }
+		ordinal := stored_kind((68 + index).str()) or { panic('missing immediate IPv4 outcome ordinal') }
+		assert ordinal == kind
+		line := json_line(event(kind, 'ipv4-apply', 0, 0))
+		record := decode_record(line, ScanOptions{}) or { panic('missing immediate IPv4 outcome record') }
+		assert record.kind == kind && record.component == 'ipv4-apply' && record.pid == 0 && record.value == 0
+		record.release_decoded()
+		unsafe { line.free() }
+	}
+}

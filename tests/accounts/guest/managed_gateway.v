@@ -116,6 +116,7 @@ fn qualify_managed_gateway(mut t Test) ! {
 	binary.little_endian_put_u32_at(mut saved, 0x1202000a, 56)
 	t.check(C.ioctl(fd, gateway_set, saved.data) != 0 && C.errno == C.EINVAL, 'kernel also refuses an off-link gateway')
 	wait_for_gateway_transfer()!
+	require_ipv4_apply_outcomes([])!
 	applied := run(apply, alex_password + '\n', db, alex)
 	if !t.check(applied.status == 0, 'administrator applied the reviewed gateway: ${applied.output}') { return }
 	changed := run([...cli, 'ipv4-gateway'], '', db, sam)
@@ -129,11 +130,24 @@ fn qualify_managed_gateway(mut t Test) ! {
 	wait_for_gateway_transfer()!
 	replayed := run(apply, alex_password + '\n', db, alex)
 	t.check(replayed.status != 0 && replayed.output.contains('review differs'), 'a review cannot be replayed after changing the gateway back')
+	for gateway in [silent_gateway, original_gateway] {
+		review := run([...cli, 'ipv4-gateway-review', gateway], '', none, none)
+		direct_apply := run(['/usr/sbin/vinix-system', 'ipv4', 'gateway-apply', hosts_fingerprint(review.output), gateway],
+			'', none, none)
+		if review.status != 0 || direct_apply.status != 0 {
+			return error('direct root gateway change failed: ${direct_apply.output}')
+		}
+	}
+	wait_for_gateway_transfer()!
+	require_ipv4_apply_outcomes([.ipv4_gateway_applied, .ipv4_gateway_applied, .ipv4_gateway_apply_failed])!
+	journal_denied := run(['/sbin/init', 'ipv4-apply-journal-denial'], '', db, sam)
+	t.check(journal_denied.status == 0, 'ordinary account cannot read the private IPv4 apply journal')
 	t.check(read_text(test_active_resolver) == static_boot_resolver && !os.exists(test_dhcp_resolver), 'static DNS and DHCP resolver state are preserved')
 	t.check(gateway_ipv6_addresses() == addresses, 'loopback and external link-local IPv6 addresses are preserved')
 	log := read_text('/var/log/vinix/auth.log')
 	t.check(log.contains('uid=${alex.uid} run network-ipv4-gateway as alex: exit 0')
 		&& log.contains('uid=${sam.uid} run network-ipv4-gateway: denied'), 'audit attributes valid and denied requests')
+	t.info('IPv4 gateway applies recorded private success and failure outcomes and count-only export')
 	t.info('gateway moved from ${original_gateway} to ${silent_gateway} and back; off-link TFTP failed during the change and recovered')
 }
 
