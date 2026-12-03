@@ -1715,6 +1715,25 @@ lost the sticky bits on both guest `/tmp` staging directories, which the
 restoration checker rejected. The archive SHA-256 is
 `a8729a4e1cc329c9331ee42984a3c6662a12eaa2438b4c612903551522d3372a`.
 
+### Boot outcome count export qualification
+
+Revision `10cb186ac` passed all 21 native test files, the three focused
+sanitizer files, and all 33 journal cases with heap tracking. A hundred
+repeated count reports retained no more heap than the journal scan
+baseline. The native fixture covered all five outcomes, and it checked
+counts against a snapshot held across append and rotation.
+
+The packaged `boot-status` fixture passed in 7.1 seconds on AArch64 HVF and
+40.2 seconds on x86-64 TCG with pinned `14021c7db` kernels. Both command
+paths reported exact counts for an empty journal, an earlier timeout and a
+late first frame, and a newer attempt. Both refused invalid limits and scope
+selectors, and UID 1000 got empty stdout for both commands.
+
+The complete evidence inventory matched a fresh extraction of
+`~/.local/state/vinix/section18-boot-outcome-counts.RaU6R6/boot-outcome-counts.tar.gz`.
+The archive SHA-256 is
+`76e446f395cdd617ebe854f3f540eb83b9b5569882bcb9135574db7b286fded6`.
+
 ### Count-only task observation qualification
 
 Revision `fc1b87cb9` passed all four native diagnostics test files.
