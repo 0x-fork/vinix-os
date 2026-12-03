@@ -9,6 +9,8 @@ const activity_inspect_fd_limit = 128
 const activity_inspect_line_limit = 2048
 const activity_inspect_close = 'activity.inspector.close'
 const activity_inspect_export = 'activity.inspector.export'
+const activity_inspect_export_rates = 'activity.inspector.export_rates'
+const activity_history_rates_filename = 'Activity-Monitor-History-Rates.txt'
 const activity_inspect_overview = 'activity.inspector.overview'
 const activity_inspect_memory = 'activity.inspector.memory'
 const activity_inspect_files = 'activity.inspector.files'
@@ -778,7 +780,6 @@ fn (mut inspector ActivityInspector) clamp_scroll() {
 fn (mut inspector ActivityInspector) export_report(home string) bool {
 	if inspector.pid <= 0 { return false }
 	filename := 'Activity-Monitor-${inspector.pid_text}.txt'
-	path := '${home}/${filename}'
 	status_note := if inspector.status_available {
 		''
 	} else {
@@ -802,12 +803,24 @@ fn (mut inspector ActivityInspector) export_report(home string) bool {
 		unsafe {
 			history.free()
 			report.free()
-			path.free()
 			filename.free()
 		}
 	}
-	ok := activity_write_record(home, filename, report)
+	return inspector.save_report(home, filename, report)
+}
+
+fn (mut inspector ActivityInspector) export_history_rates(home string) bool {
+	if inspector.diagnostics.count == 0 { return false }
+	report := inspector.diagnostics.report_rates()
+	defer { unsafe { report.free() } }
+	return inspector.save_report(home, activity_history_rates_filename, report)
+}
+
+fn (mut inspector ActivityInspector) save_report(home string, filename string, contents string) bool {
+	ok := activity_write_record(home, filename, contents)
 	message := if ok {
+		path := '${home}/${filename}'
+		defer { unsafe { path.free() } }
 		tr_fill('activity.inspector.exported', path)
 	} else {
 		tr('activity.inspector.export_failed').clone()
@@ -838,17 +851,27 @@ fn (mut inspector ActivityInspector) handle(action string) bool {
 			inspector.tab = .diagnostics
 			inspector.scroll = 0
 		}
-		activity_inspect_export {
-			inspector.export_report(if desktop_user_home != '' {
+		activity_inspect_export, activity_inspect_export_rates {
+			home := if desktop_user_home != '' {
 				desktop_user_home
 			} else {
 				desktop_home
-			})
+			}
+			if action == activity_inspect_export {
+				inspector.export_report(home)
+			} else if inspector.tab == .diagnostics {
+				inspector.export_history_rates(home)
+			}
 		}
 		activity_inspect_scrollbar {}
 		else { return false }
 	}
 	return true
+}
+
+fn (inspector &ActivityInspector) report_footer_extra(width int) int {
+	if inspector.tab != .diagnostics || width >= 480 { return 0 }
+	return if width < 290 { 56 } else { 28 }
 }
 
 fn (mut inspector ActivityInspector) build(width int, height int) ui2.Element {
@@ -857,7 +880,9 @@ fn (mut inspector ActivityInspector) build(width int, height int) ui2.Element {
 		inspector.width = width
 		inspector.rebuild_lines()
 	}
-	inspector.visible_rows = if height > 108 { (height - 108) / activity_row_height } else { 1 }
+	footer_extra := inspector.report_footer_extra(width)
+	list_height := height - 108 - footer_extra
+	inspector.visible_rows = if list_height >= activity_row_height { list_height / activity_row_height } else { 1 }
 	inspector.clamp_scroll()
 	mut children := frame_elements(inspector.visible_rows + 12)
 	children << ui2.label('', tr('activity.inspector.title'), ui2.rect(12, 4, f64(width - 80), 26), ui2.TextStyle{ color: body_heading, size: 13, bold: true })
@@ -877,12 +902,21 @@ fn (mut inspector ActivityInspector) build(width int, height int) ui2.Element {
 			ui2.TextStyle{ color: body_text, size: 11 })
 	}
 	if inspector.line_count() > inspector.visible_rows {
-		position, thumb := activity_scroll_thumb(height - 108, inspector.visible_rows, inspector.line_count(), inspector.scroll)
+		position, thumb := activity_scroll_thumb(list_height, inspector.visible_rows, inspector.line_count(), inspector.scroll)
 		mut marks := frame_elements(1)
 		marks << ui2.view('', ui2.rect(1, f64(position), 6, f64(thumb)), ui2.BoxStyle{ bg: body_muted, radius: 3 }, [])
-		children << ui2.clickable_view(activity_inspect_scrollbar, ui2.rect(f64(width - 10), 72, 8, f64(height - 108)), ui2.BoxStyle{ bg: body_rule, radius: 4 }, marks)
+		children << ui2.clickable_view(activity_inspect_scrollbar, ui2.rect(f64(width - 10), 72, 8, f64(list_height)), ui2.BoxStyle{ bg: body_rule, radius: 4 }, marks)
 	}
 	children << activity_toolbar_button(activity_inspect_export, tr('activity.inspector.export'), 12, height - 32, 116, false)
+	mut status_x := 136
+	if inspector.tab == .diagnostics {
+		stack_buttons := width < 290
+		rates_x := if stack_buttons { 12 } else { 134 }
+		rates_y := if stack_buttons { height - 60 } else { height - 32 }
+		children << activity_control_button(activity_inspect_export_rates, activity_inspect_export_rates,
+			rates_x, rates_y, 144, inspector.diagnostics.count > 0)
+		status_x = if footer_extra > 0 { 12 } else { 286 }
+	}
 	children << ui2.label('', if inspector.export_status != '' {
 		inspector.export_status
 	} else if inspector.exited {
@@ -893,7 +927,7 @@ fn (mut inspector ActivityInspector) build(width int, height int) ui2.Element {
 		tr('activity.inspector.truncated')
 	} else {
 		''
-	}, ui2.rect(136, f64(height - 30), f64(width - 148), 26), ui2.TextStyle{ color: body_muted, size: 10 })
+	}, ui2.rect(f64(status_x), f64(height - 30 - footer_extra), f64(width - status_x - 12), 26), ui2.TextStyle{ color: body_muted, size: 10 })
 	return ui2.view('activity.inspector', ui2.rect(0, 0, f64(width), f64(height)), ui2.BoxStyle{ bg: body_panel }, children)
 }
 
@@ -912,7 +946,8 @@ fn (mut inspector ActivityInspector) key_input(input string) {
 
 fn (mut inspector ActivityInspector) pointer_event(phase AppPointerPhase, button AppPointerButton, scroll int,
 	x int, y int, width int, height int) {
-	if phase == .scroll && y >= 72 && y < height - 36 {
+	list_height := height - 108 - inspector.report_footer_extra(width)
+	if phase == .scroll && y >= 72 && y < 72 + list_height {
 		inspector.scroll -= scroll * 3
 		inspector.clamp_scroll()
 		return
@@ -922,8 +957,8 @@ fn (mut inspector ActivityInspector) pointer_event(phase AppPointerPhase, button
 		return
 	}
 	if phase == .move && inspector.dragging {
-		_, thumb := activity_scroll_thumb(height - 108, inspector.visible_rows, inspector.line_count(), inspector.drag_scroll)
-		travel := height - 108 - thumb
+		_, thumb := activity_scroll_thumb(list_height, inspector.visible_rows, inspector.line_count(), inspector.drag_scroll)
+		travel := list_height - thumb
 		maximum := inspector.line_count() - inspector.visible_rows
 		if travel > 0 {
 			inspector.scroll = inspector.drag_scroll + (y - inspector.drag_y) * maximum / travel
@@ -931,11 +966,11 @@ fn (mut inspector ActivityInspector) pointer_event(phase AppPointerPhase, button
 		}
 		return
 	}
-	if phase != .down || button != .left || x < width - 12 || y < 72 || y >= height - 36
+	if phase != .down || button != .left || x < width - 12 || y < 72 || y >= 72 + list_height
 		|| inspector.line_count() <= inspector.visible_rows {
 		return
 	}
-	position, thumb := activity_scroll_thumb(height - 108, inspector.visible_rows, inspector.line_count(), inspector.scroll)
+	position, thumb := activity_scroll_thumb(list_height, inspector.visible_rows, inspector.line_count(), inspector.scroll)
 	if y - 72 < position || y - 72 >= position + thumb {
 		inspector.scroll += if y - 72 < position {
 			-inspector.visible_rows

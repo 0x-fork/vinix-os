@@ -42,7 +42,7 @@ fn (a &ActivityApp) build_view_tabs(mut children []ui2.Element, width int) {
 fn (mut a ActivityApp) build_view_body(mut children []ui2.Element, width int, height int) {
 	top := activity_toolbar_height
 	a.panel_height = if height > top { height - top } else { 1 }
-	minimum := if a.inspector_open { 240 } else {
+	minimum := if a.inspector_open { 240 + a.inspector.report_footer_extra(width - 12) } else {
 		match a.view {
 			.resources { if a.resources.storage.failed { 274 } else { 254 } }
 			.gpu { 220 }

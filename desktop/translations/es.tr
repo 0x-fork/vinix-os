@@ -2111,6 +2111,9 @@ Ejecutable:
 activity.inspector.export
 Guardar informe
 -----
+activity.inspector.export_rates
+Guardar tasas
+-----
 activity.inspector.export_failed
 No se pudo guardar el informe.
 -----

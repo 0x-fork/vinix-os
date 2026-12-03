@@ -122,11 +122,17 @@ spread across several threads can exceed 100%. An unchanged counter shows
 **0%**, and a decreasing counter leaves its rate unknown. An unavailable
 sample breaks the interval. Earlier rates remain visible after exit.
 
-The process inspector's **Export** action appends the latest History sample
+The process inspector's **Save report** action appends the latest History sample
 times and verified rates to its private text report. Rows use the same units
 and values as the History tab, including verified zeroes and any unavailable
 channels in a displayed rate pair. A sample with no verified interval keeps
 its timestamp. Completed intervals remain exportable after the process exits.
+
+To share the recorded rates, select **Save rates** in the History tab. It
+writes `Activity-Monitor-History-Rates.txt` in the caller's home directory
+with permissions `0600`. The file contains relative sample times and the
+same rate rows. It omits the PID, command, paths, absolute timestamps, and
+raw diagnostics. Saving again atomically replaces the previous rates file.
 
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic

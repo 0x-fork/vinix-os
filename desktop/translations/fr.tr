@@ -2110,6 +2110,9 @@ Exécutable :
 activity.inspector.export
 Enregistrer
 -----
+activity.inspector.export_rates
+Enregistrer les taux
+-----
 activity.inspector.export_failed
 Impossible d'enregistrer le rapport.
 -----

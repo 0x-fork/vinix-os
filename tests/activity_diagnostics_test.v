@@ -464,6 +464,65 @@ fn test_activity_inspector_report_keeps_verified_rates_and_gaps_after_exit() ! {
 		+ 'Event wakeups 3.0/s · Dispatches from idle 0/s\n0.00 since monitoring began\n')
 }
 
+fn test_activity_history_only_export_omits_process_details_and_times_after_exit() ! {
+	mut inspector := ActivityInspector{
+		pid: 987654
+		pid_text: '987654'.clone()
+		command: 'private-command'.clone()
+		executable: '/private/bin/private-command'.clone()
+		files: '/private/open-file'.clone()
+		io_raw: 'read_bytes: 1234'.clone()
+	}
+	defer { inspector.close() }
+	home := os.join_path(os.getenv_opt('TMPDIR') or { os.temp_dir() },
+		'vinix-activity-history-share-${os.getpid()}')
+	os.mkdir(home, mode: 0o700)!
+	path := os.join_path(home, 'Activity-Monitor-History-Rates.txt')
+	detail_path := os.join_path(home, 'Activity-Monitor-987654.txt')
+	previous_home := desktop_user_home
+	desktop_user_home = home
+	defer {
+		desktop_user_home = previous_home
+		os.rm(path) or {}
+		os.rm(detail_path) or {}
+		os.rmdir(home) or {}
+		unsafe { home.free() path.free() detail_path.free() }
+	}
+	assert !inspector.export_history_rates(home)
+	assert !os.exists(path)
+	initial := activity_inspector_io_snapshot('read_bytes: 0\nwrite_bytes: 0\n', true)
+	busy := activity_inspector_io_snapshot('read_bytes: 64\nwrite_bytes: 0\n', true)
+	missed := activity_inspector_io_snapshot('read_bytes: 256\nwrite_bytes: 0\n', true)
+	mut row := ActivityRow{pid: 987654, accounting_id: 300, state: `S`, gpu_time_ns: 0}
+	started := u64(1_716_555_123_000_000_000)
+	inspector.diagnostics.apply(&row, started, initial, true, u64(0), u64(0), none)
+	row.gpu_time_ns = 250_000_000
+	inspector.diagnostics.apply(&row, started + 1_000_000_000, busy, true, u64(3), u64(0), none)
+	inspector.diagnostics.break_rate_interval()
+	inspector.diagnostics.apply(&row, started + 2_000_000_000, missed, true, u64(9), u64(0), none)
+	inspector.mark_exited()
+	assert inspector.handle(activity_inspect_export_rates)
+	assert !os.exists(path)
+	assert inspector.handle(activity_inspect_diagnostics)
+	assert inspector.handle(activity_inspect_export_rates)
+	assert os.lstat(path)!.mode & 0o777 == 0o600
+	assert !os.exists(detail_path)
+	os.write_file(path, 'previous rates export\n')!
+	os.chmod(path, 0o644)!
+	assert inspector.handle(activity_inspect_export_rates)
+	assert os.lstat(path)!.mode & 0o777 == 0o600
+	assert inspector.handle(activity_inspect_export)
+	full := os.read_file(detail_path)!
+	rates := os.read_file(path)!
+	defer { unsafe { full.free() rates.free() } }
+	assert full.contains('PID: 987654\nExecutable: /private/bin/private-command\nCommand: private-command')
+	assert full.contains('/private/open-file') && full.contains('read_bytes: 1234')
+	assert full.ends_with(rates)
+	assert rates == '\nLatest activity samples\n2.00 since monitoring began\n1.00 since monitoring began\n'
+		+ 'GPU engine usage 25.0% (100% = one engine)\nDisk read 64 B/s · Disk write 0 B/s\n'
+		+ 'Event wakeups 3.0/s · Dispatches from idle 0/s\n0.00 since monitoring began\n'
+}
+
 fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {
 	prior := desktop_language
 	defer { set_desktop_language(prior) }
@@ -480,6 +539,45 @@ fn test_activity_history_gpu_engine_usage_translations_use_drawable_glyphs() {
 				glyph := face.glyph_for(u32(character))
 				assert glyph.width > 0 && glyph.height > 0, '${language.code()} GPU engine usage: no glyph for ${character}'
 			}
+		}
+	}
+}
+
+fn test_activity_history_export_action_is_localized_and_visible_at_narrow_widths() {
+	prior := desktop_language
+	defer { set_desktop_language(prior) }
+	fonts := load_fonts()
+	mut inspector := ActivityInspector{}
+	defer { inspector.close() }
+	overview := inspector.build(320, 240)
+	assert activity_views_element(overview, 'activity.inspector.export_rates') == none
+	free_tree(overview)
+	assert inspector.handle(activity_inspect_diagnostics)
+	empty := inspector.build(320, 240)
+	disabled := activity_views_element(empty, 'activity.inspector.export_rates') or { panic('missing Save rates') }
+	assert !disabled.enabled
+	free_tree(empty)
+	row := ActivityRow{pid: 42, accounting_id: 300, state: `S`}
+	inspector.diagnostics.apply(&row, u64(1), ActivityInspectorIoSnapshot{}, true, none, none, none)
+	for language in desktop_languages {
+		set_desktop_language(language)
+		label := tr('activity.inspector.export_rates')
+		assert label != 'activity.inspector.export_rates'
+		for character in label.runes() {
+			if character == ` ` { continue }
+			for face in fonts {
+				glyph := face.glyph_for(u32(character))
+				assert glyph.width > 0 && glyph.height > 0, '${language.code()} Save rates: no glyph for ${character}'
+			}
+		}
+		for width in [180, 320, 900]! {
+			tree := inspector.build(width, 240)
+			rates := activity_views_element(tree, 'activity.inspector.export_rates') or { panic('missing Save rates') }
+			detailed := activity_views_element(tree, 'activity.inspector.export') or { panic('missing Save report') }
+			assert rates.accessibility_label == label && rates.enabled && detailed.enabled
+			activity_layout_positive(tree, width, 240)
+			activity_layout_disjoint([rates, detailed])
+			free_tree(tree)
 		}
 	}
 }

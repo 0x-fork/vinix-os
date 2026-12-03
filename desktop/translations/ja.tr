@@ -2110,6 +2110,9 @@ activity.inspector.executable
 activity.inspector.export
 レポートを保存
 -----
+activity.inspector.export_rates
+レートを保存
+-----
 activity.inspector.export_failed
 レポートを保存できませんでした。
 -----

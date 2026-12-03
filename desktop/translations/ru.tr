@@ -2111,6 +2111,9 @@ activity.inspector.executable
 activity.inspector.export
 Сохранить отчёт
 -----
+activity.inspector.export_rates
+Сохранить скорости
+-----
 activity.inspector.export_failed
 Не удалось сохранить отчёт.
 -----

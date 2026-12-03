@@ -2111,6 +2111,9 @@ Executable:
 activity.inspector.export
 Save report
 -----
+activity.inspector.export_rates
+Save rates
+-----
 activity.inspector.export_failed
 Could not save the report.
 -----

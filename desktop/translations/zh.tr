@@ -2110,6 +2110,9 @@ activity.inspector.executable
 activity.inspector.export
 保存报告
 -----
+activity.inspector.export_rates
+保存速率
+-----
 activity.inspector.export_failed
 无法保存报告。
 -----
