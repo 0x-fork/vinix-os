@@ -82,3 +82,27 @@ The source patch, compiled tools, input pins, guest logs and physical SSH
 readback matched the complete private archive
 `~/.local/state/vinix/section18-block-status-json.pWwcNr.tar.gz`.
 Its SHA-256 is `0fafc165cb2c805dd4cf829d715fe093cec0cec91afbd877311250f31577ab12`.
+
+### Storage mapping journal qualification
+
+Revision `3fc13f60a` passed seven native test files, two focused files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 21 manual-free journal
+cases with heap tracking.
+
+Both disposable guests passed with the pinned `e4fb8cbfc` kernels. AArch64
+used the stock runner with the retained musl SDK. The x86-64 TCG replay used
+the stock runner's newly built tool stage and linked the final guest fixture
+with the account module path. Both guests preserved every byte of the backing
+disk.
+
+The guests matched all 16 authorized attempts against the private raw records
+and the journal CLI. The export reported counts for all six outcome kinds.
+Successful direct root changes, read-only reviews and denied UID 1000 requests
+sent to the authorization socket emitted no structured outcome. The original
+authentication log retained the actors and outcomes, and UID 1000 could not
+read or export the system journal.
+
+The verified archive contains the source patch, pinned kernels, staged tools,
+build logs and both guest workspaces. It is
+`~/.local/state/vinix/section18-storage-outcomes.vRL8CR.tar.gz` with SHA-256
+`b8456b456eacecb52354e519479264a5ed99743a5d93ec7e6d69144ef98f916a`.
