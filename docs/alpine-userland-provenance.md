@@ -1399,3 +1399,29 @@ The default Wine stage and its selected APK caches remain in
 `~/.local/state/vinix/section18-qemu-user-apk-integrity.0fUOHs/wine-current`.
 The verified sibling `wine-current.inventory.json` has SHA-256
 `72b24f901f5d8ed01c8120dd156eef9fa88a6916a37faf5e7d65578f42135e2d`.
+
+### TinyCC APK authentication qualification
+
+Revision `f31b1583b` built both production V layers using V source
+`edda834b9`. Each verified the Alpine v3.24 community index and all four
+originally pinned TinyCC APKs. The selected packages were
+`0.9.27_git20250619-r1`. The selection, provenance receipt and patched
+`stddef.h` matched the prior qualified build byte for byte.
+
+Both cold fixtures filled their caches from a retained signed mirror, then
+produced identical receipts, selections and payloads with the mirror
+unavailable. Each rejected the other architecture's signing key, a modified
+signed index and a modified APK. Both production scripts also rejected a
+changed cached APK before translating V or changing an existing stage.
+Six native test files passed.
+
+Both unbooted ISO fixtures matched the TinyCC executable, libraries and
+unmodified header to their APKs and inventoried the patched header
+separately. The qualification covered production staging and ISO
+verification.
+
+The signed inputs, complete production and fixture workspaces, source patch
+and logs are in
+`~/.local/state/vinix/section18-tcc-apk-authentication.sw8wgy/tinycc-apk-authentication.tar.gz`.
+The archive passed complete byte and metadata comparison. Its SHA-256 is
+`28eb8f864e487b70d37471f36bc3bfcca10a9ed751660ed9b2a72dbbd1e62a17`.
