@@ -63,9 +63,13 @@ pub enum Kind {
 	screen_share_file_send_expired
 	screen_share_file_receive_expired
 	screen_share_audio_receive_expired
+	dns_static_applied
+	dns_static_apply_failed
+	dns_dhcp_applied
+	dns_dhcp_apply_failed
 }
 
-const kind_count = int(Kind.screen_share_audio_receive_expired) + 1
+const kind_count = int(Kind.dns_dhcp_apply_failed) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

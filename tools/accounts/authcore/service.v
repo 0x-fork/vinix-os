@@ -57,6 +57,7 @@ pub:
 	// Where the kernel takes reports of a service's decisions, so that they
 	// are in one stream with its own (kernel/security/events.v); '' for none.
 	events  string = '/proc/security_events'
+	journal_actions bool
 	cost    accountcore.Cost = accountcore.default_cost
 	clock   fn () i64 = wall_clock
 	runner  fn (action Action, argv []string, input []u8, peer Peer, user string) RunResult = run_action
@@ -360,6 +361,7 @@ fn (env Env) run(peer Peer, request authproto.Frame) authproto.Frame {
 		}
 	}
 	result := env.runner(action, argv, request.fields[2], peer, user.name)
+	defer { env.report_action_result(action, result) }
 	if !result.started {
 		env.record(peer, 'run ${name} as ${user.name}', 'failed to start')
 		return reply(authproto.status_failed, 'the action could not be started')

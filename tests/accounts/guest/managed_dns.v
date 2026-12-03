@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import authclient
+import authproto
+import desktop.diagnosticlog
 import json2
 import net
 import os
@@ -12,6 +15,7 @@ fn C.res_query(&char, int, int, &u8, int) int
 
 const test_active_resolver = '/etc/resolv.conf'
 const test_dhcp_resolver = '/etc/.vinix-dhcp-resolv.conf'
+const dns_journal = '/var/log/vinix-diagnostics/events.jsonl'
 const static_boot_resolver = '# Vinix static resolver v1\nnameserver 192.0.2.53\noptions attempts:2 timeout:2\n'
 
 struct DnsProfileFixture {
@@ -39,6 +43,13 @@ fn dns_json_review(result Ran, before DnsProfileFixture, after DnsProfileFixture
 		return error('unexpected JSON DNS review: ${result.output}')
 	}
 	return review.fingerprint
+}
+
+fn managed_dns_wire_denial(fingerprint string) int {
+	mut response := authclient.ask_root(authclient.default_socket, authproto.op_run,
+		'network-dns-static'.bytes(), []u8{}, []u8{}, fingerprint.bytes(), '127.0.0.1'.bytes()) or { return 1 }
+	defer { response.close() }
+	return if response.code == authproto.status_denied { 0 } else { 2 }
 }
 
 fn managed_dns_lookup(mode string) int {
@@ -86,6 +97,25 @@ fn answer_fixture_dns(mut resolver net.UdpConn) {
 		resolver.write_to(peer, reply) or { break }
 	}
 	resolver.close() or {}
+}
+
+fn require_managed_dns_outcomes(expected []diagnosticlog.Kind) ! {
+	lines := read_text(dns_journal).split_into_lines().filter(it.contains('"component":"dns-profile"'))
+	if lines.len != expected.len { return error('unexpected managed DNS event count: ${lines.len}') }
+	for index, line in lines {
+		event := json2.decode[diagnosticlog.Event](line)!
+		if event.kind != expected[index] || event.version != 1 || event.component != 'dns-profile'
+			|| event.pid != 0 || event.value != 0 || diagnosticlog.json_line(event) != line {
+			return error('invalid managed DNS event fields: ${line}')
+		}
+	}
+}
+
+fn require_managed_dns_export() ! {
+	journal := diagnosticlog.system()!
+	summary := journal.summary(component: 'dns-profile')!
+	expected := '{"version":1,"events":[{"kind":"dns_static_applied","count":1},{"kind":"dns_static_apply_failed","count":1},{"kind":"dns_dhcp_applied","count":1},{"kind":"dns_dhcp_apply_failed","count":1}]}'
+	if json2.encode(summary) != expected { return error('managed DNS export did not contain just the expected counts') }
 }
 
 fn verify_managed_dns_profile(mut t Test) ! {
@@ -139,10 +169,18 @@ fn verify_managed_dns_profile(mut t Test) ! {
 	apply := [...tool, 'dns-apply-static', fingerprint, '127.0.0.1']
 	denied := run(apply, sam_password + '\n', db, sam)
 	t.check(denied.status != 0 && read_text(test_active_resolver) == static_boot_resolver, 'ordinary account cannot change DNS')
+	wire_denied := run(['/sbin/init', 'managed-dns-wire-denial', fingerprint], '', db, sam)
+	t.check(wire_denied.status == 0 && read_text(test_active_resolver) == static_boot_resolver,
+		'the authorization service refuses an ordinary DNS apply request on its socket')
 	direct := run(['/usr/sbin/vinix-system', 'dns', 'apply-static', fingerprint, '127.0.0.1'], '', db, alex)
 	t.check(direct.status != 0 && read_text(test_active_resolver) == static_boot_resolver, 'administrator must use authorization service')
 	changed := static_boot_resolver.replace('192.0.2.53', '192.0.2.54')
 	os.write_file(test_active_resolver, changed)!
+	root_direct := run(['/usr/sbin/vinix-system', 'dns', 'apply-static', fingerprint, '127.0.0.1'],
+		'', none, none)
+	t.check(root_direct.status != 0 && read_text(test_active_resolver) == changed,
+		'direct root invocation also refuses the stale review')
+	require_managed_dns_outcomes([])!
 	stale := run(apply, alex_password + '\n', db, alex)
 	t.check(stale.status != 0 && read_text(test_active_resolver) == changed, 'stale static review cannot replace new settings')
 	fresh := run([...tool, 'dns-review-static-json', '127.0.0.1'], '', db, alex)
@@ -160,6 +198,10 @@ fn verify_managed_dns_profile(mut t Test) ! {
 	auto := DnsProfileFixture{'dhcp', source.split_into_lines().filter(it.starts_with('nameserver ')).map(it['nameserver '.len..])}
 	dhcp_fingerprint := dns_json_review(preview_json, loopback, auto)!
 	t.check(preview.status == 0 && hosts_fingerprint(preview.output) == dhcp_fingerprint, 'ordinary DHCP reviews share the same text and JSON fingerprint')
+	before_restore := read_text(test_active_resolver)
+	wrong_dhcp := run([...tool, 'dns-apply-dhcp', '0'.repeat(64)], alex_password + '\n', db, alex)
+	t.check(wrong_dhcp.status != 0 && read_text(test_active_resolver) == before_restore,
+		'wrong DHCP fingerprint preserves the active profile')
 	restored := run([...tool, 'dns-apply-dhcp', dhcp_fingerprint], alex_password + '\n', db, alex)
 	status := run([...tool, 'dns'], '', db, sam)
 	dhcp_json := run([...tool, 'dns-json'], '', db, sam)
@@ -173,7 +215,16 @@ fn verify_managed_dns_profile(mut t Test) ! {
 		&& help.output.contains('  network dns-review-dhcp-json\n'), 'administrator help lists all JSON DNS commands')
 	log := read_text('/var/log/vinix/auth.log')
 	t.check(log.contains('uid=${alex.uid} run network-dns-static as alex: exit 0')
-		&& log.contains('uid=${alex.uid} run network-dns-dhcp as alex: exit 0'), 'audit names the actor and both DNS actions')
+		&& log.contains('uid=${alex.uid} run network-dns-static as alex: exit 1')
+		&& log.contains('uid=${alex.uid} run network-dns-dhcp as alex: exit 0')
+		&& log.contains('uid=${alex.uid} run network-dns-dhcp as alex: exit 1')
+		&& log.contains('uid=${sam.uid} run network-dns-static: denied'), 'audit names the actor and both DNS action outcomes')
+	require_managed_dns_outcomes([.dns_static_apply_failed, .dns_static_applied, .dns_dhcp_apply_failed, .dns_dhcp_applied])!
+	require_managed_dns_export()!
+	private_journal := run(['/sbin/init', 'probe', 'read', dns_journal], '', db, sam)
+	t.check(mode_of(dns_journal) == 0o600 && owner_of(dns_journal) == 0 && private_journal.status != 0,
+		'ordinary account cannot read the private DNS events')
+	t.info('Managed DNS authorization journal records one private outcome per authorized apply and exports fixed counts')
 	t.info('DNS JSON status and reviews preserved resolver order, authorization and fingerprints')
 }
 

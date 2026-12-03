@@ -22,6 +22,19 @@ system. Use the `fingerprint` from the corresponding review. Any account can
 inspect and review. Apply requires administrator authorization and records the
 action name, actor, and result in the authentication log.
 
+The private system journal records one outcome for each authorized apply
+attempt. `dns_static_applied` and `dns_static_apply_failed` cover static
+settings, and `dns_dhcp_applied` and `dns_dhcp_apply_failed` cover switches to
+DHCP. An authorized action that cannot start records a failure. The event uses
+the fixed `dns-profile` component and omits the account, resolver addresses,
+fingerprint, arguments and command output. Use the system journal or its
+count-only export from an authorized root session.
+
+```sh
+vinix-diagnostics tail 20 --system --component dns-profile
+vinix-diagnostics export --system --component dns-profile
+```
+
 A static review binds the current resolver file and the exact normalized
 address list. If the current file changes, review the operation again. A DHCP
 review selects the live DHCP source and displays that source's current list.

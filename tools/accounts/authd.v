@@ -184,6 +184,7 @@ fn main() {
 		actions:  root + '/usr/share/vinix/actions'
 		session:  os.join_path(run_dir, 'session', 'active')
 		log:      root + '/var/log/vinix/auth.log'
+		journal_actions: !testing
 		cost:     cost
 	}
 	// Fail now rather than at the first login if the accounts are unusable.

@@ -17,6 +17,7 @@ import os
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == 'managed-dns-lookup' { exit(managed_dns_lookup(os.args[2])) }
+	if os.args.len == 3 && os.args[1] == 'managed-dns-wire-denial' { exit(managed_dns_wire_denial(os.args[2])) }
 	if os.args.len == 3 && os.args[1] == 'gateway-ioctl-denial' { exit(gateway_ioctl_denial(os.args[2])) }
 	if os.args.len == 3 && os.args[1] == 'gateway-wire-denial' { exit(gateway_wire_denial(os.args[2])) }
 	if os.args.len == 3 && os.args[1] == 'profile-ioctl-denial' { exit(profile_ioctl_denial(os.args[2] == 'namespace')) }

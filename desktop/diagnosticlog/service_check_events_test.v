@@ -46,3 +46,15 @@ fn test_screen_share_transfer_expiry_preserves_existing_kind_ordinals() {
 		assert record.kind == kind && record.component == 'screen-share' && record.pid == 0 && record.value == 0
 	}
 }
+
+fn test_managed_dns_outcomes_preserve_existing_kind_ordinals() {
+	legacy := stored_kind('53') or { panic('missing legacy audio receive expiry kind') }
+	assert legacy == .screen_share_audio_receive_expired
+	for name in ['dns_static_applied', 'dns_static_apply_failed', 'dns_dhcp_applied',
+		'dns_dhcp_apply_failed'] {
+		kind := kind_named(name) or { panic('missing managed DNS outcome kind') }
+		line := json_line(event(kind, 'dns-profile', 0, 0))
+		record := decode_record(line, ScanOptions{}) or { panic('missing managed DNS outcome record') }
+		assert record.kind == kind && record.component == 'dns-profile' && record.pid == 0 && record.value == 0
+	}
+}
