@@ -1228,6 +1228,7 @@ fn qualify_saved_apply(fleet string, work string, log string, mut env map[string
 		os.write_file(work + '/saved-rollout-${test.mode}.log', 'exit ${output.status}\n${output.stdout}')!
 	}
 	qualify_apply_result_refusals(fleet, work, receipt, approved, env)!
+	qualify_apply_result_comparison(fleet, work, receipt, approved, env)!
 	env.delete('VINIX_FLEET_RESULT_PATH')
 	env['VINIX_FLEET_FIXTURE_MODE'] = ''
 }
@@ -1250,6 +1251,86 @@ fn expect_exported_result(fleet string, args []string, outcome string, counts [3
 	check(reply.status == 0 && reply.stderr == '' && reply.stdout == expected,
 		'exported rollout counts differed for ${args[0]}: ${reply.stdout}${reply.stderr}')!
 	return reply.stdout
+}
+
+struct ComparedAttempt {
+	outcome     string
+	preflight   string
+	exit_status ?int
+}
+
+struct ComparedRolloutHost {
+	host     string
+	previous string
+	current  string
+}
+
+fn expect_compared_result(fleet string, args []string, previous ComparedAttempt,
+	current ComparedAttempt, changes []ComparedRolloutHost, env map[string]string) !string {
+	expected := '{"format":1,"review_sha256":"${args[3]}","previous":${json2.encode(previous)},' +
+		'"current":${json2.encode(current)},"changes":${json2.encode(changes)}}\n'
+	reply := capture(fleet, ['compare-results', ...args], env)!
+	check(reply.status == 0 && reply.stderr == '' && reply.stdout == expected,
+		'compared rollout checkpoints differed: ${reply.stdout}${reply.stderr}')!
+	return reply.stdout
+}
+
+fn expect_compare_result_refusal(fleet string, args []string, reason string, env map[string]string) ! {
+	reply := capture(fleet, ['compare-results', ...args], env)!
+	check(reply.status == 1 && reply.stdout == '' && reply.stderr.contains(reason),
+		'comparison did not refuse ${reason} before printing a report: ${reply.stdout}${reply.stderr}')!
+}
+
+fn qualify_apply_result_comparison(fleet string, work string, receipt string, approved string,
+	env map[string]string) ! {
+	log := work + '/calls.log'
+	before := calls(log)!
+	mut offline := env.clone()
+	offline['PATH'] = work + '/no-result-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	check(capture(fleet, ['--help'], offline)!.stdout.contains(
+		'compare-results PREVIOUS_RESULT_FILE CURRENT_RESULT_FILE REVIEW_DIR REVIEW_SHA256'),
+		'rollout comparison is absent from help')!
+	failed := work + '/saved-rollout-failed-first.jsonl'
+	interrupted := work + '/saved-rollout-interrupt-result.jsonl'
+	failed_second := work + '/saved-rollout-failed-second.jsonl'
+	complete := work + '/saved-rollout-preflight-fit.jsonl'
+	failed_state := ComparedAttempt{'failed', 'not_requested', 1}
+	complete_state := ComparedAttempt{'complete', 'passed', 0}
+	result := expect_compared_result(fleet, [failed, complete, receipt, approved], failed_state,
+		complete_state, [ComparedRolloutHost{'first', 'unconfirmed', 'confirmed'},
+		ComparedRolloutHost{'second', 'skipped', 'confirmed'}], offline)!
+	os.write_file(work + '/compared-result-failed-to-complete.json', result)!
+	result_interrupted := expect_compared_result(fleet, [failed_second, interrupted, receipt, approved],
+		failed_state, ComparedAttempt{'unfinished', 'not_requested', none}, [], offline)!
+	os.write_file(work + '/compared-result-failed-to-unfinished.json', result_interrupted)!
+	result_blocked := expect_compared_result(fleet, [work + '/saved-rollout-preflight-incomplete.jsonl',
+		work + '/saved-rollout-preflight-fingerprint.jsonl', receipt, approved],
+		ComparedAttempt{'failed', 'blocked', 1}, ComparedAttempt{'failed', 'blocked', 3}, [], offline)!
+	os.write_file(work + '/compared-result-blocked.json', result_blocked)!
+	expect_compared_result(fleet, [complete, complete, receipt, approved], complete_state,
+		complete_state, [], offline)!
+	text := os.read_file(complete)!
+	fixture := work + '/comparison-checkpoint.jsonl'
+	os.write_file(fixture, text + '{"format":')!
+	os.chmod(fixture, 0o600)!
+	check(expect_compared_result(fleet, [failed, fixture, receipt, approved], failed_state,
+		complete_state, [ComparedRolloutHost{'first', 'unconfirmed', 'confirmed'},
+		ComparedRolloutHost{'second', 'skipped', 'confirmed'}], offline)! == result,
+		'a torn final write changed the comparison')!
+	os.write_file(fixture, text + '{"format":\n')!
+	expect_compare_result_refusal(fleet, [fixture, complete, receipt, approved], 'previous result', offline)!
+	expect_compare_result_refusal(fleet, [failed, fixture, receipt, approved], 'current result', offline)!
+	os.write_file(fixture, text.replace('"second"', '"foreign"'))!
+	expect_compare_result_refusal(fleet, [failed, fixture, receipt, approved], 'approved review or format', offline)!
+	os.write_file(fixture, text)!
+	os.chmod(fixture, 0o644)!
+	expect_compare_result_refusal(fleet, [failed, fixture, receipt, approved], 'private, bounded fleet result', offline)!
+	expect_compare_result_refusal(fleet, [failed, complete, receipt, '0'.repeat(64)], 'approved SHA-256', offline)!
+	expect_compare_result_refusal(fleet, [failed, complete, receipt], 'Usage', offline)!
+	check(calls(log)! == before && os.read_file(complete)! == text,
+		'offline rollout comparison reached SSH or changed an input')!
+	println('FLEET RESULT COMPARISON PASS native outcomes, ordering, torn record and offline refusals')
 }
 
 fn expect_result_refusal(fleet string, args []string, env map[string]string) ! {
@@ -1825,7 +1906,46 @@ fn qualify_retained_rollout_results(fleet string, work string, captures string) 
 			os.write_file(work + '/${arch}-${mode}.counts.json', counts)!
 		}
 		println('FLEET RESULT PASS ${arch} four retained packaged OpenSSH inspections and count-only exports without SSH')
+		qualify_retained_result_comparisons(fleet, work, dir, arch, offline)!
 	}
+}
+
+fn qualify_retained_result_comparisons(fleet string, work string, dir string, arch string,
+	offline map[string]string) ! {
+	receipt := dir + '/receipt'
+	approved := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
+	blocked := dir + '/rollout-blocked.jsonl'
+	denied := dir + '/rollout-denied.jsonl'
+	partial := dir + '/rollout-partial.jsonl'
+	complete := dir + '/rollout-success.jsonl'
+	retry := dir + '/retry-receipt'
+	retry_pin := sha256.hexhash(os.read_file(retry + '/review.tsv')!)
+	failed_state := ComparedAttempt{'failed', 'not_requested', 1}
+	blocked_report := expect_compared_result(fleet, [blocked, denied, receipt, approved],
+		ComparedAttempt{'failed', 'blocked', 1}, failed_state,
+		[ComparedRolloutHost{'first', 'skipped', 'unconfirmed'}], offline)!
+	os.write_file(work + '/${arch}-compared-blocked-to-denied.json', blocked_report)!
+	partial_report := expect_compared_result(fleet, [denied, partial, receipt, approved], failed_state,
+		failed_state, [ComparedRolloutHost{'first', 'unconfirmed', 'confirmed'},
+		ComparedRolloutHost{'second', 'skipped', 'unconfirmed'}], offline)!
+	os.write_file(work + '/${arch}-compared-denied-to-partial.json', partial_report)!
+	complete_state := ComparedAttempt{'complete', 'passed', 0}
+	complete_report := expect_compared_result(fleet, [complete, complete, retry, retry_pin],
+		complete_state, complete_state, [], offline)!
+	os.write_file(work + '/${arch}-compared-complete.json', complete_report)!
+	partial_text := os.read_file(partial)!
+	interrupted := work + '/${arch}-interrupted.jsonl'
+	os.write_file(interrupted, partial_text.trim_right('\n').all_before_last('\n') + '\n{"format":')!
+	os.chmod(interrupted, 0o600)!
+	interrupted_report := expect_compared_result(fleet, [partial, interrupted, receipt, approved],
+		failed_state, ComparedAttempt{'unfinished', 'not_requested', none}, [], offline)!
+	os.write_file(work + '/${arch}-compared-failed-to-unfinished.json', interrupted_report)!
+	expect_compare_result_refusal(fleet, [partial, complete, receipt, approved], 'current result', offline)!
+	expect_compare_result_refusal(fleet, [partial, complete, retry, retry_pin], 'previous result', offline)!
+	expect_compare_result_refusal(fleet, [denied, partial, receipt, retry_pin], 'approved SHA-256', offline)!
+	check(os.read_file(partial)! == partial_text && sha256.hexhash(os.read_file(receipt + '/review.tsv')!) == approved,
+		'rollout comparison changed retained inputs')!
+	println('FLEET RESULT COMPARISON PASS ${arch} retained packaged OpenSSH journals without SSH')
 }
 
 fn qualify_retained_recovery_reviews(fleet string, work string, captures string) ! {

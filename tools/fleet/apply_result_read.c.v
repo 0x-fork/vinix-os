@@ -103,13 +103,16 @@ mut:
 	skipped     int
 }
 
-fn summarize_apply_result(result FleetApplyResult) ApplyResultCounts {
-	outcome := if code := result.exit_status {
+fn apply_result_outcome(result FleetApplyResult) string {
+	return if code := result.exit_status {
 		if code == 0 { 'complete' } else { 'failed' }
 	} else {
 		'unfinished'
 	}
-	mut counts := ApplyResultCounts{outcome: outcome, hosts: result.hosts.len}
+}
+
+fn summarize_apply_result(result FleetApplyResult) ApplyResultCounts {
+	mut counts := ApplyResultCounts{outcome: apply_result_outcome(result), hosts: result.hosts.len}
 	for host in result.hosts {
 		match host.status {
 			'confirmed' { counts.confirmed++ }
@@ -135,6 +138,58 @@ fn report_apply_result(path string, directory string, approved string, counts_on
 	} else {
 		println(json2.encode(result))
 	}
+}
+
+struct ApplyAttemptState {
+	outcome     string
+	preflight   string
+	exit_status ?int
+}
+
+struct ApplyHostChange {
+	host     string
+	previous string
+	current  string
+}
+
+struct ApplyResultComparison {
+	format        int = 1
+	review_sha256 string
+	previous      ApplyAttemptState
+	current       ApplyAttemptState
+	changes       []ApplyHostChange
+}
+
+fn apply_attempt_state(result FleetApplyResult) ApplyAttemptState {
+	return ApplyAttemptState{
+		outcome:     apply_result_outcome(result)
+		preflight:   result.preflight
+		exit_status: result.exit_status
+	}
+}
+
+fn compare_apply_results(previous_path string, current_path string, directory string, approved string) ! {
+	receipt := load_approved_receipt(directory, approved)!
+	previous := load_apply_checkpoint(previous_path, approved, receipt) or {
+		return error('previous result: ${err.msg()}')
+	}
+	current := load_apply_checkpoint(current_path, approved, receipt) or {
+		return error('current result: ${err.msg()}')
+	}
+	// Both checkpoints have the exact same sorted alias list from the receipt.
+	mut changes := []ApplyHostChange{}
+	for index, before in previous.hosts {
+		after := current.hosts[index]
+		if before.status != after.status {
+			changes << ApplyHostChange{host: before.host, previous: before.status, current: after.status}
+		}
+	}
+	println(json2.encode(ApplyResultComparison{
+		review_sha256: approved
+		previous:      apply_attempt_state(previous)
+		current:       apply_attempt_state(current)
+		changes:       changes
+	}))
 }
 
 fn (checkpoint FleetApplyResult) remaining_hosts() []FleetApplyHost {

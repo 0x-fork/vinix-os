@@ -286,6 +286,29 @@ preflight results or recorded exit codes.
 The command runs offline and exits 0 for any valid checkpoint. Rejected
 inputs exit 1 and leave standard output empty.
 
+#### Compare two saved rollouts offline
+
+```sh
+/tmp/vinix-fleet compare-results previous-rollout.jsonl current-rollout.jsonl \
+    nightly-review "$approved_receipt_sha256"
+```
+
+Both journals must belong to the same approved review and match its host
+list. Fleet checks every completed checkpoint and compares the last valid
+record in each journal. An incomplete trailing line is ignored. The
+comparison uses the order of the two file arguments.
+
+The format-1 JSON report includes `review_sha256`, `previous`, `current`,
+and `changes`. Each attempt reports its `preflight` and `outcome`. A
+completed or failed attempt includes its saved `exit_status`. An unfinished
+attempt omits that field. Each changed host has its alias and its `previous`
+and `current` statuses, sorted by alias. An empty `changes` list can still
+accompany a change in the overall attempt state. Keep the report private.
+
+The comparison runs offline. It exits 0 for any valid pair and exits 1
+with empty standard output for an unapproved review, a mismatched host list
+or an invalid journal.
+
 #### Audit the unconfirmed host from a saved rollout
 
 ```sh
