@@ -130,11 +130,12 @@ fn index_signature(path string, key_name string) !IndexSignature {
 	return error('Alpine index signature member must contain exactly one signature')
 }
 
-fn index_payload(path string) !(i64, string) {
+fn index_payload(path string, include_content bool) !(i64, string, []u8) {
 	mut reader := tarstream.open_concatenated_bounded(path, max_signature_tar)!
 	defer { reader.close() }
 	mut bytes := i64(0)
 	mut digest := ''
+	mut content := []u8{}
 	mut description := false
 	for {
 		entry := reader.next() or {
@@ -156,18 +157,36 @@ fn index_payload(path string) !(i64, string) {
 					return error('empty or repeated Alpine APKINDEX entry')
 				}
 				bytes = entry.size
-				digest = reader.digest()!
+				if include_content {
+					content = []u8{len: int(bytes)}
+					reader.read(mut content)!
+					digest = sha256.sum(content).hex()
+				} else {
+					digest = reader.digest()!
+				}
 			}
 			else { return error('unexpected entry in Alpine index payload') }
 		}
 	}
 	if bytes == 0 { return error('missing Alpine APKINDEX entry') }
-	return bytes, digest
+	return bytes, digest, content
+}
+
+pub fn verify_signed_index(archive_path string, key_path string, key_sha256 string) !IndexVerification {
+	verification, _ := signed_index(archive_path, key_path, key_sha256, false)!
+	return verification
+}
+
+// Read the APKINDEX entry from the same verified archive snapshot used for the
+// signature check, ready for direct parsing.
+pub fn read_signed_index(archive_path string, key_path string, key_sha256 string) !string {
+	_, content := signed_index(archive_path, key_path, key_sha256, true)!
+	return content.bytestr()
 }
 
 // Read both inputs once. Every hash and the RSA verification then use those
 // exact bytes, even if a mirror cache or the key path is replaced concurrently.
-pub fn verify_signed_index(archive_path string, key_path string, key_sha256 string) !IndexVerification {
+fn signed_index(archive_path string, key_path string, key_sha256 string, include_content bool) !(IndexVerification, []u8) {
 	if !hexadecimal(key_sha256, 64) {
 		return error('pinned Alpine public key SHA-256 must be 64 lowercase hex digits')
 	}
@@ -205,7 +224,7 @@ pub fn verify_signed_index(archive_path string, key_path string, key_sha256 stri
 	if gzip_member_size(signed, max_index_tar)! != signed.len {
 		return error('unexpected data after the signed Alpine index gzip member')
 	}
-	apkindex_bytes, apkindex_sha256 := index_payload(signed_copy)!
+	apkindex_bytes, apkindex_sha256, content := index_payload(signed_copy, include_content)!
 	return IndexVerification{
 		index_archive_sha256: sha256.sum(archive).hex()
 		signed_member_sha256: sha256.sum(signed).hex()
@@ -214,5 +233,5 @@ pub fn verify_signed_index(archive_path string, key_path string, key_sha256 stri
 		signature_algorithm:  signature.algorithm
 		signing_key:          key_name
 		signing_key_sha256:   key_sha256
-	}
+	}, content
 }

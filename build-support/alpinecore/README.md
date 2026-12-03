@@ -12,6 +12,14 @@ Version constraints remain stripped rather than evaluated. Errors produce no
 partial manifest. CLI help and syntax/read diagnostics are native text; statuses
 remain 0 for success, 1 for resolution/read errors and 2 for argument errors.
 
+The CLI can resolve from saved, signed APK v2 indexes using one
+`--signed-index REPOSITORY APKINDEX.tar.gz ALPINE_KEY.rsa.pub KEY_SHA256` per
+repository. The signature verifier supplies the authenticated `APKINDEX`
+contents to the same resolver. Use one input mode for the whole invocation.
+Building the host CLI links zlib and libarchive. Signed resolution uses
+OpenSSL or LibreSSL on the host.
+[Signed resolution and trust inputs](../../docs/alpine-userland-provenance.md#resolve-packages-from-signed-repository-indexes)
+
 Run the native checks with:
 
 ```sh

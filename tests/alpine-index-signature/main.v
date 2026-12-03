@@ -7,6 +7,9 @@ import os
 import sourcecommand
 
 const official_pin = 'd11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d'
+const minecraft_packages = ['gcompat', 'jemalloc', 'openal-soft-libs', 'glfw', 'freetype', 'harfbuzz',
+	'mesa-dri-gallium', 'mesa-gl', 'mesa-egl', 'mesa-gbm', 'libx11', 'libxcursor', 'libxrandr',
+	'libxinerama', 'libxi', 'libxxf86vm', 'wayland-libs-server']
 
 struct Receipt {
 	format               int
@@ -60,9 +63,49 @@ fn signed_offset(bytes []u8, digest string) !int {
 	return error('receipt does not identify the compressed signed member')
 }
 
+fn resolver_case(tool string, work string, name string, args []string, status int, diagnostic string) !string {
+	result := sourcecommand.capture([tool, ...args], os.environ(), 60, 65536, unsafe { nil })!
+	os.write_file(os.join_path(work, 'resolver-' + name + '.json'), json2.encode(result))!
+	if result.status != status || (status == 0 && result.stderr != '')
+		|| (status != 0 && (result.stdout != '' || !result.stderr.contains(diagnostic))) {
+		return error('${name}: unexpected resolver response: ${result}')
+	}
+	println('PASS resolver-${name}')
+	return result.stdout
+}
+
+fn qualify_resolver(tool string, saved_manifest string, inputs string, key string, work string) ! {
+	main_index := os.join_path(inputs, 'main_APKINDEX')
+	community_index := os.join_path(inputs, 'community_APKINDEX')
+	main_signed := ['--signed-index', 'main', main_index + '.tar.gz', key, official_pin]
+	community_signed := ['--signed-index=community', community_index + '.tar.gz', key, official_pin]
+	main_raw := ['--index=main', main_index]
+	community_raw := ['--index', 'community', community_index]
+	signed := resolver_case(tool, work, 'signed', [...main_signed, ...community_signed,
+		...minecraft_packages], 0, '')!
+	raw := resolver_case(tool, work, 'legacy', [...main_raw, ...community_raw,
+		...minecraft_packages], 0, '')!
+	if signed != raw || signed != os.read_file(saved_manifest)! || signed.split_into_lines().len != 55
+		|| !signed.contains('main\t') || !signed.contains('community\t') {
+		return error('signed, raw and retained Minecraft manifests differ')
+	}
+	resolver_case(tool, work, 'wrong-pin', [...main_signed, '--signed-index=community',
+		community_index + '.tar.gz', key, '0'.repeat(64), 'gcompat'], 1, 'SHA-256 pin mismatch')!
+	resolver_case(tool, work, 'tampered', [...community_signed, '--signed-index=main',
+		os.join_path(work, 'header-changed.tar.gz'), key, official_pin, 'gcompat'], 1,
+		'RSA signature verification failed')!
+	for mixed in [[...main_signed, ...community_raw], [...main_raw, ...community_signed]] {
+		resolver_case(tool, work, if mixed[0] == '--signed-index' { 'signed-raw' } else { 'raw-signed' },
+			[...mixed, 'gcompat'], 2, 'either --signed-index or --index')!
+	}
+	resolver_case(tool, work, 'missing-pin', main_signed[..4], 2, 'KEY_SHA256')!
+	resolver_case(tool, work, 'unresolvable', [...main_signed, ...community_signed,
+		'vinix-nonexistent-resolver-package'], 1, 'unresolved Alpine dependency')!
+}
+
 fn qualify(args []string) ! {
-	if args.len != 5 {
-		return error('usage: alpine-index-signature TOOL RETAINED_INDEX_DIR OFFICIAL_KEY OTHER_OFFICIAL_KEY FRESH_WORK')
+	if args.len !in [5, 7] {
+		return error('usage: alpine-index-signature TOOL RETAINED_INDEX_DIR OFFICIAL_KEY OTHER_OFFICIAL_KEY FRESH_WORK [ALPINE_RESOLVE SAVED_PACKAGE_MANIFEST]')
 	}
 	tool := os.abs_path(args[0])
 	inputs := os.abs_path(args[1])
@@ -118,6 +161,9 @@ fn qualify(args []string) ! {
 	run_case(tool, work, 'extra-member', [suffix, key, official_pin], 1,
 		'RSA signature verification failed')!
 	run_case(tool, work, 'missing-arguments', [archive, key], 2, 'Usage:')!
+	if args.len == 7 {
+		qualify_resolver(os.abs_path(args[5]), os.abs_path(args[6]), inputs, key, work)!
+	}
 }
 
 fn main() {

@@ -99,10 +99,29 @@ exits nonzero and emits no receipt on verification failure.
 [Alpine APK v2 format](https://github.com/alpinelinux/apk-tools/blob/master/doc/apk-v2.5.scd) ·
 [Alpine index signing implementation](https://github.com/alpinelinux/abuild/blob/master/abuild-sign.in)
 
+### Resolve packages from signed repository indexes
+
+Use `--signed-index` to authenticate the saved compressed indexes and pass
+their `APKINDEX` contents directly to the resolver. Repeat the option in
+repository precedence order. Supply the published key filename and its
+independently pinned SHA-256 for each archive.
+
+```sh
+./build-support/alpine-resolve \
+  --signed-index main main_APKINDEX.tar.gz "$alpine_key_path" "$alpine_key_sha256" \
+  --signed-index community community_APKINDEX.tar.gz "$alpine_key_path" "$alpine_key_sha256" \
+  gcompat freetype
+```
+
+The resolver parses the authenticated archive snapshot and writes the same
+tab-separated repository and APK filenames as `--index`. A signed run requires
+`--signed-index` for every repository. A signature, parsing, or resolution
+failure produces no manifest. Standalone `--index` continues to accept raw
+unpacked indexes.
+
 Use a trusted release input record for the desired branch, architecture and
-index revision. Existing build and ISO receipt paths continue to record
-provenance as before. Per-APK signature verification and automatic use of
-signed indexes by the layer builders remain open.
+index revision. Per-APK signature verification and adoption of signed indexes
+by the layer builders remain open.
 
 ### AArch64 developer tools overlay
 
