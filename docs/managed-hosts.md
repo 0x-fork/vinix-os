@@ -110,3 +110,26 @@ The complete archive matched the retained source patch, tool hashes, kernel
 pins, test logs and guest workspaces. It is
 `~/.local/state/vinix/section18-managed-hosts-json.WuCvZX.tar.gz` with SHA-256
 `10d70e057513695fa36a1c2f258e5f7358b54c680de73c373c8e71c173f1fba4`.
+
+### Managed hosts apply journal qualification
+
+Revision `aaaf83a2a` passed 14 native test files and all 21 manual-free journal
+cases with heap tracking. Two test files also passed under AddressSanitizer
+and UndefinedBehaviorSanitizer. The Linux-target fixture passed its type check.
+
+The managed-hosts scenario passed in AArch64 HVF and x86-64 TCG guests using
+the pinned `c69c7fb04` kernels. The focused replays used fresh stock scenario
+init binaries and freshly linked authorization daemons with checksum-verified
+support tools from the managed DNS outcome run. The duplicate full builds
+were stopped during unrelated package staging.
+
+Both guests verified zero managed-hosts outcomes from ordinary socket denials,
+direct root set and remove, and read-only inventory and reviews. Authorized
+set and remove each recorded one success and one failure. The private journal
+used fixed fields and root-only access. Its export contained just the four
+counts, and the detailed authentication log retained the actors and results.
+
+The verified archive contains the source patch, kernel and tool hashes, build
+logs and both guest workspaces. It is
+`~/.local/state/vinix/section18-hosts-outcomes.wFG3Zg.tar.gz` with SHA-256
+`152c805291eea2c9feebb17974f703f2dbddf794e467723941a004164ac745f4`.
