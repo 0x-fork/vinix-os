@@ -340,3 +340,25 @@ The source patch, inputs, binaries and logs are in
 All 380 inventory entries matched the fresh restore. The restored command
 and fixtures passed the selection replay again. The archive SHA-256 is
 `273c014ac5ad7eb1e088202a3ccc4f08e647f5b3a2b348e37745b243f44ae5c6`.
+
+### Repeated fleet drift qualification
+
+Revision `7f93b5441` passed all three native test files and their
+AddressSanitizer and UndefinedBehaviorSanitizer replay. The tests covered
+sort order, exact case, host and account binding, and omission after a
+change to the UID, local principal, revision or directory result. The
+separate live loopback TLS LDAP regression passed all 36 cases.
+
+With an empty executable path, each retained AArch64 and x86-64 OpenSSH
+and TLS LDAP capture produced one exact drift row when compared with
+itself. Comparing a review of an empty second host in either direction, or
+changing only the directory principal's case, produced header-only output.
+Both captures refused wrong digests on either side, a changed pinned host
+row and a truncated receipt with empty standard output. Prior comparison,
+list and withdrawal selection replays also passed.
+
+The evidence is retained at
+`~/.local/state/vinix/section18-fleet-repeated-drift.tBQ7As/repeated-drift.tar.gz`.
+All 702 inventory entries matched a fresh restore, and the restored command
+and fixtures passed the repeated drift replay. The archive SHA-256 is
+`100113afc0fa9ca2450177a3906718c63d6cd29fa6021c9e953d737bd4ec4cb6`.
