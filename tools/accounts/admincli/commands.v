@@ -62,6 +62,7 @@ pub const commands = [
 	Command{'storage', 'apply-remove', ['DEVICE', 'FINGERPRINT'], auth, ['run', 'storage-remove-apply'], false},
 	Command{'network', 'status', [], '', ['/proc/net/dev'], false},
 	Command{'network', 'status-json', [], '/usr/sbin/vinix-system', ['network-status-json'], false},
+	Command{'network', 'snapshot-json', [], '/usr/sbin/vinix-system', ['network-snapshot-json'], false},
 	Command{'network', 'interfaces', [], '/usr/sbin/vinix-system', ['interfaces'], false},
 	Command{'network', 'routes', [], '/usr/sbin/vinix-system', ['routes'], false},
 	Command{'network', 'hostname', ['NAME'], auth, ['run', 'hostname-set'], false},

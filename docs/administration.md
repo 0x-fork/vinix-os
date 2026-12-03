@@ -13,7 +13,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
 | `users` | `list`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
 | `storage` | `mounts`, `mounts-json`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
-| `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
+| `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `snapshot-json` gathers links, addresses, routes and counters in one report. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
 | `updates` | `list`, `review-upgrade`, `apply-upgrade FINGERPRINT` manage application updates | Package service read permissions. Applying a reviewed change requires an administrator password or root |
 | `updates` | `trial-receipt CHALLENGE` records the release and selected file digests from a [live trial boot](system-update-review.md#verify-the-live-trial-boot) | Read access to the trial guest's RAM root |
@@ -183,6 +183,10 @@ grouped by interface.
 `vinix-admin network status-json` reports cumulative receive and transmit
 counters by interface.
 [Traffic counter schema](network-interface-inventory.md#traffic-counters-by-interface)
+
+`vinix-admin network snapshot-json` gathers links, addresses, published
+routes and cumulative counters for remote inspection in one JSON report.
+[Combined network snapshot](network-interface-inventory.md#combined-network-snapshot)
 
 `vinix-admin network ipv4-profile-json` reports the live static profile.
 Use `ipv4-profile-review-json ADDRESS/PREFIX,GATEWAY` to obtain the current

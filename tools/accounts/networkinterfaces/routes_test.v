@@ -75,3 +75,53 @@ fn test_routes_require_matching_link_snapshots_and_keep_route_less_interfaces() 
 		assert false, 'accepted a route for an absent interface'
 	}
 }
+
+fn test_snapshot_matches_addresses_routes_and_traffic_in_interface_index_order() ! {
+	lo := link_message(1, 'lo')
+	eth := link_message(2, 'eth0')
+	mut address := [u8(2), 24, 128, 0, 2, 0, 0, 0]
+	put_attribute(mut address, 2, [u8(192), 0, 2, 7])
+	mut route := [u8(2), 0, 0, 0, 254, 4, 0, 1, 0, 0, 0, 0]
+	put_attribute(mut route, rta_oif, [u8(2), 0, 0, 0])
+	put_attribute(mut route, rta_gateway, [u8(192), 0, 2, 1])
+	traffic := TrafficInventory{interfaces: [TrafficInterface{
+		name: 'eth0'
+		receive: ReceiveCounters{bytes: 0xffffffffffffffff, packets: 21}
+		transmit: TransmitCounters{bytes: 18, carrier: 1}
+	}, TrafficInterface{name: 'lo'}]}
+	result := decode_snapshot([eth, lo], [address], [route], traffic, [lo, eth])!
+	assert result.version == 1
+	assert result.interfaces[0] == SnapshotInterface{link: decode_link(lo)!}
+	assert result.interfaces[1].link.addresses == [Address{'ipv4', '192.0.2.7', 24, 0, 128}]
+	assert result.interfaces[1].routes == [Route{'ipv4', '0.0.0.0', 0, '192.0.2.1', '', 254, 4, 0, 0}]
+	assert result.interfaces[1].receive == traffic.interfaces[0].receive
+	assert result.interfaces[1].transmit == traffic.interfaces[0].transmit
+}
+
+fn test_snapshot_refuses_changing_links_and_orphans_in_each_inventory() ! {
+	lo := link_message(1, 'lo')
+	eth := link_message(2, 'eth0')
+	links := [lo, eth]
+	lo_counters := TrafficInterface{name: 'lo'}
+	eth_counters := TrafficInterface{name: 'eth0'}
+	good := TrafficInventory{interfaces: [lo_counters, eth_counters]}
+	mut route := [u8(2), 0, 0, 0, 254, 4, 0, 1, 0, 0, 0, 0]
+	put_attribute(mut route, rta_oif, [u8(3), 0, 0, 0])
+	mut address := [u8(2), 24, 128, 0, 3, 0, 0, 0]
+	put_attribute(mut address, 2, [u8(192), 0, 2, 7])
+	if _ := decode_snapshot(links, [address], [], good, links) {
+		assert false, 'accepted an address for an absent interface'
+	}
+	if _ := decode_snapshot(links, [], [route], good, links) {
+		assert false, 'accepted a route for an absent interface'
+	}
+	if _ := decode_snapshot(links, [], [], good, [lo, link_message(2, 'renamed')]) {
+		assert false, 'accepted a changed interface identity'
+	}
+	for traffic in [[lo_counters], [lo_counters, lo_counters], [lo_counters, TrafficInterface{name: 'stale'}],
+		[lo_counters, eth_counters, TrafficInterface{name: 'extra'}]] {
+		if _ := decode_snapshot(links, [], [], TrafficInventory{interfaces: traffic}, links) {
+			assert false, 'accepted a mismatched traffic snapshot'
+		}
+	}
+}

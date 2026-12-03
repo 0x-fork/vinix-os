@@ -9,4 +9,8 @@ $if !linux {
 	pub fn read_routes() !RouteInventory {
 		return error('the network route inventory is available on Vinix')
 	}
+
+	pub fn read_snapshot() !NetworkSnapshot {
+		return error('the network snapshot is available on Vinix')
+	}
 }

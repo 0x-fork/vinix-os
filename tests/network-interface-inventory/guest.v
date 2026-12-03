@@ -112,62 +112,108 @@ fn verify_traffic(name string, interfaces networkinterfaces.Inventory) !string {
 	return json2.encode(after)
 }
 
-fn ordinary(name string) !(string, string, string) {
-	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
-		return error('could not switch to the ordinary caller')
+fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !networkinterfaces.NetworkSnapshot {
+	result := run('/usr/bin/vinix-admin', ['network', 'snapshot-json'])
+	if result.exit_code != 0 { return error('combined network snapshot failed. ${result.output}') }
+	snapshot := json2.decode[networkinterfaces.NetworkSnapshot](result.output)!
+	if snapshot.version != 1 || snapshot.interfaces.len != interfaces.interfaces.len
+		|| result.output != json2.encode(snapshot) + '\n' {
+		return error('unexpected combined network snapshot. ${result.output}')
 	}
+	for i, row in snapshot.interfaces {
+		if row.link != interfaces.interfaces[i] || row.routes != routes.interfaces[i].routes {
+			return error('combined network snapshot differs from the adjacent inventories. Link ${json2.encode(interfaces.interfaces[i])}. Routes ${json2.encode(routes.interfaces[i].routes)}. Snapshot ${json2.encode(row)}.')
+		}
+	}
+	if snapshot.interfaces[0].receive != (networkinterfaces.ReceiveCounters{})
+		|| snapshot.interfaces[0].transmit != (networkinterfaces.TransmitCounters{}) {
+		return error('combined network snapshot did not preserve the loopback counters')
+	}
+	return snapshot
+}
+
+fn read_links() !networkinterfaces.Inventory {
 	result := run('/usr/bin/vinix-admin', ['network', 'interfaces'])
 	if result.exit_code != 0 {
 		return error('vinix-admin exited ${result.exit_code}. ${result.output}')
 	}
-	inventory := json2.decode[networkinterfaces.Inventory](result.output)!
+	return json2.decode[networkinterfaces.Inventory](result.output)
+}
+
+fn ordinary(name string) !(string, string, string, string) {
+	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
+		return error('could not switch to the ordinary caller')
+	}
+	inventory := read_links()!
+	link_json := json2.encode(inventory)
 	if inventory.version != 1 || inventory.interfaces.len != if name == 'loopback' { 1 } else { 2 } {
-		return error('unexpected network inventory. ${result.output}')
+		return error('unexpected network inventory. ${link_json}')
 	}
 	lo := inventory.interfaces[0]
 	if lo.index != 1 || lo.name != 'lo' || lo.link_type != 772 || !lo.admin_up || lo.mtu != 65536
 		|| lo.operstate != 'unknown' || lo.hardware_address != ''
 		|| !lo.addresses.any(it.family == 'ipv4' && it.address == '127.0.0.1' && it.prefix == 8 && it.scope == 254)
 		|| !lo.addresses.any(it.family == 'ipv6' && it.address == '::1' && it.prefix == 128 && it.scope == 254) {
-		return error('missing loopback identities or addresses. ${result.output}')
+		return error('missing loopback identities or addresses. ${link_json}')
 	}
 	if name != 'loopback' {
 		eth := inventory.interfaces[1]
 		if eth.index != 2 || eth.name != 'eth0' || eth.link_type != 1 || !eth.admin_up || !eth.lower_up
 			|| eth.operstate != 'up' || eth.mtu != 1500 || eth.hardware_address != '52:54:00:18:14:26'
 			|| !eth.addresses.any(it.family == 'ipv6' && it.address.starts_with('fe80:') && it.prefix == 64 && it.scope == 253) {
-			return error('missing attached Ethernet identity or link-local address. ${result.output}')
+			return error('missing attached Ethernet identity or link-local address. ${link_json}')
 		}
 		ipv4 := eth.addresses.filter(it.family == 'ipv4')
 		if name == 'configured' {
 			if ipv4.len != 1 || ipv4[0].address != '10.0.2.6' || ipv4[0].prefix != 28
 				|| ipv4[0].flags & 0x80 == 0 {
-				return error('missing the configured IPv4 address and prefix. ${result.output}')
+				return error('missing the configured IPv4 address and prefix. ${link_json}')
 			}
 		} else if ipv4.len != 0 {
-			return error('unconfigured Ethernet reports an IPv4 address. ${result.output}')
+			return error('unconfigured Ethernet reports an IPv4 address. ${link_json}')
 		}
 	}
 	routes := verify_routes(name, inventory)!
+	route_inventory := json2.decode[networkinterfaces.RouteInventory](routes)!
+	before := read_snapshot_report(inventory, route_inventory)!
 	traffic := verify_traffic(name, inventory)!
-	for verb in ['interfaces', 'routes', 'status-json'] {
+	// A link-local address can finish IPv6 duplicate address detection during
+	// the packet exchange. Compare each snapshot with its own adjacent reads.
+	after_links := read_links()!
+	after_routes := json2.decode[networkinterfaces.RouteInventory](verify_routes(name, after_links)!)!
+	snapshot := read_snapshot_report(after_links, after_routes)!
+	if name == 'configured' {
+		original := before.interfaces[1]
+		current := snapshot.interfaces[1]
+		if current.receive.bytes <= original.receive.bytes || current.receive.packets <= original.receive.packets
+			|| current.transmit.bytes <= original.transmit.bytes || current.transmit.packets <= original.transmit.packets {
+			return error('the packet exchange did not advance each direction in the combined snapshot')
+		}
+	}
+	for verb in ['interfaces', 'routes', 'status-json', 'snapshot-json'] {
 		invalid := run('/usr/bin/vinix-admin', ['network', verb, 'unexpected'])
 		if invalid.exit_code == 0 || !invalid.output.contains('vinix-admin network ${verb}') {
 			return error('vinix-admin accepted an extra argument. ${invalid.output}')
 		}
 	}
-	return result.output.trim_space(), routes, traffic
+	invalid := run('/usr/sbin/vinix-system', ['network-snapshot-json', 'unexpected'])
+	if invalid.exit_code == 0 || !invalid.output.contains('usage: vinix-system network-snapshot-json')
+		|| invalid.output.contains('"interfaces"') {
+		return error('direct snapshot with an extra argument did not refuse before collecting data')
+	}
+	return link_json, routes, traffic, json2.encode(snapshot)
 }
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == '--ordinary' {
-		links, routes, traffic := ordinary(os.args[2]) or {
+		links, routes, traffic, snapshot := ordinary(os.args[2]) or {
 			eprintln(err)
 			exit(1)
 		}
 		println(links)
 		println(routes)
 		println(traffic)
+		println(snapshot)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -176,12 +222,13 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 3 {
+	if result.exit_code != 0 || lines.len != 4 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
 		report(serial, 'HWTEST ROUTES uid=1000 ${lines[1]}')
 		report(serial, 'HWTEST TRAFFIC uid=1000 ${lines[2]}')
+		report(serial, 'HWTEST SNAPSHOT uid=1000 ${lines[3]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

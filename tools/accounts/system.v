@@ -13,6 +13,7 @@
 //	vinix-system interfaces
 //	vinix-system routes
 //	vinix-system network-status-json
+//	vinix-system network-snapshot-json
 //	vinix-system mounts-json
 //	vinix-system auth-audit-export
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
@@ -168,6 +169,15 @@ fn main() {
 		println(json2.encode(inventory))
 		return
 	}
+	if args.len > 0 && args[0] == 'network-snapshot-json' {
+		if args.len != 1 { fail('usage: vinix-system network-snapshot-json') }
+		snapshot := networkinterfaces.read_snapshot() or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(snapshot))
+		return
+	}
 	if args.len > 0 && args[0] == 'mounts-json' {
 		if args.len != 1 { fail('usage: vinix-system mounts-json') }
 		inventory := mountinventory.read() or {
@@ -241,6 +251,6 @@ fn main() {
 		C.sync()
 		return
 	}
-	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
+	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-snapshot-json | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
 	exit(2)
 }

@@ -64,6 +64,22 @@ dump. If a link changes identity or a route references an unknown link,
 rerun the command. Treat successful output as an observation of the
 kernel's published routes.
 
+## Combined network snapshot
+
+Run `vinix-admin network snapshot-json` from a local login or authenticated
+SSH session. It reads the caller's visible network state and emits version
+1 JSON. The `interfaces` array is ordered by kernel interface index. Each
+entry has a `link` object with the same fields and addresses as `interfaces`,
+a `routes` array, and cumulative `receive` and `transmit` counter objects.
+Links without addresses or published routes still appear in the result.
+
+The command collects addresses, routes and counters between two link dumps.
+It compares the interface indexes, names, types and available hardware
+addresses and requires a matching counter row for every link. If the
+snapshots disagree or an address or route refers to an unknown interface,
+the command returns an error before writing JSON. These are sequential
+observations. Traffic counters can advance as the command runs.
+
 ## Verification
 
 The production CLI fixture exercises both loopback addresses, an attached
@@ -71,8 +87,10 @@ interface with IPv6 and no IPv4, and an attached interface with a static IPv4
 address. It checks empty route arrays for loopback and unconfigured links,
 and validates the default and connected routes on configured Ethernet.
 Every scenario invokes the installed `vinix-admin` and `vinix-system` entry
-points as UID 1000. Native fixtures also check IPv6 route decoding and
-refusal of malformed attributes and mismatched link identities.
+points as UID 1000. The combined snapshot is checked against the separate
+link and route reports and against real traffic changes. Native fixtures
+also check IPv6 route decoding and refusal of malformed attributes,
+mismatched link identities and orphaned rows.
 
 ```sh
 v -cc clang test tools/accounts/networkinterfaces

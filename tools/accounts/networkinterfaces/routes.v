@@ -105,23 +105,35 @@ fn decode_route(body []u8) !(u32, Route) {
 fn decode_routes(before [][]u8, messages [][]u8, after [][]u8) !RouteInventory {
 	first := decode_inventory(before, [])!.interfaces
 	last := decode_inventory(after, [])!.interfaces
-	changed := 'network interface identities changed during the route dump. Run the command again.'
-	if first.len != last.len { return error(changed) }
-	mut interfaces := []RouteInterface{cap: last.len}
-	mut indices := map[u32]int{}
+	if !matching_link_identities(first, last) { return error(route_link_changed) }
+	return routes_for_links(last, messages)
+}
+
+const route_link_changed = 'network interface identities changed during the route dump. Run the command again.'
+
+fn matching_link_identities(first []Interface, last []Interface) bool {
+	if first.len != last.len { return false }
 	for i, link in last {
 		prior := first[i]
 		if prior.index != link.index || prior.name != link.name || prior.link_type != link.link_type
 			|| prior.hardware_address != link.hardware_address {
-			return error(changed)
+			return false
 		}
+	}
+	return true
+}
+
+fn routes_for_links(links []Interface, messages [][]u8) !RouteInventory {
+	mut interfaces := []RouteInterface{cap: links.len}
+	mut indices := map[u32]int{}
+	for i, link in links {
 		indices[link.index] = i
 		interfaces << RouteInterface{ index: link.index, name: link.name }
 	}
 	for message in messages {
 		index, route := decode_route(message)!
 		if index == 0 { continue }
-		slot := indices[index] or { return error(changed) }
+		slot := indices[index] or { return error(route_link_changed) }
 		interfaces[slot].routes << route
 	}
 	return RouteInventory{ interfaces: interfaces }
