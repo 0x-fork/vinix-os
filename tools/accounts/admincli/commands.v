@@ -19,6 +19,7 @@ pub const commands = [
 	Command{'services', 'status', [], '/usr/bin/vinix-session', ['--session-control', 'service.status'], false},
 	Command{'services', 'status-json', [], '/usr/bin/vinix-session', ['--service-status-json'], false},
 	Command{'services', 'logs', ['NAME', 'LINES'], '/usr/bin/vinix-session', ['--service-logs'], false},
+	Command{'services', 'logs-json', ['NAME', 'LINES'], '/usr/bin/vinix-session', ['--service-logs-json'], false},
 	Command{'services', 'start', ['NAME'], auth, ['run', 'session-service-start'], false},
 	Command{'services', 'stop', ['NAME'], auth, ['run', 'session-service-stop'], false},
 	Command{'services', 'enable', ['NAME'], auth, ['run', 'session-service-enable'], false},

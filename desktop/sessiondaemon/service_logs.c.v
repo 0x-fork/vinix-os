@@ -18,7 +18,7 @@ fn same_service_log_node(before &C.stat, after &C.stat) bool {
 		&& before.st_uid == after.st_uid && before.st_mode == after.st_mode
 }
 
-fn service_log_tail(home string, name string, lines int) !string {
+fn service_log_tail(home string, name string, lines int, report bool) !string {
 	uid := u32(C.getuid())
 	if uid != u32(C.geteuid()) || !home.starts_with('/') || home == '/' {
 		return error('unsafe session home for service logs')
@@ -81,10 +81,10 @@ fn service_log_tail(home string, name string, lines int) !string {
 		|| current.st_size < opened.st_size {
 		return error('service log changed while reading')
 	}
-	return format_service_log(bytes, lines, start > 0)
+	return format_service_log(bytes, lines, start > 0, report)
 }
 
-fn format_service_log(bytes []u8, lines int, cropped bool) string {
+fn format_service_log(bytes []u8, lines int, cropped bool, report bool) string {
 	mut cursor := bytes.len
 	if cursor > 0 && bytes[cursor - 1] == `\n` { cursor-- }
 	mut remaining := lines
@@ -98,11 +98,15 @@ fn format_service_log(bytes []u8, lines int, cropped bool) string {
 			break
 		}
 	}
-	mut result := []u8{cap: sessioncore.service_log_header.len + sessioncore.service_log_omitted.len
-		+ (bytes.len - first) * 4}
+	header := if report { sessioncore.service_log_report_header } else { sessioncore.service_log_header }
+	truncated := cropped && first == 0
+	mut result := []u8{cap: header.len + sessioncore.service_log_omitted.len + (bytes.len - first) * 4}
 	defer { unsafe { result.free() } }
-	for byte in sessioncore.service_log_header { result << byte }
-	if cropped && first == 0 {
+	for byte in header { result << byte }
+	if report {
+		result << if truncated { `1` } else { `0` }
+		result << `\n`
+	} else if truncated {
 		for byte in sessioncore.service_log_omitted { result << byte }
 	}
 	for i in first .. bytes.len {
@@ -123,9 +127,13 @@ fn session_handle_service_logs(mut daemon SessionDaemon, mut request SessionRequ
 	name := request.message.fields[1].str()
 	lines := int(sessioncore.number(request.message.fields[2].str(), 1, sessioncore.service_log_lines)!)
 	if !sessioncore.identifier(name) { return error('invalid service name') }
+	report := request.fields.count == 4
+	if report && request.message.fields[3].str() != sessioncore.service_log_report_format {
+		return error('invalid service log format')
+	}
 	for i in 0 .. daemon.supervisor.count {
 		if daemon.supervisor.services[i].name.str() == name {
-			return service_log_tail(daemon.home, name, lines)
+			return service_log_tail(daemon.home, name, lines, report)
 		}
 	}
 	return error('service is not registered with the session')

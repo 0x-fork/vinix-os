@@ -30,6 +30,12 @@ fn scenario_service_admin(mut t Test) {
 		t.check(root_status.status == 1 && other_status.status == 1
 			&& !root_status.output.contains('"services"') && !other_status.output.contains('"services"'),
 			'root and another UID receive no status from the ordinary broker')
+		log_command := [admin_program, 'services', 'logs-json', 'fixture.service', '2']
+		root_log := run(log_command, '', none, none)
+		other_log := run(log_command, '', db, other)
+		t.check(root_log.status == 1 && other_log.status == 1
+			&& !root_log.output.contains('"text"') && !other_log.output.contains('"text"'),
+			'root and another UID receive no log report from the ordinary broker')
 		os.write_file(owner.home + '/.service-status-checked', 'checked') or {
 			t.check(false, 'could not release the service fixture: ${err.msg()}')
 		}
@@ -41,6 +47,9 @@ fn scenario_service_admin(mut t Test) {
 	t.info('Service status JSON checked live state, configured and requested flags, and caller isolation')
 	if result.output.contains('administrative service status JSON matches the direct command') {
 		t.info('Administrative service status JSON matched the direct command')
+	}
+	if result.output.contains('administrative service log JSON matched the direct command') {
+		t.info('Service log JSON checked the private tail, byte limit and caller isolation')
 	}
 	log := read_text('/var/log/vinix/auth.log')
 	for operation in ['start', 'stop', 'enable', 'disable'] {

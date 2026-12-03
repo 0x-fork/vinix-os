@@ -19,32 +19,34 @@ fn test_service_log_line_tail_control_escapes_and_bounded_reads() ! {
 	path := os.join_path(home, '.vinix-service-logs', 'clock-sync.log')
 	os.write_file(path, 'first\nsecond\x1b[2J\nlast\xff\x00')!
 	os.chmod(path, 0o600)!
-	data := service_log_tail(home, 'clock-sync', 2)!
+	data := service_log_tail(home, 'clock-sync', 2, false)!
 	defer { unsafe { data.free() } }
 	assert data == sessioncore.service_log_header + 'second\\x1b[2J\nlast\\xff\\x00'
 	os.write_file(path, 'first\n\n')!
-	blank := service_log_tail(home, 'clock-sync', 1)!
+	blank := service_log_tail(home, 'clock-sync', 1, false)!
 	defer { unsafe { blank.free() } }
 	assert blank == sessioncore.service_log_header + '\n'
 
 	large := 'x'.repeat(sessioncore.service_log_bytes + 1000)
 	defer { unsafe { large.free() } }
 	os.write_file(path, large)!
-	capped := service_log_tail(home, 'clock-sync', 1)!
+	capped := service_log_tail(home, 'clock-sync', 1, false)!
 	defer { unsafe { capped.free() } }
 	assert capped.starts_with(sessioncore.service_log_header + sessioncore.service_log_omitted)
 	assert capped.len == sessioncore.service_log_header.len + sessioncore.service_log_omitted.len
 		+ sessioncore.service_log_bytes
 	os.write_file(path, large + '\nretained\n')!
-	newest := service_log_tail(home, 'clock-sync', 1)!
+	newest := service_log_tail(home, 'clock-sync', 1, false)!
 	defer { unsafe { newest.free() } }
 	assert newest == sessioncore.service_log_header + 'retained\n'
 }
 
 fn require_log_refusal(home string, name string) {
-	if data := service_log_tail(home, name, 2) {
-		unsafe { data.free() }
-		assert false, 'unsafe or missing log accepted'
+	for report in [false, true] {
+		if data := service_log_tail(home, name, 2, report) {
+			unsafe { data.free() }
+			assert false, 'unsafe or missing log accepted'
+		}
 	}
 }
 
@@ -95,24 +97,45 @@ fn test_service_log_broker_checks_names_limits_and_account_before_reading() ! {
 	uid := C.getuid()
 	peer := sessionipc.SessionCredentials{pid: C.getpid(), uid: uid}
 	request := 'service.logs\t636c6f636b2d73796e63\t31'
+	report_request := request + '\t7265706f7274'
 	for bad in ['service.logs\t2e2e2f636c6f636b2d73796e63\t31',
-		'service.logs\t636c6f636b2d73796e63\t323031', 'service.logs\t636c6f636b2d73796e63']! {
+		'service.logs\t636c6f636b2d73796e63\t323031', 'service.logs\t636c6f636b2d73796e63',
+		request + '\t6f74686572', report_request + '\t30']! {
 		if data := daemon.handle(peer, bad, false) {
 			unsafe { data.free() }
 			assert false, 'invalid log request accepted'
 		}
 	}
 	other := sessionipc.SessionCredentials{pid: C.getpid(), uid: uid + 1}
-	if data := daemon.handle(other, request, false) {
-		unsafe { data.free() }
-		assert false, 'other account reached the service logs'
+	for query in [request, report_request]! {
+		if data := daemon.handle(other, query, false) {
+			unsafe { data.free() }
+			assert false, 'other account reached the service logs'
+		}
 	}
 	log := daemon.handle(peer, request, false)!
 	defer { unsafe { log.free() } }
 	assert log == sessioncore.service_log_header + 'original\n'
+	structured := daemon.handle(peer, report_request, false)!
+	defer { unsafe { structured.free() } }
+	assert structured == sessioncore.service_log_report_header + '0\noriginal\n'
 	daemon.supervisor.count = 0
 	if data := daemon.handle(peer, request, false) {
 		unsafe { data.free() }
 		assert false, 'removed service log exposed through broker'
 	}
+}
+
+fn test_service_log_report_separates_byte_cropping_from_service_text() {
+	header := sessioncore.service_log_report_header
+	sample := sessioncore.service_log_omitted + 'quoted "entry"\xff\n'
+	full := format_service_log(sample.bytes(), 2, false, true)
+	defer { unsafe { full.free() } }
+	assert full == header + '0\n' + sessioncore.service_log_omitted + 'quoted "entry"\\xff\n'
+	cropped := format_service_log(sample.bytes(), 2, true, true)
+	defer { unsafe { cropped.free() } }
+	assert cropped == header + '1\n' + sessioncore.service_log_omitted + 'quoted "entry"\\xff\n'
+	last_line := format_service_log(sample.bytes(), 1, true, true)
+	defer { unsafe { last_line.free() } }
+	assert last_line == header + '0\nquoted "entry"\\xff\n'
 }

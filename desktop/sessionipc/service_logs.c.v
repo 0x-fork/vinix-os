@@ -29,7 +29,7 @@ pub fn service_status() !string {
 	return session_receive_timeout(fd, 300)
 }
 
-pub fn service_logs(name string, lines int) !string {
+fn request_service_log(name string, lines int, report bool) !string {
 	if !sessioncore.identifier(name) || lines < 1 || lines > sessioncore.service_log_lines {
 		return error('expected a service name and 1 to 200 lines')
 	}
@@ -37,22 +37,57 @@ pub fn service_logs(name string, lines int) !string {
 	defer { desktop_close(fd) }
 	count := lines.str()
 	defer { unsafe { count.free() } }
-	args := [name, count]
+	args := if report { [name, count, sessioncore.service_log_report_format] } else { [name, count] }
 	defer { unsafe { (&array(&args)).free() } }
 	request := session_command('service.logs', args)
 	defer { unsafe { request.free() } }
 	if !session_send_message(fd, request) { return error('could not request the service log') }
-	reply := session_receive_timeout(fd, 300)!
+	return session_receive_timeout(fd, 300)
+}
+
+fn service_log_body(reply string, offset int) !string {
+	for i in offset .. reply.len {
+		if !sessioncore.service_log_printable(reply[i]) {
+			return error('invalid service log reply')
+		}
+	}
+	return unsafe { tos(&reply.str[offset], reply.len - offset).clone() }
+}
+
+pub fn service_logs(name string, lines int) !string {
+	reply := request_service_log(name, lines, false)!
 	defer { unsafe { reply.free() } }
 	header := sessioncore.service_log_header
 	if !reply.starts_with(header) || reply.len > header.len + sessioncore.service_log_omitted.len
 		+ sessioncore.service_log_bytes * 4 {
 		return error('service log unavailable or rejected by the session broker')
 	}
-	for i in header.len .. reply.len {
-		if !sessioncore.service_log_printable(reply[i]) {
-			return error('invalid service log reply')
-		}
+	return service_log_body(reply, header.len)
+}
+
+pub struct ServiceLogReport {
+pub:
+	truncated bool
+	text      string
+}
+
+fn parse_service_log_report(reply string) !ServiceLogReport {
+	header := sessioncore.service_log_report_header
+	if !reply.starts_with(header) || reply.len < header.len + 2
+		|| reply.len > header.len + 2 + sessioncore.service_log_bytes * 4 {
+		return error('service log report unavailable or rejected by the session broker')
 	}
-	return unsafe { tos(&reply.str[header.len], reply.len - header.len).clone() }
+	if reply[header.len] !in [`0`, `1`] || reply[header.len + 1] != `\n` {
+		return error('invalid service log report metadata')
+	}
+	return ServiceLogReport{
+		truncated: reply[header.len] == `1`
+		text:      service_log_body(reply, header.len + 2)!
+	}
+}
+
+pub fn service_log_report(name string, lines int) !ServiceLogReport {
+	reply := request_service_log(name, lines, true)!
+	defer { unsafe { reply.free() } }
+	return parse_service_log_report(reply)
 }

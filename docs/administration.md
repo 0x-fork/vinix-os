@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `logs NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -52,6 +52,13 @@ log and marks output cropped by the byte limit. The command displays
 printable ASCII, tabs and newlines directly, with other bytes shown as
 `\xNN`. A stopped service can still have retained output. Read the logs
 under the same account, including when connecting over SSH.
+
+`vinix-admin services logs-json NAME LINES` returns the same private tail
+as a version 1 JSON object. `service` and `requested_lines` identify the
+request. `text` contains the escaped service output. `truncated` is true
+when the 16 KiB byte limit reaches the beginning of the returned window
+while older bytes exist. A literal `[older output omitted]` line printed
+by the service remains in `text`.
 
 Run `ssh-keygen -A` as root once to prepare host keys. Use
 `vinix-admin services ssh-check` to validate the current files before

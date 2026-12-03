@@ -130,9 +130,12 @@ fn test_service_log_tail_requests_keep_no_allocations() ! {
 	peer := sessionipc.SessionCredentials{pid: C.getpid(), uid: C.getuid()}
 	C.vinix_heap_begin()
 	for _ in 0 .. 100 {
-		reply := daemon.handle(peer, 'service.logs\t746573742e73657276696365\t32', false)!
-		assert reply.ends_with('second\\x1b[2J\nthird\n')
-		unsafe { reply.free() }
+		for request in ['service.logs\t746573742e73657276696365\t32',
+			'service.logs\t746573742e73657276696365\t32\t7265706f7274']! {
+			reply := daemon.handle(peer, request, false)!
+			assert reply.ends_with('second\\x1b[2J\nthird\n')
+			unsafe { reply.free() }
+		}
 	}
 	assert C.vinix_heap_end() == 0
 }

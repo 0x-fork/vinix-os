@@ -29,6 +29,14 @@ struct ServiceStatusReport {
 	services []ServiceStatusRow
 }
 
+struct ServiceLogReport {
+	version         int
+	service         string
+	requested_lines int
+	truncated       bool
+	text            string
+}
+
 fn run(argv []string, input string) os.Result {
 	mut child := os.new_process(argv[0])
 	defer { child.close() }
@@ -87,6 +95,36 @@ fn service_admin_status_json(state string, configured bool, requested bool) ! {
 	}
 }
 
+fn service_admin_log_report(home string) ! {
+	directory := os.join_path(home, '.vinix-service-logs')
+	os.mkdir_all(directory, mode: 0o700)!
+	path := os.join_path(directory, service_cli_name + '.log')
+	os.write_file(path, 'earlier\n' + desktopcore.service_log_omitted + 'quoted "word"\t\x1b\xff')!
+	os.chmod(path, 0o600)!
+	expected := desktopcore.service_log_omitted + 'quoted "word"\t\\x1b\\xff'
+	direct := run([service_cli_broker, '--service-logs-json', service_cli_name, '2'], '')
+	alias := run([admin_program, 'services', 'logs-json', service_cli_name, '2'], '')
+	text := run([admin_program, 'services', 'logs', service_cli_name, '2'], '')
+	report := json2.decode[ServiceLogReport](direct.output)!
+	if direct.exit_code != 0 || alias.exit_code != 0 || alias.output != direct.output
+		|| report != ServiceLogReport{1, service_cli_name, 2, false, expected}
+		|| text.exit_code != 0 || text.output != expected {
+		return error('service log report or legacy text did not match the requested tail')
+	}
+	os.write_file(path, 'z'.repeat(desktopcore.service_log_bytes + 17) + '\n')!
+	capped := run([admin_program, 'services', 'logs-json', service_cli_name, '1'], '')
+	capped_report := json2.decode[ServiceLogReport](capped.output)!
+	if capped.exit_code != 0 || !capped_report.truncated
+		|| capped_report.text != 'z'.repeat(desktopcore.service_log_bytes - 1) + '\n' {
+		return error('service log report did not identify its byte-limited window')
+	}
+	invalid := run([service_cli_broker, '--service-logs-json', service_cli_name, '201'], '')
+	if invalid.exit_code != 2 || invalid.output.contains('"text"') {
+		return error('service log JSON accepted an out-of-range line count')
+	}
+	println('administrative service log JSON matched the direct command and kept its byte-limit flag separate')
+}
+
 fn service_admin_stop_broker(pid int) ! {
 	if !sessionipc.session_call_ok('shutdown', []) { return error('broker rejected shutdown') }
 	sessionipc.session_close_control()
@@ -117,6 +155,7 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 		return error('service status failed: ${status.output}')
 	}
 	service_admin_status_json('stopped', false, false)!
+	service_admin_log_report(home)!
 	invalid := run([service_cli_broker, '--service-status-json', service_cli_name], '')
 	if invalid.exit_code != 2 || invalid.output.contains('"services"') {
 		return error('service status JSON accepted an extra operand: ${invalid.output}')

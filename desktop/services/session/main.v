@@ -37,21 +37,20 @@ fn main() {
 		unsafe { snapshot.free() }
 		return
 	}
-	if os.args.len >= 2 && os.args[1] == '--service-logs' {
+	if os.args.len >= 2 && os.args[1] in ['--service-logs', '--service-logs-json']! {
+		structured := os.args[1] == '--service-logs-json'
 		if os.args.len != 4 {
-			eprintln('usage: vinix-session --service-logs NAME LINES')
+			eprintln('usage: vinix-session ${os.args[1]} NAME LINES')
 			exit(2)
 		}
 		lines := sessioncore.number(os.args[3], 1, sessioncore.service_log_lines) or {
 			eprintln('vinix-session: expected 1 to 200 log lines')
 			exit(2)
 		}
-		log := sessionipc.service_logs(os.args[2], int(lines)) or {
+		print_service_logs(os.args[2], int(lines), structured) or {
 			eprintln('vinix-session: ${err}')
 			exit(1)
 		}
-		print(log)
-		unsafe { log.free() }
 		return
 	}
 	if os.args.len >= 2 && os.args[1] == '--desktop-health' {
