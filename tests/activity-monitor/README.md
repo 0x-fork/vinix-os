@@ -407,6 +407,38 @@ as the Zstandard delta base. A fresh restoration from durable storage
 matched the original tar byte-for-byte and all 85 typed inventory entries.
 The endpoint verification and its checksum are alongside the archive.
 
+### History sampling gap qualification
+
+Revision `a87805697` passed all 113 native integration tests and 16 heap
+and lifetime tests. A baseline replay from `2017a8fad` displayed a 192 B/s
+disk read rate across a failed monitor read. The fixed replay preserved the
+earlier 64 B/s rate and left the missed interval blank. Other checks covered
+paused refresh, repeated and regressing timestamps, counter resets,
+identity loss and recovery. The heap checks retained zero bytes across
+repeated History samples, rebuilds and frames. Native fixtures used a
+private copy of V's `os` module to direct scratch to RAM on macOS.
+
+The process-table checks passed on AArch64 HVF and x86-64 TCG with the
+retained `14021c7db` kernels. Both guests verified the live process identity,
+unavailable GPU marker and retained accounting after exit. The desktop
+History gap cases used synthetic observations in the native suite.
+
+The normal Activity Monitor hook built AArch64 version `4106303773 18561776`.
+An isolated desktop verified the installation, root ownership, executable
+mode, original packaged desktop checksum and guest-initiated shutdown. The
+shared package server also returned the exact binary and version. The binary
+SHA-256 is `f185c34953b9f9d8eb544fab84097059a96eed1c840841c55d14a908e3d18a0b`.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, input pins, native and guest logs, app and publication
+receipts are in
+`~/.local/state/vinix/section18-activity-rate-gaps.a87805697/activity-rate-gaps.tar.zst`.
+Its SHA-256 is
+`5e11d450f9f1e9c041d0c6f93e7fb21dae64be4619c5deb1d156aa4f01a2af68`.
+The adjacent `RESTORE.md` pins the CPU utilization archive used as the
+Zstandard delta base. A fresh restoration from disk reproduced the original
+tar byte-for-byte and matched all 80 typed inventory entries.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
