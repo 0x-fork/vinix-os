@@ -127,6 +127,9 @@ fn check_group_ordinary(target int, nested int) ! {
 	check_denied(admin_program, ['diagnostics', 'process-group-placement-json', '1'])!
 	verify_group_memory(run(admin_program, ['diagnostics', 'process-group-memory-json', target.str()]), target, '')!
 	check_denied(admin_program, ['diagnostics', 'process-group-memory-json', '1'])!
+	verify_group_topology(run(admin_program, ['diagnostics', 'process-group-topology-json', nested.str()]), expected_nested_topology(nested))!
+	check_denied(program, ['process-group-topology-json', '1'])!
+	check_denied(admin_program, ['diagnostics', 'process-group-topology-json', '1'])!
 }
 
 fn check_group_control_substitution(target int, control string, content string, counts bool) ! {
@@ -144,6 +147,7 @@ fn check_group_control_substitution(target int, control string, content string, 
 		}
 		check_no_process_counter_report(['process-group-placement-json', target.str()])!
 		check_no_process_counter_report(['process-group-memory-json', target.str()])!
+		check_no_process_counter_report(['process-group-topology-json', target.str()])!
 	} else {
 		verify_group_report(result, target, control)!
 	}
@@ -170,11 +174,16 @@ fn test_process_group_guest() ! {
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	check_group_placement(target, nested)!
 	check_group_memory(target)!
+	check_group_topology(target, nested)!
 	help := run(admin_program, ['help', 'diagnostics'])
 	if !help.output.contains('diagnostics process-group-json PID')
 		|| !help.output.contains('diagnostics process-group-placement-json PID')
-		|| !help.output.contains('diagnostics process-group-memory-json PID') {
+		|| !help.output.contains('diagnostics process-group-memory-json PID')
+		|| !help.output.contains('diagnostics process-group-topology-json PID') {
 		return error('resource group report missing from help')
+	}
+	if !run(program, ['help']).output.contains('vinix-diagnostics process-group-topology-json PID') {
+		return error('group topology command missing from direct diagnostics help')
 	}
 	for invalid in [run(program, ['process-group-json', '0']),
 		run('/usr/bin/vinix-admin', ['diagnostics', 'process-group-json', target.str(), '/tmp'])] {
@@ -187,6 +196,8 @@ fn test_process_group_guest() ! {
 	}
 	check_no_process_counter_report(['process-group-memory-json', '1/../2'])!
 	check_no_process_counter_report(['process-group-memory-json', target.str(), '/tmp'])!
+	check_no_process_counter_report(['process-group-topology-json', '1/../2'])!
+	check_no_process_counter_report(['process-group-topology-json', target.str(), '/tmp'])!
 	observer := C.fork()
 	if observer == 0 {
 		check_group_ordinary(target, nested) or {
@@ -209,4 +220,5 @@ fn test_process_group_guest() ! {
 	report('HWTEST PROCESS GROUP PASS verified subtree counters, zero pressure events, caller credentials and mount substitution')
 	report('HWTEST PROCESS GROUP PLACEMENT PASS configured and inherited placement, controller lists and access checks')
 	report('HWTEST PROCESS GROUP MEMORY PASS verified usage, limits, OOM policy and caller scope')
+	report('HWTEST PROCESS GROUP TOPOLOGY PASS verified counts, topology limits, local and inherited freeze, caller scope and control substitution')
 }

@@ -123,6 +123,7 @@ fn main() {
 			required: ['HWTEST START process-group-report', 'HWTEST PROCESS GROUP PASS',
 				'HWTEST PROCESS GROUP PLACEMENT PASS',
 				'HWTEST PROCESS GROUP MEMORY PASS',
+				'HWTEST PROCESS GROUP TOPOLOGY PASS',
 				'HWTEST PASS process-group-report']
 			ending:   .poweroff
 			timeout:  45

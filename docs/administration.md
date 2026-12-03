@@ -430,6 +430,9 @@ configured and effective CPU and memory-node lists and its controllers.
 `vinix-admin diagnostics process-group-memory-json PID` reads charged and
 peak memory, swap, configured limits, and OOM policy for the verified group.
 [Process group memory and swap](system-diagnostics.md#read-a-process-groups-memory-and-swap)
+`vinix-admin diagnostics process-group-topology-json PID` reads descendant
+counts, topology limits, subtree population, and local and effective freeze.
+[Process group topology and freeze state](system-diagnostics.md#read-a-process-groups-topology-and-freeze-state)
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 changes in that group's CPU, task quota denials and completed disk I/O.
 `vinix-admin diagnostics wait-process-group-pressure PID SECONDS` waits for

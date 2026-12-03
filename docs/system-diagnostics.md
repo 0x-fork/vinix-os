@@ -796,6 +796,31 @@ entries. The archive is at
 Its SHA-256 is
 `ba78be96a5afeebaae90763b95426cc743af23597ace201b367327c97ecc91f9`.
 
+### Read a process group's topology and freeze state
+
+```sh
+vinix-admin diagnostics process-group-topology-json PID
+vinix-diagnostics process-group-topology-json PID
+```
+
+The version 1 JSON report includes `pid` and the caller-relative `cgroup`
+path. `descendants` counts live descendant groups, including empty ones.
+`populated` reports whether any process is present in the group or its
+subtree. `freeze_requested` is the selected group's own freeze setting.
+`frozen` is the effective state reported by the kernel, which can also come
+from an ancestor. The controls can change between reads.
+
+`max_descendants` and `max_depth` are the settings for the selected group.
+A finite limit includes `value` and `unlimited: false`, including a zero
+limit. An unlimited setting includes only `unlimited: true`. These settings
+describe the selected group, and an ancestor can impose additional limits.
+
+An unavailable or substituted control leaves its fields omitted while
+verified zero counts and false flags remain in the report. The command
+checks the caller's inspection access and the cgroup identity before and
+after reading. A failed identity or access check exits with empty standard
+output.
+
 ### Measure process group activity over an interval
 
 ```sh
