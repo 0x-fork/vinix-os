@@ -112,23 +112,6 @@ fn verify_traffic(name string, interfaces networkinterfaces.Inventory) !string {
 	return json2.encode(after)
 }
 
-fn snapshot_matches_link(observed networkinterfaces.Interface, reference networkinterfaces.Interface) bool {
-	if (networkinterfaces.Interface{...observed, addresses: reference.addresses}) != reference
-		|| observed.addresses.len != reference.addresses.len {
-		return false
-	}
-	for i, address in observed.addresses {
-		prior := reference.addresses[i]
-		if address == prior { continue }
-		// The link-local address can finish duplicate address detection between reads.
-		if prior.family != 'ipv6' || prior.scope != 253 || prior.flags != 0x40
-			|| address != (networkinterfaces.Address{...prior, flags: 0x80}) {
-			return false
-		}
-	}
-	return true
-}
-
 fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !networkinterfaces.NetworkSnapshot {
 	result := run('/usr/bin/vinix-admin', ['network', 'snapshot-json'])
 	if result.exit_code != 0 { return error('combined network snapshot failed. ${result.output}') }
@@ -137,9 +120,16 @@ fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkin
 		|| result.output != json2.encode(snapshot) + '\n' {
 		return error('unexpected combined network snapshot. ${result.output}')
 	}
+	// IPv6 duplicate address detection can finish while the snapshot runs.
+	// Bracket it with direct reads so the snapshot can match either full link row.
+	after := read_links()!
+	if after.interfaces.len != snapshot.interfaces.len {
+		return error('interface count changed around the combined snapshot')
+	}
 	for i, row in snapshot.interfaces {
-		if !snapshot_matches_link(row.link, interfaces.interfaces[i]) || row.routes != routes.interfaces[i].routes {
-			return error('combined network snapshot differs from the adjacent inventories. Link ${json2.encode(interfaces.interfaces[i])}. Routes ${json2.encode(routes.interfaces[i].routes)}. Snapshot ${json2.encode(row)}.')
+		if (row.link != interfaces.interfaces[i] && row.link != after.interfaces[i])
+			|| row.routes != routes.interfaces[i].routes {
+			return error('combined network snapshot differs from the surrounding inventories. Link before ${json2.encode(interfaces.interfaces[i])}. Link after ${json2.encode(after.interfaces[i])}. Routes ${json2.encode(routes.interfaces[i].routes)}. Snapshot ${json2.encode(row)}.')
 		}
 	}
 	if snapshot.interfaces[0].receive != (networkinterfaces.ReceiveCounters{})
