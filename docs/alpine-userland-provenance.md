@@ -434,11 +434,20 @@ ISO and checks those APK matches again after replacing a shared dependency.
 The AArch64 QEMU system stage records the selected `qemu-system-aarch64`,
 `qemu-img`, X11 and dependency APKs in
 `/usr/share/vinix/provenance/alpine-qemu-system.json`. The stage retains the
-`packages` selection and APK archives for receipt replay. The ISO manifest's
-optional `alpine_qemu_system` field binds the receipt and identifies final
-regular files at the same paths with matching bytes. The build copies UEFI
-firmware from the host and builds the Vinix VNC client separately. Firmware
-and the VNC client appear in the regular image inventory.
+`packages` selection, signed Alpine 3.21 indexes, and APK archives for
+receipt replay. The builder verifies both indexes against the pinned
+AArch64 Alpine key, then checks every selected APK's index identity,
+RSA signature, and payload SHA-256 before extraction. The locked publisher
+updates the stage, package selection, and generated VNC helper source, and
+restores earlier replacements if publishing the stage fails.
+An authentication failure preserves the published outputs. To retry a
+rejected cached input, replace the affected signed cache file explicitly.
+
+The ISO manifest's optional `alpine_qemu_system` field binds the Alpine
+receipt and identifies final regular files at the same paths with matching
+bytes. The build copies UEFI firmware from the host and builds the Vinix
+VNC client separately. The regular image inventory records the digests of
+these separately supplied inputs.
 
 Rebuild with `./scripts/build-qemu-system-aarch64.sh` and pass
 `--with-qemu-system` to the AArch64 desktop builder to include the receipt.

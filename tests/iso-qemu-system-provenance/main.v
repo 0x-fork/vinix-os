@@ -10,7 +10,9 @@ import tarcore
 const emulator = '/usr/bin/qemu-system-aarch64'
 const image_tool = '/usr/bin/qemu-img'
 const x11_library = '/usr/lib/libX11.so.6.4.0'
-const firmware = '/usr/share/qemu/edk2-arm-vars.fd'
+const firmware_code = '/usr/share/qemu/edk2-aarch64-code.fd'
+const firmware_vars = '/usr/share/qemu/edk2-arm-vars.fd'
+const vnc_window = '/usr/bin/vinix-vnc-window'
 
 struct ManifestMember {
 	path   string
@@ -36,7 +38,7 @@ fn fixture_archive(path string, payloads map[string][]u8, receipt string) ! {
 	mut archive := tarcore.create_gzip(path)!
 	defer { archive.close() }
 	for member_path, data in payloads {
-		mode := if member_path in [emulator, image_tool] { 0o755 } else { 0o644 }
+		mode := if member_path in [emulator, image_tool, vnc_window] { 0o755 } else { 0o644 }
 		archive.add(tarcore.Member{ name: member_path[1..], size: data.len, mode: mode }, data)!
 	}
 	archive.add(tarcore.Member{ name: apkprovenance.qemu_system_receipt_path[1..], size: receipt.len },
@@ -50,7 +52,7 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 	receipt := os.read_file(staging + apkprovenance.qemu_system_receipt_path)!
 	mut payloads := map[string][]u8{}
 	mut digests := map[string]string{}
-	for path in [emulator, image_tool, x11_library] {
+	for path in [emulator, image_tool, x11_library, vnc_window] {
 		data := os.read_bytes(staging + path)!
 		if data.len < 20 || data[..6] != [u8(0x7f), `E`, `L`, `F`, 2, 1]
 			|| data[18] != 183 || data[19] != 0 {
@@ -59,11 +61,12 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 		payloads[path] = data
 		digests[path] = sha256.sum(data).hex()
 	}
-	vars := os.read_bytes(staging + firmware)!
-	if vars.len == 0 { return error('empty staged firmware variables') }
-	vars_digest := sha256.sum(vars).hex()
-	payloads[firmware] = vars
-	digests[firmware] = vars_digest
+	for path in [firmware_code, firmware_vars] {
+		bytes := os.read_bytes(staging + path)!
+		if bytes.len == 0 { return error('empty staged firmware: ${path}') }
+		payloads[path] = bytes
+		digests[path] = sha256.sum(bytes).hex()
+	}
 	staged := apkprovenance.match_image(receipt, 'aarch64', digests)!
 	for package, path in {'qemu-system-aarch64': emulator, 'qemu-img': image_tool, 'libx11': x11_library} {
 		if !staged.packages.any(it.package.name == package && it.package.license != ''
@@ -71,8 +74,10 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 			return error('staged file does not match the licensed ${package} APK')
 		}
 	}
-	if staged.packages.any(firmware in it.matching_files) {
-		return error('host firmware was attributed to an Alpine APK')
+	for path in [firmware_code, firmware_vars, vnc_window] {
+		if staged.packages.any(path in it.matching_files) {
+			return error('separate build input was attributed to an Alpine APK: ${path}')
+		}
 	}
 	payloads[x11_library] = 'fixture replacement for the shared X11 library'.bytes()
 	git := os.find_abs_path_of_executable('git')!
@@ -99,13 +104,15 @@ fn qualify(manifest_tool string, staging string, state string) ! {
 	if layer.receipt_sha256 != staged.receipt_sha256 || layer.mirror != staged.mirror || layer.packages != expected {
 		return error('wrong QEMU system receipt, package inventory or final payload matches')
 	}
-	if !image.members.any(it.path == firmware && it.sha256 == vars_digest) {
-		return error('copied firmware is missing from the finished image inventory')
+	for path in [firmware_code, firmware_vars, vnc_window] {
+		if !image.members.any(it.path == path && it.sha256 == digests[path]) {
+			return error('separate build input is missing from the finished image inventory: ${path}')
+		}
 	}
 	manifest := os.join_path(state, 'image.json')
 	os.write_file(manifest, content)!
 	print(command([manifest_tool, 'verify', iso, manifest])!)
-	println('AArch64 QEMU matched both executables across ${layer.packages.len} APKs, omitted the replaced X11 library and inventoried the copied firmware')
+	println('AArch64 QEMU matched both executables across ${layer.packages.len} APKs, omitted the replaced X11 library and inventoried both firmware images and the VNC helper separately')
 }
 
 fn main() {

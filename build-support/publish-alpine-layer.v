@@ -89,6 +89,7 @@ fn publish(layer string, build string, work string) ! {
 
 	mut outputs := [output_path(build, work, 'packages', .regular)!]
 	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
+	if layer == 'qemu-system' { outputs << output_path(build, work, 'vinix-vnc-window.c', .regular)! }
 	outputs << output_path(build, work, 'staging', .directory)!
 	retain_downloads(build, work)!
 	// The old stage stays in place until the last rename. Roll back any
@@ -108,8 +109,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['go', 'java', 'network', 'ruby'] {
-		return error('usage: publish-alpine-layer go|java|network|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['go', 'java', 'network', 'qemu-system', 'ruby'] {
+		return error('usage: publish-alpine-layer go|java|network|qemu-system|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

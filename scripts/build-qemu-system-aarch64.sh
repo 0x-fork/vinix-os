@@ -5,10 +5,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${VINIX_QEMU_SYSTEM_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-qemu-system}"
 DOWNLOADS="$BUILD_DIR/downloads"
-STAGING="$BUILD_DIR/staging"
+PUBLISHED_STAGING="$BUILD_DIR/staging"
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/v3.21}"
+ALPINE_ARCH=aarch64
+ALPINE_KEY="$SCRIPT_DIR/build-support/alpine-keys/alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
+ALPINE_KEY_SHA256=d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d
 
-for tool in curl tar; do
+for tool in curl openssl tar; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "missing build tool: $tool" >&2
         exit 1
@@ -16,38 +19,49 @@ for tool in curl tar; do
 done
 
 mkdir -p "$DOWNLOADS"
+work=$(mktemp -d "$BUILD_DIR/.alpine-qemu-system.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+STAGING="$work/staging"
+
 for repository in main community; do
-    index="$DOWNLOADS/${repository}_APKINDEX"
-    if [ ! -f "$index" ]; then
-        archive="$DOWNLOADS/${repository}_APKINDEX.tar.gz"
-        curl -fsSL --retry 3 -o "$archive.partial" \
-            "$ALPINE_MIRROR/$repository/aarch64/APKINDEX.tar.gz"
-        mv "$archive.partial" "$archive"
-        tar xOf "$archive" APKINDEX > "$index"
+    index="${repository}_APKINDEX.tar.gz"
+    if [ -f "$DOWNLOADS/$index" ]; then
+        cp "$DOWNLOADS/$index" "$work/$index"
+    else
+        echo "  fetching ${repository} index"
+        curl -fsSL --retry 3 -o "$work/$index" \
+            "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/APKINDEX.tar.gz"
     fi
 done
 
 "$SCRIPT_DIR/build-support/alpine-resolve" \
-    --index main "$DOWNLOADS/main_APKINDEX" \
-    --index community "$DOWNLOADS/community_APKINDEX" \
-    qemu-system-aarch64 qemu-img libx11 > "$BUILD_DIR/packages"
+    --with-apk-identities \
+    --signed-index main "$work/main_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    --signed-index community "$work/community_APKINDEX.tar.gz" "$ALPINE_KEY" "$ALPINE_KEY_SHA256" \
+    qemu-system-aarch64 qemu-img libx11 > "$work/packages-with-identities"
+cut -f1,2 "$work/packages-with-identities" > "$work/packages"
 
-rm -rf "$STAGING"
-mkdir -p "$STAGING"
+mkdir "$work/archives"
 while IFS=$'\t' read -r repository filename; do
-    [ -n "$filename" ] || continue
-    archive="$DOWNLOADS/$filename"
-    if [ ! -f "$archive" ]; then
+    archive="$work/archives/$filename"
+    if [ -f "$DOWNLOADS/$filename" ]; then
+        cp "$DOWNLOADS/$filename" "$archive"
+    else
         echo "  downloading $filename"
-        curl -fsSL --retry 3 -o "$archive.partial" \
-            "$ALPINE_MIRROR/$repository/aarch64/$filename"
-        mv "$archive.partial" "$archive"
+        curl -fsSL --retry 3 -o "$archive" \
+            "$ALPINE_MIRROR/$repository/$ALPINE_ARCH/$filename"
     fi
+done < "$work/packages"
+
+"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" verify-packages \
+    "$ALPINE_ARCH" "$work/packages-with-identities" "$work/archives" "$work/payloads" \
+    "$ALPINE_KEY" "$ALPINE_KEY_SHA256"
+
+mkdir "$STAGING"
+while IFS=$'\t' read -r _ filename; do
     echo "  extracting $filename"
-    tar xzf "$archive" -C "$STAGING"
-    rm -f "$STAGING/.PKGINFO" "$STAGING/.SIGN"* \
-        "$STAGING/.trigger"* "$STAGING/.pre-"* "$STAGING/.post-"*
-done < "$BUILD_DIR/packages"
+    tar xzf "$work/payloads/$filename.tar.gz" -C "$STAGING"
+done < "$work/packages"
 
 # Vinix's loader opens DT_NEEDED objects without following symlinks.
 for directory in "$STAGING/lib" "$STAGING/usr/lib"; do
@@ -120,18 +134,30 @@ if [ -z "$CLANG" ] || [ -z "$GCCLIB" ] || \
 fi
 "$SCRIPT_DIR/build-support/compile-v-module" \
     "$SCRIPT_DIR/build-support/qemu-system/vnccore" \
-    "$BUILD_DIR/vinix-vnc-window.c" --arch arm64
+    "$work/vinix-vnc-window.c" --arch arm64
 "$CLANG" --target=aarch64-linux-musl --sysroot="$X11_SYSROOT" \
     --gcc-install-dir="$GCCLIB" -static-libgcc -O2 -Wall -Wextra -Werror \
     -Wno-unused-function -Wno-unused-label -Wno-unused-parameter \
     -I"$X11_SYSROOT/usr/include" \
-    "$BUILD_DIR/vinix-vnc-window.c" \
+    "$work/vinix-vnc-window.c" \
     -fuse-ld=lld -L"$X11_SYSROOT/usr/lib" -L"$X11_SYSROOT/lib" \
     -Wl,-rpath-link,"$X11_SYSROOT/usr/lib" \
     -Wl,-rpath-link,"$X11_SYSROOT/lib" \
     -lX11 -lxcb -o "$STAGING/usr/bin/vinix-vnc-window"
 
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/alpine-provenance.v" \
-    stage qemu-system "$STAGING" aarch64 "$ALPINE_MIRROR" "$BUILD_DIR/packages" "$DOWNLOADS"
+    stage qemu-system "$STAGING" "$ALPINE_ARCH" "$ALPINE_MIRROR" "$work/packages" "$work/archives"
 
-echo "staged QEMU: $(du -sh "$STAGING" | cut -f1)"
+if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/publish-alpine-layer.v" \
+    qemu-system "$BUILD_DIR" "$work"; then
+    :
+else
+    status=$?
+    if [ "$status" -eq 75 ]; then
+        # Publication could not restore a prior file. Retain its private copy.
+        trap - EXIT
+    fi
+    exit "$status"
+fi
+
+echo "staged QEMU: $(du -sh "$PUBLISHED_STAGING" | cut -f1)"

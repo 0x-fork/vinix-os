@@ -20,12 +20,14 @@ fn run_builder(builder string, state string, name string, env map[string]string,
 	return result
 }
 
-fn stage_key(build string) !string {
-	return cachekey.content_key([build + '/staging', build + '/packages'], false)
+fn stage_key(build string, layer string) !string {
+	mut paths := [build + '/staging', build + '/packages']
+	if layer == 'qemu-system' { paths << build + '/vinix-vnc-window.c' }
+	return cachekey.content_key(paths, false)
 }
 
 fn check_stage(build string, expected string, layer string) ! {
-	if stage_key(build)! != expected || os.ls(build)!.any(it.starts_with('.alpine-${layer}.')) {
+	if stage_key(build, layer)! != expected || os.ls(build)!.any(it.starts_with('.alpine-${layer}.')) {
 		return error('the published ${layer} stage or package list changed, or private scratch remains')
 	}
 }
@@ -53,10 +55,10 @@ fn qualify(layer string, builder string, retained string, baseline string, state
 		os.cp('${retained}/downloads/${name}', '${mirror}/${repository}/aarch64/${name}')!
 	}
 	mut env := os.environ()
-	env['VINIX_${layer.to_upper()}_BUILD_DIR'] = build
+	env['VINIX_${layer.to_upper().replace('-', '_')}_BUILD_DIR'] = build
 	env['ALPINE_MIRROR'] = 'file://${mirror.split('/').map(urllib.path_escape(it)).join('/')}'
 	cold := run_builder(builder, state, 'cold-cache', env, 0, '', true)!
-	expected := stage_key(baseline)!
+	expected := stage_key(baseline, layer)!
 	if !cold.stdout.contains('verified ${packages.len} selected Alpine packages')
 		|| os.read_file(build + '/packages')! != selection {
 		return error('the authenticated build selected different APKs')
@@ -92,7 +94,10 @@ fn qualify(layer string, builder string, retained string, baseline string, state
 
 	$if macos {
 		os.write_file(build + '/packages', 'previous selection\n')!
-		prior := stage_key(build)!
+		if layer == 'qemu-system' {
+			os.write_file(build + '/vinix-vnc-window.c', 'previous VNC source\n')!
+		}
+		prior := stage_key(build, layer)!
 		if os.exec(['chflags', 'uchg', build + '/staging']).exit_code != 0 {
 			return error('could not protect the published stage')
 		}
