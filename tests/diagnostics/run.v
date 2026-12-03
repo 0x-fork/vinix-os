@@ -58,6 +58,13 @@ fn main() {
 			ending:   .poweroff
 			timeout:  40
 		}, hwhost.Scenario{
+			name:     'memory-report'
+			about:    'live memory and swap diagnostics as root and an ordinary account'
+			arches:   ['aarch64', 'x86_64']
+			required: ['HWTEST START memory-report', 'HWTEST MEMORY REPORT PASS', 'HWTEST PASS memory-report']
+			ending:   .poweroff
+			timeout:  40
+		}, hwhost.Scenario{
 			name:     'process-diagnostics'
 			about:    'UID-scoped task snapshots, stacks and aggregate process failure and crash reports'
 			arches:   ['aarch64', 'x86_64']

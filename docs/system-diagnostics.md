@@ -90,6 +90,25 @@ The report describes retained evidence. A recorded start alone gives no
 current liveness information. The JSON omits the boot UUID, component
 names, process identifiers and absolute timestamps.
 
+### Read live memory and swap counters
+
+Run `vinix-admin diagnostics memory-json` or `vinix-diagnostics memory-json`
+from a local login or an authenticated SSH session. Both commands read the
+same bounded `/proc/meminfo` snapshot under the caller's credentials. They
+report system-wide counters and omit host names and process details.
+
+The version 1 JSON includes `total_bytes` and `free_bytes`. It includes
+`available_bytes`, `cached_bytes`, and `slab_bytes` when the kernel reports
+them. `pressure` is `normal`, `high`, or `critical` when the kernel supplies
+a recognized level.
+
+When swap counters are present, `swap` contains `total_bytes` and
+`free_bytes`, including zero on a system with no configured swap. It may
+also include `compressed_bytes` and `uncompressed_bytes` for pages held
+in compressed RAM, and the cumulative `pageouts`, `refaults`, and
+`io_errors` counters. Unavailable fields are omitted. A failed read or
+invalid snapshot returns an error with empty standard output.
+
 ### Collect installed desktop readiness
 
 After the root boot probe observes the first frame, it publishes the current

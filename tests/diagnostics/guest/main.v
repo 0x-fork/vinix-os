@@ -686,6 +686,7 @@ fn test_scenario(name string) ! {
 		'diagnostics' { test_guest()! }
 		'boot-status' { test_boot_status_guest()! }
 		'journal-retention' { test_retention_guest()! }
+		'memory-report' { test_memory_report_guest()! }
 		'process-diagnostics' { test_process_guest()! }
 		'syscall-policy-crash' { test_syscall_policy_crash()! }
 		else { return error('unknown diagnostics scenario') }

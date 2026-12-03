@@ -294,6 +294,10 @@ same caller-scoped exit records.
 signal using the same caller-scoped permissions.
 [Process and thread diagnostics](system-diagnostics.md#inspect-a-process-or-thread)
 
+`vinix-admin diagnostics memory-json` reports live system RAM, swap, and
+kernel pressure counters under the caller's credentials.
+[Live memory and swap counters](system-diagnostics.md#read-live-memory-and-swap-counters)
+
 Run `vinix-admin diagnostics desktop-health` as the account that owns the
 desktop session, locally or over an authenticated SSH connection. The version
 1 JSON result contains a `state` field. The command exits successfully for

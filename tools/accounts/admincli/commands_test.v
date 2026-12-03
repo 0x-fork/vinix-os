@@ -30,6 +30,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'export-auth-audit', '/var/log/vinix/auth.log'],
 		['diagnostics', 'boots', '--system'], ['diagnostics', 'boots', '--kind', 'boot_started'],
 		['diagnostics', 'retention', '--system'], ['diagnostics', 'retention', '--session'],
+		['diagnostics', 'memory-json', '/tmp/meminfo'],
 		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
@@ -173,6 +174,13 @@ fn test_process_inspection_runs_with_the_callers_credentials() ! {
 		assert command.program == '/usr/bin/vinix-diagnostics'
 		assert command.argv([], false) == [verb]
 	}
+}
+
+fn test_memory_report_runs_with_the_callers_credentials() ! {
+	command := find(['diagnostics', 'memory-json'])!
+	assert command.program == '/usr/bin/vinix-diagnostics'
+	assert command.argv([], false) == ['memory-json']
+	assert command.argv([], true) == ['memory-json']
 }
 
 fn test_journal_readers_run_with_the_callers_credentials() ! {
