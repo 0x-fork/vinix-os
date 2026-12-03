@@ -361,8 +361,20 @@ The shared Python stage records the Alpine APKs selected for CPython,
 its standard library and the libraries staged alongside it. The receipt at
 `/usr/share/vinix/provenance/alpine-python.json` gives each archive's digest,
 declared license, available Alpine recipe metadata and regular file digests.
-The stage keeps the selected repository and archive names in
-`resolved-packages.txt` beside its downloads for receipt replay.
+Both production builders authenticate the Alpine 3.21 `main` and
+`community` indexes using the repository-pinned key for their architecture.
+All 15 selected APK controls must match the authenticated index and pass
+RSA signature verification. Each compressed payload must also match the
+SHA-256 in its authenticated control metadata before extraction begins.
+[Alpine 3.21 keyring recipe](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/APKBUILD)
+
+The builders retain the signed index archives and selected APKs in
+`downloads`, with the repository and APK names in `resolved-packages.txt`.
+A complete signed cache supports offline builds and is verified again on
+each run. The first build with only the old unpacked indexes must fetch
+the signed index archives. A failed verification keeps the prior stage
+and cached files in place. The native V smoke controller is still built
+against the target musl SDK.
 
 The optional `alpine_python` image manifest field binds the receipt and
 lists files that still match an APK at the original path. The unversioned

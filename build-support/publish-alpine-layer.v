@@ -98,7 +98,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
 		if !output.had_previous {
 			outputs << output
-		} else if layer == 'qemu-user' {
+		} else if layer in ['python', 'qemu-user'] {
 			// A concurrent build may have published a different signed snapshot.
 			// Only publish a stage replayable from the surviving cache.
 			if !os.is_file(output.destination)
@@ -142,7 +142,7 @@ fn publish(layer string, build string, work string) ! {
 			}
 		}
 	} else {
-		selection := if layer == 'firefox' { 'resolved-packages.txt' } else { 'packages' }
+		selection := if layer in ['firefox', 'python'] { 'resolved-packages.txt' } else { 'packages' }
 		outputs << output_path(build, work, selection, .regular)!
 	}
 	if layer == 'network' { outputs << output_path(build, work, 'gtk-smoke-auto-close.o', .regular)! }
@@ -165,8 +165,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'qemu-system', 'qemu-user', 'ruby'] {
-		return error('usage: publish-alpine-layer firefox|go|java|network|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer firefox|go|java|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }
