@@ -210,6 +210,25 @@ when the underlying filesystem is writable through another path. The report
 omits the input path and device identifiers. A failed lookup or an invalid
 kernel result exits with an error and leaves standard output empty.
 
+#### Filesystem capacity qualification
+
+Revision `fccb38d52` passed all four native mount-inventory and administrative
+CLI test files. All three focused capacity cases also passed under
+AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The `mounts-json` guest scenario passed in 6.5 seconds on AArch64 and 63.2
+seconds on x86-64 with the pinned `14021c7db` kernels. In a copied mount
+namespace, UID 1000 distinguished a writable tmpfs from a read-only bind of
+that filesystem. Both guests preserved zero counters from procfs and
+confirmed that only root could resolve the restricted test path. The
+physical M1 SSH connection timed out before login.
+
+The complete guest workspaces, native logs and source patch were checked
+against the durable archive at
+`~/.local/state/vinix/section18-storage-capacity.FY0Wu5/filesystem-capacity.tar.gz`.
+Its SHA-256 is
+`4ee1a70ce9ca21cd8f90ac152fed49d1c4e97e7c8793f94269ca1df8fc80c415`.
+
 ### Read the local account inventory
 
 `vinix-admin users list-json` returns a version 1 JSON object on standard
