@@ -1195,3 +1195,25 @@ The source patch, logs, kernel pins and guest workspaces are in
 `~/.local/state/vinix/section18-five-minute-screen-sharing-222f19e88.tar.gz`.
 A fresh restoration matched all 40 file checksums. The archive SHA-256 is
 `57074ce1e6052f972db57350b03771a2738a6ddb4d4292524dd786987208c06e`.
+
+### Viewer audio playback failure qualification
+
+Revision `8013807c4` passed all 38 macOS transport cases in standard and
+AddressSanitizer/UndefinedBehaviorSanitizer builds. The cases distinguished
+an unsuccessful worker exit from malformed requests, a busy listener, and
+an abandoned or expired upload. All 33 heap-tracked journal cases and 10
+event compatibility cases passed. `vinix-diagnostics kinds` listed the
+playback failure event.
+
+All 15 headless compositor cases passed. A locally approved clip reached a
+real worker on macOS, where Vinix audio output is unavailable. The worker's
+failure left the RFB viewer connected and created one fixed-field record in
+the mode-0600 session journal. The journal omitted the test PCM and socket
+path, and the export contained only the event count. Display blanking revoked
+a second clip during playback without adding another playback failure.
+
+The source commit, commands, input pins, and complete host logs are in
+`~/.local/state/vinix/section18-audio-playback-failure.8013807c4/qualification.tar.gz`.
+The complete archive and its fresh restoration matched their inventories.
+The archive SHA-256 is
+`0e70daf13202ae63a94f55e9fa7c281bcd4401fa13dfa18f1f8f30dd1564701e`.
