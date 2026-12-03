@@ -106,3 +106,26 @@ The verified archive contains the source patch, pinned kernels, staged tools,
 build logs and both guest workspaces. It is
 `~/.local/state/vinix/section18-storage-outcomes.vRL8CR.tar.gz` with SHA-256
 `b8456b456eacecb52354e519479264a5ed99743a5d93ec7e6d69144ef98f916a`.
+
+### Mapping review JSON qualification
+
+Revision `90c8d3599` passed the two native administrator CLI test files,
+the three native storage tests, and the two focused mapping and status test
+files with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Both production volume stages and the complete AArch64 HVF and x86-64 TCG
+guest suites passed with the pinned `e4fb8cbfc` kernels. The installed admin
+and direct tools produced byte-identical JSON. Create, grow, and remove
+reviews matched the text fingerprints, and the existing apply commands
+accepted the JSON fingerprints. The fixture checked the live geometry,
+read-only mode, generation, and the removal target. UID 1000 could review
+a readable disk and was denied after read access was removed. Invalid and
+denied reviews kept standard output empty. The original authorization and
+journal assertions passed, and both backing disks matched their initial bytes.
+
+The complete retained guest workspaces, compiled tools, native logs, source
+patch, and input pins are in
+`~/.local/state/vinix/section18-storage-review-json.6mqcVa/storage-review-json.tar.gz`.
+The durable archive passed a complete data and metadata comparison against
+the retained source. Its SHA-256 is
+`3d5335cc199e3264b28418f698211d79abb90bd7cfc76de7128f23f94437e1a1`.
