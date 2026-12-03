@@ -121,6 +121,7 @@ fn main() {
 			about:    'live cgroup counters bound to a caller-inspectable process'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-group-report', 'HWTEST PROCESS GROUP PASS',
+				'HWTEST PROCESS GROUP PLACEMENT PASS',
 				'HWTEST PASS process-group-report']
 			ending:   .poweroff
 			timeout:  45

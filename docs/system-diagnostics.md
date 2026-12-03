@@ -703,6 +703,28 @@ the process and group identity again before printing output. Individual
 controllers can reflect different instants within the sample.
 [Resource group controls](resource-groups.md)
 
+### Read a process group's CPU and memory-node placement
+
+```sh
+vinix-admin diagnostics process-group-placement-json PID
+vinix-diagnostics process-group-placement-json PID
+```
+
+The version 1 report includes `pid`, the caller-relative `cgroup` path and
+the verified `configured_cpus`, `effective_cpus`, `configured_memory_nodes`
+and `effective_memory_nodes` lists. CPU and memory-node lists use the cgroup
+ID and range syntax, such as `0-3,7`. An empty configured list means the
+group uses its inherited or default selection. The effective lists describe
+the selection the kernel publishes for the group.
+
+`available_controllers` gives the controllers available to that group.
+`enabled_controllers` gives the ones the group has enabled for its children.
+Each controller list is a space-separated string. A verified empty list is
+`""`. The report omits an individual list if the control is unreadable,
+invalid or mounted over by another file. A failed process or group identity
+check leaves standard output empty. The command runs with the caller's
+process-inspection rights and leaves the report outside the journal.
+
 ### Measure process group activity over an interval
 
 ```sh

@@ -255,17 +255,21 @@ fn capture_process_group(pid int) !ProcessGroupSample {
 	defer { unsafe { binding.path.free() } }
 	report := sample_process_group(pid, binding)!
 	at_ns := time.sys_mono_now()
-	ending := read_group_binding(pid, before.identity)!
-	defer { unsafe { ending.path.free() } }
-	after := capture_process_io(pid)!
-	if binding != ending || before.identity != after.identity {
-		return error('process changed cgroup during inspection')
-	}
+	verify_group_target(pid, before.identity, binding, 'during inspection')!
 	return ProcessGroupSample{
 		process_identity: before.identity
 		device:           binding.device
 		inode:            binding.inode
 		at_ns:            at_ns
 		report:           ProcessGroupReport{ ...report, cgroup: binding.path.clone() }
+	}
+}
+
+fn verify_group_target(pid int, identity u64, binding ProcessGroupBinding, operation string) ! {
+	ending := read_group_binding(pid, identity)!
+	defer { release_task_bytes(ending.path.str, u32(ending.path.len)) }
+	after := capture_process_io(pid)!
+	if binding != ending || identity != after.identity {
+		return error('process changed cgroup ${operation}')
 	}
 }

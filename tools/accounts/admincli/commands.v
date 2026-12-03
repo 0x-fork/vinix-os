@@ -177,6 +177,8 @@ pub const commands = [
 		'process-page-faults-delta-json'], false},
 	Command{'diagnostics', 'process-io-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-io-json'], false},
 	Command{'diagnostics', 'process-group-json', ['PID'], '/usr/bin/vinix-diagnostics', ['process-group-json'], false},
+	Command{'diagnostics', 'process-group-placement-json', ['PID'], '/usr/bin/vinix-diagnostics',
+		['process-group-placement-json'], false},
 	Command{'diagnostics', 'process-group-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [
 		'process-group-delta-json'], false},
 	Command{'diagnostics', 'wait-process-group-pressure', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics',

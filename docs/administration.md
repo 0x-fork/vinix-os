@@ -424,6 +424,9 @@ retained boots. Both commands use your default journal and count from boot time.
 Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
 `vinix-admin diagnostics process-group-json PID` reads verified counters for
 the process's resource group under the caller's inspection permissions.
+`vinix-admin diagnostics process-group-placement-json PID` reads its
+configured and effective CPU and memory-node lists and its controllers.
+[Process group placement](system-diagnostics.md#read-a-process-groups-cpu-and-memory-node-placement)
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 changes in that group's CPU, task quota denials and completed disk I/O.
 `vinix-admin diagnostics wait-process-group-pressure PID SECONDS` waits for

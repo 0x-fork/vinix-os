@@ -150,15 +150,6 @@ fn poll_group_pressure(fd int, started u64, deadline u64) !bool {
 	return false
 }
 
-fn verify_group_pressure_target(pid int, identity u64, binding ProcessGroupBinding) ! {
-	ending := read_group_binding(pid, identity)!
-	defer { release_task_bytes(ending.path.str, u32(ending.path.len)) }
-	after := capture_process_io(pid)!
-	if binding != ending || identity != after.identity {
-		return error('process changed cgroup while waiting for pressure')
-	}
-}
-
 fn collect_group_pressure(pid int, seconds int, limit int, resource GroupPressureResource) !GroupPressureObservation {
 	process := capture_process_io(pid)!
 	binding := read_group_binding(pid, process.identity)!
@@ -194,11 +185,11 @@ fn collect_group_pressure(pid int, seconds int, limit int, resource GroupPressur
 		}
 		previous = notice
 		previous_time = now
-		if updates.len < limit { verify_group_pressure_target(pid, process.identity, binding)! }
+		if updates.len < limit { verify_group_target(pid, process.identity, binding, 'while waiting for pressure')! }
 	}
 	finished := time.sys_mono_now()
 	if finished < previous_time { return error('process group pressure clock went backwards') }
-	verify_group_pressure_target(pid, process.identity, binding)!
+	verify_group_target(pid, process.identity, binding, 'while waiting for pressure')!
 	complete = true
 	return GroupPressureObservation{
 		pid:        pid

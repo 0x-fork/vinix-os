@@ -115,13 +115,16 @@ fn verify_group_report(result os.Result, pid int, substituted_control string) ! 
 	}
 }
 
-fn check_group_ordinary(target int) ! {
+fn check_group_ordinary(target int, nested int) ! {
 	if !ordinary_group_credentials() { return error('cannot switch to ordinary group observer') }
 	verify_group_report(run('/usr/bin/vinix-admin', ['diagnostics', 'process-group-json', target.str()]), target, '')!
 	foreign := run(program, ['process-group-json', '1'])
 	if foreign.exit_code == 0 || foreign.output.contains('"cgroup"') {
 		return error('ordinary group report exposed an uninspectable process')
 	}
+	verify_group_placement(admin_program, ['diagnostics', 'process-group-placement-json', nested.str()],
+		expected_nested_placement(nested))!
+	check_denied(admin_program, ['diagnostics', 'process-group-placement-json', '1'])!
 }
 
 fn check_group_control_substitution(target int, control string, content string, counts bool) ! {
@@ -137,6 +140,7 @@ fn check_group_control_substitution(target int, control string, content string, 
 		if result.exit_code == 0 || result.output.contains('"cgroup"') {
 			return error('resource group report accepted a substitute count file')
 		}
+		check_no_process_counter_report(['process-group-placement-json', target.str()])!
 	} else {
 		verify_group_report(result, target, control)!
 	}
@@ -161,7 +165,10 @@ fn test_process_group_guest() ! {
 	nested := start_group_worker(report_batch + '/nested')!
 	defer { stop_group_worker(nested) }
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
-	if !run('/usr/bin/vinix-admin', ['help', 'diagnostics']).output.contains('diagnostics process-group-json PID') {
+	check_group_placement(target, nested)!
+	help := run(admin_program, ['help', 'diagnostics'])
+	if !help.output.contains('diagnostics process-group-json PID')
+		|| !help.output.contains('diagnostics process-group-placement-json PID') {
 		return error('resource group report missing from help')
 	}
 	for invalid in [run(program, ['process-group-json', '0']),
@@ -170,9 +177,12 @@ fn test_process_group_guest() ! {
 			return error('resource group report accepted invalid arguments')
 		}
 	}
+	for args in [['process-group-placement-json', '0'], ['process-group-placement-json', target.str(), '/tmp']] {
+		check_no_process_counter_report(args)!
+	}
 	observer := C.fork()
 	if observer == 0 {
-		check_group_ordinary(target) or {
+		check_group_ordinary(target, nested) or {
 			report(err.msg())
 			C._exit(1)
 			return
@@ -190,4 +200,5 @@ fn test_process_group_guest() ! {
 	check_group_control_substitution(target, 'cgroup.vinix.processes', 'direct 1\nsubtree 2\n', true)!
 	verify_group_report(run(program, ['process-group-json', target.str()]), target, '')!
 	report('HWTEST PROCESS GROUP PASS verified subtree counters, zero pressure events, caller credentials and mount substitution')
+	report('HWTEST PROCESS GROUP PLACEMENT PASS configured and inherited placement, controller lists and access checks')
 }
