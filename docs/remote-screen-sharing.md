@@ -46,6 +46,7 @@ vinix-diagnostics show --session --current-boot --component screen-share
 vinix-diagnostics export --session --current-boot --kind screen_share_handshake_completed
 vinix-diagnostics export --session --current-boot --kind screen_share_viewer_disconnected
 vinix-diagnostics export --session --current-boot --kind screen_share_file_send_cancelled
+vinix-diagnostics export --session --current-boot --kind screen_share_file_receive_expired
 ```
 
 `screen_share_started` marks local approval, before the viewer completes the
@@ -93,6 +94,10 @@ after the text reaches the session clipboard as sensitive data.
 | `screen_share_file_send_cancelled` | Cancel a file offer or an in-progress download |
 | `screen_share_file_receive_cancelled` | Cancel a pending upload or discard an unsaved incoming file from the sharing panel |
 | `screen_share_audio_receive_cancelled` | Cancel a pending or playing audio clip |
+| `screen_share_clipboard_send_expired` | The approved send reaches its clipboard deadline |
+| `screen_share_clipboard_receive_expired` | The clipboard deadline clears an active receive or unclaimed text |
+| `screen_share_file_send_expired` | The approved file offer or download reaches its deadline |
+| `screen_share_file_receive_expired` | The inbound deadline ends an approved upload or clears an unsaved file |
 | `screen_share_file_send_completed` | Finish writing the response to the file-transfer socket |
 | `screen_share_file_receive_saved` | Publish an incoming file at the locally chosen destination |
 | `screen_share_audio_playback_completed` | Observe that the active worker drained an approved audio clip |
@@ -101,6 +106,8 @@ after the text reaches the session clipboard as sensitive data.
 
 Each record uses the fixed component, event type, timestamps, boot identity
 and schema version, with both the PID and numeric detail fields set to zero.
+Expiry records require a connected viewer at the deadline check and a live
+transfer socket when a file exchange is in progress.
 Export contains counts by event type. The clipboard records contain no text
 or length. Recording is best effort, so the compositor can still revoke
 access when the session journal is unavailable.

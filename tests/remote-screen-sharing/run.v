@@ -22,6 +22,7 @@ fn main() {
 				'HWTEST STEP screen-sharing handshake completed once after ServerInit',
 				'HWTEST STEP screen-sharing clipboard receive canceled and discarded',
 				'HWTEST STEP screen-sharing clipboard writes completed once',
+				'HWTEST STEP screen-sharing approved clipboard and file transfers expired',
 				'HWTEST STEP screen-sharing audio played and revoked',
 				'HWTEST PASS screen-sharing']
 			ending:   .poweroff

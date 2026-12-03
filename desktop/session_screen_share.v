@@ -36,6 +36,7 @@ enum ScreenShareLogState {
 }
 
 fn (mut d Desktop) report_screen_share_change() {
+	d.report_screen_share_expirations()
 	state := if d.screen_share.phase() != .sharing {
 		ScreenShareLogState.inactive
 	} else if d.screen_share.controlling() {
@@ -77,6 +78,14 @@ fn (mut d Desktop) report_screen_share_change() {
 	}
 }
 
+fn (mut d Desktop) report_screen_share_expirations() {
+	expired := d.screen_share.take_transfer_expirations()
+	if expired.clipboard_send { d.report_screen_share_transfer(.screen_share_clipboard_send_expired) }
+	if expired.clipboard_receive { d.report_screen_share_transfer(.screen_share_clipboard_receive_expired) }
+	if expired.file_send { d.report_screen_share_transfer(.screen_share_file_send_expired) }
+	if expired.file_receive { d.report_screen_share_transfer(.screen_share_file_receive_expired) }
+}
+
 fn (d &Desktop) report_screen_share_transfer(kind diagnosticlog.Kind) {
 	journal := diagnosticlog.session(d.home) or {
 		unsafe { err.free() }
@@ -113,6 +122,10 @@ fn (mut d Desktop) stop_screen_share_for(reason remoteshare.StopReason) {
 }
 
 fn (mut d Desktop) tick_screen_share(presented bool) {
+	d.tick_screen_share_at(presented, monotonic_millis())
+}
+
+fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 	defer { d.report_screen_share_change() }
 	before := d.screen_share.phase()
 	clipboard_before := d.screen_share.clipboard_phase()
@@ -135,7 +148,7 @@ fn (mut d Desktop) tick_screen_share(presented bool) {
 		d.screen_share.revoke_clipboard()
 	}
 	if d.tray.flyout != .share { d.screen_share.cancel_audio() }
-	d.screen_share.tick(d.screen_share_frame(), presented, monotonic_millis())
+	d.screen_share.tick(d.screen_share_frame(), presented, now)
 	file_after := d.screen_share.file_phase()
 	if file_before != .complete && file_after == .complete {
 		d.report_screen_share_transfer(.screen_share_file_send_completed)

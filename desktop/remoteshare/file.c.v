@@ -140,12 +140,22 @@ fn (mut f FileOffer) send_chunk() bool {
 	return true
 }
 
-fn (mut f FileOffer) tick(now i64) {
-	if f.source < 0 { return }
-	if now >= f.deadline {
-		f.finish(.failed)
+fn (s &Server) transfer_peer_connected(peer int) bool {
+	return sessionipc.desktop_peer_connected(s.peer_fd)
+		&& (peer < 0 || sessionipc.desktop_peer_connected(peer))
+}
+
+fn (mut s Server) tick_file(now i64) {
+	if s.file.source < 0 { return }
+	if now >= s.file.deadline {
+		if s.transfer_peer_connected(s.file.peer) { s.expirations.file_send = true }
+		s.file.finish(.failed)
 		return
 	}
+	s.file.tick()
+}
+
+fn (mut f FileOffer) tick() {
 	if f.peer < 0 {
 		f.peer = accept_owner(f.listener.fd)
 		if f.peer < 0 { return }

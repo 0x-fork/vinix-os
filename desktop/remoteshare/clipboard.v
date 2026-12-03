@@ -130,7 +130,7 @@ pub fn (mut s Server) arm_clipboard(now i64) bool {
 }
 
 pub fn (mut s Server) take_clipboard(now i64) ?string {
-	if s.clipboard.deadline != 0 && now >= s.clipboard.deadline { s.discard_received_clipboard() }
+	s.expire_received_clipboard(now)
 	if !s.clipboard_available() || s.clipboard.phase != .received { return none }
 	if !sessionipc.desktop_peer_connected(s.peer_fd) {
 		s.stop()
@@ -153,9 +153,22 @@ pub fn (mut s Server) discard_received_clipboard() {
 // Report whether the local action canceled a receive before its deadline.
 pub fn (mut s Server) cancel_clipboard_receive(now i64) bool {
 	if !s.clipboard_available() || s.clipboard.phase == .idle { return false }
-	active := now < s.clipboard.deadline
+	if s.expire_received_clipboard(now) { return false }
 	s.discard_received_clipboard()
-	return active
+	return true
+}
+
+fn (mut s Server) expire_received_clipboard(now i64) bool {
+	if s.clipboard.deadline == 0 || now < s.clipboard.deadline { return false }
+	if sessionipc.desktop_peer_connected(s.peer_fd) { s.expirations.clipboard_receive = true }
+	s.discard_received_clipboard()
+	return true
+}
+
+fn (mut s Server) expire_sent_clipboard(now i64) {
+	if s.clipboard.output_deadline == 0 || now < s.clipboard.output_deadline { return }
+	if sessionipc.desktop_peer_connected(s.peer_fd) { s.expirations.clipboard_send = true }
+	s.cancel_clipboard_send()
 }
 
 pub fn (mut s Server) send_clipboard(text string, now i64) bool {

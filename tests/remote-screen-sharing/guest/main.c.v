@@ -232,6 +232,27 @@ fn unicode_clipboard_test(mut server remoteshare.Server, viewer_fd int, frame re
 	}
 }
 
+fn transfer_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	source := runtime_base + '/expiry-test-file'
+	defer { unsafe { source.free() } }
+	os.write_file(source, 'selected expiry test')!
+	if !server.offer_file(source, 700) || !server.arm_upload(700)
+		|| !server.arm_clipboard(30_700) || !server.send_clipboard('expiry test text', 30_700) {
+		return error('could not approve all expiry test transfers')
+	}
+	if server.take_transfer_expirations() != remoteshare.TransferExpirations{} {
+		return error('approval was reported as expiry')
+	}
+	server.tick(frame, false, 60_700)
+	expired := server.take_transfer_expirations()
+	if !expired.clipboard_send || !expired.clipboard_receive || !expired.file_send || !expired.file_receive
+		|| server.phase() != .sharing || server.clipboard_phase() != .idle || server.clipboard_send_pending()
+		|| server.file_phase() != .failed || server.upload_phase() != .failed
+		|| server.take_transfer_expirations() != remoteshare.TransferExpirations{} {
+		return error('could not distinguish approved transfer expiry from revocation')
+	}
+}
+
 fn submit_clip(mut server remoteshare.Server, frame remoteshare.Frame, fd int, frames int, level int) ! {
 	mut pcm := []u8{len: frames * 4}
 	defer { unsafe { pcm.free() } }
@@ -379,6 +400,7 @@ fn session_test(ready_pipe int) ! {
 	}
 	clipboard_test(mut server, viewer.fd, frame)!
 	unicode_clipboard_test(mut server, viewer.fd, frame)!
+	transfer_expiry_test(mut server, frame)!
 	audio_test(mut server, ready_pipe, frame)!
 	server.stop()
 	expect_eof(viewer.fd)!
@@ -440,6 +462,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')
+	report('HWTEST STEP screen-sharing approved clipboard and file transfers expired')
 	report('HWTEST STEP screen-sharing audio played and revoked')
 }
 

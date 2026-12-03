@@ -484,6 +484,73 @@ fn test_file_offer_requires_local_selection_and_stops_with_the_share() ! {
 	require_screen_share_records(desktop.home, .screen_share_file_send_approved, 1, private_values)!
 	require_screen_share_records(desktop.home, .screen_share_file_send_cancelled, 1, private_values)!
 	require_screen_share_records(desktop.home, .screen_share_file_send_completed, 1, private_values)!
+	require_screen_share_records(desktop.home, .screen_share_file_send_expired, 0, private_values)!
+}
+
+fn test_screen_share_records_transfer_deadline_expiry_once() ! {
+	was_managed := desktop_managed_session
+	desktop_managed_session = true
+	defer { desktop_managed_session = was_managed }
+	pixels := [u32(0), 0, 0, 0]!
+	base := os.join_path(screen_share_test_root(), 'vexp-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	local_file := base + '/selected-expiry.bin'
+	os.write_file(local_file, 'expiring file body')!
+	mut desktop := Desktop{
+		running: true
+		next_id: 1
+		home: os.real_path(base)
+		canvas: Canvas{ width: 2, height: 2, physical_width: 2, physical_height: 2, stride: 2,
+			pixels: unsafe { &pixels[0] } }
+	}
+	desktop.hub.initialized = true
+	desktop.hub.clipboard = &sessioncore.Exchange{}
+	mut peer := share_clipboard_test_peer(mut desktop, monotonic_millis())!
+	previous := os.getenv_opt('VINIX_SESSION_RUNTIME')
+	os.setenv('VINIX_SESSION_RUNTIME', base, true)
+	defer {
+		desktop.stop_screen_share()
+		peer.close()
+		if value := previous { os.setenv('VINIX_SESSION_RUNTIME', value, true) }
+		else { os.unsetenv('VINIX_SESSION_RUNTIME') }
+		os.rmdir_all(base) or { panic(err) }
+	}
+	desktop.report_screen_share_change()
+	desktop.tray.flyout = .share
+	desktop.open_screen_share_file_dialog(.offer)
+	for row in 0 .. desktop.hub.dialog.count {
+		if desktop.hub.dialog.entries[row].str() == 'selected-expiry.bin' {
+			assert desktop.handle_shell_dialog(desktop.hub.dialog.actions[row])
+			break
+		}
+	}
+	assert desktop.hub.dialog.selected >= 0
+	assert desktop.handle_shell_dialog('dialog.accept')
+	assert desktop.screen_share.file_phase() == .offered
+	now := monotonic_millis()
+	desktop.screen_share_upload_action(action_screen_share_receive_file, now)
+	assert desktop.screen_share.upload_phase() == .waiting
+	assert desktop.record_session_copy('expiring clipboard text', C.getpid(), false)
+	assert desktop.screen_share_clipboard_action(action_screen_share_receive_text, now)
+	assert desktop.screen_share_clipboard_action(action_screen_share_send_text, now)
+	private_values := [local_file, 'selected-expiry.bin', 'expiring file body', 'expiring clipboard text']
+	for kind in [diagnosticlog.Kind.screen_share_clipboard_send_expired, .screen_share_clipboard_receive_expired,
+		.screen_share_file_send_expired, .screen_share_file_receive_expired] {
+		require_screen_share_records(desktop.home, kind, 0, private_values)!
+	}
+	desktop.tick_screen_share_at(false, now + 60_000)
+	desktop.tick_screen_share_at(false, now + 60_001)
+	assert desktop.screen_share.phase() == .sharing
+	assert desktop.screen_share.clipboard_phase() == .idle && !desktop.screen_share.clipboard_send_pending()
+	assert desktop.screen_share.file_phase() == .failed && desktop.screen_share.upload_phase() == .failed
+	for kind in [diagnosticlog.Kind.screen_share_clipboard_send_expired, .screen_share_clipboard_receive_expired,
+		.screen_share_file_send_expired, .screen_share_file_receive_expired] {
+		require_screen_share_records(desktop.home, kind, 1, private_values)!
+	}
+	for kind in [diagnosticlog.Kind.screen_share_clipboard_send_cancelled, .screen_share_clipboard_receive_cancelled,
+		.screen_share_file_send_cancelled, .screen_share_file_receive_cancelled] {
+		require_screen_share_records(desktop.home, kind, 0, private_values)!
+	}
 }
 
 fn test_file_offer_labels_are_translated_and_renderable() {
@@ -613,6 +680,7 @@ fn test_incoming_file_needs_local_receive_and_save_actions() ! {
 	require_screen_share_records(desktop.home, .screen_share_file_receive_approved, 3, private_values)!
 	require_screen_share_records(desktop.home, .screen_share_file_receive_cancelled, 1, private_values)!
 	require_screen_share_records(desktop.home, .screen_share_file_receive_saved, 1, private_values)!
+	require_screen_share_records(desktop.home, .screen_share_file_receive_expired, 0, private_values)!
 }
 
 fn test_incoming_file_labels_are_translated_and_renderable() {

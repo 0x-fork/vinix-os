@@ -170,6 +170,7 @@ fn (mut d Desktop) handle_shell_dialog(action string) bool {
 				path = os.join_path(d.hub.dialog.directory.str(), name)
 				if d.hub.dialog.transfer == .receive {
 					defer { unsafe { path.free() } }
+					defer { d.report_screen_share_expirations() }
 					if !d.screen_share_file_allowed() || !d.screen_share.save_upload(path, monotonic_millis()) {
 						d.hub.dialog.status.set(tr('tray.share.upload.invalid')) or {}
 						d.dirty = true

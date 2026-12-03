@@ -336,6 +336,7 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	assert server.clipboard_phase() == .idle
 	assert server.clipboard.input[0] == 0
 	assert server.take_clipboard(301) == none
+	assert server.take_transfer_expirations() == TransferExpirations{}
 
 	assert server.arm_clipboard(310)
 	mut wire := []u8{len: cut_text_header + max_clipboard, init: 0xe9}
@@ -362,6 +363,8 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	assert server.clipboard_phase() == .received
 	assert server.take_clipboard(400 + clipboard_consent_ms) == none
 	assert server.clipboard_phase() == .idle
+	assert server.take_transfer_expirations() == TransferExpirations{clipboard_receive: true}
+	assert server.take_transfer_expirations() == TransferExpirations{}
 
 	assert server.arm_clipboard(40_000)
 	send_bytes(peer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 2, `a`])
@@ -370,6 +373,7 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	server.tick(frame, false, 40_000 + clipboard_consent_ms)
 	assert server.clipboard_phase() == .idle
 	assert server.input[0] == 0
+	assert server.take_transfer_expirations() == TransferExpirations{clipboard_receive: true}
 	assert !server.arm_clipboard(70_000)
 	send_bytes(peer.fd, [u8(`b`)])
 	server.tick(frame, false, 70_001)
@@ -383,6 +387,8 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	assert server.clipboard_phase() == .idle
 	assert no_bytes_available(peer.fd)
 	assert !server.take_clipboard_send_completed()
+	assert server.take_transfer_expirations() == TransferExpirations{clipboard_send: true, clipboard_receive: true}
+	assert server.take_transfer_expirations() == TransferExpirations{}
 
 	assert server.arm_clipboard(120_000)
 	send_bytes(peer.fd, [u8(6), 0, 0, 0, 0, 0, 0, 1, `c`])
@@ -394,6 +400,7 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	assert no_bytes_available(peer.fd)
 	assert server.phase() == .sharing
 	assert !server.take_clipboard_send_completed()
+	assert server.take_transfer_expirations() == TransferExpirations{}
 
 	assert server.send_clipboard('stop', 120_003)
 	server.stop()
@@ -401,6 +408,76 @@ fn test_clipboard_enforces_bounds_and_expires_or_revokes_transfers() ! {
 	assert !server.take_clipboard_send_completed()
 	mut byte := u8(0)
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_file_deadlines_distinguish_expiry_from_a_closed_peer() ! {
+	mut pair := [2]i32{}
+	assert C.socketpair(C.AF_UNIX, C.SOCK_STREAM, 0, &pair[0]) == 0
+	assert sessionipc.desktop_set_nonblocking(pair[0], true)
+	mut server := Server{peer_fd: pair[0], state: .sharing, protocol: .ready, access: .view_only,
+		source_width: 1, source_height: 1, file: FileOffer{source: -1, peer: -1},
+		upload: FileUpload{peer: -1}}
+	defer { server.stop() }
+	mut viewer := windowfb.adopt(pair[1])!
+	defer { viewer.close() }
+	pixels := [u32(0x123456)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	base := os.join_path(screen_share_test_root(), 'vexp-${os.getpid()}')
+	os.mkdir(base, mode: 0o700)!
+	previous := os.getenv_opt('VINIX_SESSION_RUNTIME')
+	os.setenv('VINIX_SESSION_RUNTIME', base, true)
+	defer {
+		if root := previous { os.setenv('VINIX_SESSION_RUNTIME', root, true) }
+		else { os.unsetenv('VINIX_SESSION_RUNTIME') }
+		os.rmdir_all(base) or { panic(err) }
+	}
+	source := base + '/private-file'
+	os.write_file(source, 'selected body')!
+	assert server.file_available()
+	assert sessionipc.session_private_directory(sessionipc.session_runtime_directory())
+	assert server.offer_file(source, 300)
+	assert server.arm_upload(300)
+	server.tick(frame, false, 299 + file_offer_ms)
+	assert server.file_phase() == .offered && server.upload_phase() == .waiting
+	assert server.take_transfer_expirations() == TransferExpirations{}
+	server.tick(frame, false, 300 + file_offer_ms)
+	assert server.file_phase() == .failed && server.upload_phase() == .failed
+	assert server.take_transfer_expirations() == TransferExpirations{file_send: true, file_receive: true}
+	assert server.take_transfer_expirations() == TransferExpirations{}
+
+	now := i64(301 + file_offer_ms)
+	assert server.offer_file(source, now)
+	assert server.arm_upload(now)
+	endpoint := sessionipc.session_runtime_directory()
+	mut download := windowfb.connect(endpoint + '/' + file_socket_name)!
+	mut upload := windowfb.connect(endpoint + '/' + upload_socket_name)!
+	server.tick(frame, false, now)
+	download.close()
+	upload.close()
+	server.tick(frame, false, now + file_offer_ms)
+	assert server.file_phase() == .failed && server.upload_phase() == .failed
+	assert server.phase() == .sharing && server.take_transfer_expirations() == TransferExpirations{}
+
+	ready_at := now + file_offer_ms + 2
+	assert server.arm_upload(ready_at - 1)
+	mut complete := windowfb.connect(endpoint + '/' + upload_socket_name)!
+	send_bytes(complete.fd, (upload_request_line + 'Content-Length: 3\r\n\r\nabc').bytes())
+	server.tick(frame, false, ready_at - 1)
+	server.tick(frame, false, ready_at)
+	assert read_bytes(complete.fd, upload_response.len)!.bytestr() == upload_response
+	complete.close()
+	assert server.upload_phase() == .ready
+	destination := base + '/past-deadline'
+	assert !server.save_upload(destination, ready_at + file_offer_ms)
+	assert !os.exists(destination) && server.upload.body.cap == 0
+	assert server.take_transfer_expirations() == TransferExpirations{file_receive: true}
+
+	next := ready_at + file_offer_ms + 1
+	assert server.arm_clipboard(next)
+	assert server.send_clipboard('pending', next)
+	viewer.close()
+	server.tick(frame, false, next + clipboard_consent_ms)
+	assert server.phase() == .off && server.take_transfer_expirations() == TransferExpirations{}
 }
 
 fn test_cancel_clipboard_send_closes_a_partially_written_transport_message() ! {

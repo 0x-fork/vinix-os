@@ -64,6 +64,14 @@ enum HandshakeWrite {
 	completed
 }
 
+pub struct TransferExpirations {
+pub mut:
+	clipboard_send    bool
+	clipboard_receive bool
+	file_send         bool
+	file_receive      bool
+}
+
 pub struct Server {
 mut:
 	listener      windowfb.Listener
@@ -74,6 +82,7 @@ mut:
 	protocol      Protocol
 	handshake_write HandshakeWrite
 	stop_reason   StopReason
+	expirations   TransferExpirations
 	width         int
 	height        int
 	source_width  int
@@ -120,6 +129,12 @@ pub fn (mut s Server) take_stop_reason() StopReason {
 	reason := s.stop_reason
 	s.stop_reason = .unspecified
 	return reason
+}
+
+pub fn (mut s Server) take_transfer_expirations() TransferExpirations {
+	expirations := s.expirations
+	s.expirations = TransferExpirations{}
+	return expirations
 }
 
 pub fn (mut s Server) revoke_control() {
@@ -194,6 +209,7 @@ pub fn (mut s Server) stop_for(reason StopReason) {
 	s = Server{
 		handshake_write: if s.handshake_write == .completed { HandshakeWrite.completed } else { .idle }
 		stop_reason: s.stop_reason
+		expirations: s.expirations
 		clipboard: ClipboardTransfer{ send_completed: s.clipboard.send_completed }
 		audio: AudioPlayback{ worker: s.audio.worker }
 	}
@@ -498,19 +514,15 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 	}
 	defer {
 		if s.file_available() {
-			s.file.tick(now)
-			s.upload.tick(now)
+			s.tick_file(now)
+			if !s.expire_upload(now) { s.upload.tick(now) }
 			s.audio.tick(s.peer_fd, now)
 		}
 	}
-	if s.clipboard.deadline != 0 && now >= s.clipboard.deadline {
-		s.discard_received_clipboard()
-		if s.state == .off { return }
-	}
-	if s.clipboard.output_deadline != 0 && now >= s.clipboard.output_deadline {
-		s.cancel_clipboard_send()
-		if s.state == .off { return }
-	}
+	s.expire_received_clipboard(now)
+	if s.state == .off { return }
+	s.expire_sent_clipboard(now)
+	if s.state == .off { return }
 	s.changed = s.changed || presented
 	if !s.flush(now) {
 		s.stop()

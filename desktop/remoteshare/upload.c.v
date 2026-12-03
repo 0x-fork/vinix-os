@@ -91,10 +91,7 @@ pub fn (mut s Server) cancel_upload() {
 
 pub fn (mut s Server) save_upload(path string, now i64) bool {
 	if !s.file_available() || s.upload.phase != .ready { return false }
-	if now >= s.upload.deadline {
-		s.upload.finish(.failed)
-		return false
-	}
+	if s.expire_upload(now) { return false }
 	if !sessionipc.desktop_peer_connected(s.peer_fd) {
 		s.upload.finish(.failed)
 		return false
@@ -107,6 +104,13 @@ pub fn (mut s Server) save_upload(path string, now i64) bool {
 		return false
 	}
 	s.upload.finish(.saved)
+	return true
+}
+
+fn (mut s Server) expire_upload(now i64) bool {
+	if s.upload.deadline == 0 || now < s.upload.deadline { return false }
+	if s.transfer_peer_connected(s.upload.peer) { s.expirations.file_receive = true }
+	s.upload.finish(.failed)
 	return true
 }
 
@@ -259,10 +263,6 @@ fn (mut f FileUpload) receive(request UploadRequest) bool {
 
 fn (mut f FileUpload) tick(now i64) {
 	if f.deadline == 0 { return }
-	if now >= f.deadline {
-		f.finish(.failed)
-		return
-	}
 	if f.phase == .ready { return }
 	valid := if f.phase == .acknowledging { f.acknowledge(now) } else { f.receive(file_upload_request) }
 	if !valid { f.finish(.failed) }
