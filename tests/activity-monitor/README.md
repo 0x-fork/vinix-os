@@ -476,6 +476,33 @@ The adjacent `RESTORE.md` pins the CPU utilization archive used as the
 Zstandard delta base. A fresh restoration from disk matched the original
 tar byte-for-byte and passed the complete typed inventory check.
 
+### Shareable History rates qualification
+
+Revision `d7cd7fd59` passed 116 native integration cases and 16 heap and
+lifetime cases. The report fixture used synthetic observations and saved
+through the History action after process exit. It checked the exact
+relative times, measured zeroes and a missed interval. The rates-only
+file omitted identities and raw diagnostics that appeared in the detailed
+report. Saving over a mode-0644 file replaced it with a mode-0600 report.
+Both save actions fit at 180, 320 and 900 pixels wide, and the new label
+passed the glyph check in all six languages.
+
+The normal Activity Monitor hook built exact revision `d7cd7fd59` as
+AArch64 version `1826490032 18565280`. An isolated AArch64 guest verified
+its installation, executable ownership and mode, preserved packaged
+desktop bytes and shut down from the guest. The shared package endpoint
+returned the same executable and version. The executable SHA-256 is
+`2254c36ccb908866d507b47d8efeb1189b9a83e6edd453f21e67daa65ec7b228`.
+[Live installation fixture](live-sync/README.md)
+
+Source, native and guest logs, app and publication receipts are in
+`~/.local/state/vinix/section18-activity-shareable-rates.d7cd7fd59/shareable-rates.tar.zst`.
+Its SHA-256 is
+`4b18e378e57157eb48701a32c97088e4916c6257332af0940081bee8747e1a4d`.
+The adjacent `RESTORE.md` pins the CPU utilization archive used as the
+Zstandard delta base. A fresh restoration from durable storage matched the
+original tar byte-for-byte and verified the complete typed inventory.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
