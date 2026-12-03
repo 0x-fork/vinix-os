@@ -72,6 +72,13 @@ viewer disconnect. The private journal uses a fixed component, with zero
 PID and numeric detail. Export includes aggregate counts.
 [Sharing activity](remote-screen-sharing.md#review-sharing-activity)
 
+After the local user takes back keyboard or pointer control, the sharing panel
+confirms that the viewer can still watch. The compositor test opened the
+panel through the local badge, observed another frame on the same viewer
+socket, and verified one revocation event and no panel action to restore
+remote control.
+[Local control return qualification](remote-screen-sharing.md#local-control-return-qualification)
+
 An approved share now records a fixed cause when the local user stops it,
 the viewer disconnects, the session switches, the display blanks, or the
 desktop prepares to sleep. The headless compositor checked event order and
@@ -359,6 +366,12 @@ and hard open-file limits. Both guest architectures matched finite values
 to `getrlimit` for root and an ordinary user, then read a live ordinary
 process's zero limits under the same verified accounting identity.
 [Open-file limits qualification](../tests/activity-monitor/README.md#open-file-limits-qualification)
+
+The Activity Monitor Memory inspector shows the verified process's locked
+memory and the soft and hard locked-memory and address-space limits. Both
+guest architectures matched the limits to `getrlimit` and observed a live
+ordinary process's locked memory rise and return to zero.
+[Process memory limits qualification](../tests/activity-monitor/README.md#process-memory-limits-qualification)
 
 The Groups view passed 77 integrated host checks and four heap lifetime
 checks, including repeated sampling and drawing with zero retained bytes.
@@ -1188,6 +1201,12 @@ and reports changes to their signed boot archive inventories. The retained
 x86-64 fixture identified the two changed release markers, reversed their
 before and after values, and refused modified assets and a mismatched approval.
 [Boot archive comparison qualification](system-update-review.md#boot-archive-comparison-qualification)
+
+`vinix-system-update compare-packages` compares the signed package receipts
+from two approved release caches offline. Replays for both architectures
+matched the retained application IDs, publisher pins, configuration digests,
+and deployment digests in both directions.
+[Signed package comparison qualification](system-update-review.md#signed-package-comparison-qualification)
 
 `vinix-admin updates status-json` reports the installed and cached release
 tags, their channels and their comparison under the caller's read
