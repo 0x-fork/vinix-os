@@ -168,6 +168,69 @@ fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() !
 	}
 }
 
+fn test_fleet_repeated_drift_requires_identical_principals_and_enrollment_on_each_host() ! {
+	alpha := comparison_host('alpha', 2201, 0)
+	omega := comparison_host('omega', 2202, 1)
+	zulu := comparison_host('zulu', 2203, 2)
+	alice := comparison_review('alice', 1000, 'drift', 'Alice@Directory.Test', 'b')
+	bob := comparison_review('bob', 1001, 'drift', 'Bob@Directory.Test', 'b')
+	carol := comparison_review('carol', 1002, 'drift', 'Carol@Directory.Test', 'b')
+	dan := comparison_review('dan', 1003, 'drift', 'Dan@Directory.Test', 'b')
+	eve := comparison_review('eve', 1004, 'drift', 'Eve@Directory.Test', 'b')
+	frank := comparison_review('frank', 1005, 'drift', 'Frank@Directory.Test', 'b')
+	grace := comparison_review('grace', 1006, 'drift', 'Grace@Directory.Test', 'b')
+	harry := comparison_review('harry', 1007, 'drift', 'Harry@Directory.Test', 'b')
+	local_alice := accountcore.SshDirectoryReview{...alice, snapshot: accountcore.SshEnrollmentSnapshot{
+		...alice.snapshot
+		principal: 'Alice@Local.Test'
+	}}
+	previous := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{zulu, comparison_report([alice])},
+		FleetEntry{omega, ''},
+		FleetEntry{alpha, comparison_report([harry, grace, frank, eve, dan, carol, bob, local_alice])},
+	]}
+	current := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{omega, ''},
+		FleetEntry{alpha, comparison_report([
+			comparison_review('grace', 1006, 'match', 'grace@example.test', 'b'),
+			comparison_review('frank', 1005, 'absent', '-', 'b'),
+			comparison_review('eve', 1004, 'drift', eve.principal, 'c'),
+			comparison_review('dan', 1008, 'drift', dan.principal, 'b'),
+			accountcore.SshDirectoryReview{...carol, snapshot: accountcore.SshEnrollmentSnapshot{
+				...carol.snapshot
+				principal: 'Other@Local.Test'
+			}},
+			comparison_review('bob', 1001, 'drift', 'bob@Directory.Test', 'b'),
+			local_alice,
+		])},
+		FleetEntry{zulu, comparison_report([harry, alice])},
+	]}
+	work := sourcecommand.temporary('vinix-fleet-repeated-drift-test')!
+	defer { os.rmdir_all(work) or {} }
+	previous_directory := os.join_path(work, 'previous')
+	current_directory := os.join_path(work, 'current')
+	previous_text := previous.encode()
+	current_text := current.encode()
+	previous_digest := sha256.hexhash(previous_text)
+	current_digest := sha256.hexhash(current_text)
+	fleetcore.write_receipt(previous_directory, previous_text)!
+	fleetcore.write_receipt(current_directory, current_text)!
+	for arguments in [
+		[previous_directory, previous_digest, current_directory, current_digest],
+		[current_directory, current_digest, previous_directory, previous_digest],
+	] {
+		assert compare_fleet(arguments, .repeated_drift)! == [
+			fleet_repeated_drift_header,
+			'previous-sha256\t${arguments[1]}',
+			'current-sha256\t${arguments[3]}',
+			'host\taccount\tlocal-principal\tdirectory-principal',
+			'alpha\talice\tAlice@Local.Test\tAlice@Directory.Test',
+			'zulu\talice\talice@example.test\tAlice@Directory.Test',
+			'',
+		].join('\n')
+	}
+}
+
 fn test_fleet_comparison_rejects_scope_changes() ! {
 	host := comparison_host('alpha', 2201, 0)
 	source := comparison_source
@@ -200,7 +263,10 @@ fn test_fleet_comparison_requires_approved_receipt_digests() ! {
 	digest := sha256.hexhash(content)
 	fleetcore.write_receipt(directory, content)!
 	assert load_approved_fleet_receipt(directory, digest)!.encode() == content
-	for command in ['--compare-fleet', '--export-fleet-changes', '--list-fleet-repeated-absences'] {
+	empty_drift := compare_fleet([directory, digest, directory, digest], .repeated_drift)!
+	assert empty_drift == '${fleet_repeated_drift_header}\nprevious-sha256\t${digest}\ncurrent-sha256\t${digest}\n${fleet_drift_columns}\n'
+	for command in ['--compare-fleet', '--export-fleet-changes', '--list-fleet-repeated-absences',
+		'--list-fleet-repeated-drift'] {
 		for bad_args, reason in {
 			[directory, 'a'.repeat(64), directory, digest].join('\t'): 'previous receipt: the fleet directory receipt differs'
 			[directory, digest, directory, 'a'.repeat(64)].join('\t'): 'current receipt: the fleet directory receipt differs'

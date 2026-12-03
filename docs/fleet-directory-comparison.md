@@ -173,6 +173,32 @@ The command reads the saved review offline and lists only the mismatches.
 Keep its account and principal names with the private review. Use the report
 to investigate before deciding how to update an enrollment.
 
+## List repeated principal drift across approved fleet reviews
+
+Compare two approved reviews for host and account pairs with the same drift
+result, unchanged local enrollment snapshot and identical directory principal.
+UID and enrollment revision must agree, and principal comparisons preserve
+case.
+
+```sh
+vinix-ssh-directory --list-fleet-repeated-drift \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256"
+```
+
+The tab-separated report begins with
+`vinix-ssh-reconciliation-fleet-repeated-drift` and version `1`. The next
+lines list both approved receipt digests and the `host`, `account`,
+`local-principal`, and `directory-principal` columns. Rows are sorted by
+host and account. When the two reviews have no identical drift, the report
+contains only the four header lines. Invalid approval or a difference in
+LDAP source, SSH authority or pinned host scope exits with status 1 and
+empty standard output.
+
+The comparison reads both private receipts offline. Receipts have no
+capture timestamps, so the report records agreement between the supplied
+reviews. Keep the report with the private review records.
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and

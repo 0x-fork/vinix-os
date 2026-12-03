@@ -2,12 +2,12 @@
 module main
 
 import crypto.sha256
+import encoding.base64
 import os
 import tools.sourcecommand
 
 const absence_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
 const drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
-const repeated_command = '--list-fleet-repeated-absences'
 const repeated_selection = '--select-fleet-repeated-review'
 
 fn capture(output string, label string, argv []string) !sourcecommand.Output {
@@ -83,9 +83,11 @@ fn replay(binary string, retained string, output string, drift bool) ! {
 	}
 }
 
-fn replay_repeated_absences(binary string, retained string, output string) ! {
+fn replay_repeated_lists(binary string, retained string, output string, drift bool) ! {
 	os.mkdir(output, mode: 0o700)!
 	os.mkdir(output + '/empty-path', mode: 0o700)!
+	suffix := if drift { 'drift' } else { 'absences' }
+	repeated_command := '--list-fleet-repeated-${suffix}'
 	help := capture(output, 'help', [binary, '--help'])!
 	if help.status != 0 || !help.stdout.contains('vinix-ssh-directory ${repeated_command} PREVIOUS_RECEIPT_DIR') {
 		return error('${repeated_command} is missing from help')
@@ -99,16 +101,39 @@ fn replay_repeated_absences(binary string, retained string, output string) ! {
 		full_pin := receipt_digest(full)!
 		empty_pin := receipt_digest(empty)!
 		prefix := [binary, repeated_command]
-		for label, args in {
+		mut accepted := {
 			'full':     [full, full_pin, full, full_pin]
 			'forward':  [full, full_pin, empty, empty_pin]
 			'backward': [empty, empty_pin, full, full_pin]
-		} {
-			header := 'vinix-ssh-reconciliation-fleet-repeated-absences\t1\nprevious-sha256\t${args[1]}\ncurrent-sha256\t${args[3]}\nhost\taccount\n'
-			expected := header + 'first\tretired\n' + if label == 'full' { 'second\tretired\n' } else { '' }
+		}
+		if drift {
+			changed_principal := '${output}/${arch}-changed-principal'
+			os.mkdir(changed_principal, mode: 0o700)!
+			mut lines := os.read_file(full + '/review.tsv')!.split('\n')
+			field := 'result\tdrift\ndirectory-principal\tAlice.Cert@example.test\n'
+			mut changes := 0
+			for index in 4 .. lines.len - 1 {
+				mut row := lines[index].split_nth('\t', 7)
+				if row.len != 7 { return error('invalid retained host row') }
+				report := base64.decode_str(row[6])
+				changes += report.count(field)
+				row[6] = base64.encode_str(report.replace(field, 'result\tdrift\ndirectory-principal\talice.Cert@example.test\n'))
+				lines[index] = row.join('\t')
+			}
+			if changes != 1 { return error('expected exactly one retained drift principal') }
+			os.write_file(changed_principal + '/review.tsv', lines.join('\n'))!
+			os.chmod(changed_principal + '/review.tsv', 0o600)!
+			accepted['changed-principal'] = [full, full_pin, changed_principal, receipt_digest(changed_principal)!]
+		}
+		for label, args in accepted {
+			columns := if drift { 'host\taccount\tlocal-principal\tdirectory-principal' } else { 'host\taccount' }
+			header := 'vinix-ssh-reconciliation-fleet-repeated-${suffix}\t1\nprevious-sha256\t${args[1]}\ncurrent-sha256\t${args[3]}\n${columns}\n'
+			list := expected_list(drift, label != 'full')
+			single_header := if drift { drift_header } else { absence_header }
+			expected := header + list[single_header.len..]
 			result := capture(output, '${arch}-${label}', [...prefix, ...args])!
 			if result.status != 0 || result.stdout != expected || result.stderr != '' {
-				return error('${arch} ${label} did not produce the expected repeated absences')
+				return error('${arch} ${label} did not produce the expected repeated ${suffix}')
 			}
 		}
 		for label, args in {
@@ -131,7 +156,7 @@ fn replay_repeated_absences(binary string, retained string, output string) ! {
 				return error('${arch} output changed for ${command}')
 			}
 		}
-		println('${arch} passed three repeated absence lists, four refusals, and both prior report comparisons')
+		println('${arch} passed ${accepted.len} repeated ${suffix} lists, four refusals, and both prior report comparisons')
 	}
 }
 
@@ -198,9 +223,10 @@ fn replay_repeated_selections(binary string, retained string, output string) ! {
 fn main() {
 	drift := os.args.len == 5 && os.args[4] == '--drift'
 	repeated := os.args.len == 5 && os.args[4] == '--repeated'
+	repeated_drift := os.args.len == 5 && os.args[4] == '--repeated-drift'
 	selection := os.args.len == 5 && os.args[4] == '--repeated-selection'
-	if os.args.len != 4 && !drift && !repeated && !selection {
-		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-selection]')
+	if os.args.len != 4 && !drift && !repeated && !repeated_drift && !selection {
+		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-drift|--repeated-selection]')
 		exit(2)
 	}
 	binary, inputs, output := os.abs_path(os.args[1]), os.abs_path(os.args[2]), os.abs_path(os.args[3])
@@ -211,8 +237,8 @@ fn main() {
 		}
 		return
 	}
-	if repeated {
-		replay_repeated_absences(binary, inputs, output) or {
+	if repeated || repeated_drift {
+		replay_repeated_lists(binary, inputs, output, repeated_drift) or {
 			eprintln(err.msg())
 			exit(1)
 		}

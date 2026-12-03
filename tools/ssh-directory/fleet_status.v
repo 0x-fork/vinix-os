@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import accountcore
 import tools.fleet.fleetcore
 import x.json2
 
-const fleet_absences_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccount\n'
-const fleet_drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
+const fleet_absences_columns = 'host\taccount'
+const fleet_drift_columns = 'host\taccount\tlocal-principal\tdirectory-principal'
+const fleet_absences_header = 'vinix-ssh-reconciliation-fleet-absences\t1\n${fleet_absences_columns}\n'
+const fleet_drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\n${fleet_drift_columns}\n'
 
 enum FleetReviewList {
 	absent
@@ -58,21 +61,25 @@ fn fleet_status(inventory string, directory string, approved string, host_names 
 fn list_fleet_reviews(inventory string, directory string, approved string, host_names []string,
 	list FleetReviewList) !string {
 	receipt := load_scoped_fleet_receipt(inventory, directory, approved, host_names)!
-	result := if list == .drift { 'drift' } else { 'absent' }
+	result := list.str()
 	header := if list == .drift { fleet_drift_header } else { fleet_absences_header }
 	mut rows := []string{}
 	for entry in receipt.entries {
 		if entry.report == '' { continue }
 		for review in parse_review_batch(entry.report)! {
 			if review.result != result { continue }
-			identity := '${entry.host.name}\t${review.snapshot.account}'
-			rows << if list == .drift {
-				'${identity}\t${review.snapshot.principal}\t${review.principal}\n'
-			} else {
-				identity + '\n'
-			}
+			rows << fleet_review_row(entry.host.name, review, list)
 		}
 	}
 	rows.sort()
 	return header + rows.join('')
+}
+
+fn fleet_review_row(host string, review accountcore.SshDirectoryReview, list FleetReviewList) string {
+	identity := '${host}\t${review.snapshot.account}'
+	return if list == .drift {
+		'${identity}\t${review.snapshot.principal}\t${review.principal}\n'
+	} else {
+		identity + '\n'
+	}
 }
