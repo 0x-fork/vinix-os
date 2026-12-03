@@ -156,6 +156,8 @@ response to the authenticated file-transfer socket. Saving an incoming file
 records success at the destination chosen in the local picker. An audio
 completion records that the playback worker drained the clip for a live
 grant. The desktop can observe this even if its upload reply is still queued.
+An audio playback failure records an unsuccessful worker exit while the
+approved clip and both connections are still active.
 An outgoing clipboard record marks the full clipboard payload written to the
 viewer socket. An incoming record marks the local **Copy viewer text** action
 after the text reaches the session clipboard as sensitive data.
@@ -181,6 +183,7 @@ after the text reaches the session clipboard as sensitive data.
 | `screen_share_file_send_completed` | Finish writing the response to the file-transfer socket |
 | `screen_share_file_receive_saved` | Publish an incoming file at the locally chosen destination |
 | `screen_share_audio_playback_completed` | Observe that the active worker drained an approved audio clip |
+| `screen_share_audio_playback_failed` | Observe that the active worker exited unsuccessfully before playback completed |
 | `screen_share_clipboard_send_completed` | Finish writing approved text to the RFB viewer socket |
 | `screen_share_clipboard_receive_copied` | Install received text after **Copy viewer text** |
 

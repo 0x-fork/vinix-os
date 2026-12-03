@@ -204,6 +204,9 @@ fn (mut d Desktop) tick_screen_share_at(presented bool, now i64) {
 	if d.screen_share.take_audio_playback_completed() {
 		d.report_screen_share_transfer(.screen_share_audio_playback_completed)
 	}
+	if d.screen_share.take_audio_playback_failed() {
+		d.report_screen_share_transfer(.screen_share_audio_playback_failed)
+	}
 	if d.hub.dialog.transfer == .receive && d.screen_share.upload_phase() != .ready {
 		d.finish_shell_dialog('')
 	}

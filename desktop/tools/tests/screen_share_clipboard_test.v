@@ -10,6 +10,7 @@ import desktop.windowfb
 import encoding.binary
 import json2
 import os
+import time
 import ui2
 
 fn screen_share_test_root() string {
@@ -1072,16 +1073,53 @@ fn test_audio_clip_needs_local_panel_action_and_revokes_on_close() ! {
 	assert desktop_read(incomplete.fd, &byte, 1) == 0
 	require_screen_share_records(desktop.home, .screen_share_audio_receive_expired, 1,
 		[endpoint, 'screen-share-audio', 'private audio bytes!'])!
+	require_screen_share_records(desktop.home, .screen_share_audio_playback_failed, 0, [])!
+
+	mut approvals := 4
+	mut failures := 0
+	// The macOS host has no Vinix audio output, so a valid clip reaches a real failing worker.
+	$if macos {
+		desktop.handle_tray_action(action_screen_share_allow_audio)
+		mut clip := windowfb.connect(endpoint)!
+		defer { clip.close() }
+		body := 'test-private-pcm'
+		upload := 'POST /audio HTTP/1.0\r\nContent-Length: ${body.len}\r\n\r\n${body}'
+		assert desktop_write_all(clip.fd, upload.str, u64(upload.len))
+		desktop.tick_screen_share(false)
+		assert desktop.screen_share.audio_phase() == .playing
+		deadline := monotonic_millis() + 1000
+		for desktop.screen_share.audio_phase() == .playing && monotonic_millis() < deadline {
+			time.sleep(time.millisecond)
+			desktop.tick_screen_share(false)
+		}
+		assert desktop.screen_share.audio_phase() == .failed && desktop.screen_share.phase() == .sharing
+		assert desktop_read(clip.fd, &byte, 1) == 0
+		desktop.tick_screen_share(false)
+		approvals++
+		failures++
+		require_screen_share_records(desktop.home, .screen_share_audio_playback_failed, failures,
+			[endpoint, 'screen-share-audio', body])!
+	}
 
 	desktop.tray.flyout = .share
 	desktop.handle_tray_action(action_screen_share_allow_audio)
+	$if macos {
+		mut revoked := windowfb.connect(endpoint)!
+		defer { revoked.close() }
+		upload := 'POST /audio HTTP/1.0\r\nContent-Length: 4\r\n\r\n0000'
+		assert desktop_write_all(revoked.fd, upload.str, u64(upload.len))
+		desktop.tick_screen_share(false)
+		assert desktop.screen_share.audio_phase() == .playing
+	}
 	desktop.idle.display_off = true
+	desktop.tick_screen_share(false)
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
 	assert desktop.screen_share.audio_phase() == .idle
 	assert !os.exists(endpoint)
-	require_screen_share_records(desktop.home, .screen_share_audio_receive_approved, 4, ['screen-share-audio'])!
+	require_screen_share_records(desktop.home, .screen_share_audio_receive_approved, approvals, ['screen-share-audio'])!
 	require_screen_share_records(desktop.home, .screen_share_audio_receive_cancelled, 1, ['screen-share-audio'])!
 	require_screen_share_records(desktop.home, .screen_share_audio_receive_expired, 1, ['screen-share-audio'])!
 	require_screen_share_records(desktop.home, .screen_share_audio_playback_completed, 0, [])!
+	require_screen_share_records(desktop.home, .screen_share_audio_playback_failed, failures, ['screen-share-audio'])!
 }

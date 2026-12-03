@@ -1520,6 +1520,11 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 	assert !server.arm_audio(201)
 	assert !os.exists(endpoint)
 	server.revoke_control()
+	assert sessionipc.session_private_directory(sessionipc.session_runtime_directory())
+	mut occupied := windowfb.listen(endpoint)!
+	assert !server.arm_audio(202)
+	assert server.audio_phase() == .failed && !server.take_audio_playback_failed()
+	occupied.close()
 	for request in ['POST /file HTTP/1.0\r\nContent-Length: 4\r\n\r\n1234',
 		'POST /audio HTTP/1.0\r\nContent-Length: 0\r\n\r\n',
 		'POST /audio HTTP/1.0\r\nContent-Length: 3\r\n\r\n123',
@@ -1533,6 +1538,7 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 		send_bytes(peer.fd, request.bytes())
 		server.tick(frame, false, 212)
 		assert server.audio_phase() == .failed
+		assert !server.take_audio_playback_failed()
 		assert server.audio.worker == 0
 		assert server.audio.transfer.body.cap == 0
 		assert !os.exists(endpoint)
@@ -1563,6 +1569,7 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 	assert !os.exists(endpoint)
 	assert server.take_transfer_expirations() == TransferExpirations{audio_receive: true}
 	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert !server.take_audio_playback_failed()
 
 	assert server.arm_audio(31_000)
 	mut incomplete := windowfb.connect(endpoint)!
@@ -1589,6 +1596,7 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 	assert server.audio_phase() == .failed
 	assert server.audio.transfer.body.cap == 0
 	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert !server.take_audio_playback_failed()
 	assert server.arm_audio(93_000)
 	rfb.close()
 	server.tick(frame, false, 93_000 + audio_receive_ms)
@@ -1596,9 +1604,10 @@ fn test_audio_clip_consent_bounds_and_revoke() ! {
 	assert server.audio_phase() == .idle
 	assert !os.exists(endpoint)
 	assert server.take_transfer_expirations() == TransferExpirations{}
+	assert !server.take_audio_playback_failed()
 }
 
-fn test_audio_playback_completion_does_not_wait_for_the_upload_reply() ! {
+fn test_audio_playback_result_does_not_wait_for_the_upload_reply() ! {
 	mut server := Server{}
 	mut rfb := connect_test_peer(mut server, 100)!
 	defer {
@@ -1636,13 +1645,16 @@ fn test_audio_playback_completion_does_not_wait_for_the_upload_reply() ! {
 			assert server.take_audio_playback_completed()
 		} else {
 			assert server.audio.phase == .failed
+			assert server.take_audio_playback_failed()
 		}
 		assert !server.take_audio_playback_completed()
+		assert !server.take_audio_playback_failed()
 		server.tick(frame, false, 1000)
 		assert server.audio.phase == .failed
 		assert server.take_transfer_expirations() == TransferExpirations{}
 		sessionipc.desktop_close(pair[1])
 		server.tick(frame, false, 1001)
 		assert server.audio.phase == .failed && !server.take_audio_playback_completed()
+		assert !server.take_audio_playback_failed()
 	}
 }

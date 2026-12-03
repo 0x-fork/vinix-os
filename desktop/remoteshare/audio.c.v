@@ -36,6 +36,7 @@ mut:
 	worker   int
 	guard    int = -1
 	playback_completed bool
+	playback_failed bool
 }
 
 pub fn (s &Server) audio_phase() AudioPhase { return s.audio.phase }
@@ -45,6 +46,12 @@ pub fn (mut s Server) take_audio_playback_completed() bool {
 	completed := s.audio.playback_completed
 	s.audio.playback_completed = false
 	return completed
+}
+
+pub fn (mut s Server) take_audio_playback_failed() bool {
+	failed := s.audio.playback_failed
+	s.audio.playback_failed = false
+	return failed
 }
 
 pub fn (s &Server) audio_poll_fd() int {
@@ -93,14 +100,14 @@ fn (mut a AudioPlayback) finish(phase AudioPhase) {
 	a.phase = phase
 }
 
-fn (mut a AudioPlayback) worker_result() ?bool {
+fn (mut a AudioPlayback) worker_result() ?int {
 	mut status := i32(0)
 	result := C.waitpid(a.worker, &status, C.WNOHANG)
 	if result == 0 || (result < 0 && C.errno == C.EINTR) { return none }
-	finished := result == a.worker && status == 0
+	observed := result == a.worker
 	a.worker = 0
 	a.close_guard()
-	return finished
+	return if observed { status } else { -1 }
 }
 
 fn (mut a AudioPlayback) start(now i64) bool {
@@ -160,8 +167,10 @@ fn (mut a AudioPlayback) tick(viewer int, now i64) bool {
 		return false
 	}
 	if a.worker > 0 {
-		played := a.worker_result() or { return false }
-		if !played {
+		status := a.worker_result() or { return false }
+		if status != 0 {
+			// A wait error cannot establish what happened in the worker.
+			if status > 0 { a.playback_failed = true }
 			a.finish(.failed)
 			return false
 		}

@@ -93,9 +93,10 @@ pub enum Kind {
 	screen_share_video_resumed
 	screen_share_view_limited
 	screen_share_transfers_cancelled
+	screen_share_audio_playback_failed
 }
 
-const kind_count = int(Kind.screen_share_transfers_cancelled) + 1
+const kind_count = int(Kind.screen_share_audio_playback_failed) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

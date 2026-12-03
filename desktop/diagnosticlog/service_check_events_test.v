@@ -127,7 +127,7 @@ fn test_screen_share_connection_events_preserve_previous_stop_ordinals() {
 		'screen_share_protocol_rejected', 'screen_share_stopped_session_end',
 		'screen_share_stopped_display_handoff', 'screen_share_control_expired', 'screen_share_view_expired',
 		'screen_share_video_paused', 'screen_share_video_resumed', 'screen_share_view_limited',
-		'screen_share_transfers_cancelled'] {
+		'screen_share_transfers_cancelled', 'screen_share_audio_playback_failed'] {
 		kind := kind_named(name) or { panic('missing screen share connection kind') }
 		ordinal := stored_kind((73 + index).str()) or { panic('missing screen share connection ordinal') }
 		assert ordinal == kind
