@@ -156,3 +156,35 @@ Read and flush command temporaries now use the caller's stack; submission
 copies them into permanent queue memory, preserving payload DMA ownership.
 This does not change NVMe production activation or establish physical-controller,
 hot-unplug, controller reconstruction or power-loss qualification.
+
+## Device health JSON qualification
+
+Stage the production volume tool for the target architecture and pass its
+executable to the focused runner. For x86-64, use a development kernel with
+PCI storage probing enabled.
+
+```sh
+mkdir /tmp/vinix-health-stage
+build-support/run-v-tool.sh build-support/native-compat-tools/main.v \
+  volume-stage --arch x86_64 --staging /tmp/vinix-health-stage
+v -path '@vlib|@vmodules|.|tests/hardware-platform' \
+  run tests/storage-health/summary/run.v x86_64 KERNEL \
+  /tmp/vinix-health-stage/usr/sbin/vinix-volume NEW_STATE_DIR
+```
+
+Revision `a4b3015b7` passed the native health JSON, legacy health and block
+status tests with AddressSanitizer and UndefinedBehaviorSanitizer. The two
+native admin CLI test files passed. Generated C for both production targets
+passed the allocation and V runtime dependency check.
+
+The x86-64 QEMU fixture matched the admin alias with the direct command for
+healthy ATA and an NVMe controller reporting a warning. UID 1000 could query
+the readable ATA disk. The AArch64 guest verified that unsupported VirtIO health
+returned empty standard output. Both architectures checked denial through a
+restricted path, invalid arguments and unchanged backing disks. Native checks
+covered all warning bits, a missing temperature, full 128-bit counters and
+omission of device identifiers from the summary.
+
+The source patch, binaries, pinned kernels and replay logs matched the complete
+private archive `~/.local/state/vinix/section18-health-json.DUdtup.tar.gz`.
+Its SHA-256 is `bba276908be6a6b83c26e5b280c2aed6ce7294da3e2aad6279091ae71e321816`.
