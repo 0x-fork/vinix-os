@@ -107,6 +107,11 @@ group identity or a counter rollback displays a dash. Two valid observations
 with the same counters show zero. Reopening Groups or resuming sampling
 starts a new interval.
 
+**Top disk for reads** and **Top disk for writes** identify the devices
+that contributed the most cumulative bytes in each direction. They show
+the device's `major:minor` and byte count from the same verified `io.stat`
+read. A direction with no accounted bytes shows zero without a device.
+
 `io.max` lists the group's configured device rates. Activity Monitor's
 **Devices with local I/O limits** counts distinct device IDs with at least
 one finite read or write rate in bytes or operations per second. The same

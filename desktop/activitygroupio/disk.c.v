@@ -18,6 +18,27 @@ pub mut:
 	write_ops   u64
 }
 
+pub struct DiskDevice {
+	id u64
+pub:
+	bytes u64
+}
+
+pub fn (device DiskDevice) major() u64 {
+	return device.id >> 20
+}
+
+pub fn (device DiskDevice) minor() u64 {
+	return device.id & 0xfffff
+}
+
+pub struct DiskSnapshot {
+pub:
+	totals       DiskIo
+	top_read     ?DiskDevice
+	top_write    ?DiskDevice
+}
+
 pub struct DiskRates {
 pub:
 	read_bytes_per_second  f64
@@ -78,8 +99,17 @@ fn disk_stat_row(line string) ?(u64, DiskIo) {
 	}
 }
 
-fn parse_disk_stat(data string) ?DiskIo {
+fn top_disk_device(previous DiskDevice, id u64, bytes u64) DiskDevice {
+	if bytes > previous.bytes || (bytes == previous.bytes && id < previous.id) {
+		return DiskDevice{id: id, bytes: bytes}
+	}
+	return previous
+}
+
+fn parse_disk_stat(data string) ?DiskSnapshot {
 	mut total := DiskIo{}
+	mut top_read := DiskDevice{}
+	mut top_write := DiskDevice{}
 	mut devices := [disk_controller_devices]u64{}
 	mut count := 0
 	mut start := 0
@@ -100,14 +130,20 @@ fn parse_disk_stat(data string) ?DiskIo {
 		total.write_bytes += io.write_bytes
 		total.read_ops += io.read_ops
 		total.write_ops += io.write_ops
+		top_read = top_disk_device(top_read, device, io.read_bytes)
+		top_write = top_disk_device(top_write, device, io.write_bytes)
 		start = end + 1
 	}
 	if start != data.len { return none }
-	return total
+	return DiskSnapshot{
+		totals: total
+		top_read: if top_read.bytes > 0 { top_read } else { none }
+		top_write: if top_write.bytes > 0 { top_write } else { none }
+	}
 }
 
-// disk_io reports cumulative bytes and completed operations for the group and descendants.
-pub fn disk_io(directory int, device u64, root_path bool, buffer &u8, capacity int) ?DiskIo {
+// Report cumulative disk activity for the group and descendants from one read.
+pub fn disk_snapshot(directory int, device u64, root_path bool, buffer &u8, capacity int) ?DiskSnapshot {
 	if capacity < disk_stat_read_limit { return none }
 	if root_path {
 		// The global root's empty io.stat is a placeholder. A verified
@@ -119,6 +155,11 @@ pub fn disk_io(directory int, device u64, root_path bool, buffer &u8, capacity i
 	}
 	data := verified_control_text(directory, c'io.stat', device, buffer, disk_stat_read_limit)?
 	return parse_disk_stat(data)
+}
+
+pub fn disk_io(directory int, device u64, root_path bool, buffer &u8, capacity int) ?DiskIo {
+	snapshot := disk_snapshot(directory, device, root_path, buffer, capacity)?
+	return snapshot.totals
 }
 
 fn disk_limit_row(line string) ?(u64, bool, bool) {

@@ -580,6 +580,13 @@ first sample, a missing control, a changed group identity or a counter
 reset leaves the interval rates unavailable until two valid samples agree
 on the group identity and all counters advance or stay steady.
 
+**Top disk for reads** and **Top disk for writes** show the device with the
+most cumulative bytes in each direction and its byte count. The device uses
+the `major:minor` identifier from the same verified `io.stat` snapshot as
+the totals. Equal byte counts choose the lower numeric device identifier.
+A direction with no bytes shows zero without a device. An unavailable
+snapshot shows dashes.
+
 **Devices with local I/O limits** counts the device IDs with any finite
 byte or operation rate in the group's verified `io.max`. **Local I/O limit
 types** uses the same snapshot to show the rates configured locally, in bytes

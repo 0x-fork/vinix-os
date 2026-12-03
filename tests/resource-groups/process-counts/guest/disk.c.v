@@ -88,16 +88,16 @@ fn check_group_disk_io() ! {
 	defer { C.close(descendant) }
 	device := u64(os.stat(parent + counts_name)!.dev)
 	mut data := [activitygroupio.disk_stat_read_limit]u8{}
-	if activitygroupio.disk_io(root, device, true, &data[0], data.len) != none
+	if activitygroupio.disk_snapshot(root, device, true, &data[0], data.len) != none
 		|| activitygroupio.disk_limits(root, device, &data[0], data.len) != none {
 		return error('global root unexpectedly showed disk usage or limits')
 	}
-	idle := activitygroupio.disk_io(descendant, device, false, &data[0], data.len) or {
+	idle := activitygroupio.disk_snapshot(descendant, device, false, &data[0], data.len) or {
 		return error('real idle group did not publish disk counters')
 	}
 	idle_ms := time.sys_mono_now() / u64(time.millisecond)
-	if idle != activitygroupio.DiskIo{} {
-		return error('real idle group did not show measured zero bytes and operations')
+	if idle != activitygroupio.DiskSnapshot{} {
+		return error('real idle group did not show measured zero bytes and operations with no device')
 	}
 	expect_disk_limits(descendant, device, &data[0], data.len, activitygroupio.DiskLimits{})!
 	first_device := $if arm64 { '/dev/vda' } $else { '/dev/sd0' }
@@ -118,19 +118,20 @@ fn check_group_disk_io() ! {
 	}
 	reap(pid, 0)!
 	expect_counts(leaf, 0, 0)!
-	child := activitygroupio.disk_io(descendant, device, false, &data[0], data.len) or {
+	child_snapshot := activitygroupio.disk_snapshot(descendant, device, false, &data[0], data.len) or {
 		return error('exited descendant lost its disk totals')
 	}
 	child_ms := time.sys_mono_now() / u64(time.millisecond)
-	ancestor := activitygroupio.disk_io(workload, device, false, &data[0], data.len) or {
+	ancestor := activitygroupio.disk_snapshot(workload, device, false, &data[0], data.len) or {
 		return error('ancestor lost the disk totals of its exited descendant')
 	}
+	child := child_snapshot.totals
 	if child.read_bytes != group_disk_page || child.write_bytes != group_disk_page
-		|| child.read_ops != 1 || child.write_ops != 1 || ancestor != child {
-		return error('unexpected disk I/O totals: ancestor ${ancestor}, descendant ${child}')
+		|| child.read_ops != 1 || child.write_ops != 1 || ancestor != child_snapshot {
+		return error('unexpected disk I/O snapshot: ancestor ${ancestor}, descendant ${child_snapshot}')
 	}
 	if child_ms <= idle_ms { return error('disk observations had no monotonic interval') }
-	active_rates := activitygroupio.disk_rates(child, idle, child_ms - idle_ms) or {
+	active_rates := activitygroupio.disk_rates(child, idle.totals, child_ms - idle_ms) or {
 		return error('could not calculate disk rates from verified counters')
 	}
 	if active_rates.read_bytes_per_second <= 0 || active_rates.write_bytes_per_second != active_rates.read_bytes_per_second {
@@ -147,8 +148,18 @@ fn check_group_disk_io() ! {
 	}
 	report('HWTEST CASE group pressure reported disk throttle events ${pressure_before.io_throttles} -> ${pressure_after.io_throttles} PASS')
 	raw := os.read_file(leaf + '/io.stat')!
-	if raw.split_into_lines().len != 2 {
+	rows := raw.split_into_lines()
+	if rows.len != 2 {
 		return error('the descendant did not accrue I/O on both disks: ${raw}')
+	}
+	top_read := child_snapshot.top_read or { return error('missing top read device') }
+	top_write := child_snapshot.top_write or { return error('missing top write device') }
+	read_id := '${top_read.major()}:${top_read.minor()}'
+	write_id := '${top_write.major()}:${top_write.minor()}'
+	if top_read.bytes != group_disk_page || top_write.bytes != group_disk_page || read_id == write_id
+		|| !rows.any(it == '${read_id} rbytes=${group_disk_page} wbytes=0 rios=1 wios=0')
+		|| !rows.any(it == '${write_id} rbytes=0 wbytes=${group_disk_page} rios=0 wios=1') {
+		return error('top read or write device does not match the recorded I/O: ${raw}')
 	}
 	expect_disk_limits(descendant, device, &data[0], data.len, activitygroupio.DiskLimits{1, true, true})!
 	expect_disk_limits(workload, device, &data[0], data.len, activitygroupio.DiskLimits{})!
@@ -164,7 +175,7 @@ fn check_group_disk_io() ! {
 			return error('bind ${name}: errno ${last_error()}')
 		}
 		// Exercise the namespace-root safeguards on this real group too.
-		io := activitygroupio.disk_io(descendant, device, true, &data[0], data.len)
+		io := activitygroupio.disk_snapshot(descendant, device, true, &data[0], data.len)
 		limits := activitygroupio.disk_limits(descendant, device, &data[0], data.len)
 		if C.umount2(&char(target.str), 0) != 0 {
 			return error('unmount ${name}: errno ${last_error()}')
@@ -172,7 +183,7 @@ fn check_group_disk_io() ! {
 		if name == 'io.stat' && (io != none || limits != ?activitygroupio.DiskLimits(both_rates)) {
 			return error('accepted substituted disk usage or lost verified disk limits')
 		}
-		if name == 'io.max' && (io != ?activitygroupio.DiskIo(child) || limits != none) {
+		if name == 'io.max' && (io != ?activitygroupio.DiskSnapshot(child_snapshot) || limits != none) {
 			return error('accepted substituted disk limits or lost verified disk usage')
 		}
 	}
@@ -195,6 +206,7 @@ fn check_group_disk_io() ! {
 	}
 	report('HWTEST CASE verified group read and write throughput from elapsed observations, followed by measured zero PASS')
 	report('HWTEST CASE verified group read and write operations per second, followed by measured zero PASS')
+	report('HWTEST CASE verified top read and write devices retained after exit PASS (${read_id} read, ${write_id} write)')
 	report('HWTEST CASE verified local disk limit devices 0 -> 1 -> 2 -> 1 -> 0, independent usage and same-device bind refusal PASS')
 	report('HWTEST CASE verified local byte rates, operation rates, both and no disk limits PASS')
 	report('HWTEST GROUP DISK I/O PASS inclusive bytes and operations after exit, 2 devices, read=${child.read_bytes} write=${child.write_bytes} rios=${child.read_ops} wios=${child.write_ops}, same-device bind refused')

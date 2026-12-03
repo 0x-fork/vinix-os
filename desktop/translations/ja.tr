@@ -2497,6 +2497,12 @@ activity.groups.disk_read_ops_rate
 activity.groups.disk_write_ops_rate
 ディスク書き込み回数/秒
 -----
+activity.groups.disk_read_device
+読み込み最多のディスク
+-----
+activity.groups.disk_write_device
+書き込み最多のディスク
+-----
 activity.groups.disk_ops_small_rate
 <0.1
 -----

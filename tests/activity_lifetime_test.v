@@ -276,9 +276,11 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[0].cpu_user_text == '3.24 s' && groups.rows[0].cpu_system_text == '7 µs'
 	assert groups.rows[0].live?.memory_bytes? == 4194304
 	assert groups.rows[0].memory_peak_text == human_size(6291456)
-	assert groups.rows[0].live?.disk_io?.read_bytes == 4096
-	assert groups.rows[0].live?.disk_io?.write_bytes == 16384
+	assert groups.rows[0].live?.disk?.totals.read_bytes == 4096
+	assert groups.rows[0].live?.disk?.totals.write_bytes == 16384
 	assert groups.rows[0].disk_read_ops_text == '1' && groups.rows[0].disk_write_ops_text == '4'
+	assert groups.rows[0].live?.disk?.top_read?.minor() == 0
+	assert groups.rows[0].live?.disk?.top_write?.minor() == 16
 	assert groups.rows[0].disk_limit_devices_text == '1' && groups.rows[1].disk_limit_devices_text == '0'
 	assert groups.rows[0].disk_limit_types_label() == tr('activity.groups.disk_limit_operation_rate')
 	assert groups.rows[1].disk_limit_types_label() == tr('activity.groups.disk_limit_none')
@@ -310,15 +312,19 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 		for mut row in groups.rows {
 			if live := row.live {
 				sampled_ms := i64(iteration + 1) * 30_000
-				disk := live.disk_io or { panic('missing live disk counters') }
+				disk := live.disk or { panic('missing live disk counters') }
+				io := disk.totals
 				row.live = ActivityGroupAccounting{
 					...live
 					cpu_ns: (live.cpu_ns or { u64(0) }) + u64(iteration) * 37_500_000_000
 					cpu_sampled_ms: sampled_ms
-					disk_io: activitygroupio.DiskIo{
+					disk: activitygroupio.DiskSnapshot{
 						...disk
-						read_ops: disk.read_ops + u64(iteration)
-						write_ops: disk.write_ops + u64(iteration) * 50
+						totals: activitygroupio.DiskIo{
+							...io
+							read_ops: io.read_ops + u64(iteration)
+							write_ops: io.write_ops + u64(iteration) * 50
+						}
 					}
 					disk_sampled_ms: sampled_ms
 				}

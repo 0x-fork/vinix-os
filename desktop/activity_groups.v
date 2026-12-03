@@ -5,10 +5,10 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 1192
 const activity_group_empty_height = 22
 const activity_group_control_row_height = 40
-const activity_group_status_top = 300
+const activity_group_detail_top = 60
+const activity_group_status_top = activity_group_detail_top + 7 * activity_group_control_row_height
 const activity_group_control_top = activity_group_status_top + 4 * activity_group_control_row_height
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
 const activity_group_population_top = activity_group_freeze_top + activity_group_control_row_height
@@ -19,6 +19,7 @@ const activity_group_configured_cpus_top = activity_group_enabled_controllers_to
 const activity_group_configured_memory_nodes_top = activity_group_configured_cpus_top + activity_group_control_row_height
 const activity_group_effective_cpus_top = activity_group_configured_memory_nodes_top + activity_group_control_row_height
 const activity_group_effective_memory_nodes_top = activity_group_effective_cpus_top + activity_group_control_row_height
+const activity_group_height = activity_group_effective_memory_nodes_top + 52
 const activity_group_field_height = 38
 // A supported surface is at most 8,192 pixels high, with at most ten
 // memory-breakdown rows visible at this card spacing.
@@ -84,7 +85,7 @@ struct ActivityGroupAccounting {
 	oom_policy   ?activitygroupio.MemoryOomPolicy
 	swap         activitygroupio.SwapSnapshot
 	swap_limit_events ?u64
-	disk_io      ?activitygroupio.DiskIo
+	disk         ?activitygroupio.DiskSnapshot
 	disk_sampled_ms i64
 	disk_limits  ?activitygroupio.DiskLimits
 	pressure     ?activitygroupio.PressureSummary
@@ -130,6 +131,8 @@ mut:
 	disk_write_rate_text string = '—'
 	disk_read_ops_rate_text string = '—'
 	disk_write_ops_rate_text string = '—'
+	disk_read_device_text string = '—'
+	disk_write_device_text string = '—'
 	disk_limit_devices_text string = '—'
 	cpu_throttles_text string = '—'
 	cpu_throttle_time_text string = '—'
@@ -335,12 +338,12 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 	} else {
 		activitygroupio.MemoryBreakdown{}
 	}
-	disk_io := if siblings_verified {
-		activitygroupio.disk_io(directory, identity.device, root_path, buffer, activity_group_read_limit)
+	disk := if siblings_verified {
+		activitygroupio.disk_snapshot(directory, identity.device, root_path, buffer, activity_group_read_limit)
 	} else {
 		none
 	}
-	disk_sampled_ms := if disk_io != none { monotonic_millis() } else { i64(0) }
+	disk_sampled_ms := if disk != none { monotonic_millis() } else { i64(0) }
 	return ActivityGroupAccounting{
 		identity: identity
 		counts: counts
@@ -394,7 +397,7 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 		oom_policy: if siblings_verified { activitygroupio.memory_oom_policy(directory, identity.device, buffer) } else { none }
 		swap: if siblings_verified { activitygroupio.swap_snapshot(directory, identity.device, root_path, buffer) } else { activitygroupio.SwapSnapshot{} }
 		swap_limit_events: pressure.swap_limit_events
-		disk_io: disk_io
+		disk: disk
 		disk_sampled_ms: disk_sampled_ms
 		disk_limits: if siblings_verified { activitygroupio.disk_limits(directory, identity.device, buffer, activity_group_read_limit) } else { none }
 		pressure: pressure.summary
@@ -576,11 +579,14 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 			swap_limit := live.swap.max_bytes or { u64(max_u64) }
 			if swap_limit != max_u64 { row.swap_limit_text = human_size(swap_limit) }
 			if events := live.swap_limit_events { row.swap_limit_events_text = events.str() }
-			if io := live.disk_io {
+			if disk := live.disk {
+				io := disk.totals
 				row.disk_read_text = human_size(io.read_bytes)
 				row.disk_write_text = human_size(io.write_bytes)
 				row.disk_read_ops_text = io.read_ops.str()
 				row.disk_write_ops_text = io.write_ops.str()
+				row.disk_read_device_text = activity_group_disk_device_text(disk.top_read)
+				row.disk_write_device_text = activity_group_disk_device_text(disk.top_write)
 			}
 			if limits := live.disk_limits { row.disk_limit_devices_text = limits.devices.str() }
 			if pressure := live.pressure {
@@ -636,15 +642,29 @@ fn (mut row ActivityGroupRow) show_cpu_utilization(live ActivityGroupAccounting,
 }
 
 fn (mut row ActivityGroupRow) show_disk_rates(live ActivityGroupAccounting, previous ActivityGroupRateSample) {
-	current_io := live.disk_io or { return }
+	disk := live.disk or { return }
 	previous_io := previous.disk_io or { return }
 	if previous.disk_sampled_ms <= 0 || live.disk_sampled_ms <= previous.disk_sampled_ms { return }
 	elapsed_ms := u64(live.disk_sampled_ms - previous.disk_sampled_ms)
-	rates := activitygroupio.disk_rates(current_io, previous_io, elapsed_ms) or { return }
+	rates := activitygroupio.disk_rates(disk.totals, previous_io, elapsed_ms) or { return }
 	row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
 	row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
 	row.disk_read_ops_rate_text = activity_disk_ops_rate_text(rates.read_ops_per_second)
 	row.disk_write_ops_rate_text = activity_disk_ops_rate_text(rates.write_ops_per_second)
+}
+
+fn activity_group_disk_device_text(selected ?activitygroupio.DiskDevice) string {
+	device := selected or { return human_size(0) }
+	major := device.major().str()
+	minor := device.minor().str()
+	bytes := human_size(device.bytes)
+	text := '${major}:${minor} (${bytes})'
+	unsafe {
+		major.free()
+		minor.free()
+		bytes.free()
+	}
+	return text
 }
 
 fn activity_disk_ops_rate_text(rate f64) string {
@@ -671,7 +691,7 @@ fn (mut groups ActivityGroups) sample_rates() {
 			identity: live.identity
 			cpu_ns: live.cpu_ns
 			cpu_sampled_ms: live.cpu_sampled_ms
-			disk_io: live.disk_io
+			disk_io: if disk := live.disk { ?activitygroupio.DiskIo(disk.totals) } else { none }
 			disk_sampled_ms: live.disk_sampled_ms
 		}
 	}
@@ -734,6 +754,8 @@ fn (mut groups ActivityGroups) clear_rows() {
 			row.disk_write_rate_text.free()
 			row.disk_read_ops_rate_text.free()
 			row.disk_write_ops_rate_text.free()
+			row.disk_read_device_text.free()
+			row.disk_write_device_text.free()
 			row.disk_limit_devices_text.free()
 			row.cpu_throttles_text.free()
 			row.cpu_throttle_time_text.free()
@@ -850,7 +872,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 	}
 	last := (scroll + viewport - activity_group_top) / activity_group_height + 1
 	end := if last < groups.rows.len { last } else { groups.rows.len }
-	mut children := frame_elements(2 + if end > first { (end - first) * 106 } else { 0 })
+	mut children := frame_elements(2 + if end > first { (end - first) * 110 } else { 0 })
 	if scroll < activity_group_top {
 		if groups.skipped > 0 {
 			count := groups.skipped.str()
@@ -897,16 +919,18 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 			row.disk_read_text, row.disk_write_text, row.disk_read_ops_text,
 			row.disk_write_ops_text, row.disk_read_rate_text, row.disk_write_rate_text,
 			row.disk_read_ops_rate_text, row.disk_write_ops_rate_text,
-			row.disk_limit_devices_text, row.memory_peak_text]!
+			row.disk_limit_devices_text, row.memory_peak_text, row.disk_read_device_text,
+			row.disk_write_device_text]!
 		for metric, title in ['activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 			'activity.groups.disk_read_ops_rate', 'activity.groups.disk_write_ops_rate',
-			'activity.groups.disk_limit_devices', 'activity.groups.memory_peak']! {
+			'activity.groups.disk_limit_devices', 'activity.groups.memory_peak',
+			'activity.groups.disk_read_device', 'activity.groups.disk_write_device']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span
-			top := y + 60 + (metric / 2) * 40
+			top := y + activity_group_detail_top + (metric / 2) * activity_group_control_row_height
 			children << ui2.label('', tr(title), ui2.rect(f64(x), f64(top), f64(span), 18),
 				ui2.TextStyle{ color: body_muted, size: 11 })
 			children << ui2.label('', detail_values[metric], ui2.rect(f64(x), f64(top + 18), f64(span), 20),

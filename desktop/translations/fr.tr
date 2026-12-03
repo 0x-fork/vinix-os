@@ -2497,6 +2497,12 @@ Lectures disque/s
 activity.groups.disk_write_ops_rate
 Écritures disque/s
 -----
+activity.groups.disk_read_device
+Disque principal en lecture
+-----
+activity.groups.disk_write_device
+Disque principal en écriture
+-----
 activity.groups.disk_ops_small_rate
 <0,1
 -----

@@ -4,22 +4,38 @@ module activitygroupio
 import os
 
 fn test_disk_io_accepts_empty_and_aggregates_distinct_devices() {
-	assert parse_disk_stat('')? == DiskIo{}
-	assert parse_disk_stat('254:0 rbytes=4096 wbytes=0 rios=1 wios=0\n254:16 rbytes=0 wbytes=8192 rios=0 wios=2\n')? ==
+	assert parse_disk_stat('')? == DiskSnapshot{}
+	assert parse_disk_stat('254:0 rbytes=4096 wbytes=0 rios=1 wios=0\n254:16 rbytes=0 wbytes=8192 rios=0 wios=2\n')?.totals ==
 		DiskIo{ read_bytes: 4096, write_bytes: 8192, read_ops: 1, write_ops: 2 }
 	mut full := ''
 	for device in 0 .. disk_controller_devices {
 		full += '4095:${1048575 - device} rbytes=1 wbytes=2 rios=3 wios=4\n'
 	}
-	assert parse_disk_stat(full)? == DiskIo{
+	assert parse_disk_stat(full)?.totals == DiskIo{
 		read_bytes:  disk_controller_devices
 		write_bytes: 2 * disk_controller_devices
 		read_ops:    3 * disk_controller_devices
 		write_ops:   4 * disk_controller_devices
 	}
 	assert parse_disk_stat(full + '0:0 rbytes=0 wbytes=0 rios=0 wios=0\n') == none
-	assert parse_disk_stat('8:0 rbytes=0 wbytes=0 rios=18446744073709551615 wios=18446744073709551615\n')? ==
+	assert parse_disk_stat('8:0 rbytes=0 wbytes=0 rios=18446744073709551615 wios=18446744073709551615\n')? == DiskSnapshot{ totals:
 		DiskIo{ read_ops: max_u64, write_ops: max_u64 }
+	}
+}
+
+fn test_disk_devices_rank_each_direction_by_bytes_with_a_numeric_tie_break() {
+	read := '254:16 rbytes=4096 wbytes=64 rios=1 wios=1\n'
+	write := '254:1 rbytes=64 wbytes=8192 rios=3 wios=1\n'
+	tied_read := '8:4 rbytes=4096 wbytes=0 rios=1 wios=0\n'
+	tied_write := '254:11 rbytes=0 wbytes=8192 rios=0 wios=2\n'
+	stats := parse_disk_stat(read + write + tied_read + tied_write)?
+	assert stats == parse_disk_stat(tied_write + tied_read + write + read)?
+	assert stats.top_read?.major() == 8 && stats.top_read?.minor() == 4
+	assert stats.top_write?.major() == 254 && stats.top_write?.minor() == 1
+	assert stats.top_read?.bytes == 4096 && stats.top_write?.bytes == 8192
+	zero_id := parse_disk_stat('0:0 rbytes=1 wbytes=0 rios=1 wios=0\n')?
+	assert zero_id.top_read?.major() == 0 && zero_id.top_read?.minor() == 0
+	assert zero_id.top_write == none
 }
 
 fn test_disk_io_refuses_invalid_incomplete_and_overflowing_snapshots() {
@@ -78,6 +94,7 @@ fn test_disk_io_checks_the_control_device_and_buffer_size() ! {
 	mut buffer := [disk_stat_read_limit]u8{}
 	assert disk_io(directory, device, false, &buffer[0], buffer.len)? ==
 		DiskIo{ read_bytes: 4096, write_bytes: 8192, read_ops: 1, write_ops: 2 }
+	assert disk_snapshot(directory, device, false, &buffer[0], buffer.len)?.top_write?.bytes == 8192
 	assert disk_io(directory, device + 1, false, &buffer[0], buffer.len) == none
 	assert disk_io(directory, device, false, &buffer[0], buffer.len - 1) == none
 }

@@ -9,6 +9,7 @@ fn main() {
 	disk_checks := ['HWTEST GROUP DISK I/O PASS inclusive bytes and operations after exit',
 		'HWTEST CASE verified group read and write throughput from elapsed observations, followed by measured zero PASS',
 		'HWTEST CASE verified group read and write operations per second, followed by measured zero PASS',
+		'HWTEST CASE verified top read and write devices retained after exit PASS',
 		'HWTEST CASE group pressure reported disk throttle events',
 		'HWTEST CASE verified local disk limit devices 0 -> 1 -> 2 -> 1 -> 0, independent usage and same-device bind refusal PASS',
 		'HWTEST CASE verified local byte rates, operation rates, both and no disk limits PASS']

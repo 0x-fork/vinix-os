@@ -2498,6 +2498,12 @@ Disk read ops/s
 activity.groups.disk_write_ops_rate
 Disk write ops/s
 -----
+activity.groups.disk_read_device
+Top disk for reads
+-----
+activity.groups.disk_write_device
+Top disk for writes
+-----
 activity.groups.disk_ops_small_rate
 <0.1
 -----

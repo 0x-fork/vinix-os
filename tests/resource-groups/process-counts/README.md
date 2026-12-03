@@ -138,7 +138,10 @@ The fixture uses the same rate calculation as Activity Monitor on verified
 observations before and after the transfers. Both directions report equal
 positive byte and operation rates. Each operation rate matches the one
 completed request divided by the measured interval. All rates report zero
-in the following idle interval.
+in the following idle interval. The same verified snapshot identifies the
+read and write devices and their byte counts in the leaf and its ancestor
+after the worker exits. Before I/O, the snapshot reports zero bytes with
+neither direction attributed to a device.
 Use `--scenario disk-throughput` to run the same disk checks in a fresh
 hierarchy, including the host-side disk verification.
 
