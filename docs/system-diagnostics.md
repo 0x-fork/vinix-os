@@ -1308,7 +1308,8 @@ and x86-64 TCG in 61.6 seconds using the pinned `14021c7db` kernels. Both
 guests measured a worker pinned to CPU 0 through the direct and admin
 commands as root and as UID 1000. They matched the reported CPU IDs to
 `/proc/stat` and checked invalid arguments. Both guests also passed the
-memory report with the shared bounded procfs reader.
+memory report with the shared bounded procfs reader. The physical M1 SSH
+attempt timed out before login.
 
 The verified evidence is in
 `~/.local/state/vinix/section18-cpu-report.dqoL59/cpu-report.tar.gz`.
@@ -1316,4 +1317,5 @@ Its SHA-256 is
 `468f7386c62282da4d1a5ce775de01d37e8059d7b75fb59bb490d7af0b154496`.
 The archive retains the native logs and guest workspaces from the runner's
 `--failures-only` mode. The activity history heap replay is in the sibling
-`collector-heap.log` with its checksum receipt.
+`collector-heap.log` with its checksum receipt. The physical reachability
+result is in `physical-probe.log`.
