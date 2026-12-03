@@ -1007,6 +1007,38 @@ retained in `~/.local/state/vinix/section18-libreoffice-provenance.kEhhdH`.
 The verified sibling `.inventory.json` has SHA-256
 `2deaca08e322446f2586fea21b76aeacd4fadc15ac89165ee0455c78a80d659b`.
 
+### LibreOffice APK authentication qualification
+
+Revision `09142b746` authenticated the two historical Alpine 3.22 AArch64
+indexes and the original 281 LibreOffice APKs before extraction. The
+production migration and warm replay reproduced the ordered package list,
+receipt, staged paths, modes, symlink targets, bytes and all 613 hard-link
+groups. The Chromium fixture's `--compare-tree` mode compared the retained
+and newly produced LibreOffice stages and kept its original log banner.
+
+On case-sensitive HFS+, the signed-cache fixture migrated the older cache
+and replayed the branch-specific cache with the mirror unavailable. An
+unsigned cache, a changed unpacked index, a damaged signed index, a
+substituted last APK and a changed final payload all failed before extraction
+and preserved the prior stage and cache. An immutable stage forced the
+final publication step to fail. The previous package list was restored and
+the protected stage remained in place. An APFS smoke exercised the existing
+atomic exchange for Ruby. The publisher also linked statically against musl
+for AArch64 and x86-64.
+
+All six native V test files passed. The unbooted AArch64 ISO fixture at the
+feature revision verified repeat manifests over six initramfs entries. It
+attributed the application binary, license notice, Writer library and GTK 3
+plugin to their APKs and excluded the replaced interpreter.
+
+The compact evidence archive includes both signed indexes, the signed
+selection, receipt, logs, tools and ISO fixture. The original APK files
+remain in the historical evidence above. The archive and a fresh restoration
+passed complete byte and metadata verification at
+`~/.local/state/vinix/section18-libreoffice-authentication.caYRIG/libreoffice-authentication.tar.gz`.
+Its SHA-256 is `d3c6e8cb73f31b565d0da32c7458c27f51e055059f034a0933217e170b75a33f`.
+The inventory SHA-256 is `7714c3f76b720f228cb49ac0a767b669a8e8e4012504dbf61198cae9087f49af`.
+
 ### Nested QEMU system verification
 
 The production AArch64 stage at `2fd671bcd` recorded 56 Alpine v3.21 APKs.
