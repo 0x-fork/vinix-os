@@ -2491,6 +2491,15 @@ activity.groups.disk_read_rate
 activity.groups.disk_write_rate
 ディスク書き込み速度
 -----
+activity.groups.disk_read_ops_rate
+ディスク読み取り回数/秒
+-----
+activity.groups.disk_write_ops_rate
+ディスク書き込み回数/秒
+-----
+activity.groups.disk_ops_small_rate
+<0.1
+-----
 activity.groups.disk_limit_devices
 ローカル I/O 制限のあるデバイス
 -----

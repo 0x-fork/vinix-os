@@ -573,6 +573,13 @@ a member exits and can include I/O from a group outside the process
 snapshot. An unsupported or unverifiable group displays a dash. A verified
 idle group reports zero.
 
+**Disk read rate** and **Disk write rate** show bytes per second. **Disk read
+ops/s** and **Disk write ops/s** show completed requests per second over the
+same interval. A verified interval with no completions reports zero. The
+first sample, a missing control, a changed group identity or a counter
+reset leaves the interval rates unavailable until two valid samples agree
+on the group identity and all counters advance or stay steady.
+
 **Devices with local I/O limits** counts the device IDs with any finite
 byte or operation rate in the group's verified `io.max`. **Local I/O limit
 types** uses the same snapshot to show the rates configured locally, in bytes

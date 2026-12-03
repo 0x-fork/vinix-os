@@ -2492,6 +2492,15 @@ Velocidad de lectura
 activity.groups.disk_write_rate
 Velocidad de escritura
 -----
+activity.groups.disk_read_ops_rate
+Lecturas de disco/s
+-----
+activity.groups.disk_write_ops_rate
+Escrituras de disco/s
+-----
+activity.groups.disk_ops_small_rate
+<0,1
+-----
 activity.groups.disk_limit_devices
 Discos con límites de E/S locales
 -----

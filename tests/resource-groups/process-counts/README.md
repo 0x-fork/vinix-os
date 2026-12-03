@@ -136,7 +136,9 @@ zero I/O on an idle group, the unsupported global root, the real namespace
 root as UID 1000 and refusal of a same-device bind over `io.stat`.
 The fixture uses the same rate calculation as Activity Monitor on verified
 observations before and after the transfers. Both directions report equal
-positive rates, followed by measured zero rates on the idle interval.
+positive byte and operation rates. Each operation rate matches the one
+completed request divided by the measured interval. All rates report zero
+in the following idle interval.
 Use `--scenario disk-throughput` to run the same disk checks in a fresh
 hierarchy, including the host-side disk verification.
 

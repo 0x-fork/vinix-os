@@ -99,12 +99,13 @@ new group identity, an unavailable sample or a counter reset displays a
 dash until there is another valid interval.
 
 **Disk read rate** and **Disk write rate** show bytes per second for the
-group and its descendants. Activity Monitor divides the byte difference
-between two verified `io.stat` observations by their elapsed monotonic
-time. The first observation, an unavailable snapshot, a different group
-identity or a counter rollback displays a dash. Two valid observations with
-the same counters show zero. Reopening Groups or resuming sampling starts
-a new interval.
+group and its descendants. **Disk read ops/s** and **Disk write ops/s** show
+completed device requests per second. Activity Monitor divides each counter
+change between two verified `io.stat` observations by their shared elapsed
+monotonic time. The first observation, an unavailable snapshot, a different
+group identity or a counter rollback displays a dash. Two valid observations
+with the same counters show zero. Reopening Groups or resuming sampling
+starts a new interval.
 
 `io.max` lists the group's configured device rates. Activity Monitor's
 **Devices with local I/O limits** counts distinct device IDs with at least

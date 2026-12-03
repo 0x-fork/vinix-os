@@ -5,10 +5,10 @@ import desktop.activitygroupio
 import ui2
 
 const activity_group_top = 38
-const activity_group_height = 1152
+const activity_group_height = 1192
 const activity_group_empty_height = 22
 const activity_group_control_row_height = 40
-const activity_group_status_top = 260
+const activity_group_status_top = 300
 const activity_group_control_top = activity_group_status_top + 4 * activity_group_control_row_height
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
 const activity_group_population_top = activity_group_freeze_top + activity_group_control_row_height
@@ -128,6 +128,8 @@ mut:
 	disk_write_ops_text string = '—'
 	disk_read_rate_text string = '—'
 	disk_write_rate_text string = '—'
+	disk_read_ops_rate_text string = '—'
+	disk_write_ops_rate_text string = '—'
 	disk_limit_devices_text string = '—'
 	cpu_throttles_text string = '—'
 	cpu_throttle_time_text string = '—'
@@ -641,6 +643,14 @@ fn (mut row ActivityGroupRow) show_disk_rates(live ActivityGroupAccounting, prev
 	rates := activitygroupio.disk_rates(current_io, previous_io, elapsed_ms) or { return }
 	row.disk_read_rate_text = activity_byte_rate_text(rates.read_bytes_per_second)
 	row.disk_write_rate_text = activity_byte_rate_text(rates.write_bytes_per_second)
+	row.disk_read_ops_rate_text = activity_disk_ops_rate_text(rates.read_ops_per_second)
+	row.disk_write_ops_rate_text = activity_disk_ops_rate_text(rates.write_ops_per_second)
+}
+
+fn activity_disk_ops_rate_text(rate f64) string {
+	if rate >= f64(max_u64) { return u64(max_u64).str() }
+	if rate > 0 && rate < 0.05 { return tr('activity.groups.disk_ops_small_rate').clone() }
+	return percent_text(rate)
 }
 
 // Only the polling path consumes a baseline. Reuse the existing verified
@@ -722,6 +732,8 @@ fn (mut groups ActivityGroups) clear_rows() {
 			row.disk_write_ops_text.free()
 			row.disk_read_rate_text.free()
 			row.disk_write_rate_text.free()
+			row.disk_read_ops_rate_text.free()
+			row.disk_write_ops_rate_text.free()
 			row.disk_limit_devices_text.free()
 			row.cpu_throttles_text.free()
 			row.cpu_throttle_time_text.free()
@@ -838,7 +850,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 	}
 	last := (scroll + viewport - activity_group_top) / activity_group_height + 1
 	end := if last < groups.rows.len { last } else { groups.rows.len }
-	mut children := frame_elements(2 + if end > first { (end - first) * 92 } else { 0 })
+	mut children := frame_elements(2 + if end > first { (end - first) * 106 } else { 0 })
 	if scroll < activity_group_top {
 		if groups.skipped > 0 {
 			count := groups.skipped.str()
@@ -884,11 +896,13 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 		detail_values := [row.cpu_user_text, row.cpu_system_text,
 			row.disk_read_text, row.disk_write_text, row.disk_read_ops_text,
 			row.disk_write_ops_text, row.disk_read_rate_text, row.disk_write_rate_text,
+			row.disk_read_ops_rate_text, row.disk_write_ops_rate_text,
 			row.disk_limit_devices_text, row.memory_peak_text]!
 		for metric, title in ['activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
+			'activity.groups.disk_read_ops_rate', 'activity.groups.disk_write_ops_rate',
 			'activity.groups.disk_limit_devices', 'activity.groups.memory_peak']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span

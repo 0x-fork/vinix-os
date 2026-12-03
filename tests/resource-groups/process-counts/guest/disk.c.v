@@ -136,6 +136,11 @@ fn check_group_disk_io() ! {
 	if active_rates.read_bytes_per_second <= 0 || active_rates.write_bytes_per_second != active_rates.read_bytes_per_second {
 		return error('different rates for equal bytes in the same interval')
 	}
+	expected_ops_per_second := 1000.0 / f64(child_ms - idle_ms)
+	if active_rates.read_ops_per_second != expected_ops_per_second
+		|| active_rates.write_ops_per_second != expected_ops_per_second {
+		return error('read and write operation rates did not match the completed requests and elapsed time')
+	}
 	pressure_after := group_pressure(descendant, device, &data[0])!
 	if pressure_after.io_throttles <= pressure_before.io_throttles {
 		return error('group pressure did not record disk quota throttling')
@@ -189,6 +194,7 @@ fn check_group_disk_io() ! {
 		return error('idle follow-up snapshot did not produce measured zero rates')
 	}
 	report('HWTEST CASE verified group read and write throughput from elapsed observations, followed by measured zero PASS')
+	report('HWTEST CASE verified group read and write operations per second, followed by measured zero PASS')
 	report('HWTEST CASE verified local disk limit devices 0 -> 1 -> 2 -> 1 -> 0, independent usage and same-device bind refusal PASS')
 	report('HWTEST CASE verified local byte rates, operation rates, both and no disk limits PASS')
 	report('HWTEST GROUP DISK I/O PASS inclusive bytes and operations after exit, 2 devices, read=${child.read_bytes} write=${child.write_bytes} rios=${child.read_ops} wios=${child.write_ops}, same-device bind refused')

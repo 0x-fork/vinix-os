@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activitygroupio
 import desktop.activityproc
 import os
 import ui2
@@ -308,11 +309,17 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 			height: 3 * activity_group_height)
 		for mut row in groups.rows {
 			if live := row.live {
-				sampled_ms := i64(iteration + 1) * 1000
+				sampled_ms := i64(iteration + 1) * 30_000
+				disk := live.disk_io or { panic('missing live disk counters') }
 				row.live = ActivityGroupAccounting{
 					...live
-					cpu_ns: (live.cpu_ns or { u64(0) }) + u64(iteration) * 1_250_000_000
+					cpu_ns: (live.cpu_ns or { u64(0) }) + u64(iteration) * 37_500_000_000
 					cpu_sampled_ms: sampled_ms
+					disk_io: activitygroupio.DiskIo{
+						...disk
+						read_ops: disk.read_ops + u64(iteration)
+						write_ops: disk.write_ops + u64(iteration) * 50
+					}
 					disk_sampled_ms: sampled_ms
 				}
 			}
@@ -321,6 +328,8 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 		if iteration > 0 {
 			assert groups.rows[0].cpu_utilization_text == '125' && groups.rows[11].cpu_utilization_text == '125'
 			assert groups.rows[0].disk_read_rate_text != '—' && groups.rows[11].disk_write_rate_text != '—'
+			assert groups.rows[0].disk_read_ops_rate_text == '<0.1'
+			assert groups.rows[11].disk_write_ops_rate_text == '1.7'
 		}
 		begin_frame_elements()
 		free_tree(groups.build(440, groups.content_height(), 150, 320))

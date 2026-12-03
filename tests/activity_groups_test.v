@@ -66,6 +66,7 @@ fn test_activity_groups_match_full_path_and_sample_identity() ! {
 	assert b.disk_read_text == '—' && b.disk_write_text == '—'
 	assert b.disk_read_ops_text == '—' && b.disk_write_ops_text == '—'
 	assert b.disk_read_rate_text == '—' && b.disk_write_rate_text == '—'
+	assert b.disk_read_ops_rate_text == '—' && b.disk_write_ops_rate_text == '—'
 	assert b.disk_limit_devices_text == '—'
 	assert b.disk_limit_types_label() == '—'
 	assert b.pressure_text() == '—' && b.cpu_throttles_text == '—' && b.io_throttles_text == '—'
@@ -261,12 +262,15 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	activity_groups_test_rate_refresh(mut app, proc_root, 1000)
 	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
-	os.write_file(disk, '8:0 rbytes=4608 wbytes=10240 rios=2 wios=2\n')!
+	assert app.groups.rows[0].disk_read_ops_rate_text == '—' && app.groups.rows[0].disk_write_ops_rate_text == '—'
+	os.write_file(disk, '8:0 rbytes=4608 wbytes=10240 rios=2 wios=3\n')!
 	os.write_file(cpu, 'usage_usec 5000000\n')!
 	activity_groups_test_rate_refresh(mut app, proc_root, 2500)
 	assert app.groups.rows[0].cpu_utilization_text == '200'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(2048)
 	assert app.groups.rows[0].disk_write_rate_text == activity_byte_rate_text(4096)
+	assert app.groups.rows[0].disk_read_ops_rate_text == '0.7'
+	assert app.groups.rows[0].disk_write_ops_rate_text == '1.3'
 	begin_frame_elements()
 	tree := app.build(ui2.rect(0, 0, 460, 560))!
 	panel := activity_views_element(tree, 'activity.groups') or { panic('missing group summary') }
@@ -274,6 +278,11 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	assert panel.children.any(it.text == tr('activity.groups.disk_write_rate') && it.frame.y == f64(activity_group_top + 180))
 	assert panel.children.any(it.text == activity_byte_rate_text(2048))
 	assert panel.children.any(it.text == activity_byte_rate_text(4096))
+	ops_rate_top := f64(activity_group_top + 220)
+	assert panel.children.any(it.text == tr('activity.groups.disk_read_ops_rate') && it.frame.y == ops_rate_top)
+	assert panel.children.any(it.text == tr('activity.groups.disk_write_ops_rate') && it.frame.y == ops_rate_top)
+	assert panel.children.any(it.text == '0.7' && it.frame.y == ops_rate_top + 18)
+	assert panel.children.any(it.text == '1.3' && it.frame.y == ops_rate_top + 18)
 	utilization_top := f64(activity_group_top + activity_group_status_top + 3 * activity_group_control_row_height)
 	assert panel.children.any(it.text == tr('activity.groups.cpu_utilization') && it.frame.y == utilization_top)
 	assert panel.children.any(it.text == '200' && it.frame.y == utilization_top + 18)
@@ -282,19 +291,23 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
 	assert app.groups.rows[0].disk_write_rate_text == activity_byte_rate_text(0)
-	// A single counter rollback invalidates both rates, and this sample starts a new interval.
-	os.write_file(disk, '8:0 rbytes=1 wbytes=11264 rios=2 wios=3\n')!
+	assert app.groups.rows[0].disk_read_ops_rate_text == '0' && app.groups.rows[0].disk_write_ops_rate_text == '0'
+	// An operation counter rollback invalidates the whole disk interval.
+	os.write_file(disk, '8:0 rbytes=4608 wbytes=11264 rios=1 wios=4\n')!
 	activity_groups_test_rate_refresh(mut app, proc_root, 3100)
 	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
+	assert app.groups.rows[0].disk_read_ops_rate_text == '—' && app.groups.rows[0].disk_write_ops_rate_text == '—'
 	os.write_file(cpu, 'usage_usec 0\n')!
 	activity_groups_test_rate_refresh(mut app, proc_root, 4100)
 	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
+	assert app.groups.rows[0].disk_read_ops_rate_text == '0'
 	os.rename(disk, disk + '.original')!
 	os.symlink(disk + '.original', disk)!
 	activity_groups_test_rate_refresh(mut app, proc_root, 5100)
 	assert app.groups.rows[0].live?.disk_io == none
+	assert app.groups.rows[0].disk_read_ops_rate_text == '—' && app.groups.rows[0].disk_write_ops_rate_text == '—'
 	assert app.groups.rows[0].cpu_utilization_text == '0'
 	os.rm(disk)!
 	os.rename(disk + '.original', disk)!
@@ -302,6 +315,7 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	os.symlink(cpu + '.original', cpu)!
 	activity_groups_test_rate_refresh(mut app, proc_root, 6100)
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
+	assert app.groups.rows[0].disk_read_ops_rate_text == '—' && app.groups.rows[0].disk_write_ops_rate_text == '—'
 	assert app.groups.rows[0].live?.cpu_ns == none && app.groups.rows[0].cpu_utilization_text == '—'
 	os.rm(cpu)!
 	os.rename(cpu + '.original', cpu)!
@@ -317,6 +331,7 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	os.write_file(disk, '8:0 rbytes=16384 wbytes=11264 rios=8 wios=3\n')!
 	activity_groups_test_rate_refresh(mut app, proc_root, 7100)
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].cpu_utilization_text == '—'
+	assert app.groups.rows[0].disk_read_ops_rate_text == '—' && app.groups.rows[0].disk_write_ops_rate_text == '—'
 	activity_groups_test_rate_refresh(mut app, proc_root, 8100)
 	assert app.groups.rows[0].cpu_utilization_text == '0'
 	assert app.groups.rows[0].disk_read_rate_text == activity_byte_rate_text(0)
@@ -336,6 +351,8 @@ fn test_activity_group_rates_follow_verified_identity_and_elapsed_time() ! {
 	assert app.groups.rows[0].cpu_utilization_text == '—'
 	assert app.groups.rows[0].disk_read_rate_text == '—' && app.groups.rows[0].disk_write_rate_text == '—'
 	assert activity_byte_rate_text(f64(max_u64) * 1000.0) == tr_fill('activity.resources.rate', human_size(max_u64))
+	assert activity_disk_ops_rate_text(f64(max_u64) * 1000.0) == u64(max_u64).str()
+	assert activity_disk_ops_rate_text(0.03) == '<0.1'
 }
 
 fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
@@ -476,8 +493,9 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	assert body.children.any(it.text == '9.00 s' && it.frame.y == f64(activity_group_top + 78))
 	assert body.children.any(it.text == '0.25 s' && it.frame.y == f64(activity_group_top + 78))
 	assert body.children.any(it.text == tr('activity.groups.live_memory'))
-	assert body.children.any(it.text == tr('activity.groups.memory_peak') && it.frame.y == f64(activity_group_top + 220))
-	assert body.children.any(it.text == human_size(6291456) && it.frame.y == f64(activity_group_top + 238))
+	memory_peak_top := f64(activity_group_top + 260)
+	assert body.children.any(it.text == tr('activity.groups.memory_peak') && it.frame.y == memory_peak_top)
+	assert body.children.any(it.text == human_size(6291456) && it.frame.y == memory_peak_top + 18)
 	assert body.children.any(it.text == tr('activity.inspector.io.disk_write'))
 	assert body.children.any(it.text == tr('activity.inspector.io.disk_read') && it.frame.y > f64(activity_group_top + 38))
 	assert body.children.any(it.text == tr('activity.groups.disk_read_ops') && it.frame.y == f64(activity_group_top + 140))
@@ -535,7 +553,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	assert app.groups.rows[0].live?.effective_freeze == ?bool(true)
 	begin_frame_elements()
 	narrow := app.groups.build(440, app.groups.content_height(), 120, 400)
-	limit_top := f64(activity_group_top + 220)
+	limit_top := f64(activity_group_top + 260)
 	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_devices')
 		&& it.frame.y == limit_top && it.frame.x + it.frame.width <= 220)
 	assert narrow.children.any(it.text == '2' && it.frame.y == limit_top + 18 && it.frame.x < 220)
@@ -1060,6 +1078,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 		assert table['activity.groups.disk_read_ops'] != table['activity.inspector.io.disk_read']
 		assert table['activity.groups.disk_write_ops'] != table['activity.inspector.io.disk_write']
 		assert table['activity.groups.disk_read_rate'] != table['activity.groups.disk_write_rate']
+		assert table['activity.groups.disk_read_ops_rate'] != table['activity.groups.disk_write_ops_rate']
 		assert table['activity.groups.memory_oom_largest_process'] != table['activity.groups.memory_oom_whole_group']
 		assert table['activity.groups.cpu_user_time'] != table['activity.groups.cpu_system_time']
 		assert table['activity.groups.cpu_period'] != table['activity.groups.cpu_periods_elapsed']
@@ -1114,6 +1133,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.inspector.security.strict', 'activity.inspector.security.filter',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
+			'activity.groups.disk_read_ops_rate', 'activity.groups.disk_write_ops_rate',
+			'activity.groups.disk_ops_small_rate',
 			'activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
 			'activity.groups.disk_limit_byte_rate', 'activity.groups.disk_limit_operation_rate',
 			'activity.groups.disk_limit_both_rates', 'activity.groups.disk_limit_none']! {
@@ -1144,6 +1165,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			}
 			if key in ['activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
 				'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
+				'activity.groups.disk_read_ops_rate', 'activity.groups.disk_write_ops_rate',
 				'activity.groups.cpu_user_time', 'activity.groups.cpu_system_time',
 				'activity.groups.memory_peak', 'activity.groups.cpu_periods_elapsed',
 				'activity.groups.memory_anonymous', 'activity.groups.memory_kernel',

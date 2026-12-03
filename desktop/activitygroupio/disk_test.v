@@ -40,7 +40,12 @@ fn test_disk_io_refuses_invalid_incomplete_and_overflowing_snapshots() {
 fn test_disk_rates_use_elapsed_time_and_reject_counter_rollbacks() {
 	before := DiskIo{ read_bytes: 100, write_bytes: 100, read_ops: 4, write_ops: 4 }
 	after := DiskIo{ read_bytes: 3172, write_bytes: 6244, read_ops: 5, write_ops: 6 }
-	assert disk_rates(after, before, 1500)? == DiskRates{2048, 4096}
+	assert disk_rates(after, before, 1500)? == DiskRates{
+		read_bytes_per_second: 2048
+		write_bytes_per_second: 4096
+		read_ops_per_second: 1000.0 / 1500.0
+		write_ops_per_second: 2000.0 / 1500.0
+	}
 	assert disk_rates(after, after, 133)? == DiskRates{}
 	assert disk_rates(after, before, 0) == none
 	assert disk_rates(DiskIo{...after, read_bytes: 99}, before, 1500) == none
@@ -49,10 +54,15 @@ fn test_disk_rates_use_elapsed_time_and_reject_counter_rollbacks() {
 	assert disk_rates(DiskIo{...after, write_ops: 3}, before, 1500) == none
 	// Subtract before conversion so adjacent values near the counter limit
 	// retain their exact difference. Scale in f64 to avoid integer overflow.
-	limit := DiskIo{read_bytes: max_u64, write_bytes: max_u64}
-	adjacent := DiskIo{read_bytes: max_u64 - 1, write_bytes: max_u64 - 2}
-	assert disk_rates(limit, adjacent, 1)? == DiskRates{1000, 2000}
-	assert disk_rates(limit, DiskIo{}, 1)?.read_bytes_per_second == f64(max_u64) * 1000.0
+	limit := DiskIo{read_bytes: max_u64, write_bytes: max_u64, read_ops: max_u64, write_ops: max_u64}
+	adjacent := DiskIo{
+		read_bytes: max_u64 - 1
+		write_bytes: max_u64 - 2
+		read_ops: max_u64 - 2
+		write_ops: max_u64 - 1
+	}
+	assert disk_rates(limit, adjacent, 1)? == DiskRates{1000, 2000, 2000, 1000}
+	assert disk_rates(limit, DiskIo{}, 1)?.write_ops_per_second == f64(max_u64) * 1000.0
 }
 
 fn test_disk_io_checks_the_control_device_and_buffer_size() ! {
