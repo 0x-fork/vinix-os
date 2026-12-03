@@ -67,7 +67,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	mut pending := invite_screen_share_test_peer(mut desktop)!
 	defer { pending.close() }
 	// Early data from a same-account viewer expires the request without consent.
-	assert desktop_write_all(pending.fd, c'early', 5)
+	assert desktop_write_all(pending.fd, c'RFB 003.007\n', 12)
 	desktop.tick_screen_share(false)
 	assert desktop.screen_share.phase() == .off
 	assert !os.exists(home + '/.vinix-diagnostics')
@@ -261,6 +261,21 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share.phase() == .off
 	desktop.stop_screen_share()
 
+	mut incompatible := invite_screen_share_test_peer(mut desktop)!
+	defer { incompatible.close() }
+	desktop.handle_screen_share_action(action_screen_share_approve)
+	desktop.tick_screen_share(false)
+	sessionipc.session_read_exact(incompatible.fd, &response[0], 12, 100)!
+	assert unsafe { tos(&response[0], 12) } == 'RFB 003.008\n'
+	assert desktop_write_all(incompatible.fd, c'RFB 003.007\n', 12)
+	desktop.tick_screen_share(false)
+	assert desktop.screen_share.phase() == .off
+	desktop.tick_screen_share(false)
+	desktop.stop_screen_share()
+	assert journal.summary(kind: .screen_share_protocol_rejected)!.events == [
+		diagnosticlog.Count{.screen_share_protocol_rejected, 1},
+	]
+
 	frame_pixels := []u32{len: 640 * 480}
 	defer { unsafe { frame_pixels.free() } }
 	desktop.canvas.physical_width = 640
@@ -308,9 +323,11 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 		.screen_share_stopped_display_privacy, .screen_share_started, .screen_share_stopped,
 		.screen_share_stopped_display_resize, .screen_share_started, .screen_share_stopped,
 		.screen_share_started, .screen_share_stopped, .screen_share_handshake_timed_out,
+		.screen_share_started, .screen_share_stopped, .screen_share_protocol_rejected,
 		.screen_share_started, .screen_share_handshake_completed, .screen_share_stopped,
 		.screen_share_write_stalled]
 	path := home + '/.vinix-diagnostics/events.jsonl'
 	assert os.lstat(path)!.mode & 0o777 == 0o600
-	assert !os.read_file(path)!.contains('private-input')
+	contents := os.read_file(path)!
+	assert !contents.contains('private-input') && !contents.contains('RFB 003.007')
 }

@@ -75,6 +75,7 @@ fn (mut d Desktop) report_screen_share_change() {
 			.framebuffer_resized { diagnosticlog.Kind.screen_share_stopped_display_resize }
 			.handshake_timed_out { diagnosticlog.Kind.screen_share_handshake_timed_out }
 			.write_stalled { diagnosticlog.Kind.screen_share_write_stalled }
+			.protocol_rejected { diagnosticlog.Kind.screen_share_protocol_rejected }
 			.unspecified { return }
 		}
 		journal.report(diagnosticlog.event(kind, 'screen-share', 0, 0))

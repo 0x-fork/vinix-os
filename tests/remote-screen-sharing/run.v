@@ -23,6 +23,7 @@ fn main() {
 				'HWTEST STEP screen-sharing handshake completed once after ServerInit',
 				'HWTEST STEP screen-sharing approved framebuffer resize closed one grant and allowed a fresh viewer',
 				'HWTEST STEP screen-sharing recorded distinct approved handshake and write deadlines',
+				'HWTEST STEP screen-sharing recorded one approved protocol rejection',
 				'HWTEST STEP screen-sharing clipboard receive canceled and discarded',
 				'HWTEST STEP screen-sharing clipboard writes completed once',
 				'HWTEST STEP screen-sharing approved clipboard and file transfers expired',

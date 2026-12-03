@@ -120,15 +120,16 @@ fn test_screen_share_display_resize_kind_keeps_the_legacy_tail_ordinal() {
 	assert ordinal == resize
 }
 
-fn test_screen_share_timeout_events_preserve_previous_stop_ordinals() {
+fn test_screen_share_connection_events_preserve_previous_stop_ordinals() {
 	legacy := stored_kind('72') or { panic('missing framebuffer resize stop ordinal') }
 	assert legacy == .screen_share_stopped_display_resize
-	for index, name in ['screen_share_handshake_timed_out', 'screen_share_write_stalled'] {
-		kind := kind_named(name) or { panic('missing screen share timeout kind') }
-		ordinal := stored_kind((73 + index).str()) or { panic('missing screen share timeout ordinal') }
+	for index, name in ['screen_share_handshake_timed_out', 'screen_share_write_stalled',
+		'screen_share_protocol_rejected'] {
+		kind := kind_named(name) or { panic('missing screen share connection kind') }
+		ordinal := stored_kind((73 + index).str()) or { panic('missing screen share connection ordinal') }
 		assert ordinal == kind
 		line := json_line(event(kind, 'screen-share', 0, 0))
-		record := decode_record(line, ScanOptions{}) or { panic('missing screen share timeout record') }
+		record := decode_record(line, ScanOptions{}) or { panic('missing screen share connection record') }
 		assert record.kind == kind && record.component == 'screen-share' && record.pid == 0 && record.value == 0
 		record.release_decoded()
 		unsafe { line.free() }

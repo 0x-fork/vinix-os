@@ -36,6 +36,7 @@ pub enum StopReason {
 	framebuffer_resized
 	handshake_timed_out
 	write_stalled
+	protocol_rejected
 }
 
 pub enum InputKind {
@@ -374,6 +375,11 @@ fn (mut s Server) initialize(now i64) {
 	s.queue(24 + desktop_name.len, now)
 }
 
+fn (mut s Server) reject_protocol() bool {
+	s.stop_reason = .protocol_rejected
+	return false
+}
+
 fn (mut s Server) handshake(now i64) bool {
 	length := if s.protocol == .version { version.len } else { 1 }
 	result := s.receive(length)
@@ -381,7 +387,7 @@ fn (mut s Server) handshake(now i64) bool {
 	match s.protocol {
 		.version {
 			for i, byte in version {
-				if s.input[i] != byte { return false }
+				if s.input[i] != byte { return s.reject_protocol() }
 			}
 			// Unix peer credentials and the compositor's consent gate already
 			// control admission. SSH authenticates and encrypts the remote leg.
@@ -391,13 +397,13 @@ fn (mut s Server) handshake(now i64) bool {
 			s.protocol = .security
 		}
 		.security {
-			if s.input[0] != 1 { return false }
+			if s.input[0] != 1 { return s.reject_protocol() }
 			for pos in 0 .. 4 { s.output[pos] = 0 }
 			s.queue(4, now)
 			s.protocol = .init
 		}
 		.init {
-			if s.input[0] > 1 { return false }
+			if s.input[0] > 1 { return s.reject_protocol() }
 			s.initialize(now)
 			s.protocol = .ready
 			s.deadline = 0
@@ -446,7 +452,7 @@ fn (mut s Server) read_client(now i64) bool {
 			4 { 8 } // KeyEvent
 			5 { 6 } // PointerEvent
 			6 { 8 } // ClientCutText header
-			else { return false }
+			else { return s.reject_protocol() }
 		}
 		// A partial SetEncodings payload already passed the header boundary.
 		if s.used < length {
@@ -455,10 +461,10 @@ fn (mut s Server) read_client(now i64) bool {
 		}
 		data := unsafe { &s.input[0] }
 		match kind {
-			0 { s.format = choose_format(data) or { return false } }
+			0 { s.format = choose_format(data) or { return s.reject_protocol() } }
 			2 {
 				count := get_u16(data, 2)
-				if count > max_encodings { return false }
+				if count > max_encodings { return s.reject_protocol() }
 				length += count * 4
 				result := s.receive(length)
 				if result <= 0 { return result == 0 }
@@ -478,7 +484,7 @@ fn (mut s Server) read_client(now i64) bool {
 				}
 			}
 			3 {
-				if s.input[1] > 1 { return false }
+				if s.input[1] > 1 { return s.reject_protocol() }
 				rect := requested_rect(data, s.width, s.height)
 				s.region = if s.requested { combine_rects(s.region, rect) } else { rect }
 				s.requested = true
@@ -486,7 +492,7 @@ fn (mut s Server) read_client(now i64) bool {
 			}
 			4 {
 				if s.controlling() {
-					if s.input[1] > 1 { return false }
+					if s.input[1] > 1 { return s.reject_protocol() }
 					s.enqueue_input(InputEvent{ kind: .key, key: get_u32(data, 4), down: s.input[1] == 1 })
 				}
 				for i in 1 .. length { s.input[i] = 0 }
@@ -495,7 +501,7 @@ fn (mut s Server) read_client(now i64) bool {
 				if s.controlling() {
 					x := get_u16(data, 2)
 					y := get_u16(data, 4)
-					if x >= s.width || y >= s.height { return false }
+					if x >= s.width || y >= s.height { return s.reject_protocol() }
 					s.enqueue_input(InputEvent{
 						kind: .pointer
 						x: x * (s.source_width - 1) / max(1, s.width - 1)
@@ -510,9 +516,9 @@ fn (mut s Server) read_client(now i64) bool {
 				text_length := if s.cut_extended { u32(0) - wire_length } else { wire_length }
 				if s.cut_extended {
 					if !s.clipboard.extended.enabled || text_length < 4 || text_length > extended_wire_limit {
-						return false
+						return s.reject_protocol()
 					}
-				} else if text_length > max_clipboard { return false }
+				} else if text_length > max_clipboard { return s.reject_protocol() }
 				s.cut_remaining = int(text_length)
 				s.clipboard.reading = text_length > 0 && s.clipboard.phase == .waiting
 			}

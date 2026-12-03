@@ -84,9 +84,10 @@ pub enum Kind {
 	screen_share_stopped_display_resize
 	screen_share_handshake_timed_out
 	screen_share_write_stalled
+	screen_share_protocol_rejected
 }
 
-const kind_count = int(Kind.screen_share_write_stalled) + 1
+const kind_count = int(Kind.screen_share_protocol_rejected) + 1
 
 pub fn kind_named(name string) ?Kind {
 	$for kind in Kind.values {

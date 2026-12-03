@@ -550,6 +550,22 @@ fn session_test(ready_pipe int) ! {
 		return error('invalid framebuffer was attributed to a resize')
 	}
 	expect_eof(invalid.fd)!
+	server.invite(11_007)!
+	mut incompatible := windowfb.connect(socket_path)!
+	defer { incompatible.close() }
+	server.tick(resized, false, 11_008)
+	if !server.approve(resized, 11_009) { return error('fresh approval failed') }
+	server.tick(resized, false, 11_010)
+	if read_bytes(incompatible.fd, version.len)!.bytestr() != version {
+		return error('incompatible viewer did not receive the approved handshake')
+	}
+	send_bytes(incompatible.fd, 'RFB 003.007\n'.bytes())!
+	server.tick(resized, false, 11_011)
+	if server.phase() != .off || server.take_handshake_completed()
+		|| server.take_stop_reason() != .protocol_rejected || server.take_stop_reason() != .unspecified {
+		return error('incompatible protocol did not report exactly one approved rejection')
+	}
+	expect_eof(incompatible.fd)!
 	write_stall_test(mut server)!
 }
 
@@ -593,6 +609,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing handshake completed once after ServerInit')
 	report('HWTEST STEP screen-sharing approved framebuffer resize closed one grant and allowed a fresh viewer')
 	report('HWTEST STEP screen-sharing recorded distinct approved handshake and write deadlines')
+	report('HWTEST STEP screen-sharing recorded one approved protocol rejection')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

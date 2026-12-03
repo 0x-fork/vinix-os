@@ -304,6 +304,40 @@ fn test_bounded_backpressure_reports_a_stall_since_the_last_successful_write() !
 	assert server.take_stop_reason() == .unspecified
 }
 
+fn test_approved_protocol_rejection_closes_the_current_share() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	pixels := [u32(0)]!
+	frame := Frame{ pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1 }
+	mut legacy := connect_test_peer(mut server, 100)!
+	defer { legacy.close() }
+	assert server.approve(frame, 101)
+	server.tick(frame, false, 102)
+	assert read_bytes(legacy.fd, version.len)! == version.bytes()
+	send_bytes(legacy.fd, 'RFB 003.007\n'.bytes())
+	server.tick(frame, false, 103)
+	assert server.phase() == .off && server.input_fd() == -1
+	assert !server.take_handshake_completed()
+	assert server.take_stop_reason() == .protocol_rejected
+	assert server.take_stop_reason() == .unspecified
+	mut byte := u8(0)
+	assert C.recv(legacy.fd, &byte, 1, 0) == 0
+
+	mut indexed := connect_test_peer(mut server, 200)!
+	defer { indexed.close() }
+	finish_handshake(mut server, indexed.fd, frame, 201, .view_only)!
+	// This server supports true color formats only.
+	mut indexed_format := []u8{len: 20}
+	indexed_format[4] = 8
+	indexed_format[5] = 8
+	send_bytes(indexed.fd, indexed_format)
+	server.tick(frame, false, 202)
+	assert server.phase() == .off && server.input_fd() == -1
+	assert server.take_stop_reason() == .protocol_rejected
+	assert server.take_stop_reason() == .unspecified
+	assert C.recv(indexed.fd, &byte, 1, 0) == 0
+}
+
 fn test_framebuffer_resize_ends_only_an_approved_grant_and_allows_a_fresh_viewer() ! {
 	mut server := Server{}
 	defer { server.stop() }
