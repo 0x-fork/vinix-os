@@ -1811,6 +1811,32 @@ are in `~/.local/state/vinix/section18-process-group-interval.Tk4Lr6/process-gro
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `719eefefdc22718421bc07edd6b2ec659f14aad2f9b42b6d221fa547b723a00c`.
 
+### Process group pressure event qualification
+
+Revision `53290534d` passed all 15 diagnostics and administrative CLI test
+files. The four focused interval cases also passed with AddressSanitizer
+and UndefinedBehaviorSanitizer and manual allocation. The tests covered
+verified zeroes, partial and missing readings, exact deltas, and counter
+rollback before output.
+
+Both `process-group-report` and `process-group-interval` passed from the
+detached revision against the pinned `14021c7db` kernels. AArch64 HVF took
+5.7 and 11.6 seconds, and x86-64 TCG took 28.0 and 31.8 seconds. The guest
+fixture charged memory above a parent group's `memory.high` from a child
+group and matched the interval count to the cumulative snapshots. It
+checked verified idle zeroes as UID 1000, refusal for a foreign process,
+omission after pressure-file substitution, and no output after a group move.
+The x86-64 replay used APFS for the sparse GPT template after ISO assembly
+ran out of space on HFS+ scratch.
+
+The archive contains the source patch, native and guest evidence, and kernel
+pins. Both the archive and a fresh restoration matched the complete byte and
+metadata inventory. The x86-64 runner retained the build workspace and
+serial logs. It removed successful boot images under `--failures-only`.
+The archive is
+`~/.local/state/vinix/section18-group-pressure-events.D3zxgC/group-pressure-events.tar.gz`
+with SHA-256 `de879a7e963e49b28771259e0ef019d39d3bec2d32498baee1de159ed0ed6abf`.
+
 ### Process group pressure wait qualification
 
 Revision `85e5cd448` passed all 19 native resource group, diagnostics and
