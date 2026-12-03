@@ -486,6 +486,13 @@ receipt names each archive, version, SHA-256, declared license, and available
 Alpine recipe metadata. The builder retains the `translator-packages`
 selection next to its architecture-prefixed download cache for replay.
 
+The builder verifies signed Alpine indexes with pins for AArch64, x86-64
+and x86. It checks every selected APK for the requested runtimes before
+extracting any package files. Cached signed indexes and APKs can rebuild
+the stage offline. A failed verification or stage exchange preserves the
+existing stage and cache. A successful translator-only build removes the
+previous Wine-only package list and generated build files.
+
 Run `./scripts/build-x86-translation-aarch64.sh --translator-only` to build
 the translation layer. The AArch64 desktop builder includes the receipt
 with `--with-x86-translation`. Its optional `alpine_qemu_user` manifest field
@@ -1308,3 +1315,38 @@ The archive SHA-256 is
 The separate `guest-aarch64/guest.tar.gz` restored to the exact booted archive
 and has SHA-256
 `48a95d2f1459f6ae1827eb0da36393f890b79291d071f31659eec455e52bf4fd`.
+
+### QEMU user-mode APK authentication qualification
+
+Revision `67816a79c` verified all 33 AArch64 and two x86-64 APKs in the
+retained translator-only build against its original signed Alpine 3.21
+indexes. The output reproduced the historical stage, selections and
+provenance receipt. The default Wine build reused the signed indexes and
+authenticated 238 APKs, comprising 33 AArch64, 104 x86-64 and 101 x86
+inputs. Its Wine patches and launcher build passed.
+[Alpine 3.21 keyring recipe](https://github.com/alpinelinux/aports/blob/3.21-stable/main/alpine-keys/APKBUILD)
+
+Cold, tampering and concurrent offline build controls passed. An unsigned
+legacy cache, a modified signed index, a substituted x86-64 APK and an
+altered APK payload were refused before extraction. A forced final exchange
+failure restored the previous stage, Wine-only companions and package
+cache. Six native test files passed. A separate real-APK replay rejected a
+modified RSA signature. The publisher built as static Linux executables
+for AArch64 and x86-64.
+
+Both unbooted ISO fixtures verified. The unmodified translators matched
+their Alpine APKs, and the modified executable was inventoried separately.
+A disposable AArch64 Vinix guest ran the static x86-64 translation smoke
+program and executed dynamic x86-64 and i386 BusyBox through the shipped
+launchers. The guest reported all three successes and powered off. This
+runtime check covered the Linux translation paths.
+
+The source patch, translator-only stage, ISO fixtures and full guest
+workspace matched
+`~/.local/state/vinix/section18-qemu-user-apk-integrity.0fUOHs/qemu-user-apk-qualification.tar.gz`
+by content and metadata. Its SHA-256 is
+`a8cf4b6cefbb245019251b72a8aa8aa795602f8210f1d9bfba555c166d7c7b43`.
+The default Wine stage and its selected APK caches remain in
+`~/.local/state/vinix/section18-qemu-user-apk-integrity.0fUOHs/wine-current`.
+The verified sibling `wine-current.inventory.json` has SHA-256
+`72b24f901f5d8ed01c8120dd156eef9fa88a6916a37faf5e7d65578f42135e2d`.
