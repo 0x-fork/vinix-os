@@ -50,7 +50,9 @@ Use `vinix-admin services wait-json NAME STATE SECONDS` to observe a named
 service in the caller's desktop session. The states are `stopped`,
 `starting`, `running`, `stopping`, `backoff`, and `failed`. The timeout is
 1 to 30 seconds and uses the host's monotonic clock. The command reads the
-broker through the same service status interface as `status-json`.
+broker through the same service status interface as `status-json` and
+waits up to 100 milliseconds between samples. Short state transitions can
+pass between readings.
 
 The version 1 JSON includes `target_state`, `matched`, `elapsed_ms`, and
 the last observed `service` row. Exit status `0` means the requested

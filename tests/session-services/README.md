@@ -140,3 +140,27 @@ The binaries, source revision and patch, kernel pins and console logs
 are in `~/.local/state/vinix/svc-logs.sEBn2d`. The verified sibling
 inventory has SHA-256
 `f2022b520b3fc10ad9c964713fbab63e92c79b5221dad90b6947dfb05642982e`.
+
+## Service state wait qualification
+
+Revision `873fc31a5` passed 14 native test files, two focused files with
+AddressSanitizer and UndefinedBehaviorSanitizer, and all 25 standalone
+session service checks, including the broker allocation tests. Native cases
+checked exact service selection, malformed replies, argument counts, and
+caller-scoped command dispatch.
+
+The production static services passed in 13.1 seconds on AArch64 HVF and
+36.2 seconds on x86-64 TCG with kernel revision `14021c7db`. As UID 1000,
+the fixture confirmed the wait had polled a stopped service before enabling
+it through the real broker. `wait-json` observed the transition to running,
+returned the same running process with status `75` when waiting for a
+failure, and returned no JSON for an absent broker, an unknown service or
+an invalid operand. The x86-64 production helper used the Homebrew musl
+headers and runtime arranged in the builder's expected sysroot layout.
+
+The archive contains the source patch, build and test logs, exact staged
+helpers and pinned kernels. It is stored at
+`~/.local/state/vinix/section18-service-wait.nXFlPv/service-state-wait.tar.gz`.
+A fresh restore using `tar -p` matched the complete byte and metadata
+inventory. The archive SHA-256 is
+`0abd022bce4d73a09634a5bd6063f11a0b2c6f10e3f7bf58a0a0f3213cd43834`.
