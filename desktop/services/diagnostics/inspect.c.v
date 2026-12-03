@@ -235,14 +235,19 @@ const observe_usage = 'usage: vinix-diagnostics observe PID [--thread TID] SECON
 fn parse_observation(args []string) !(TaskTarget, int, bool) {
 	with_stack := args.len > 0 && args.last() == '--stack'
 	operands := if with_stack { args[..args.len - 1] } else { args }
+	target, seconds := parse_observation_operands(operands, 'observe', observe_usage)!
+	return target, seconds, with_stack
+}
+
+fn parse_observation_operands(operands []string, command string, usage string) !(TaskTarget, int) {
 	if operands.len != 2 && !(operands.len == 4 && operands[1] == '--thread') {
-		return error(observe_usage)
+		return error(usage)
 	}
 	seconds := decimal(operands.last()) or { return error('observation duration must be 1 to 30 seconds') }
 	if seconds < 1 || seconds > 30 {
 		return error('observation duration must be 1 to 30 seconds')
 	}
-	return parse_task_target(operands[..operands.len - 1], 'observe')!, seconds, with_stack
+	return parse_task_target(operands[..operands.len - 1], command)!, seconds
 }
 
 fn (observation TaskObservation) release() {
@@ -254,6 +259,10 @@ fn (observation TaskObservation) release() {
 
 fn observe(args []string) !TaskObservation {
 	target, seconds, with_stack := parse_observation(args)!
+	return observe_task(target, seconds, with_stack)
+}
+
+fn observe_task(target TaskTarget, seconds int, with_stack bool) !TaskObservation {
 	reader := open_task_reader(target)!
 	defer { reader.close() }
 	stack_fd := if with_stack { open_task_stack(target)! } else { -1 }

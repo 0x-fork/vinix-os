@@ -44,6 +44,33 @@ fn test_observation_requires_a_bounded_integral_duration() ! {
 	}
 }
 
+fn test_observation_summary_counts_states_and_runs_without_task_data() {
+	read := TaskSnapshot{pid: 741, tid: 742, threads: 3, state: 'sleeping', syscall_number: 0}
+	poll := TaskSnapshot{...read, syscall_number: 22}
+	running := TaskSnapshot{...read, state: 'running'}
+	stopped := TaskSnapshot{...read, state: 'stopped'}
+	zombie := TaskSnapshot{...read, state: 'zombie'}
+	no_syscall := TaskSnapshot{pid: 741, tid: 742, threads: 3, state: 'sleeping'}
+	mut snapshots := []TimedTaskSnapshot{}
+	for task in [read, read, poll, no_syscall, poll, poll, poll, running, poll, stopped, zombie] {
+		snapshots << TimedTaskSnapshot{elapsed_ms: 3013, task: task}
+	}
+	summary := summarize_observation(snapshots)
+	assert json2.encode(summary) == '{"version":1,"samples":11,"states":{"running":1,"sleeping":8,"stopped":1,"zombie":1},"longest_sleeping_syscall_run":3}'
+	wait_without_number := summarize_observation([TimedTaskSnapshot{task: no_syscall}])
+	assert wait_without_number.states.sleeping == 1 && wait_without_number.longest_sleeping_syscall_run == 0
+}
+
+fn test_observation_summary_rejects_stack_and_duration_overrides() {
+	assert help.contains(observation_summary_syntax)
+	for args in [['14', '1', '--stack'], ['14', '--thread', '15', '1', '--stack'],
+		['14', '0'], ['14', '-1'], ['14', '31'], ['14', '--thread', '0', '1']] {
+		if _ := observe_summary(args) {
+			assert false, 'accepted unsupported observation summary arguments'
+		}
+	}
+}
+
 fn test_task_stack_report_preserves_order_and_exact_addresses() ! {
 	target := parse_task_target(['14', '--thread', '15'], 'stack')!
 	assert target.path() == '/proc/14/task/15'

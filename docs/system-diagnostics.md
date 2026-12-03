@@ -381,6 +381,18 @@ fails because the target exited, replaced its image, or became inaccessible,
 the command fails without printing a partial report. The samples stay out of
 the diagnostic journals and aggregate export.
 
+Use `vinix-diagnostics observe-summary PID [--thread TID] SECONDS` to share
+counts from an authorized observation. The version 1 JSON reports total
+`samples` and counts for the running, sleeping, stopped and zombie states.
+`longest_sleeping_syscall_run` counts the longest run of consecutive sleeping
+samples at the same known syscall. A sample in another state or without a
+known syscall ends the run. A repeated wait can occur during normal idle
+operation.
+
+This command uses the same observation interval, pinned task reader and
+permission checks as `observe`. The report contains only the aggregate counts
+and run length. It is printed after every sample succeeds.
+
 ### Sample a user stack
 
 Use `stack` when investigating a blocked process or thread. It needs a kernel

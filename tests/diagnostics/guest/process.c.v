@@ -147,22 +147,53 @@ fn wait_for_diagnostics_sleep(mut child os.Process) ! {
 	return error('diagnostics command never slept after its first snapshot')
 }
 
-fn revoke_during_observation(pid int, gate int, ready int) ! {
+fn start_observer(args []string) os.Process {
 	mut observer := os.new_process(program)
-	defer {
-		if observer.is_alive() { observer.signal_term(); observer.wait() }
-		observer.close()
-	}
 	observer.set_redirect_stdio()
-	observer.set_args(['observe', pid.str(), '2', '--stack'])
+	observer.set_args(args)
 	observer.run()
-	wait_for_diagnostics_sleep(mut observer)!
-	release_wait(gate, `d`)!
-	awaiting_tid(ready)!
+	return observer
+}
+
+fn close_observer(mut observer os.Process) {
+	if observer.is_alive() { observer.signal_term(); observer.wait() }
+	observer.close()
+}
+
+fn require_revoked_observation(mut observer os.Process) ! {
 	observer.wait()
 	if observer.code != 1 || observer.stdout_slurp() != ''
 		|| !observer.stderr_slurp().contains('permission denied') {
 		return error('observation published results after inspection permission was revoked')
+	}
+}
+
+fn revoke_during_observation(pid int, gate int, ready int) ! {
+	mut observer := start_observer(['observe', pid.str(), '3', '--stack'])
+	defer {
+		close_observer(mut observer)
+	}
+	mut aggregate := start_observer(['observe-summary', pid.str(), '3'])
+	defer {
+		close_observer(mut aggregate)
+	}
+	wait_for_diagnostics_sleep(mut observer)!
+	wait_for_diagnostics_sleep(mut aggregate)!
+	release_wait(gate, `d`)!
+	awaiting_tid(ready)!
+	require_revoked_observation(mut observer)!
+	require_revoked_observation(mut aggregate)!
+}
+
+fn require_observation_summary(executable string, args []string, sleeping bool) ! {
+	result := run(executable, args)
+	expected := if sleeping {
+		'{"version":1,"samples":2,"states":{"running":0,"sleeping":2,"stopped":0,"zombie":0},"longest_sleeping_syscall_run":2}'
+	} else {
+		'{"version":1,"samples":2,"states":{"running":0,"sleeping":0,"stopped":2,"zombie":0},"longest_sleeping_syscall_run":0}'
+	}
+	if result.exit_code != 0 || result.output != expected + '\n' {
+		return error('unexpected count-only observation for the selected task: ${result.output}')
 	}
 }
 
@@ -243,6 +274,7 @@ fn inspect_own_process() ! {
 	require_stack_report('/usr/bin/vinix-admin', pid, pid, ['diagnostics', ...stack_args])!
 	require_observation('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', 'observe', pid.str(), '1'])!
 	require_observation(program, pid, pid, 1, ['observe', pid.str(), '1', '--stack'])!
+	require_observation_summary(program, ['observe-summary', pid.str(), '1'], true)!
 	if C.kill(pid, C.SIGSTOP) != 0 || C.waitpid(pid, &status, C.WUNTRACED) != pid {
 		return error('could not stop worker')
 	}
@@ -250,11 +282,13 @@ fn inspect_own_process() ! {
 	if stopped.exit_code != 0 || json2.decode[ObservedTask](stopped.output)!.state != 'stopped' {
 		return error('snapshot missed a stopped worker')
 	}
+	require_observation_summary(program, ['observe-summary', pid.str(), '1'], false)!
 	if C.kill(pid, C.SIGCONT) != 0 { return error('could not resume worker') }
 	revoke_during_observation(pid, gate[1], ready[0])!
 	check_denied(program, args)!
 	check_denied(program, stack_args)!
 	check_denied(program, ['observe', pid.str(), '1'])!
+	check_denied(program, ['observe-summary', pid.str(), '1'])!
 	release_wait(gate[1], `x`)!
 	reaped = C.waitpid(pid, &status, 0) == pid
 	if !reaped || status != 0 { return error('worker exited unexpectedly') }
@@ -291,6 +325,7 @@ fn inspect_own_thread() ! {
 	require_wait_report(program, pid, tid, 2, ['inspect', pid.str(), '--thread', tid.str()])!
 	require_stack_report(program, pid, tid, ['stack', pid.str(), '--thread', tid.str()])!
 	require_observation(program, pid, tid, 2, ['observe', pid.str(), '--thread', tid.str(), '1', '--stack'])!
+	require_observation_summary(program, ['observe-summary', pid.str(), '--thread', tid.str(), '1'], true)!
 }
 
 fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
@@ -318,6 +353,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
 	check_denied(program, ['observe', '1', '1', '--stack'])!
+	check_denied(program, ['observe-summary', '1', '1'])!
 	inspect_own_process()!
 	inspect_own_thread()!
 	inspect_failures(foreign)!
@@ -370,6 +406,7 @@ fn test_process_guest() ! {
 	if C.read(summary[0], &frames, sizeof(frames)) != sizeof(frames) || frames !in 1 .. 17 {
 		return error('ordinary inspection worker did not return its crash count')
 	}
+	report('HWTEST OBSERVATION SUMMARY PASS task state counts and no output after access revocation')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')
 	report('HWTEST OBSERVE STACK PASS process-and-thread frames matched procfs and no partial report after revocation')
 	report('HWTEST CRASH STACK PASS frames=${frames} signal=${crash_signal()}')
