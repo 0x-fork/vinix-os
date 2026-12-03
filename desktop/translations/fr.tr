@@ -2392,6 +2392,15 @@ Pause locale
 activity.groups.effective_freeze
 Pause effective
 -----
+activity.groups.population
+Occupation
+-----
+activity.groups.populated
+Occupé
+-----
+activity.groups.empty
+Vide
+-----
 activity.groups.freeze_on
 Activée
 -----

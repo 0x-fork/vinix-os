@@ -11,6 +11,7 @@ const activity_group_control_row_height = 40
 const activity_group_status_top = 260
 const activity_group_control_top = activity_group_status_top + 3 * activity_group_control_row_height
 const activity_group_freeze_top = activity_group_control_top + 9 * activity_group_control_row_height
+const activity_group_population_top = activity_group_freeze_top + activity_group_control_row_height
 const activity_group_memory_breakdown_top = activity_group_control_top + 11 * activity_group_control_row_height
 const activity_group_field_height = 38
 // A supported surface is at most 8,192 pixels high, with at most ten
@@ -53,6 +54,7 @@ struct ActivityGroupAccounting {
 	topology     activitygroupio.TopologyLimits
 	local_freeze ?bool
 	effective_freeze ?bool
+	populated ?bool
 	cpu_ns       ?u64
 	cpu_user_ns  ?u64
 	cpu_system_ns ?u64
@@ -260,7 +262,7 @@ fn activity_group_read_counts(fd int, identity ActivityGroupIdentity, buffer &u8
 
 @[params]
 struct ActivityGroupReadOptions {
-	read_effective_freeze bool
+	read_events bool
 	read_memory_breakdown bool
 	previous_memory ActivityGroupMemorySample
 }
@@ -280,6 +282,11 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 	if fd < 0 { return none }
 	defer { desktop_close(fd) }
 	counts := activity_group_read_counts(fd, identity, buffer)?
+	events := if siblings_verified && options.read_events {
+		activitygroupio.group_events(directory, identity.device, buffer)
+	} else {
+		activitygroupio.GroupEvents{}
+	}
 	pressure := if siblings_verified {
 		activitygroupio.pressure_snapshot(directory, identity.device, buffer)
 	} else {
@@ -315,7 +322,8 @@ fn activity_group_read_accounting(path string, identity ActivityGroupIdentity, r
 		descendants: if siblings_verified { activitygroupio.descendant_groups(directory, identity.device, buffer) } else { none }
 		topology: if siblings_verified { activitygroupio.topology_limits(directory, identity.device, buffer) } else { activitygroupio.TopologyLimits{} }
 		local_freeze: if siblings_verified { activitygroupio.local_freeze(directory, identity.device, buffer) } else { none }
-		effective_freeze: if siblings_verified && options.read_effective_freeze { activitygroupio.effective_freeze(directory, identity.device, buffer) } else { none }
+		effective_freeze: events.frozen
+		populated: events.populated
 		cpu_ns: cpu.usage_ns
 		cpu_user_ns: cpu.user_ns
 		cpu_system_ns: cpu.system_ns
@@ -458,7 +466,8 @@ fn (mut groups ActivityGroups) sample(monitor &ActivityMonitor, proc_root string
 			&& activity_group_field_visible(top + activity_group_memory_breakdown_top, scroll, viewport.height)
 		row.live = activity_group_live_accounting(proc_root, &monitor.rows[row.member], row.path, mounts,
 			groups.buffer.data, activity_group_read_limit,
-			read_effective_freeze: activity_group_field_visible(top + activity_group_freeze_top, scroll, viewport.height)
+			read_events: activity_group_field_visible(top + activity_group_freeze_top, scroll, viewport.height)
+				|| activity_group_field_visible(top + activity_group_population_top, scroll, viewport.height)
 			read_memory_breakdown: memory_visible && memory_slot == groups.memory_next
 			previous_memory: if memory_visible { groups.memory_samples[memory_slot] } else { ActivityGroupMemorySample{} })
 		if memory_visible {
@@ -694,6 +703,12 @@ fn (row &ActivityGroupRow) effective_freeze_label() string {
 	return if frozen { tr('activity.groups.freeze_on') } else { tr('activity.groups.freeze_off') }
 }
 
+fn (row &ActivityGroupRow) population_label() string {
+	live := row.live or { return '—' }
+	populated := live.populated or { return '—' }
+	return if populated { tr('activity.groups.populated') } else { tr('activity.groups.empty') }
+}
+
 fn (row &ActivityGroupRow) disk_limit_types_label() string {
 	live := row.live or { return '—' }
 	limits := live.disk_limits or { return '—' }
@@ -815,7 +830,8 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 			row.tasks_text, row.task_limit_label(), row.task_peak_text, row.task_denials_text,
 			activity_group_u64_limit_label(topology.max_descendants, row.descendant_limit_text),
 			activity_group_u64_limit_label(topology.max_depth, row.depth_limit_text),
-			row.local_freeze_label(), row.effective_freeze_label(), row.disk_limit_types_label()]!
+			row.local_freeze_label(), row.effective_freeze_label(), row.disk_limit_types_label(),
+			row.population_label()]!
 		for metric, title in ['activity.groups.cpu_quota', 'activity.groups.cpu_period',
 			'activity.groups.memory_high', 'activity.groups.memory_limit',
 			'activity.groups.memory_high_events', 'activity.groups.memory_limit_events',
@@ -825,7 +841,7 @@ fn (groups &ActivityGroups) build(width int, height int, scroll int, viewport in
 			'activity.groups.tasks', 'activity.groups.task_limit',
 			'activity.groups.task_peak', 'activity.groups.task_denials',
 			'activity.groups.descendant_limit', 'activity.groups.depth_limit', 'activity.groups.local_freeze',
-			'activity.groups.effective_freeze', 'activity.groups.disk_limit_types']! {
+			'activity.groups.effective_freeze', 'activity.groups.disk_limit_types', 'activity.groups.population']! {
 			span := inner / 2
 			x := pad + (metric % 2) * span
 			top := y + activity_group_control_top + (metric / 2) * activity_group_control_row_height

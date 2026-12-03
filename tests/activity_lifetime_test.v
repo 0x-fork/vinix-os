@@ -148,7 +148,13 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	groups.sample(unsafe { &monitor }, proc_root, height: 600)
 	assert groups.rows[0].count_text == '2 / 4'
 	assert groups.rows[0].effective_freeze_label() == '—'
+	assert groups.rows[0].population_label() == '—'
 	assert groups.rows[0].memory_anonymous_text == '—' && groups.rows[0].memory_kernel_text == '—'
+	population_top := activity_group_top + activity_group_population_top
+	groups.sample(unsafe { &monitor }, proc_root, scroll: population_top, height: 35)
+	assert groups.rows[0].population_label() == tr('activity.groups.populated')
+	assert groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
+	assert groups.rows[1].population_label() == '—'
 	groups.sample(unsafe { &monitor }, proc_root)
 	assert groups.rows[0].count_text == '2 / 4'
 	assert groups.rows[0].descendants_text == '0' && groups.rows[1].descendants_text == '1'
@@ -157,6 +163,7 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[0].local_freeze_label() == tr('activity.groups.freeze_on')
 	assert groups.rows[1].local_freeze_label() == tr('activity.groups.freeze_off')
 	assert groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
+	assert groups.rows[0].population_label() == tr('activity.groups.populated')
 	assert groups.rows[1].effective_freeze_label() == '—'
 	assert groups.rows[2].effective_freeze_label() == '—'
 	assert groups.rows[0].memory_anonymous_text == human_size(3145728)

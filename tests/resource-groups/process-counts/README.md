@@ -37,7 +37,10 @@ freezing, while an ancestor freezes the group, after a direct freeze, and
 after thawing. It checks that a same-device bind over either `cgroup.freeze`
 or `cgroup.events` leaves the other file readable. UID 1000 reads both at
 its namespace root. The fixture records average verified-read times and
-includes both controls in the slab checks.
+includes both controls in the slab checks. The migration case reads
+`populated` through the verified events snapshot before a descendant
+receives a process, while the descendant holds it, and after it moves
+to another branch. UID 1000 also checks population at its namespace root.
 
 The Activity Monitor task reader follows hierarchical counts through migration
 and thread exit. The checks cover finite, zero and unlimited configured

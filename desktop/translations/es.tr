@@ -2393,6 +2393,15 @@ Pausa local
 activity.groups.effective_freeze
 Pausa efectiva
 -----
+activity.groups.population
+Ocupación
+-----
+activity.groups.populated
+Con procesos
+-----
+activity.groups.empty
+Vacío
+-----
 activity.groups.freeze_on
 Activada
 -----

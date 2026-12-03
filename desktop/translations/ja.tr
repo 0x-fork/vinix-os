@@ -2392,6 +2392,15 @@ activity.groups.local_freeze
 activity.groups.effective_freeze
 一時停止状態
 -----
+activity.groups.population
+プロセスの有無
+-----
+activity.groups.populated
+あり
+-----
+activity.groups.empty
+空
+-----
 activity.groups.freeze_on
 有効
 -----

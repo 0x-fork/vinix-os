@@ -2392,6 +2392,15 @@ activity.groups.local_freeze
 activity.groups.effective_freeze
 实际暂停
 -----
+activity.groups.population
+进程状态
+-----
+activity.groups.populated
+有进程
+-----
+activity.groups.empty
+空
+-----
 activity.groups.freeze_on
 开启
 -----

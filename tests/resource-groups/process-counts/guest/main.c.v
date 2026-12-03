@@ -261,6 +261,13 @@ fn expect_effective_freeze(directory i32, device u64, buffer &u8, expected bool)
 	if frozen != expected { return error('effective freeze ${frozen}, expected ${expected}') }
 }
 
+fn expect_population(directory i32, device u64, buffer &u8, expected bool) ! {
+	populated := activitygroupio.group_events(directory, device, buffer).populated or {
+		return error('could not read the verified group population state')
+	}
+	if populated != expected { return error('group population ${populated}, expected ${expected}') }
+}
+
 fn check_group_local_freeze() ! {
 	ancestor := open_group(parent)!
 	defer { C.close(ancestor) }
@@ -296,12 +303,14 @@ fn check_group_local_freeze() ! {
 	if C.mount(&char(source_events.str), &char(target_events.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
 		return error('bind cgroup.events: errno ${last_error()}')
 	}
-	mounted_effective := activitygroupio.effective_freeze(descendant, device, &data[0])
+	mounted_events := activitygroupio.group_events(descendant, device, &data[0])
 	local_while_events_mounted := activitygroupio.local_freeze(descendant, device, &data[0])
 	if C.umount2(&char(target_events.str), 0) != 0 {
 		return error('unmount cgroup.events: errno ${last_error()}')
 	}
-	if mounted_effective != none { return error('accepted a same-device substitute for cgroup.events') }
+	if mounted_events != activitygroupio.GroupEvents{} {
+		return error('accepted a same-device substitute for cgroup.events')
+	}
 	if local_while_events_mounted != ?bool(false) {
 		return error('events mount obscured local freeze')
 	}
@@ -899,6 +908,11 @@ fn check_group_swap() ! {
 }
 
 fn check_migration() ! {
+	branch_directory := open_group(branch)!
+	defer { C.close(branch_directory) }
+	device := u64(os.stat(branch + counts_name)!.dev)
+	mut events := [128]u8{}
+	expect_population(branch_directory, device, &events[0], false)!
 	pid := i32(C.fork())
 	if pid < 0 { return error('fork failed') }
 	if pid == 0 {
@@ -916,6 +930,7 @@ fn check_migration() ! {
 	check_identity('/proc/${pid}', leaf, '/workload/branch/leaf')!
 	expect_counts(parent, 1, 2)!
 	expect_counts(branch, 0, 1)!
+	expect_population(branch_directory, device, &events[0], true)!
 	expect_counts(leaf, 1, 1)!
 	expect_counts(sibling, 0, 0)!
 	expect_group_tasks(parent, false, 2, activitygroupio.unlimited_tasks)!
@@ -930,6 +945,7 @@ fn check_migration() ! {
 	expect_group_task_history(blocked, 0, 1)!
 	write_control(sibling + '/cgroup.procs', pid.str(), 0)!
 	expect_counts(branch, 0, 0)!
+	expect_population(branch_directory, device, &events[0], false)!
 	expect_counts(sibling, 1, 1)!
 	expect_group_tasks(branch, false, 0, activitygroupio.unlimited_tasks)!
 	expect_group_task_history(branch, 1, 1)!
@@ -947,6 +963,7 @@ fn check_migration() ! {
 	expect_group_task_history(sibling, 1, 0)!
 	report('HWTEST CASE fork, nested and sibling migration, admission rollback and unreaped exit PASS')
 	report('HWTEST CASE verified peak tasks and quota denials at the rejecting group PASS')
+	report('HWTEST CASE verified cgroup population empty, populated through descendant, empty PASS')
 }
 
 fn wait_for_pipe(arg voidptr) voidptr {
@@ -1076,6 +1093,7 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	expect_topology_limits(directory, device, &data[0], 9, 4)!
 	expect_local_freeze(directory, device, &data[0], false)!
 	expect_effective_freeze(directory, device, &data[0], false)!
+	expect_population(directory, device, &data[0], true)!
 	tasks := read_group_tasks(parent, true)!
 	peak := tasks.peak or { return error('ordinary namespace member could not read its task peak') }
 	denials := tasks.denials or { return error('ordinary namespace member could not read its task denials') }
@@ -1141,6 +1159,7 @@ fn check_namespaces(group_fd i32, ancestor_fd i32) ! {
 	report('HWTEST CASE ordinary UID read its namespace root topology limits PASS')
 	report('HWTEST CASE ordinary UID read its namespace root local freeze PASS')
 	report('HWTEST CASE ordinary UID read its namespace root effective freeze PASS')
+	report('HWTEST CASE ordinary UID read its namespace root population PASS')
 	report('HWTEST CASE caller PID and cgroup namespaces guard inherited count and identity descriptors PASS')
 }
 

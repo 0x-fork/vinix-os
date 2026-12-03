@@ -2393,6 +2393,15 @@ Local freeze
 activity.groups.effective_freeze
 Effective freeze
 -----
+activity.groups.population
+Population
+-----
+activity.groups.populated
+Populated
+-----
+activity.groups.empty
+Empty
+-----
 activity.groups.freeze_on
 On
 -----

@@ -8,6 +8,12 @@ pub:
 	max_depth       ?u64
 }
 
+pub struct GroupEvents {
+pub:
+	frozen    ?bool
+	populated ?bool
+}
+
 // The cgroup filesystem measures live descendant directories, including empty
 // groups, at both the global and cgroup namespace roots.
 pub fn descendant_groups(directory int, device u64, buffer &u8) ?u64 {
@@ -39,13 +45,27 @@ pub fn local_freeze(directory int, device u64, buffer &u8) ?bool {
 	}
 }
 
-// cgroup.events reports whether the group is frozen locally or by an ancestor.
-pub fn effective_freeze(directory int, device u64, buffer &u8) ?bool {
-	data := verified_control_text(directory, c'cgroup.events', device, buffer, 128)?
-	if data.len == 0 || data[data.len - 1] != `\n` { return none }
-	return match control_field(data, 'frozen ')? {
+fn event_state(data string, field string) ?bool {
+	return match control_field(data, field)? {
 		'0' { false }
 		'1' { true }
 		else { none }
 	}
+}
+
+// Read effective freeze and subtree population from the same verified snapshot.
+pub fn group_events(directory int, device u64, buffer &u8) GroupEvents {
+	data := verified_control_text(directory, c'cgroup.events', device, buffer, 128) or {
+		return GroupEvents{}
+	}
+	if data.len == 0 || data[data.len - 1] != `\n` { return GroupEvents{} }
+	return GroupEvents{
+		frozen:    event_state(data, 'frozen ')
+		populated: event_state(data, 'populated ')
+	}
+}
+
+// cgroup.events reports whether the group is frozen locally or by an ancestor.
+pub fn effective_freeze(directory int, device u64, buffer &u8) ?bool {
+	return group_events(directory, device, buffer).frozen
 }

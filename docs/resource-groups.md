@@ -40,8 +40,11 @@ depth limit still apply. An unavailable value displays as a dash.
 Activity Monitor reads `cgroup.freeze` for **Local freeze**. The local
 setting can be off while **Effective freeze** is on because an ancestor
 froze the group. The latter reads `frozen` from the verified `cgroup.events`
-file. Activity Monitor checks that state on refresh when the field is
-visible, since reading the file also reports subtree population.
+file. **Population** reads `populated` from the same snapshot. A group is
+**Populated** when it or a descendant contains a live process. The view
+shows **Empty** when the kernel reports zero for that state and a dash
+when the snapshot cannot verify it. Activity Monitor reads the file once
+per refresh when either field is visible.
 
 | Control | Enforcement and accounting |
 | --- | --- |

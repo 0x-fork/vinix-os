@@ -150,9 +150,11 @@ cannot be verified.
 **Local freeze** reports the group's own `cgroup.freeze` value as **On** or
 **Off**. **Effective freeze** reads the `frozen` state from `cgroup.events`.
 An ancestor can freeze a group whose local setting is off. Each field shows
-a dash when its own control is unavailable. The normal one-second refresh
-checks effective freeze for each visible field. A field scrolled into view
-gets its value on the next refresh.
+a dash when its own control is unavailable. **Population** shows whether
+the group or a descendant contains a live process using `populated` from
+the same file. The one-second refresh reads `cgroup.events` once when
+either field is visible. A field scrolled into view gets its value on the
+next refresh.
 **Group CPU time** reads the kernel's cumulative CPU time for the group and
 its descendants, including work retained after members exit. **Sampled CPU
 time** sums the cumulative time of currently sampled members when the kernel

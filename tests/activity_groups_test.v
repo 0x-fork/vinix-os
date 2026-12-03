@@ -61,6 +61,7 @@ fn test_activity_groups_match_full_path_and_sample_identity() ! {
 	assert b.descendants_text == '—'
 	assert b.descendant_limit_text == '—' && b.depth_limit_text == '—'
 	assert b.local_freeze_label() == '—' && b.effective_freeze_label() == '—'
+	assert b.population_label() == '—'
 	assert b.gpu_ns == none && b.gpu_text == '—'
 	assert b.disk_read_text == '—' && b.disk_write_text == '—'
 	assert b.disk_read_ops_text == '—' && b.disk_write_ops_text == '—'
@@ -281,6 +282,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	assert app.groups.rows[0].local_freeze_label() == tr('activity.groups.freeze_off')
 	assert live.effective_freeze == ?bool(false)
 	assert app.groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_off')
+	assert app.groups.rows[0].population_label() == tr('activity.groups.populated')
 	assert live.cpu_ns? == 9_250_000_000
 	assert live.cpu_user_ns? == 9_000_000_000 && live.cpu_system_ns? == 250_000_000
 	assert live.cpu_throttled_ns? == 1_750_000_000
@@ -430,6 +432,10 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 		&& it.frame.y == freeze_top + 40 && it.frame.x + it.frame.width <= 220)
 	assert narrow.children.any(it.text == tr('activity.groups.disk_limit_both_rates')
 		&& it.frame.y == freeze_top + 58 && it.frame.x + it.frame.width <= 220)
+	assert narrow.children.any(it.text == tr('activity.groups.population')
+		&& it.frame.y == freeze_top + 40 && it.frame.x >= 220 && it.frame.x + it.frame.width <= 440)
+	assert narrow.children.any(it.text == tr('activity.groups.populated')
+		&& it.frame.y == freeze_top + 58 && it.frame.x >= 220 && it.frame.x + it.frame.width <= 440)
 	breakdown_top := f64(activity_group_top + activity_group_memory_breakdown_top)
 	assert narrow.children.any(it.text == tr('activity.groups.memory_anonymous')
 		&& it.frame.y == breakdown_top && it.frame.x + it.frame.width <= 220)
@@ -470,6 +476,13 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	app.groups.sample(&app.monitor, proc_root)
 	assert app.groups.rows[0].live?.local_freeze == none
 	assert app.groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
+	os.write_file(group_events_file, 'populated 0\nfrozen 1\n')!
+	app.groups.sample(&app.monitor, proc_root)
+	assert app.groups.rows[0].population_label() == tr('activity.groups.empty')
+	os.write_file(group_events_file, 'populated 2\nfrozen 1\n')!
+	app.groups.sample(&app.monitor, proc_root)
+	assert app.groups.rows[0].effective_freeze_label() == tr('activity.groups.freeze_on')
+	assert app.groups.rows[0].population_label() == '—'
 	for invalid in ['', 'populated 1\nfrozen 1', 'frozen 2\n', 'frozen 0\nfrozen 1\n']! {
 		os.write_file(group_events_file, invalid)!
 		app.groups.sample(&app.monitor, proc_root)
@@ -481,6 +494,7 @@ fn test_activity_groups_only_use_counters_from_the_bound_directory() ! {
 	os.symlink(misleading + '/batch/cgroup.events', group_events_file)!
 	app.groups.sample(&app.monitor, proc_root)
 	assert app.groups.rows[0].effective_freeze_label() == '—'
+	assert app.groups.rows[0].population_label() == '—'
 
 	os.write_file(descendant_limit_file, '0\n')!
 	os.write_file(depth_limit_file, 'max\n')!
@@ -904,6 +918,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 		assert table['activity.groups.live_memory'] != table['activity.groups.memory_peak']
 		assert table['activity.groups.freeze_on'] != table['activity.groups.freeze_off']
 		assert table['activity.groups.local_freeze'] != table['activity.groups.effective_freeze']
+		assert table['activity.groups.populated'] != table['activity.groups.empty']
 		for key in ['activity.view.groups', 'activity.groups.scope', 'activity.groups.skipped',
 			'activity.groups.rss', 'activity.groups.live_count', 'activity.groups.sampled_count',
 			'activity.groups.live_cpu', 'activity.groups.sampled_cpu', 'activity.groups.live_memory', 'activity.groups.memory_peak',
@@ -914,7 +929,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.io_throttles', 'activity.groups.descendants',
 			'activity.groups.descendant_limit', 'activity.groups.depth_limit',
 			'activity.groups.local_freeze', 'activity.groups.effective_freeze', 'activity.groups.freeze_on',
-			'activity.groups.freeze_off',
+			'activity.groups.freeze_off', 'activity.groups.population', 'activity.groups.populated',
+			'activity.groups.empty',
 			'activity.groups.memory_high', 'activity.groups.memory_limit', 'activity.groups.memory_high_events',
 			'activity.groups.memory_limit_events', 'activity.groups.unlimited',
 			'activity.groups.memory_oom_events', 'activity.groups.memory_oom_targets',
@@ -941,7 +957,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				'activity.groups.memory_anonymous', 'activity.groups.memory_kernel',
 				'activity.groups.swap_limit_events', 'activity.groups.descendants',
 				'activity.groups.descendant_limit', 'activity.groups.depth_limit',
-				'activity.groups.local_freeze', 'activity.groups.effective_freeze']! {
+				'activity.groups.local_freeze', 'activity.groups.effective_freeze', 'activity.groups.population']! {
 				for face in fonts {
 					if face.size == 11 && face.raster_scale == 1 && !face.bold && !face.mono {
 						assert face.text_width(text) <= 208, '${language.code()} ${key}: label exceeds its column'
@@ -949,7 +965,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				}
 			}
 			if key in ['activity.groups.disk_limit_byte_rate', 'activity.groups.disk_limit_operation_rate',
-				'activity.groups.disk_limit_both_rates', 'activity.groups.disk_limit_none']! {
+				'activity.groups.disk_limit_both_rates', 'activity.groups.disk_limit_none',
+				'activity.groups.populated', 'activity.groups.empty']! {
 				for face in fonts {
 					if face.size == 12 && face.raster_scale == 1 && !face.bold && !face.mono {
 						assert face.text_width(text) <= 208, '${language.code()} ${key}: value exceeds its column'

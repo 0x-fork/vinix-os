@@ -2393,6 +2393,15 @@ activity.groups.local_freeze
 activity.groups.effective_freeze
 Фактическая пауза
 -----
+activity.groups.population
+Заполнение
+-----
+activity.groups.populated
+Есть процессы
+-----
+activity.groups.empty
+Пусто
+-----
 activity.groups.freeze_on
 Включено
 -----
