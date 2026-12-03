@@ -86,7 +86,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 	downloads := os.join_path(build, 'downloads')
 	archives := os.join_path(work, 'archives')
 	mut sources := os.ls(archives)!.map(os.join_path(archives, it))
-	if layer in ['firefox', 'qemu-user'] {
+	if layer in ['chromium', 'firefox', 'qemu-user'] {
 		indexes := os.join_path(work, 'indexes')
 		sources << os.ls(indexes)!.map(os.join_path(indexes, it))
 	} else {
@@ -98,7 +98,7 @@ fn download_outputs(layer string, build string, work string) ![]OutputPath {
 		output := output_path(downloads, os.dir(source), os.file_name(source), .regular)!
 		if !output.had_previous {
 			outputs << output
-		} else if layer in ['python', 'qemu-user'] {
+		} else if layer in ['chromium', 'python', 'qemu-user'] {
 			// A concurrent build may have published a different signed snapshot.
 			// Only publish a stage replayable from the surviving cache.
 			if !os.is_file(output.destination)
@@ -165,8 +165,8 @@ fn publish(layer string, build string, work string) ! {
 }
 
 fn run(args []string) ! {
-	if args.len != 3 || args[0] !in ['firefox', 'go', 'java', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
-		return error('usage: publish-alpine-layer firefox|go|java|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
+	if args.len != 3 || args[0] !in ['chromium', 'firefox', 'go', 'java', 'network', 'python', 'qemu-system', 'qemu-user', 'ruby'] {
+		return error('usage: publish-alpine-layer chromium|firefox|go|java|network|python|qemu-system|qemu-user|ruby BUILD PRIVATE_WORKSPACE')
 	}
 	publish(args[0], os.real_path(args[1]), os.real_path(args[2]))!
 }

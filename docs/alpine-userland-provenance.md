@@ -411,6 +411,18 @@ private libraries to a separate directory. The rewritten executable and
 relocated library paths fall outside the byte matches. The Vinix launcher
 and policy have separate origins. Earlier image inventories still verify.
 
+The builder authenticates both Alpine indexes against the pinned AArch64
+key. It binds each selected APK to the signed index and verifies the APK's
+signature and payload digest before extracting any files. Each invocation
+rebuilds from these verified inputs and publishes the new stage with the
+package list. Failed verification or staging preserves the previous stage.
+
+The signed indexes are cached under branch-specific names in `downloads`.
+The builder can migrate an earlier cache offline when its signed archive
+contains exactly the earlier unpacked index for that branch. A complete
+signed cache supports subsequent offline builds. A cache with only unpacked
+indexes needs a one-time fetch of the signed indexes.
+
 Rebuild the layer with `./scripts/build-chromium-aarch64.sh` and pass
 `--with-chromium` to the AArch64 desktop builder to include the receipt.
 
