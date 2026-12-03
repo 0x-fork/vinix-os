@@ -42,3 +42,55 @@ fn test_process_io_requires_available_leader_identity() ! {
 		}
 	}
 }
+
+fn test_process_io_delta_preserves_zero_and_requires_both_optional_counters() ! {
+	before := ProcessIoSample{
+		identity: 71
+		at_ns:    5_000_000
+		report:   ProcessIoReport{
+			pid:                    14
+			logical_read_bytes:     16
+			disk_write_bytes:       8
+			network_received_bytes: max_u64 - 5
+			event_wakeups:          9
+		}
+	}
+	after := ProcessIoSample{
+		identity: 71
+		at_ns:    1_006_876_000
+		report:   ProcessIoReport{
+			pid:                    14
+			logical_read_bytes:     22
+			disk_write_bytes:       8
+			network_received_bytes: max_u64
+			network_sent_bytes:     3
+		}
+	}
+	assert json2.encode(process_io_delta(before, after)!) == '{"version":1,"pid":14,"logical_read_bytes":6,"logical_write_bytes":0,"disk_read_bytes":0,"disk_write_bytes":0,"network_received_bytes":5,"elapsed_ms":1001}'
+}
+
+fn test_process_io_delta_rejects_process_changes_and_backwards_counters() {
+	first_report := ProcessIoReport{ pid: 14, logical_read_bytes: 20, network_sent_bytes: 4 }
+	first := ProcessIoSample{ identity: 71, at_ns: 5_000_000, report: first_report }
+	later := ProcessIoSample{ ...first, at_ns: 1_100_000_000 }
+	for invalid in [first, ProcessIoSample{ ...first, at_ns: 5_000_999 },
+		ProcessIoSample{ ...later, identity: 72 },
+		ProcessIoSample{ ...later, report: ProcessIoReport{ ...first_report, pid: 15 } },
+		ProcessIoSample{ ...later, report: ProcessIoReport{ ...first_report, logical_read_bytes: 1 } },
+		ProcessIoSample{ ...later, report: ProcessIoReport{ ...first_report, network_sent_bytes: 0 } }] {
+		if _ := process_io_delta(first, invalid) {
+			assert false, 'accepted an invalid I/O measurement'
+		}
+	}
+}
+
+fn test_process_io_delta_accepts_only_a_bounded_positive_interval() ! {
+	pid, seconds := parse_process_io_interval(['14', '10'])!
+	assert pid == 14 && seconds == 10
+	for invalid in [['0', '1'], ['4'], ['4', '1', '--system'], ['4', '0'], ['4', '-2'], ['4', '11'],
+		['4', '0.5'], ['4/../14', '2']] {
+		if _, _ := parse_process_io_interval(invalid) {
+			assert false, 'accepted an invalid interval'
+		}
+	}
+}

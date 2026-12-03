@@ -428,6 +428,20 @@ the read. On a denied or invalid sample it exits with an error and leaves
 standard output empty. Successful output contains only counters and the
 caller-visible PID, and is separate from the journal.
 
+### Measure per-process I/O over an interval
+
+`vinix-diagnostics process-io-delta-json PID SECONDS` and
+`vinix-admin diagnostics process-io-delta-json PID SECONDS` measure changes
+to the same counters over a requested interval of 1 to 10 seconds. Each
+reported counter is the increase between two samples, and `elapsed_ms`
+reports the actual monotonic interval. An optional counter is included only
+if it was available in both samples. A measured increase of zero is `0`.
+
+Both reads must pass process inspection and identify the same live process.
+An exit, a changed identity, revoked read access at the second sample, or a
+counter going backwards makes the command fail with empty standard output.
+The samples stay out of the journal.
+
 ### Observe a task over time
 
 Use `observe` to investigate a suspected stall. It takes an initial snapshot,

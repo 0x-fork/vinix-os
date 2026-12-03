@@ -177,12 +177,16 @@ fn revoke_during_observation(pid int, gate int, ready int) ! {
 	defer {
 		close_observer(mut aggregate)
 	}
+	mut sampler := start_observer(['process-io-delta-json', pid.str(), '3'])
+	defer { close_observer(mut sampler) }
 	wait_for_diagnostics_sleep(mut observer)!
 	wait_for_diagnostics_sleep(mut aggregate)!
+	wait_for_diagnostics_sleep(mut sampler)!
 	release_wait(gate, `d`)!
 	awaiting_tid(ready)!
 	require_revoked_observation(mut observer)!
 	require_revoked_observation(mut aggregate)!
+	require_revoked_observation(mut sampler)!
 }
 
 fn require_observation_summary(executable string, args []string, sleeping bool) ! {
@@ -247,8 +251,13 @@ fn inspect_own_process() ! {
 		C.close(ready[0])
 		reader := Reader{gate[0], ready[1]}
 		prepare_worker_io() or { C._exit(2) }
-		if C.prctl(C.PR_SET_NAME, c'private-task', 0, 0, 0) != 0 || observed_wait(reader) != `d`
-			|| C.prctl(C.PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 || observed_wait(reader) != `x` {
+		if C.prctl(C.PR_SET_NAME, c'private-task', 0, 0, 0) != 0 { C._exit(2) }
+		mut command := observed_wait(reader)
+		if command == `i` {
+			prepare_worker_io() or { C._exit(2) }
+			command = observed_wait(reader)
+		}
+		if command != `d` || C.prctl(C.PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 || observed_wait(reader) != `x` {
 			C._exit(2)
 		}
 		C._exit(0)
@@ -279,6 +288,7 @@ fn inspect_own_process() ! {
 		|| direct_io.logical_write_bytes < u64(process_io_payload.len) || direct_io.network_sent_bytes != ?u64(0) {
 		return error('live worker I/O did not match between command paths')
 	}
+	inspect_worker_io_delta(pid, gate[1], ready[0])!
 	require_stack_report('/usr/bin/vinix-admin', pid, pid, ['diagnostics', ...stack_args])!
 	require_observation('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', 'observe', pid.str(), '1'])!
 	require_observation(program, pid, pid, 1, ['observe', pid.str(), '1', '--stack'])!
@@ -351,6 +361,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	help := run(admin, ['help', 'diagnostics'])
 	if help.exit_code != 0 || !help.output.contains('diagnostics inspect PID')
 		|| !help.output.contains('diagnostics process-io-json PID')
+		|| !help.output.contains('diagnostics process-io-delta-json PID SECONDS')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
 		|| !help.output.contains('diagnostics observe-summary PID SECONDS')
 		|| !help.output.contains('diagnostics follow SECONDS') || !help.output.contains('diagnostics export-crashes')
@@ -367,6 +378,7 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	if before.exit_code != 0 { return error('could not read initial diagnostics summary') }
 	check_denied(admin, ['diagnostics', 'inspect', '1'])!
 	check_denied(admin, ['diagnostics', 'process-io-json', '1'])!
+	check_denied(admin, ['diagnostics', 'process-io-delta-json', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'observe-summary', '1', '1'])!
@@ -434,6 +446,7 @@ fn test_process_guest() ! {
 	}
 	report('HWTEST OBSERVATION SUMMARY PASS task state counts and no output after access revocation')
 	report('HWTEST PROCESS IO PASS kernel counters with caller scope and live identity')
+	report('HWTEST PROCESS IO DELTA PASS new file I/O isolated and revoked output withheld')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')
 	report('HWTEST OBSERVE STACK PASS process-and-thread frames matched procfs and no partial report after revocation')
 	report('HWTEST CRASH STACK PASS frames=${frames} signal=${crash_signal()}')
