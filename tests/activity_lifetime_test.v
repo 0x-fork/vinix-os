@@ -87,9 +87,15 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 		} else {
 			activityproc.ProcessCapabilities{}
 		}
-		inspector.tab = match iteration % 3 {
-			0 { .memory }
+		inspector.file_credentials = if iteration % 2 == 0 {
+			activityproc.process_status('Uid: 11 22 33 0\nGid: 1 2 3 4294967295\nUmask: 0077\n').filesystem_credentials
+		} else {
+			activityproc.ProcessFilesystemCredentials{}
+		}
+		inspector.tab = match iteration % 5 {
+			0, 4 { .memory }
 			1 { .diagnostics }
+			2 { .files }
 			else { .overview }
 		}
 		inspector.rebuild_lines()

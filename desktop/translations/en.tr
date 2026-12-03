@@ -2129,6 +2129,15 @@ Soft open-file limit: {0}
 activity.inspector.files.hard_limit
 Hard open-file limit: {0}
 -----
+activity.inspector.files.filesystem_uid
+Filesystem UID: {0}
+-----
+activity.inspector.files.filesystem_gid
+Filesystem GID: {0}
+-----
+activity.inspector.files.umask
+File creation mask: {0}
+-----
 activity.inspector.files.unlimited
 Unlimited
 -----

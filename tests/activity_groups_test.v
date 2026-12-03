@@ -1028,6 +1028,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.resources.pressure.critical',
 			'activity.inspector.io.disk_read', 'activity.inspector.io.disk_write', 'activity.inspector.oom_adjustment',
 			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', 'activity.inspector.files.unlimited',
+			'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
+			'activity.inspector.files.umask',
 			'activity.inspector.memory.locked', 'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard',
 			'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard',
 			'activity.inspector.memory.minor_faults', 'activity.inspector.memory.major_faults',
@@ -1049,6 +1051,8 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			assert text != ''
 			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment',
 				'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit',
+				'activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
+				'activity.inspector.files.umask',
 				'activity.inspector.memory.locked', 'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard',
 				'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard',
 				'activity.inspector.memory.minor_faults', 'activity.inspector.memory.major_faults',

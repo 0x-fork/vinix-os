@@ -50,13 +50,17 @@ fn protected_inspection_allowed(pid int) bool {
 	}
 }
 
-// The caller checks the accounting ID again before showing these masks.
+// The caller checks the accounting ID again before showing these details.
 // Status is readable in cases where protected process inspection is denied.
-pub fn (status &ProcessStatus) inspected_capabilities(pid int) ProcessCapabilities {
+pub fn (status &ProcessStatus) inspected_details(pid int) ProcessStatus {
 	if status.accounting_id == none || !protected_inspection_allowed(pid) {
-		return ProcessCapabilities{}
+		return ProcessStatus{}
 	}
-	return status.capabilities
+	return *status
+}
+
+pub fn (status &ProcessStatus) inspected_capabilities(pid int) ProcessCapabilities {
+	return status.inspected_details(pid).capabilities
 }
 
 // Read the three fields together from the leader's task status. A live process

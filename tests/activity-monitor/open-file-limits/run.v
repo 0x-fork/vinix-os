@@ -11,7 +11,7 @@ fn main() {
 		module_paths: ['.']
 		scenarios:    [hwhost.Scenario{
 			name:     'open-file-limits'
-			about:    'inspect limits, security status, capabilities, CPU affinity, scheduling and page faults for live processes'
+			about:    'inspect limits, security status, capabilities, filesystem credentials, scheduling and page faults for live processes'
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START open-file-limits',
 				'HWTEST CASE root and UID 1000 matched finite RLIMIT_NOFILE values to proc and accounting identity',
@@ -22,6 +22,8 @@ fn main() {
 				'HWTEST CASE root and UID 1000 verified live leader scheduling, nice and foreign inspection denial',
 				'HWTEST CASE root and UID 1000 verified capability masks, policy changes and foreign inspection denial',
 				'HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection',
+				'HWTEST DETAIL filesystem credentials uid=2402 gid=2403 umask=0027 raw_zero=00',
+				'HWTEST CASE root and UID 1000 verified filesystem UIDs, GIDs and octal umasks under protected inspection',
 				'HWTEST PASS open-file-limits']
 			ending:   .poweroff
 			timeout:  160

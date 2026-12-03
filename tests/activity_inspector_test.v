@@ -136,7 +136,7 @@ fn test_activity_inspector_open_file_limits_show_only_live_verified_details() {
 	app.inspector.rebuild_lines()
 	assert app.inspector.file_lines[0] == 'Soft open-file limit: 0'
 	assert app.inspector.file_lines[1] == 'Hard open-file limit: Unlimited'
-	assert app.inspector.file_lines[2] == '0: /dev/tty'
+	assert '0: /dev/tty' in app.inspector.file_lines
 
 	app.inspector.tab = .memory
 	app.inspector.memory_available = true
@@ -171,6 +171,61 @@ fn test_activity_inspector_open_file_limits_show_only_live_verified_details() {
 	assert app.inspector.locked_bytes == none
 	assert app.inspector.file_lines == ['0: /dev/tty']
 	assert app.inspector.memory_lines == ['Memory maps:', '[heap]', 'Memory details (kB):', 'Rss: 4 kB']
+}
+
+fn test_activity_inspector_parses_filesystem_ids_and_octal_umask_independently() ! {
+	status := activityproc.process_status('VinixAccountingId:\t19\nUid:\t11\t22\t33\t0\n' +
+		'Gid:\t1\t2\t3\t4294967295\nUmask:\t0026\n')
+	assert status.accounting_id? == 19
+	assert status.filesystem_credentials.uid? == 0
+	assert status.filesystem_credentials.gid? == max_u32
+	assert status.filesystem_credentials.umask? == 0o26
+	assert status.inspected_details(0).filesystem_credentials == activityproc.ProcessFilesystemCredentials{}
+	for invalid in ['Uid: 1 2 3', 'Uid: 1 2 3 4 5', 'Uid: 1 2 3 -1', 'Uid: 1 2 3 4294967296',
+		'Uid: 1 2a 3 4', 'Uid:1 2 3 4', 'Uid: 1 2 3 04', 'Uid: 1 2 3 4\nUid: 1 2 3 4'] {
+		parsed := activityproc.process_status('${invalid}\nGid: 1 2 3 4\nUmask: 00\n')
+		assert parsed.filesystem_credentials.uid == none, invalid
+		assert parsed.filesystem_credentials.gid? == 4
+		assert parsed.filesystem_credentials.umask? == 0
+	}
+	for invalid in ['Umask:', 'Umask: 0088', 'Umask: 1777', 'Umask: 00000', 'Umask: 00 22',
+		'Umask: 0000\nUmask: 0000'] {
+		assert activityproc.process_status('${invalid}\n').filesystem_credentials.umask == none, invalid
+	}
+	for zero in ['0', '00', '0000'] {
+		assert activityproc.process_status('Umask:\t${zero}\n').filesystem_credentials.umask? == 0
+	}
+	assert activityproc.process_status('Umask: 0000').filesystem_credentials.umask == none
+}
+
+fn test_activity_inspector_shows_and_retires_verified_filesystem_credentials() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.tab = .files
+	app.inspector.files_available = true
+	app.inspector.files = '0: /dev/tty'.clone()
+	app.inspector.rebuild_lines()
+	assert app.inspector.file_lines[2..5] == ['Filesystem UID: Unavailable',
+		'Filesystem GID: Unavailable', 'File creation mask: Unavailable']
+	app.inspector.file_credentials = activityproc.ProcessFilesystemCredentials{
+		uid: 0, gid: 1234, umask: 0o26
+	}
+	app.inspector.rebuild_lines()
+	assert app.inspector.file_lines[2..6] == ['Filesystem UID: 0', 'Filesystem GID: 1234',
+		'File creation mask: 0026', '0: /dev/tty']
+	app.inspector.file_credentials = activityproc.ProcessFilesystemCredentials{
+		uid: 0, gid: 1234, umask: 0
+	}
+	app.inspector.rebuild_lines()
+	assert 'File creation mask: 0000' in app.inspector.file_lines
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.file_credentials == activityproc.ProcessFilesystemCredentials{}
+	assert app.inspector.file_lines == ['0: /dev/tty']
 }
 
 fn test_activity_inspector_oom_adjustment_accepts_only_in_range_proc_values() ! {

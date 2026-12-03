@@ -2128,6 +2128,15 @@ activity.inspector.files.soft_limit
 activity.inspector.files.hard_limit
 打开文件的硬限制：{0}
 -----
+activity.inspector.files.filesystem_uid
+文件系统 UID：{0}
+-----
+activity.inspector.files.filesystem_gid
+文件系统 GID：{0}
+-----
+activity.inspector.files.umask
+文件创建权限限制 (umask)：{0}
+-----
 activity.inspector.files.unlimited
 无限制
 -----

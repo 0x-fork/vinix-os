@@ -20,9 +20,17 @@ pub:
 
 pub struct ProcessStatus {
 pub:
-	accounting_id ?u64
-	security      ProcessSecurity
-	capabilities  ProcessCapabilities
+	accounting_id          ?u64
+	security               ProcessSecurity
+	capabilities           ProcessCapabilities
+	filesystem_credentials ProcessFilesystemCredentials
+}
+
+pub struct ProcessFilesystemCredentials {
+pub:
+	uid   ?u64
+	gid   ?u64
+	umask ?u64
 }
 
 pub struct ProcessCapabilities {
@@ -61,6 +69,34 @@ fn status_capability_mask(line string, start int) ?u64 {
 	return value
 }
 
+fn status_filesystem_id(line string, start int) ?u64 {
+	mut at := start
+	mut filesystem := u64(0)
+	for _ in 0 .. 4 {
+		first := after_space(line, at)
+		if first == at || first == line.len { return none }
+		value, end := activityhistory.number(line, first)?
+		if value > max_u32 || (line[first] == `0` && end - first > 1) { return none }
+		filesystem = value
+		at = end
+	}
+	if after_space(line, at) != line.len { return none }
+	return filesystem
+}
+
+fn status_umask(line string, start int) ?u64 {
+	first := after_space(line, start)
+	mut end := first
+	mut value := u64(0)
+	for end < line.len && line[end] >= `0` && line[end] <= `7` {
+		value = (value << 3) | u64(line[end] - `0`)
+		end++
+		if end - first > 4 { return none }
+	}
+	if end == first || value > 0o777 || after_space(line, end) != line.len { return none }
+	return value
+}
+
 // All fields come from one complete procfs read. Malformed or repeated rows
 // invalidate only that field. The positive accounting ID binds the sample.
 pub fn process_status(text string) ProcessStatus {
@@ -68,9 +104,9 @@ pub fn process_status(text string) ProcessStatus {
 		return ProcessStatus{}
 	}
 	keys := ['VinixAccountingId:', 'NoNewPrivs:', 'Seccomp:', 'Seccomp_filters:', 'CapInh:',
-		'CapPrm:', 'CapEff:', 'CapBnd:', 'CapAmb:']!
-	mut values := [9]?u64{}
-	mut seen := [9]bool{}
+		'CapPrm:', 'CapEff:', 'CapBnd:', 'CapAmb:', 'Uid:', 'Gid:', 'Umask:']!
+	mut values := [12]?u64{}
+	mut seen := [12]bool{}
 	mut start := 0
 	for end := 0; end < text.len; end++ {
 		if text[end] != `\n` { continue }
@@ -78,10 +114,15 @@ pub fn process_status(text string) ProcessStatus {
 		start = end + 1
 		for index, key in keys {
 			if !line.starts_with(key) { continue }
-			values[index] = if seen[index] { none } else if index >= 4 {
-				status_capability_mask(line, key.len)
+			values[index] = if seen[index] {
+				none
 			} else {
-				status_number(line, key.len)
+				match key {
+					'Uid:', 'Gid:' { status_filesystem_id(line, key.len) }
+					'Umask:' { status_umask(line, key.len) }
+					'CapInh:', 'CapPrm:', 'CapEff:', 'CapBnd:', 'CapAmb:' { status_capability_mask(line, key.len) }
+					else { status_number(line, key.len) }
+				}
 			}
 			seen[index] = true
 			break
@@ -108,6 +149,11 @@ pub fn process_status(text string) ProcessStatus {
 			effective:   values[6]
 			bounding:    values[7]
 			ambient:     values[8]
+		}
+		filesystem_credentials: ProcessFilesystemCredentials{
+			uid:   values[9]
+			gid:   values[10]
+			umask: values[11]
 		}
 	}
 }

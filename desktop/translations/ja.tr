@@ -2128,6 +2128,15 @@ activity.inspector.files.soft_limit
 activity.inspector.files.hard_limit
 開いているファイルのハード上限：{0}
 -----
+activity.inspector.files.filesystem_uid
+ファイルシステム UID：{0}
+-----
+activity.inspector.files.filesystem_gid
+ファイルシステム GID：{0}
+-----
+activity.inspector.files.umask
+ファイル作成マスク：{0}
+-----
 activity.inspector.files.unlimited
 無制限
 -----

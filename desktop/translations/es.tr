@@ -2129,6 +2129,15 @@ Límite blando de archivos abiertos: {0}
 activity.inspector.files.hard_limit
 Límite estricto de archivos abiertos: {0}
 -----
+activity.inspector.files.filesystem_uid
+UID del sistema de archivos: {0}
+-----
+activity.inspector.files.filesystem_gid
+GID del sistema de archivos: {0}
+-----
+activity.inspector.files.umask
+Máscara de creación de archivos: {0}
+-----
 activity.inspector.files.unlimited
 Sin límite
 -----

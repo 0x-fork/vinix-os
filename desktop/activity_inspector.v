@@ -140,6 +140,7 @@ mut:
 	page_faults       ?activityproc.ProcessPageFaults
 	security          activityproc.ProcessSecurity
 	capabilities      activityproc.ProcessCapabilities
+	file_credentials  activityproc.ProcessFilesystemCredentials
 	exited            bool
 	final_usage       ?ActivityExitRecord
 	exit_reads        int
@@ -350,6 +351,7 @@ fn (mut inspector ActivityInspector) sample_details(pid int) {
 	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
+	inspector.file_credentials = activityproc.ProcessFilesystemCredentials{}
 	if pid <= 0 { return }
 	if inspector.pid != pid {
 		inspector.pid = pid
@@ -407,7 +409,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	mut oom_adjustment := ?int(none)
 	mut cpu_affinity := ?u64(none)
 	mut leader_scheduling := ?activityproc.LeaderScheduling(none)
-	mut capabilities := activityproc.ProcessCapabilities{}
+	mut inspected := activityproc.ProcessStatus{}
 	mut limits := activityproc.ProcessLimits{}
 	mut page_faults := ?activityproc.ProcessPageFaults(none)
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
@@ -415,7 +417,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
 		limits = inspector.read_limits()
-		capabilities = status.inspected_capabilities(row.pid)
+		inspected = status.inspected_details(row.pid)
 		page_faults = activityproc.process_page_faults(row.pid)
 		if inspector.memory_available {
 			cpu_affinity = activityproc.process_cpu_affinity(row.pid)
@@ -447,7 +449,8 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
 		inspector.page_faults = page_faults
 		inspector.security = status.security
-		inspector.capabilities = capabilities
+		inspector.capabilities = inspected.capabilities
+		inspector.file_credentials = inspected.filesystem_credentials
 	}
 	counter_source := if verified && inspector.io_available {
 		inspector.io_raw
@@ -473,6 +476,7 @@ fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
+	inspector.file_credentials = activityproc.ProcessFilesystemCredentials{}
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
 	inspector.exit_reads = 1
 	inspector.rebuild_overview_lines(inspector.detail_columns())
@@ -514,6 +518,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
+	inspector.file_credentials = activityproc.ProcessFilesystemCredentials{}
 }
 
 fn (inspector &ActivityInspector) detail_columns() int {
@@ -540,13 +545,41 @@ fn (mut inspector ActivityInspector) rebuild_file_lines(columns int) {
 	if !inspector.exited {
 		activity_inspector_append_limit_pair(mut inspector.file_lines, inspector.limits.open_files,
 			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', '', columns)
+		inspector.append_filesystem_credential_lines(columns)
 	}
-	activity_inspector_append_lines(mut inspector.file_lines, if inspector.files_available {
+	// Keep the descriptor listing's budget independent of the headers.
+	limit := inspector.file_lines.len + activity_inspect_line_limit
+	activity_inspector_append_bounded_lines(mut inspector.file_lines, if inspector.files_available {
 		inspector.files
 	} else {
 		tr('activity.inspector.files_unavailable')
-	}, columns)
-	if inspector.file_lines.len >= activity_inspect_line_limit { inspector.truncated = true }
+	}, columns, limit)
+	if inspector.file_lines.len >= limit { inspector.truncated = true }
+}
+
+fn (mut inspector ActivityInspector) append_filesystem_credential_lines(columns int) {
+	credentials := inspector.file_credentials
+	keys := ['activity.inspector.files.filesystem_uid', 'activity.inspector.files.filesystem_gid',
+		'activity.inspector.files.umask']!
+	values := [credentials.uid, credentials.gid, credentials.umask]!
+	for index, value in values {
+		shown := if number := value {
+			if index == 2 { activity_inspector_umask_text(number) } else { number.str() }
+		} else {
+			tr('activity.inspector.not_available').clone()
+		}
+		line := tr_fill(keys[index], shown)
+		activity_inspector_append_lines(mut inspector.file_lines, line, columns)
+		unsafe { shown.free() line.free() }
+	}
+}
+
+fn activity_inspector_umask_text(mask u64) string {
+	mut digits := [4]u8{}
+	for index in 0 .. digits.len {
+		digits[index] = `0` + u8((mask >> ((digits.len - index - 1) * 3)) & 0o7)
+	}
+	return unsafe { tos(&digits[0], digits.len).clone() }
 }
 
 fn (mut inspector ActivityInspector) rebuild_memory_lines(columns int) {

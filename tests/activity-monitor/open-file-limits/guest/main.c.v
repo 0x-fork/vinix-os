@@ -227,6 +227,7 @@ fn run_child(parent_id u64, affinity u64, ready i32, release i32) ! {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 { return error('ordinary identity') }
 	parent_pid := C.getppid()
 	foreign_status := activityproc.process_status(os.read_file('/proc/${parent_pid}/status')!)
+	check_ordinary_filesystem_credentials(parent_pid, foreign_status)!
 	if foreign_status.capabilities.effective == none || foreign_status.inspected_capabilities(parent_pid) != activityproc.ProcessCapabilities{} {
 		return error('ordinary reader did not enforce protected capability inspection for a foreign process')
 	}
@@ -316,6 +317,8 @@ fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) !
 
 fn run() ! {
 	check_getrlimit(1024, 1048576)!
+	check_root_filesystem_credentials(os.getpid())!
+	report('HWTEST DETAIL filesystem credentials uid=2402 gid=2403 umask=0027 raw_zero=00')
 	check_live_capability_drop()!
 	mut machine_mask := u64(0)
 	if unsafe { C.syscall(isize(C.SYS_sched_getaffinity), i32(0), usize(sizeof(u64)), &machine_mask) } != sizeof(u64)
@@ -367,6 +370,7 @@ fn run() ! {
 	result!
 	if waited != child || status != 0 { return error('ordinary read failed') }
 	report('HWTEST CASE root and UID 1000 verified capability masks, policy changes and foreign inspection denial')
+	report('HWTEST CASE root and UID 1000 verified filesystem UIDs, GIDs and octal umasks under protected inspection')
 	report('HWTEST CASE root and UID 1000 verified memory limits and the UID 1000 locked page returned to zero')
 	check_strict_security(parent_id)!
 	report('HWTEST CASE stable root and UID 1000 status matched disabled, filter and strict seccomp states')

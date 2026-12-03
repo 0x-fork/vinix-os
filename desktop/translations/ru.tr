@@ -2129,6 +2129,15 @@ activity.inspector.files.soft_limit
 activity.inspector.files.hard_limit
 Жёсткий лимит открытых файлов: {0}
 -----
+activity.inspector.files.filesystem_uid
+UID файловой системы: {0}
+-----
+activity.inspector.files.filesystem_gid
+GID файловой системы: {0}
+-----
+activity.inspector.files.umask
+Маска создания файлов: {0}
+-----
 activity.inspector.files.unlimited
 Без лимита
 -----

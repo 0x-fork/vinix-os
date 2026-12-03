@@ -187,6 +187,18 @@ installation workspace are in
 The archive matched the complete retained inventory and has SHA-256
 `c49befe4a1b97da1d6a713c633a9242bd8ea0135e7d3318278ab7e921a93bf2c`.
 
+## Inspector filesystem credentials
+
+The process inspector's **Files** tab shows the filesystem UID and GID from
+the fourth values on the `Uid` and `Gid` lines in `/proc/PID/status`. The file
+creation mask comes from `Umask` and appears as four octal digits, including
+`0000` for a zero mask.
+
+These rows require protected process access and the same positive accounting
+ID before and after the sample. Each missing or malformed field shows
+**Unavailable**. The rows disappear when the process exits or its PID is
+reused.
+
 ## Inspector process memory limits
 
 The process inspector's **Memory** tab shows the live process's locked memory

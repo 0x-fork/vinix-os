@@ -2128,6 +2128,15 @@ Limite souple de fichiers ouverts : {0}
 activity.inspector.files.hard_limit
 Limite stricte de fichiers ouverts : {0}
 -----
+activity.inspector.files.filesystem_uid
+UID du système de fichiers : {0}
+-----
+activity.inspector.files.filesystem_gid
+GID du système de fichiers : {0}
+-----
+activity.inspector.files.umask
+Masque de création des fichiers : {0}
+-----
 activity.inspector.files.unlimited
 Illimitée
 -----
