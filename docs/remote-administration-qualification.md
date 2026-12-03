@@ -268,6 +268,12 @@ distinguished absent files, valid records, ignored lines and incomplete
 bytes, and verified the caller's system or session scope.
 [Journal retention report qualification](system-diagnostics.md#journal-retention-report-qualification)
 
+`vinix-diagnostics boot-status` reports the last recorded desktop startup
+outcome for a selected boot. It keeps deadline and console-probe counts if
+the first frame arrives late. AArch64 and x86-64 guests exercised the real
+console transition and checked the private system journal boundary.
+[Recorded boot probe qualification](system-diagnostics.md#recorded-boot-probe-qualification)
+
 Both guest architectures also observed a blocked process and thread over
 time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
@@ -959,6 +965,12 @@ and unchanged backing disk bytes. The full storage host runner passed its
 three test files with AddressSanitizer and UndefinedBehaviorSanitizer.
 [Reviewed volume verification](../tests/storage-volumes/managed-map/README.md#reviewed-growth-and-removal)
 
+The JSON mapping reviews expose the same checked proposals and fingerprints
+for creation, growth and removal. Both guest architectures verified the
+existing apply commands, the caller's device permissions and unchanged
+backing disk bytes.
+[Mapping review JSON qualification](../tests/storage-volumes/managed-map/README.md#mapping-review-json-qualification)
+
 Authorized volume mapping creation, growth and removal record fixed success
 or failure outcomes in the private system journal. Both guest architectures
 verified the count-only export and ordinary-account access denial, and
@@ -1191,6 +1203,11 @@ alias order, up to the existing eight-host receipt limit. Both packaged
 OpenSSH guest pairs matched the explicitly ordered review terms and refused
 publication when the second host's lock changed.
 [Full inventory review qualification](fleet-deployment.md#full-inventory-review-qualification)
+
+`vinix-fleet check-review` checks the approved proposal and current disk
+budget for every reviewed host through pinned SSH. Operators can detect a
+changed proposal or an unavailable host before starting a rollout.
+[Live approval preflight qualification](fleet-deployment.md#live-approval-preflight-qualification)
 
 `vinix-fleet compare-audit` verifies both audit digests and the common
 deployment lock before comparing package coverage on the same pinned hosts.

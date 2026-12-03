@@ -1132,3 +1132,28 @@ The complete verified archive contains the source patch, kernel and tool
 pins, native logs and both guest workspaces. It is
 `~/.local/state/vinix/section18-journal-retention.prB96a.tar.gz`, SHA-256
 `681bca3de3f6547f8a4856ed0d963dfdb04f1b480c83f7125d78ec42a9becb36`.
+
+### Recorded boot probe qualification
+
+Revision `90da8c2e7` passed six native diagnostics and journal test files
+and two administrator CLI test files. All 26 journal cases passed under
+AddressSanitizer and UndefinedBehaviorSanitizer and in a separate
+manual-free heap run. One hundred repeated boot status reports retained
+no more memory than the equivalent journal scan.
+
+The existing diagnostics scenario exercised the real boot helper against
+the console graphics-mode transition on AArch64 and x86-64 with pinned
+`14021c7db` kernels. The dedicated boot status scenario also passed on both
+architectures. It verified current and retained boot selection, late
+first-frame reporting, reset after a new start, and exact JSON. The
+administrator alias agreed byte for byte and denied UID 1000.
+An x86-64 fixture replay moved to a larger APFS volume after running out
+of ISO assembly scratch.
+
+The complete retained workspaces were independently verified after copying
+both archives to `~/.local/state/vinix/section18-boot-status.KLCVIJ`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `first-frame.tar.gz` | `00f3176c612c376c55ae584b3839a319a61901ca06581698b28fdd0539a73d57` |
+| `retained-boot.tar.gz` | `1e2b2ffe4e3c6dd26000e5b794a2a8fc2b9948599da4d6a5f19f77f2fdbbcb43` |
