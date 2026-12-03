@@ -1124,3 +1124,26 @@ The source patch, binary checksums, native logs, and both guest workspaces
 matched the archive by bytes and metadata. The archive is
 `~/.local/state/vinix/section18-fleet-export-audit-all.6ct3sV/export-audit-all.tar.gz`
 with SHA-256 `e656bcaf529b928103abf95967cbe3be0c8421a84b8f568e9c7abc58efb46d07`.
+
+### Offline recovery review qualification
+
+Revision `e66b65433` passed the full native PTY fixture in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds. The verifier reported
+both remaining statuses in alias order, accepted a changed fresh proposal
+with the same locked package versions, and used the preceding checkpoint
+after an incomplete final line. It rejected an added confirmed host, an
+omitted unfinished host, a changed pin or remote lock path, a missing locked
+dependency, altered approval or lock digests, and invalid checkpoints. The
+checks used a path without SSH and preserved the inputs byte for byte.
+
+An offline replay exercised checkpoint and review records from the retained
+AArch64 and x86-64 packaged OpenSSH guest pairs. Both partial rollouts
+verified only the unconfirmed second host. Both replays rejected the
+original two-host receipt for a partial rollout and a new recovery for a
+completed rollout. The Linux x86-64 workstation command linked statically.
+
+The source patch, binaries, native records, and exact retained replay inputs
+are in `~/.local/state/vinix/section18-fleet-recovery-verification.zzLm90/qualification.tar.gz`.
+Archive verification and a fresh restoration matched all bytes and metadata.
+The restored records passed the replay. Archive SHA-256 is
+`6572140a72ab065f31b9dbad6bb16d7ffc08c47f0e372552ba90889b5c4deb5e`.
