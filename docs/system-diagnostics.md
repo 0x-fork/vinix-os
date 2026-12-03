@@ -1193,3 +1193,11 @@ copying the archive to
 `~/.local/state/vinix/section18-observe-summary.337jAw/observe-summary.tar.gz`.
 Its SHA-256 is
 `6034b89eac6897eb50637311b62b0004515cf4b3b3ec880b5a07e37434bbc2d4`.
+
+The administrative alias in `a460c2402` passed both native CLI test files
+and the same guest scenario on AArch64 in 12.9 seconds and x86-64 in 43.2
+seconds. Both guests verified help, a summary of the caller's blocked
+process and denial for a foreign process. The verified replay archive is
+`~/.local/state/vinix/section18-observe-summary.337jAw/admin-alias.tar.gz`.
+Its SHA-256 is
+`a2bb2baa8a0a884dff3b51a6e27bf2276b52167bdc5ee72905716216ae5a6d67`.

@@ -285,6 +285,13 @@ time. They rejected a foreign-owned process and returned no partial report
 when the target disabled dumpability after the first sample. Journal export
 remained unchanged. [Task observation qualification](system-diagnostics.md#task-observation-qualification)
 
+`vinix-diagnostics observe-summary` reports scheduling-state counts and the
+longest run of consecutive sleeping samples at one syscall. Both guest
+architectures verified process and thread sampling, empty standard output
+when access was revoked during collection, and caller-scoped access through
+`vinix-admin diagnostics observe-summary`.
+[Count-only task observation qualification](system-diagnostics.md#count-only-task-observation-qualification)
+
 Both architectures passed optional user-stack observations for a blocked
 process and thread. The sampled frames matched the pinned procfs reader,
 and permission revocation after the first sample suppressed the entire
@@ -318,6 +325,12 @@ same-account broker. The byte-limit flag stays separate from the service's
 escaped text. The guest checks cover the existing text command, the JSON
 alias, and refusal across account boundaries.
 [Service log JSON qualification](../tests/accounts/README.md#service-log-json-qualification)
+
+`vinix-admin services status-detail-json` reports the current restart budget,
+remaining backoff and last service outcome through the same-account broker.
+Both guest architectures verified an actual service exit and refused the
+detailed report across accounts.
+[Detailed service status qualification](../tests/accounts/README.md#detailed-service-status-qualification)
 
 The AArch64 and x86-64 diagnostics guests also ran the explicit user-stack
 command for a blocked process and thread. The reports matched the kernel's
@@ -1227,6 +1240,13 @@ publication when the second host's lock changed.
 budget for every reviewed host through pinned SSH. Operators can detect a
 changed proposal or an unavailable host before starting a rollout.
 [Live approval preflight qualification](fleet-deployment.md#live-approval-preflight-qualification)
+
+`vinix-fleet apply-all INVENTORY RECEIPT_DIR SHA256 --preflight LOCK` requires
+all reviewed hosts to pass pinned, read-only checks before the first apply.
+Both OpenSSH guest pairs verified that a changed lock on the second host
+prevented changes to either host. A fresh review still required each host's
+administrator approval.
+[Checked rollout qualification](fleet-deployment.md#checked-rollout-qualification)
 
 `vinix-fleet compare-audit` verifies both audit digests and the common
 deployment lock before comparing package coverage on the same pinned hosts.
