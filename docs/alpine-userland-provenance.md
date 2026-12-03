@@ -1328,6 +1328,31 @@ The separate `guest-aarch64/guest.tar.gz` restored to the exact booted archive
 and has SHA-256
 `48a95d2f1459f6ae1827eb0da36393f890b79291d071f31659eec455e52bf4fd`.
 
+### Python APK authentication qualification
+
+Revision `0dba1c373` authenticated both signed Alpine 3.21 indexes and all
+15 selected APKs per architecture. Both current snapshots selected CPython
+`3.12.16-r0`. The x86-64 receipt also matched the earlier stage's receipt
+byte for byte. [Alpine AArch64 package snapshot](https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/) · [Alpine x86-64 package snapshot](https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/)
+
+Cold and offline production runs on both architectures reproduced the
+receipt, staged runtime and package selection from the same inputs. Both
+rejected an unsigned cache, a modified signed index, a substituted final
+APK and a changed final payload before extracting any package. Forcing
+stage replacement to fail preserved the prior stage, selection and cache.
+Six native test files passed, and the publisher linked statically for
+Linux AArch64 and x86-64.
+
+Both unbooted ISO fixtures attributed the versioned interpreter to its
+APK and excluded the deliberately replaced shared library. Repeat manifest
+capture produced identical output and verified. The staged interpreter was
+inspected as data, and these checks did not execute it.
+
+The source patch, signed inputs, stage outputs, ISO fixtures and logs in
+`~/.local/state/vinix/section18-python-apk-integrity.1qTKJp/python-apk-authentication.tar.gz`
+passed complete byte and metadata comparison. The archive has SHA-256
+`ee1dd1af30b46ffe37cc5ae6e890560e8593426149528dc204d98576c496a6c7`.
+
 ### QEMU user-mode APK authentication qualification
 
 Revision `67816a79c` verified all 33 AArch64 and two x86-64 APKs in the
