@@ -1768,3 +1768,23 @@ The source patch, native logs, pinned kernels and full guest workspaces are
 in `~/.local/state/vinix/section18-pressure-observation.toNAy9/pressure-observation.tar.gz`.
 The archive passed complete byte and metadata comparison. Its SHA-256 is
 `b08b16b01fb581026cf520ae56da02d800e7cfdf9267a8f31445b2e4427b9fc3`.
+
+### Process group pressure filter qualification
+
+Revision `89afabc33` passed 19 native test files and two focused files under
+AddressSanitizer and UndefinedBehaviorSanitizer. The tests checked all five
+filters and the existing unfiltered JSON. The standalone diagnostics executable
+also built with `-gc none -manualfree`.
+
+The pressure scenario passed with kernel revision `14021c7db` on AArch64 HVF
+in 23.8 seconds and x86-64 TCG in 44.8 seconds. In each guest the memory
+filter ignored a task quota update and returned the later memory threshold.
+The CPU filter ignored both changes and reached its deadline with no updates.
+UID 1000 could use the task filter through `vinix-admin` for its own process
+and was denied access to a foreign process. The unfiltered pressure commands
+and the process group report also passed on both architectures.
+
+The source patch, logs, pinned kernels and full guest workspaces are in
+`~/.local/state/vinix/section18-pressure-filter.XfWgm4/pressure-filter.tar.gz`.
+Byte and metadata comparison passed. The archive SHA-256 is
+`1971a712d21b70bad4f1e5f80471d0475175aa90ef3f90e4f9843070ffd2a79c`.
