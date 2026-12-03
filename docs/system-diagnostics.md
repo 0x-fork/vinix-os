@@ -1031,6 +1031,29 @@ staged files and checksums are in `desktop-service-staging.tar.zst` beside the
 guest archive. Its SHA-256 is
 `857a90e6da1b16054b82ed7f5dcb1765608b7e21241aefb57569774ace41fb21`.
 
+### Process thread inventory qualification
+
+Revision `34fb04a24` passed all 17 native diagnostics and administrative
+CLI test files. The thread-directory fixture also passed with
+AddressSanitizer and UndefinedBehaviorSanitizer and manual allocation. It
+checked numeric ordering, names and counts, duplicate rejection, and
+refusal of a 129th entry.
+
+The full `process-diagnostics` scenario passed from the detached revision
+with the pinned `14021c7db` kernels on AArch64 HVF in 21.1 seconds and
+x86-64 TCG in 47.0 seconds. Both guests checked the direct and administrative
+commands for a worker sleeping in `read`, then verified that it disappeared
+after `pthread_join`. The fixtures refused an uninspectable process as UID
+1000, a same-procfs bind over the worker's `syscall` file, and invalid
+arguments. Journal exports remained unchanged.
+
+The source patch, native and guest logs, guest build workspaces, and kernel
+pins are in
+`~/.local/state/vinix/section18-thread-inventory.OwZjnG/thread-inventory.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. Archive SHA-256 is
+`f8b7a16101421e90d7080830309c84f0ae5c6dda1911b04770b7d145275dd24b`.
+
 ### Boot identity qualification
 
 The scoped `b0e1f36bf` change on `c3a878226` passed the `diagnostics`,
