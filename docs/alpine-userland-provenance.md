@@ -1108,3 +1108,31 @@ against the retained workspace. The archive is
 `~/.local/state/vinix/section18-network-apk-integrity.U9dBTe/network-apk-integrity.tar.gz`
 with SHA-256
 `bf7cde1798e00543eba409e3827c852a62a80be0c84ebb30eb77be4dabc38800`.
+
+### Go APK authentication qualification
+
+Revision `46f572512` verified both Alpine 3.21 repository indexes and all
+nine retained AArch64 Go APKs. A replay with the default mirror URL matched
+the original retained package list, receipt, staged paths, modes, link targets
+and file bytes. The cold local-mirror build matched the corresponding legacy
+build and the warm replay succeeded with the mirror unavailable.
+
+A damaged cached community index, a substituted final APK and an altered
+final APK payload were rejected before extraction. An immutable stage on
+macOS forced a late publication failure and the previous stage and package
+list survived. Both network-tools entry points also passed their existing
+corruption, publication failure and competing offline publication checks
+with the shared publisher.
+
+All six native test files passed. The AArch64 unbooted ISO fixture retained
+the nine-package receipt, attributed the Go executable and excluded a
+deliberately replaced `gofmt`. The publisher linked as a static Linux/musl
+ELF for both architectures. Publication was exercised on macOS.
+
+The archive at
+`~/.local/state/vinix/section18-go-apk-integrity.1HkelZ/go-apk-integrity.tar.gz`
+has SHA-256 `1cbabcc485def6c7d4d596fe3c1fe2cd3fb3a938a8afbe8426f2612b2b9d22fb`.
+The streaming checker refused archive hard links. A full restore matched
+26,995 paths and all four hard-link groups to the retained proof. The
+sibling `original-inventory.json` has SHA-256
+`77103b7b8c1b5f8645df4c7d4ad154c8cb07b45c4b672081a897f58e0b6fc4fa`.
