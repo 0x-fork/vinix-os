@@ -78,6 +78,7 @@ mut:
 	target_width  int
 	target_height int
 	pixels        i64
+	retained_scratch_only bool
 	scissor   Rect
 	scissored bool
 	invalid   int
@@ -96,6 +97,13 @@ pub fn (mut d Device) new_command_buffer() &CommandBuffer {
 		capacity: capacity
 		commands: unsafe { &Command(malloc(capacity * int(sizeof(Command)))) }
 	}
+}
+
+// use_retained_scratch recycles staging memory as batches complete. Commands
+// whose sources still cannot fit in the reusable pool execute on the CPU.
+// Enable before recording on a device used by one command buffer.
+pub fn (mut cb CommandBuffer) use_retained_scratch() {
+	cb.retained_scratch_only = true
 }
 
 // free releases the buffer itself. Commit it first: recorded work is dropped.
@@ -345,6 +353,9 @@ fn (mut cb CommandBuffer) submit() {
 	device.submitted++
 	if device.info.gpu_execution {
 		cb.submit_gpu()
+		if cb.retained_scratch_only {
+			device.reuse_staging()
+		}
 	} else {
 		for i in 0 .. cb.count {
 			execute(unsafe { &cb.commands[i] })

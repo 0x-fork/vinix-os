@@ -3,6 +3,7 @@ module main
 
 import ui2
 import time
+import gfx
 
 fn cursor_test_tree(color u32) ui2.Element {
 	return ui2.view('cursor.scene', ui2.rect(0, 0, 160, 100), ui2.BoxStyle{ bg: 0x254769 }, [
@@ -14,6 +15,28 @@ fn cursor_test_pixels(d &Desktop) []u32 {
 	mut pixels := []u32{len: d.canvas.stride * d.canvas.physical_height}
 	unsafe { vmemcpy(pixels.data, d.canvas.pixels, pixels.len * 4) }
 	return pixels
+}
+
+fn test_canvas_records_open_patches_before_reusing_scratch() {
+	desktop_gfx_close()
+	desktop_gfx_use(gfx.recording_device())
+	desktop_gfx_commands.use_retained_scratch()
+	mut canvas := new_screen_canvas(64, 32, 64, 32, 1)
+	defer {
+		canvas.release()
+		desktop_gfx_close()
+	}
+	canvas.clear(0x112233)
+	canvas.begin_scene()
+	assert desktop_gfx_commands.scratch(1024, 1024, .xrgb8888) != none
+	assert desktop_gfx_commands.scratch(1024, 1023, .xrgb8888) != none
+	canvas.blend_pixel(4, 4, 0x5588bb, 255)
+	canvas.blend_pixel(36, 4, 0x7799bb, 255)
+	canvas.end_scene()
+	assert desktop_gfx_device.statistics().scratch_bytes == 8 * 1024 * 1024
+	assert unsafe { canvas.pixels[4 * canvas.stride + 4] } == 0x5588bb
+	assert unsafe { canvas.pixels[4 * canvas.stride + 36] } == 0x7799bb
+	assert unsafe { canvas.pixels[4 * canvas.stride + 37] } == 0x112233
 }
 
 fn test_plain_cursor_motion_keeps_the_scene_and_hover_unchanged() {

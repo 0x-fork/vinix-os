@@ -616,6 +616,52 @@ fn test_large_client_blits_avoid_transient_scratch() {
 	}
 }
 
+fn test_retained_scratch_limits_patch_and_image_staging() {
+	mut device := recording_device()
+	defer { device.close() }
+	mut cb := device.new_command_buffer()
+	defer { cb.free() }
+	cb.use_retained_scratch()
+	mut target := device.new_texture(1024, 1024, .xrgb8888)!
+	defer { device.free_texture(mut target) }
+	assert cb.scratch(1024, 1024, .xrgb8888) != none
+	assert cb.scratch(1024, 1024, .xrgb8888) != none
+	assert cb.scratch(32, 32, .xrgb8888) == none
+	assert device.statistics().scratch_bytes == scratch_keep_bytes
+
+	mut pixels := [2]u32{init: 0xff336699}
+	source := wrap(&pixels[0], 2, 1, 2, .xrgb8888)
+	cb.fill(target, Rect{0, 0, 4, 1}, 0x112233)
+	cb.image(&source, source.bounds(), target, 1, 0)
+	assert cb.pending() == 0
+	assert unsafe { (&u32(target.row(0)))[0] } == 0x112233
+	assert unsafe { (&u32(target.row(0)))[1] } == 0x336699
+	assert device.statistics().scratch_bytes == scratch_keep_bytes
+	cb.commit()!
+
+	pinned := cb.scratch(1024, 1024, .xrgb8888) or { panic('missing scratch texture') }
+	unsafe { (&u32(pinned.row(0)))[0] = 0xffabcdef }
+	mut image := []u32{len: 1024 * 1024, init: 0xff334455}
+	defer { unsafe { image.free() } }
+	full_source := wrap(image.data, 1024, 1024, 1024, .xrgb8888)
+	cb.image(&full_source, full_source.bounds(), target, 0, 0)
+	cb.image(&full_source, full_source.bounds(), target, 0, 0)
+	assert cb.pending() == 1
+	assert unsafe { (&u32(target.row(0)))[0] } == 0x334455
+	assert unsafe { (&u32(pinned.row(0)))[0] } == 0xffabcdef
+	assert device.statistics().scratch_bytes == scratch_keep_bytes
+	cb.commit()!
+
+	cb.capacity = 2
+	cb.image(&source, source.bounds(), target, 0, 12)
+	cb.image(&source, source.bounds(), target, 0, 13)
+	cb.image(&source, source.bounds(), target, 0, 14)
+	cb.image(&full_source, Rect{0, 0, 256, 2}, target, 0, 20)
+	cb.commit()!
+	assert unsafe { (&u32(target.row(14)))[0] } == 0x336699
+	assert unsafe { (&u32(target.row(20)))[0] } == 0x334455
+}
+
 // Sources in the program's own memory are copied while they are recorded, and
 // changing them afterwards must not matter. Both executors of a recorded batch
 // -- the kernel, and the CPU for a small one -- give the pixels drawing at once

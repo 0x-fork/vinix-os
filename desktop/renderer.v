@@ -229,6 +229,9 @@ fn desktop_gfx_use(device &gfx.Device) {
 	desktop_gfx_generation++
 	desktop_gfx_device = unsafe { device }
 	desktop_gfx_commands = desktop_gfx_device.new_command_buffer()
+	if device.info.backend == .agx {
+		desktop_gfx_commands.use_retained_scratch()
+	}
 }
 
 // desktop_gfx_open is for what draws without having chosen: an application's

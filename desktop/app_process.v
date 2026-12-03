@@ -1432,11 +1432,14 @@ fn run_app_process(options AppProcessOptions) {
 				mut changed := true
 				if pointer.kind == i32(AppPointerPhase.move) {
 					if mut app is PointerMoveApp {
-						changed = app.pointer_moves_matter()
+						mut move_app := PointerMoveApp(app)
+						changed = unsafe { (&move_app).pointer_moves_matter() }
 					}
 				}
 				if mut app is PointerApp {
-					app.pointer_event(unsafe { AppPointerPhase(pointer.kind) }, unsafe { AppPointerButton(pointer.button) }, int(pointer.scroll), int(pointer.x), int(pointer.y), int(pointer.width), int(pointer.height))
+					mut pointer_app := PointerApp(app)
+					mut handler := unsafe { &pointer_app }
+					handler.pointer_event(unsafe { AppPointerPhase(pointer.kind) }, unsafe { AppPointerButton(pointer.button) }, int(pointer.scroll), int(pointer.x), int(pointer.y), int(pointer.width), int(pointer.height))
 				}
 				pointer_payload := [u8(if changed { 1 } else { 0 })]
 				sent := send_app_response(options.response_fd, true, app_current_state(desktop),

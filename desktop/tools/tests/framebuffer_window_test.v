@@ -68,6 +68,34 @@ fn test_framebuffer_poll_and_pointer_damage_keep_no_heap() {
 	assert kept == 0, 'Framebuffer polling and pointer damage retained ${kept} bytes'
 }
 
+struct PointerRoutingProbe {
+mut:
+	moves int
+}
+
+fn (mut probe PointerRoutingProbe) build(_ ui2.Rect) !ui2.Element { return ui2.Element{} }
+fn (mut probe PointerRoutingProbe) handle(_ string) ! {}
+fn (mut probe PointerRoutingProbe) pointer_input_enabled() bool { return true }
+
+fn (mut probe PointerRoutingProbe) pointer_event(phase AppPointerPhase, _ AppPointerButton,
+	_ int, _ int, _ int, _ int, _ int) {
+	if phase == .move { probe.moves++ }
+}
+
+fn test_pointer_routing_does_not_retain_interface_wrappers() {
+	mut probe := &PointerRoutingProbe{}
+	mut desktop := Desktop{}
+	desktop.apps << probe
+	desktop.windows << Window{ app_index: 0, width: 320, height: 240 }
+	C.vinix_heap_begin()
+	for x in 100 .. 200 {
+		assert desktop.forward_pointer_to_app(x, 100, .move, .no_button, 0)
+	}
+	kept := C.vinix_heap_end()
+	assert probe.moves == 100
+	assert kept == 0, 'Pointer routing retained ${kept} bytes'
+}
+
 fn test_render_live_surface_repeatedly_without_retaining_paths() {
 	directory := os.join_path(os.temp_dir(), 'vinix-paint-surface-${os.getpid()}')
 	os.mkdir(directory)!

@@ -1449,7 +1449,11 @@ fn (mut d Desktop) forward_pointer_to_window(x int, y int, phase AppPointerPhase
 	}
 	mut app := d.apps[window.app_index]
 	if mut app is PointerApp {
-		if !app.pointer_input_enabled() || body_width <= 0 || body_height <= 0 {
+		// Borrow the narrowed wrapper on the stack for both calls. V3 boxes
+		// the implicit interface cast separately at each method call.
+		mut pointer_app := PointerApp(app)
+		mut handler := unsafe { &pointer_app }
+		if !handler.pointer_input_enabled() || body_width <= 0 || body_height <= 0 {
 			return -1
 		}
 		window_id := window.id
@@ -1465,7 +1469,7 @@ fn (mut d Desktop) forward_pointer_to_window(x int, y int, phase AppPointerPhase
 		if local_y >= body_height {
 			local_y = body_height - 1
 		}
-		app.pointer_event(phase, button, scroll, local_x, local_y, body_width, body_height)
+		handler.pointer_event(phase, button, scroll, local_x, local_y, body_width, body_height)
 		if phase == .down {
 			d.pointer_capture = window_id
 			d.pointer_capture_buttons = if capture == 0 { flag } else { d.pointer_capture_buttons | flag }

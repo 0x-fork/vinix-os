@@ -56,7 +56,14 @@ fn desktop_gfx_run(mut commands gfx.CommandBuffer) {
 	if desktop_gfx_recording {
 		return
 	}
-	commands.commit() or { eprintln('vinix-desktop: ${err.msg()}') }
+	desktop_gfx_commit(mut commands)
+}
+
+fn desktop_gfx_commit(mut commands gfx.CommandBuffer) {
+	commands.commit() or {
+		eprintln('vinix-desktop: ${err.msg()}')
+		unsafe { err.free() }
+	}
 }
 
 // ── The screen's canvas ────────────────────────────────────────────
@@ -185,7 +192,7 @@ fn (c &Canvas) record_pixel(x int, y int, color u32, a u32) {
 		c.close_patch(mut patch)
 	}
 	if !patch.open {
-		texture := desktop_gfx_commands.scratch(desktop_patch_side, desktop_patch_side, .xrgb8888) or {
+		texture := desktop_patch_texture() or {
 			// No scratch memory left: this pixel is drawn by the CPU, after
 			// everything before it.
 			c.sync()
@@ -225,6 +232,17 @@ fn (c &Canvas) record_pixel(x int, y int, color u32, a u32) {
 			a
 		}) << 24
 	}
+}
+
+fn desktop_patch_texture() ?gfx.Texture {
+	if texture := desktop_gfx_commands.scratch(desktop_patch_side, desktop_patch_side, .xrgb8888) {
+		return texture
+	}
+	// All scratch textures owned by the canvas are in its open patches.
+	// Record them before committing so the next patch can reuse the pool.
+	mut commands := desktop_gfx()
+	desktop_gfx_commit(mut commands)
+	return commands.scratch(desktop_patch_side, desktop_patch_side, .xrgb8888)
 }
 
 // close_patch records a patch. The pixels of its box nobody gave have no

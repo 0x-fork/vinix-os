@@ -26,6 +26,8 @@ struct ScratchChunk {
 mut:
 	memory GpuMemory
 	used   u64
+	// Explicit scratch textures survive batch submissions until commit.
+	pinned u64
 }
 
 // A batch that writes fewer pixels than this is drawn by the CPU.
@@ -151,7 +153,15 @@ fn (mut d Device) reset_scratch() {
 		}
 		kept += memory.bytes
 		d.gpu.scratch[i].used = 0
+		d.gpu.scratch[i].pinned = 0
 		i++
+	}
+	d.gpu.chunk = 0
+}
+
+fn (mut d Device) reuse_staging() {
+	for mut chunk in d.gpu.scratch {
+		chunk.used = chunk.pinned
 	}
 	d.gpu.chunk = 0
 }
@@ -167,7 +177,12 @@ pub fn (mut cb CommandBuffer) scratch(width int, height int, format Format) ?Tex
 	element := format.bytes_per_element()
 	stride := ((width * element + 3) & ~3) / element
 	mut device := cb.device
-	data, address := device.scratch_memory(u64(stride) * u64(height) * u64(element), true)?
+	data, address := device.scratch_memory(u64(stride) * u64(height) * u64(element),
+		!cb.retained_scratch_only)?
+	if cb.retained_scratch_only {
+		mut chunk := &device.gpu.scratch[device.gpu.chunk]
+		chunk.pinned = chunk.used
+	}
 	return Texture{
 		width:       width
 		height:      height
@@ -195,7 +210,7 @@ fn (c &Command) source_row(y int) int {
 
 // stage copies the part of a source a command reads into scratch memory and
 // points the command there.
-fn (mut d Device) stage(mut c Command) bool {
+fn (mut d Device) stage(mut c Command, retained_only bool) bool {
 	mut first := c.source.y
 	mut last := c.source.y + c.source.h - 1
 	if c.op == .scale {
@@ -217,7 +232,7 @@ fn (mut d Device) stage(mut c Command) bool {
 	cheap_blit := c.op == .copy || (c.op == .scale && c.filter == .nearest
 		&& c.target.w == 2 * c.source.w && c.target.h == 2 * c.source.h
 		&& c.src.format == c.dst.format)
-	allow_transient := !cheap_blit || d.info.backend == .mesa
+	allow_transient := !retained_only && (!cheap_blit || d.info.backend == .mesa)
 	memory, address := d.scratch_memory(u64(stride) * u64(rows) * u64(element), allow_transient) or { return false }
 	row_bytes := c.source.w * element
 	for row in 0 .. rows {
@@ -242,7 +257,9 @@ fn (mut d Device) stage(mut c Command) bool {
 // once, after everything recorded before it.
 fn (mut cb CommandBuffer) push_gpu(dst &Texture, command Command) {
 	cb.recorded++
-	if cb.count > 0 && dst.data != cb.target.data {
+	if cb.count > 0 && (dst.data != cb.target.data || cb.count == cb.capacity) {
+		// A submission can recycle staging. Finish the old batch before
+		// staging a source for the next one.
 		cb.submit()
 	}
 	mut device := cb.device
@@ -256,17 +273,20 @@ fn (mut cb CommandBuffer) push_gpu(dst &Texture, command Command) {
 			on_cpu = true
 		} else if c.op == .scale && !gpu_can_scale(c.target, c.clip) {
 			on_cpu = true
-		} else if c.src.gpu_address == 0 && !device.stage(mut c) {
-			on_cpu = true
+		} else if c.src.gpu_address == 0 && !device.stage(mut c, cb.retained_scratch_only) {
+			if cb.retained_scratch_only && cb.count > 0 {
+				// The completed batch no longer needs the pixels staged for it.
+				cb.submit()
+				on_cpu = !device.stage(mut c, true)
+			} else {
+				on_cpu = true
+			}
 		}
 	}
 	if on_cpu {
 		cb.submit()
 		execute(&c)
 		return
-	}
-	if cb.count == cb.capacity {
-		cb.submit()
 	}
 	if cb.count == 0 {
 		cb.target = surface_of(dst)
