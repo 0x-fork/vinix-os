@@ -78,3 +78,11 @@ pub fn read_snapshot() !NetworkSnapshot {
 	after := read_dump(rtm_newlink, 32)!
 	return decode_snapshot(before, addresses, routes, traffic, after)
 }
+
+fn read_traffic_sample() !TrafficSample {
+	before := read_dump(rtm_newlink, 32)!
+	traffic := read_traffic()!
+	at_ns := time.sys_mono_now()
+	after := read_dump(rtm_newlink, 32)!
+	return decode_traffic_sample(before, traffic, after, at_ns)
+}

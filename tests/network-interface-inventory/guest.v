@@ -9,6 +9,7 @@ import time
 
 #include <fcntl.h>
 #include <sys/reboot.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 fn C.reboot(int) int
@@ -112,6 +113,75 @@ fn verify_traffic(name string, interfaces networkinterfaces.Inventory) !string {
 	return json2.encode(after)
 }
 
+fn wait_for_traffic_interval(mut sampler os.Process) ! {
+	path := '/proc/${sampler.pid}/syscall'
+	for _ in 0 .. 250 {
+		if !sampler.is_alive() { break }
+		active := os.read_file(path) or { '' }
+		call := active.all_before(' ').int()
+		if call == C.SYS_nanosleep || call == C.SYS_clock_nanosleep { return }
+		time.sleep(8 * time.millisecond)
+	}
+	return error('network traffic sampler did not wait after the first snapshot')
+}
+
+fn traffic_delta_within[T](first T, delta T, last T) bool {
+	$for field in T.fields {
+		if last.$(field.name) < first.$(field.name)
+			|| delta.$(field.name) > last.$(field.name) - first.$(field.name) {
+			return false
+		}
+	}
+	return true
+}
+
+fn verify_traffic_delta(name string, interfaces networkinterfaces.Inventory) !string {
+	active := name == 'configured'
+	seconds := if active { 4 } else { 1 }
+	before := read_traffic_report(interfaces)!
+	mut sampler := os.new_process(if name == 'loopback' { '/usr/sbin/vinix-system' } else { '/usr/bin/vinix-admin' })
+	defer {
+		if sampler.is_alive() { sampler.signal_term(); sampler.wait() }
+		sampler.close()
+	}
+	sampler.set_args(if name == 'loopback' { ['network-traffic-delta-json', seconds.str()] } else {
+		['network', 'traffic-delta-json', seconds.str()]
+	})
+	sampler.set_redirect_stdio()
+	sampler.run()
+	if active {
+		wait_for_traffic_interval(mut sampler)!
+		transfer_counter_probe()!
+	}
+	output := sampler.stdout_slurp()
+	diagnostic := sampler.stderr_slurp()
+	sampler.wait()
+	if sampler.code != 0 { return error('network traffic sampling failed. ${diagnostic}') }
+	delta := json2.decode[networkinterfaces.TrafficDelta](output, strict: true)!
+	if delta.version != 1 || delta.elapsed_ms + 10 < u64(seconds * 1000)
+		|| delta.interfaces.len != interfaces.interfaces.len || output != json2.encode(delta) + '\n' {
+		return error('invalid network traffic delta. ${output}')
+	}
+	after := read_traffic_report(interfaces)!
+	for i, row in delta.interfaces {
+		link := interfaces.interfaces[i]
+		if row.index != link.index || row.name != link.name
+			|| !traffic_delta_within(before.interfaces[i].receive, row.receive, after.interfaces[i].receive)
+			|| !traffic_delta_within(before.interfaces[i].transmit, row.transmit, after.interfaces[i].transmit) {
+			return error('network traffic delta changed an identity or exceeded the surrounding counters')
+		}
+		if row.name == 'lo' && (row.receive != networkinterfaces.ReceiveCounters{}
+			|| row.transmit != networkinterfaces.TransmitCounters{}) {
+			return error('network traffic delta did not preserve the zero loopback counts')
+		}
+		if row.name == 'eth0' && active && (row.receive.bytes == 0 || row.receive.packets == 0
+			|| row.transmit.bytes == 0 || row.transmit.packets == 0) {
+			return error('network traffic delta missed the in-interval TFTP exchange')
+		}
+	}
+	return output.trim_space()
+}
+
 fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !networkinterfaces.NetworkSnapshot {
 	result := run('/usr/bin/vinix-admin', ['network', 'snapshot-json'])
 	if result.exit_code != 0 { return error('combined network snapshot failed. ${result.output}') }
@@ -147,7 +217,7 @@ fn read_links() !networkinterfaces.Inventory {
 	return json2.decode[networkinterfaces.Inventory](result.output)
 }
 
-fn ordinary(name string) !(string, string, string, string) {
+fn ordinary(name string) !(string, string, string, string, string) {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not switch to the ordinary caller')
 	}
@@ -206,12 +276,19 @@ fn ordinary(name string) !(string, string, string, string) {
 		|| invalid.output.contains('"interfaces"') {
 		return error('direct snapshot with an extra argument did not refuse before collecting data')
 	}
-	return link_json, routes, traffic, json2.encode(snapshot)
+	for args in [['network-traffic-delta-json'], ['network-traffic-delta-json', '1', '/proc/net/dev'],
+		['network-traffic-delta-json', '0'], ['network-traffic-delta-json', '11']] {
+		invalid_delta := run('/usr/sbin/vinix-system', args)
+		if invalid_delta.exit_code == 0 || invalid_delta.output.contains('"interfaces"') {
+			return error('direct traffic delta accepted an invalid operand')
+		}
+	}
+	return link_json, routes, traffic, json2.encode(snapshot), verify_traffic_delta(name, after_links)!
 }
 
 fn main() {
 	if os.args.len == 3 && os.args[1] == '--ordinary' {
-		links, routes, traffic, snapshot := ordinary(os.args[2]) or {
+		links, routes, traffic, snapshot, delta := ordinary(os.args[2]) or {
 			eprintln(err)
 			exit(1)
 		}
@@ -219,6 +296,7 @@ fn main() {
 		println(routes)
 		println(traffic)
 		println(snapshot)
+		println(delta)
 		return
 	}
 	fd := C.open(console, C.O_WRONLY | C.O_CLOEXEC, 0)
@@ -227,13 +305,14 @@ fn main() {
 	report(serial, 'HWTEST START ${name}')
 	result := run('/sbin/init', ['--ordinary', name])
 	lines := result.output.trim_space().split_into_lines()
-	if result.exit_code != 0 || lines.len != 4 {
+	if result.exit_code != 0 || lines.len != 5 {
 		report(serial, 'HWTEST FAIL ${name}. ${result.output}')
 	} else {
 		report(serial, 'HWTEST NETWORK uid=1000 ${lines[0]}')
 		report(serial, 'HWTEST ROUTES uid=1000 ${lines[1]}')
 		report(serial, 'HWTEST TRAFFIC uid=1000 ${lines[2]}')
 		report(serial, 'HWTEST SNAPSHOT uid=1000 ${lines[3]}')
+		report(serial, 'HWTEST TRAFFIC DELTA uid=1000 ${lines[4]}')
 		report(serial, 'HWTEST PASS ${name}')
 	}
 	C.reboot(0x4321fedc)

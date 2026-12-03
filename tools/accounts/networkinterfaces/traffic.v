@@ -47,6 +47,21 @@ pub fn read_traffic() !TrafficInventory {
 	return read_traffic_file('/proc/net/dev')
 }
 
+fn traffic_in_link_order(links []Interface, traffic TrafficInventory) ?[]TrafficInterface {
+	if traffic.interfaces.len != links.len { return none }
+	mut by_name := map[string]TrafficInterface{}
+	for row in traffic.interfaces {
+		by_name[row.name] = row
+	}
+	mut ordered := []TrafficInterface{cap: links.len}
+	for link in links {
+		row := by_name[link.name] or { return none }
+		by_name.delete(link.name)
+		ordered << row
+	}
+	return ordered
+}
+
 fn read_traffic_file(path string) !TrafficInventory {
 	mut file := os.open(path)!
 	defer { file.close() }

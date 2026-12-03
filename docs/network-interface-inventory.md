@@ -40,6 +40,20 @@ Receive also includes `frame` and `multicast`. Transmit also includes
 numbers from the kernel snapshot. Current Vinix reports Ethernet traffic
 counts and zero-valued loopback fields.
 
+## Traffic over an interval
+
+Run `vinix-admin network traffic-delta-json SECONDS` with a whole number
+from 1 to 10. The version 1 JSON reports the measured monotonic `elapsed_ms`
+and the counter increases for each interface in index order. Each row has
+`index`, `name`, `receive`, and `transmit`. The counter names match the
+cumulative report. An unchanged counter reports zero.
+
+Each sample checks the kernel index, name, link type, and available hardware
+address around the counter read. The same identities must appear in both
+samples. A missing counter row, changed identity, or decreasing counter
+causes an error before any JSON is written. The command runs under the
+caller's credentials and reads the caller's network namespace.
+
 ## Routes by interface
 
 Run `vinix-admin network routes` for a version 1 JSON object with an

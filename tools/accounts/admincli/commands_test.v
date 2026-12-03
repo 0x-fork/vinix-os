@@ -58,6 +58,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
 		['network', 'routes', 'eth0'],
 		['network', 'status-json', '/proc/net/dev'], ['network', 'snapshot-json', 'unexpected'],
+		['network', 'traffic-delta-json'], ['network', 'traffic-delta-json', '1', '/proc/net/dev'],
 		['network', 'dns-json', '/etc/resolv.conf'], ['network', 'dns-review-static-json'],
 		['network', 'dns-review-static-json', '127.0.0.1', '::1'],
 		['network', 'dns-review-dhcp-json', '127.0.0.1'],
@@ -337,6 +338,10 @@ fn test_network_inventory_runs_with_the_callers_credentials() ! {
 	assert traffic.program == '/usr/sbin/vinix-system'
 	assert traffic.argv([], false) == ['network-status-json']
 	assert traffic.argv([], true) == ['network-status-json']
+	delta := find(['network', 'traffic-delta-json', '1'])!
+	assert delta.program == traffic.program && !delta.approves
+	assert delta.argv(['1'], false) == ['network-traffic-delta-json', '1']
+	assert delta.argv(['1'], true) == ['network-traffic-delta-json', '1']
 	snapshot := find(['network', 'snapshot-json'])!
 	assert snapshot.program == '/usr/sbin/vinix-system'
 	assert snapshot.argv([], false) == ['network-snapshot-json']

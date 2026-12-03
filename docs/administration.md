@@ -325,8 +325,9 @@ grouped by interface.
 [Network interface inventory](network-interface-inventory.md)
 
 `vinix-admin network status-json` reports cumulative receive and transmit
-counters by interface.
-[Traffic counter schema](network-interface-inventory.md#traffic-counters-by-interface)
+counters by interface. `vinix-admin network traffic-delta-json SECONDS`
+measures how much each interface's counters change over 1 to 10 seconds.
+[Traffic counter schema](network-interface-inventory.md#traffic-counters-by-interface) · [Interval report](network-interface-inventory.md#traffic-over-an-interval)
 
 `vinix-admin network snapshot-json` gathers links, addresses, published
 routes and cumulative counters for remote inspection in one JSON report.
