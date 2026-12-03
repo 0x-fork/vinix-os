@@ -112,6 +112,23 @@ fn verify_traffic(name string, interfaces networkinterfaces.Inventory) !string {
 	return json2.encode(after)
 }
 
+fn snapshot_matches_link(observed networkinterfaces.Interface, reference networkinterfaces.Interface) bool {
+	if (networkinterfaces.Interface{...observed, addresses: reference.addresses}) != reference
+		|| observed.addresses.len != reference.addresses.len {
+		return false
+	}
+	for i, address in observed.addresses {
+		prior := reference.addresses[i]
+		if address == prior { continue }
+		// The link-local address can finish duplicate address detection between reads.
+		if prior.family != 'ipv6' || prior.scope != 253 || prior.flags != 0x40
+			|| address != (networkinterfaces.Address{...prior, flags: 0x80}) {
+			return false
+		}
+	}
+	return true
+}
+
 fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkinterfaces.RouteInventory) !networkinterfaces.NetworkSnapshot {
 	result := run('/usr/bin/vinix-admin', ['network', 'snapshot-json'])
 	if result.exit_code != 0 { return error('combined network snapshot failed. ${result.output}') }
@@ -121,7 +138,7 @@ fn read_snapshot_report(interfaces networkinterfaces.Inventory, routes networkin
 		return error('unexpected combined network snapshot. ${result.output}')
 	}
 	for i, row in snapshot.interfaces {
-		if row.link != interfaces.interfaces[i] || row.routes != routes.interfaces[i].routes {
+		if !snapshot_matches_link(row.link, interfaces.interfaces[i]) || row.routes != routes.interfaces[i].routes {
 			return error('combined network snapshot differs from the adjacent inventories. Link ${json2.encode(interfaces.interfaces[i])}. Routes ${json2.encode(routes.interfaces[i].routes)}. Snapshot ${json2.encode(row)}.')
 		}
 	}
@@ -177,8 +194,6 @@ fn ordinary(name string) !(string, string, string, string) {
 	route_inventory := json2.decode[networkinterfaces.RouteInventory](routes)!
 	before := read_snapshot_report(inventory, route_inventory)!
 	traffic := verify_traffic(name, inventory)!
-	// A link-local address can finish IPv6 duplicate address detection during
-	// the packet exchange. Compare each snapshot with its own adjacent reads.
 	after_links := read_links()!
 	after_routes := json2.decode[networkinterfaces.RouteInventory](verify_routes(name, after_links)!)!
 	snapshot := read_snapshot_report(after_links, after_routes)!
