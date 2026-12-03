@@ -2597,6 +2597,27 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 Группа ресурсов: {0}
 -----
+activity.inspector.security.no_new_privs
+Запрет новых привилегий: {0}
+-----
+activity.inspector.security.seccomp
+Режим seccomp: {0}
+-----
+activity.inspector.security.filters
+Фильтры seccomp: {0}
+-----
+activity.inspector.security.on
+Вкл.
+-----
+activity.inspector.security.off
+Выкл.
+-----
+activity.inspector.security.strict
+Строгий
+-----
+activity.inspector.security.filter
+Фильтр
+-----
 activity.inspector.oom_adjustment
 Поправка OOM: {0}
 -----

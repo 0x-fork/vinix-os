@@ -226,6 +226,25 @@ both kernel guests and the installed desktop workspace. It is
 `~/.local/state/vinix/section18-activity-memory-limits.7PbAIy.tar.gz` with SHA-256
 `c09af5ea2954f29b13043142e61b5448add546bf882daed7b44936fa01b96fe5`.
 
+## Inspector process security
+
+The **Overview** tab shows whether the process leader has enabled
+`NoNewPrivs`, its seccomp mode and its installed filter count. Each row shows
+its own availability. Disabled mode and a count of zero are valid values.
+Activity Monitor reads these fields from the sampled `/proc/PID/status` and
+requires the same positive kernel accounting ID before and after the other
+proc reads. When the selected process exits or the PID is reused, the live
+rows disappear. The process report continues to include its raw status
+snapshot.
+
+### Process security qualification
+
+The [process limits fixture](#open-file-limits-qualification) checks the same
+status parser against a root process and ordinary UID 1000 children. It
+observes disabled mode and a count of zero, stacks two filters and compares
+the live child's context to the parent's reading, then observes strict mode
+in another child. Each observation verifies the accounting identity.
+
 ## Energy
 
 Activity Monitor shows signed battery power, voltage, current and charge

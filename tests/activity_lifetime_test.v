@@ -66,7 +66,16 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 			activityproc.ProcessLimits{}
 		}
 		inspector.locked_bytes = activityproc.locked_memory_bytes('VmLck:\t4 kB\n')
-		inspector.tab = if iteration % 2 == 0 { .memory } else { .diagnostics }
+		inspector.security = if iteration % 2 == 0 {
+			activityproc.process_status('VinixAccountingId: 19\nNoNewPrivs: 1\nSeccomp: 2\nSeccomp_filters: 2\n').security
+		} else {
+			activityproc.ProcessSecurity{}
+		}
+		inspector.tab = match iteration % 3 {
+			0 { .memory }
+			1 { .diagnostics }
+			else { .overview }
+		}
 		inspector.rebuild_lines()
 		begin_frame_elements()
 		tree := inspector.build(900, 540)

@@ -2596,6 +2596,27 @@ activity.inspector.diagnostics
 activity.inspector.resource_group
 リソースグループ：{0}
 -----
+activity.inspector.security.no_new_privs
+新規権限の禁止：{0}
+-----
+activity.inspector.security.seccomp
+seccomp モード：{0}
+-----
+activity.inspector.security.filters
+seccomp フィルタ数：{0}
+-----
+activity.inspector.security.on
+有効
+-----
+activity.inspector.security.off
+無効
+-----
+activity.inspector.security.strict
+制限
+-----
+activity.inspector.security.filter
+フィルタ
+-----
 activity.inspector.oom_adjustment
 OOM 調整：{0}
 -----

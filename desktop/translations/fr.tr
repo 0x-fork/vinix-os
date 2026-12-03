@@ -2596,6 +2596,27 @@ Historique
 activity.inspector.resource_group
 Groupe de ressources : {0}
 -----
+activity.inspector.security.no_new_privs
+Aucun nouveau privilège : {0}
+-----
+activity.inspector.security.seccomp
+Mode seccomp : {0}
+-----
+activity.inspector.security.filters
+Filtres seccomp : {0}
+-----
+activity.inspector.security.on
+Actif
+-----
+activity.inspector.security.off
+Inactif
+-----
+activity.inspector.security.strict
+Strict
+-----
+activity.inspector.security.filter
+Filtre
+-----
 activity.inspector.oom_adjustment
 Ajustement OOM : {0}
 -----

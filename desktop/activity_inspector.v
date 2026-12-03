@@ -135,6 +135,7 @@ mut:
 	oom_adjustment    ?int
 	limits            activityproc.ProcessLimits
 	locked_bytes      ?u64
+	security          activityproc.ProcessSecurity
 	exited            bool
 	final_usage       ?ActivityExitRecord
 	exit_reads        int
@@ -340,6 +341,7 @@ fn (mut inspector ActivityInspector) sample_details(pid int) {
 	inspector.oom_adjustment = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.security = activityproc.ProcessSecurity{}
 	if pid <= 0 { return }
 	if inspector.pid != pid {
 		inspector.pid = pid
@@ -392,7 +394,8 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	group, _ := inspector.read_proc('cgroup')
 	path := activity_cgroup_path(group)
 	unsafe { group.free() }
-	first_accounting_id := activity_resource_field(inspector.status, 'VinixAccountingId') or { u64(0) }
+	status := activityproc.process_status(inspector.status)
+	first_accounting_id := status.accounting_id or { u64(0) }
 	mut oom_adjustment := ?int(none)
 	mut limits := activityproc.ProcessLimits{}
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
@@ -404,7 +407,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	// A second read detects a PID handoff during the inspector's file reads.
 	// Older kernels keep the group view and ordinary I/O tab available.
 	identity, identity_ok := inspector.read_proc('status')
-	accounting_id := activity_resource_field(identity, 'VinixAccountingId') or { u64(0) }
+	accounting_id := activityproc.process_status(identity).accounting_id or { u64(0) }
 	unsafe { identity.free() }
 	reused := (accounting_id != 0 && accounting_id != row.accounting_id)
 		|| (first_accounting_id != 0 && first_accounting_id != row.accounting_id)
@@ -422,6 +425,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	if verified && row.state != `Z` {
 		inspector.limits = limits
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
+		inspector.security = status.security
 	}
 	counter_source := if verified && inspector.io_available {
 		inspector.io_raw
@@ -442,8 +446,10 @@ fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.oom_adjustment = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.security = activityproc.ProcessSecurity{}
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
 	inspector.exit_reads = 1
+	inspector.rebuild_overview_lines(inspector.detail_columns())
 	inspector.rebuild_file_lines(inspector.detail_columns())
 	inspector.rebuild_memory_lines(inspector.detail_columns())
 	inspector.rebuild_diagnostics()
@@ -477,6 +483,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.oom_adjustment = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.security = activityproc.ProcessSecurity{}
 }
 
 fn (inspector &ActivityInspector) detail_columns() int {
@@ -540,28 +547,58 @@ fn (mut inspector ActivityInspector) rebuild_memory_lines(columns int) {
 	if inspector.memory_lines.len >= limit { inspector.truncated = true }
 }
 
-fn (mut inspector ActivityInspector) rebuild_lines() {
-	columns := inspector.detail_columns()
+fn (mut inspector ActivityInspector) append_security_lines(columns int) {
+	unavailable := tr('activity.inspector.not_available')
+	no_new := if enabled := inspector.security.no_new_privileges {
+		if enabled { tr('activity.inspector.security.on') } else { tr('activity.inspector.security.off') }
+	} else { unavailable }
+	mode := if seccomp := inspector.security.seccomp_mode {
+		match seccomp {
+			.disabled { tr('activity.inspector.security.off') }
+			.strict { tr('activity.inspector.security.strict') }
+			.filter { tr('activity.inspector.security.filter') }
+		}
+	} else { unavailable }
+	filters := if count := inspector.security.filter_count { count.str() } else { unavailable.clone() }
+	privileges_line := tr_fill('activity.inspector.security.no_new_privs', no_new)
+	mode_line := tr_fill('activity.inspector.security.seccomp', mode)
+	filters_line := tr_fill('activity.inspector.security.filters', filters)
+	activity_inspector_append_lines(mut inspector.overview_lines, privileges_line, columns)
+	activity_inspector_append_lines(mut inspector.overview_lines, mode_line, columns)
+	activity_inspector_append_lines(mut inspector.overview_lines, filters_line, columns)
+	unsafe { privileges_line.free() mode_line.free() filters_line.free() filters.free() }
+}
+
+fn (mut inspector ActivityInspector) rebuild_overview_lines(columns int) {
 	activity_inspector_free_lines(mut inspector.overview_lines)
-	activity_inspector_free_lines(mut inspector.io_lines)
-	activity_inspector_append_lines(mut inspector.overview_lines, tr('activity.inspector.executable'), columns)
-	activity_inspector_append_lines(mut inspector.overview_lines, if inspector.executable != '' {
+	if !inspector.exited { inspector.append_security_lines(columns) }
+	// Preserve the existing line budget for the raw status and other details.
+	limit := inspector.overview_lines.len + activity_inspect_line_limit
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, tr('activity.inspector.executable'), columns, limit)
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, if inspector.executable != '' {
 		inspector.executable
 	} else {
 		tr('activity.inspector.not_available')
-	}, columns)
-	activity_inspector_append_lines(mut inspector.overview_lines, tr('activity.inspector.command'), columns)
-	activity_inspector_append_lines(mut inspector.overview_lines, if inspector.command_available {
+	}, columns, limit)
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, tr('activity.inspector.command'), columns, limit)
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, if inspector.command_available {
 		inspector.command
 	} else {
 		tr('activity.inspector.not_available')
-	}, columns)
-	activity_inspector_append_lines(mut inspector.overview_lines, '', columns)
-	activity_inspector_append_lines(mut inspector.overview_lines, if inspector.status_available {
+	}, columns, limit)
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, '', columns, limit)
+	activity_inspector_append_bounded_lines(mut inspector.overview_lines, if inspector.status_available {
 		inspector.status
 	} else {
 		tr('activity.inspector.status_unavailable')
-	}, columns)
+	}, columns, limit)
+	if inspector.overview_lines.len >= limit { inspector.truncated = true }
+}
+
+fn (mut inspector ActivityInspector) rebuild_lines() {
+	columns := inspector.detail_columns()
+	activity_inspector_free_lines(mut inspector.io_lines)
+	inspector.rebuild_overview_lines(columns)
 	inspector.rebuild_memory_lines(columns)
 	inspector.rebuild_file_lines(columns)
 	if !inspector.io_available {
@@ -580,9 +617,6 @@ fn (mut inspector ActivityInspector) rebuild_lines() {
 		unsafe { total.free() rate.free() line.free() }
 	}
 	activity_inspector_append_lines(mut inspector.io_lines, tr('activity.inspector.io.scope'), columns)
-	if inspector.overview_lines.len >= activity_inspect_line_limit {
-		inspector.truncated = true
-	}
 	inspector.clamp_scroll()
 	inspector.rebuild_diagnostics()
 }

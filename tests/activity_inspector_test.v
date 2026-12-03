@@ -40,7 +40,7 @@ fn test_activity_inspector_wraps_utf8_details_and_bounds_keyboard_scroll() {
 fn test_activity_inspector_reports_missing_proc_data_truthfully() {
 	mut inspector := ActivityInspector{oom_adjustment: 100, limits: activityproc.ProcessLimits{
 		open_files: activityproc.ResourceLimits{}, address_space: activityproc.ResourceLimits{}
-	}, locked_bytes: 4096}
+	}, locked_bytes: 4096, security: activityproc.ProcessSecurity{filter_count: 1}}
 	defer { inspector.close() }
 	inspector.sample(2147483647)
 	assert inspector.pid == 2147483647
@@ -51,6 +51,7 @@ fn test_activity_inspector_reports_missing_proc_data_truthfully() {
 	assert inspector.oom_adjustment == none
 	assert inspector.limits == activityproc.ProcessLimits{}
 	assert inspector.locked_bytes == none
+	assert inspector.security == activityproc.ProcessSecurity{}
 	assert inspector.error == tr('activity.inspector.unavailable')
 	assert inspector.command == '' && inspector.executable == ''
 	assert inspector.overview_lines.len > 0
@@ -184,6 +185,63 @@ fn test_activity_inspector_oom_adjustment_accepts_only_in_range_proc_values() ! 
 	}
 }
 
+fn test_activity_inspector_process_security_fields_are_independent_and_strict() ! {
+	base := activityproc.process_status('Name:\tworker\nVinixAccountingId:\t42\n' +
+		'NoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\n')
+	assert base.accounting_id? == 42
+	assert base.security.no_new_privileges? == false
+	assert base.security.seccomp_mode? == .disabled
+	assert base.security.filter_count? == 0
+	strict := activityproc.process_status('Seccomp:\t1\nSeccomp_filters:\t0\n')
+	assert strict.security.seccomp_mode? == .strict
+	assert strict.security.filter_count? == 0
+	assert strict.security.no_new_privileges == none
+	for bad_privilege in ['2', '-1', '1 garbage', '01', '', '1\x00'] {
+		partial := activityproc.process_status('NoNewPrivs: ${bad_privilege}\nSeccomp: 2\nSeccomp_filters: 3\n')
+		assert partial.security.no_new_privileges == none, bad_privilege
+		assert partial.security.seccomp_mode? == .filter
+		assert partial.security.filter_count? == 3
+	}
+	for bad_filter in ['-1', '18446744073709551616', '1 2', '3\r', '', '3x'] {
+		partial := activityproc.process_status('NoNewPrivs:\t1\nSeccomp: 4\nSeccomp_filters: ${bad_filter}\n')
+		assert partial.security.no_new_privileges? == true
+		assert partial.security.seccomp_mode == none
+		assert partial.security.filter_count == none, bad_filter
+	}
+	duplicates := activityproc.process_status('VinixAccountingId: 42\nVinixAccountingId: 42\n' +
+		'NoNewPrivs: 0\nNoNewPrivs: 0\nSeccomp: invalid\nSeccomp: 2\n' +
+		'Seccomp_filters: 3\nSeccomp_filters: 4\n')
+	assert duplicates == activityproc.ProcessStatus{}
+	assert activityproc.process_status('VinixAccountingId: 0\n').accounting_id == none
+	assert activityproc.process_status('Seccomp: 0\nSeccomp_filters: 0') == activityproc.ProcessStatus{}
+	assert activityproc.process_status('a'.repeat(activity_inspect_limit) + '\n') == activityproc.ProcessStatus{}
+}
+
+fn test_activity_inspector_overview_security_rows_disappear_after_pid_reuse() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.status_available = true
+	app.inspector.status = 'Name: worker\n'.clone()
+	app.inspector.rebuild_lines()
+	assert app.inspector.overview_lines[..3] == [
+		'No new privileges: Unavailable', 'Seccomp mode: Unavailable', 'Seccomp filters: Unavailable',
+	]
+	app.inspector.security = activityproc.process_status('NoNewPrivs: 0\nSeccomp: 0\nSeccomp_filters: 0\n').security
+	app.inspector.rebuild_lines()
+	assert app.inspector.overview_lines[..3] == ['No new privileges: Off', 'Seccomp mode: Off', 'Seccomp filters: 0']
+	app.inspector.security = activityproc.process_status('NoNewPrivs: 1\nSeccomp: 2\nSeccomp_filters: 3\n').security
+	app.inspector.rebuild_lines()
+	assert app.inspector.overview_lines[..3] == ['No new privileges: On', 'Seccomp mode: Filter', 'Seccomp filters: 3']
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.security == activityproc.ProcessSecurity{}
+	assert app.inspector.overview_lines[0] == 'Executable:'
+}
+
 fn test_activity_inspector_requires_a_readable_matching_second_identity() {
 	assert activity_inspector_identity_verified(25, 25, 25, true)
 	assert !activity_inspector_identity_verified(25, 25, 25, false)
@@ -208,6 +266,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		limits:     activityproc.process_limits('Max open files 12345 23456 files\n' +
 			'Max locked memory 34567 45678 bytes\nMax address space 56789 67890 bytes\n')
 		locked_bytes: 98304
+		security: activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 654321}
 	}
 	defer { inspector.close() }
 	home := os.join_path(os.temp_dir(), 'vinix-activity-inspector-test')
@@ -229,5 +288,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert !report.contains('12345') && !report.contains('23456')
 	assert !report.contains('34567') && !report.contains('45678')
 	assert !report.contains('56789') && !report.contains('67890') && !report.contains('98304')
+	assert !report.contains('No new privileges:') && !report.contains('Seccomp mode:')
+	assert !report.contains('654321')
 	assert inspector.export_status != ''
 }

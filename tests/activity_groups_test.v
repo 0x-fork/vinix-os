@@ -1030,6 +1030,9 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit', 'activity.inspector.files.unlimited',
 			'activity.inspector.memory.locked', 'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard',
 			'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard',
+			'activity.inspector.security.no_new_privs', 'activity.inspector.security.seccomp',
+			'activity.inspector.security.filters', 'activity.inspector.security.on', 'activity.inspector.security.off',
+			'activity.inspector.security.strict', 'activity.inspector.security.filter',
 			'activity.groups.disk_read_ops', 'activity.groups.disk_write_ops',
 			'activity.groups.disk_read_rate', 'activity.groups.disk_write_rate',
 			'activity.groups.disk_limit_devices', 'activity.groups.disk_limit_types',
@@ -1040,7 +1043,9 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			assert text.contains('{0}') == (key in ['activity.groups.skipped', 'activity.inspector.oom_adjustment',
 				'activity.inspector.files.soft_limit', 'activity.inspector.files.hard_limit',
 				'activity.inspector.memory.locked', 'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard',
-				'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard']!)
+				'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard',
+				'activity.inspector.security.no_new_privs', 'activity.inspector.security.seccomp',
+				'activity.inspector.security.filters']!)
 			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
 				'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {
 				for face in fonts {
