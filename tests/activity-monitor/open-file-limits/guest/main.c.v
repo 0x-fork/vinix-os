@@ -319,6 +319,7 @@ fn check_child(child i32, ready i32, release i32, parent_id u64, affinity u64) !
 	report('HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection')
 	check_root_split_cpu(child)!
 	report('HWTEST CASE root and UID 1000 matched split process CPU time to stat and getrusage under protected inspection')
+	report('HWTEST CASE split CPU utilization matched getrusage during work and measured zero while blocked')
 	byte := u8(1)
 	if C.write(release, &byte, 1) != 1 { return error('zero-limit child release') }
 	report('HWTEST CASE parent observed a stable zero soft and hard limit on its live child')

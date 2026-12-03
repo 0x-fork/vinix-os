@@ -46,6 +46,17 @@ pub:
 	system_ns u64
 }
 
+// A thread running throughout the interval accounts for 100 percent.
+pub fn (current ProcessCpuTimes) utilization_since(previous ProcessCpuTimes, elapsed_ns u64) (?f64, ?f64) {
+	return cpu_time_percent(current.user_ns, previous.user_ns, elapsed_ns),
+		cpu_time_percent(current.system_ns, previous.system_ns, elapsed_ns)
+}
+
+fn cpu_time_percent(current_ns u64, previous_ns u64, elapsed_ns u64) ?f64 {
+	if elapsed_ns == 0 || current_ns < previous_ns { return none }
+	return f64(current_ns - previous_ns) * 100.0 / f64(elapsed_ns)
+}
+
 pub struct ProcessAccounting {
 pub:
 	page_faults ProcessPageFaults

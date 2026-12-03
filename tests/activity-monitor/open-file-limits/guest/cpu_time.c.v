@@ -2,6 +2,7 @@
 module main
 
 import desktop.activityproc
+import math
 import os
 import time
 
@@ -58,7 +59,10 @@ fn check_ordinary_split_cpu(pid int) ! {
 	}
 	path := '/proc/${pid}'
 	id := accounting_id(path)!
+	usage_before := cpu_usage_times(C.RUSAGE_SELF)!
+	at_before := time.sys_mono_now()
 	before := sample_split_cpu(pid)!
+	if accounting_id(path)! != id { return error('split CPU baseline accounting identity changed') }
 	mut worker := C.pthread_t{}
 	mut checksum := u64(0)
 	mut thread_result := unsafe { nil }
@@ -69,6 +73,7 @@ fn check_ordinary_split_cpu(pid int) ! {
 	}
 	lower := cpu_usage_times(C.RUSAGE_SELF)!
 	sample := sample_split_cpu(pid)!
+	at_after := time.sys_mono_now()
 	upper := cpu_usage_times(C.RUSAGE_SELF)!
 	if accounting_id(path)! != id || sample.user_ns < before.user_ns + guest_user_target_ns - guest_stat_tick_ns
 		|| sample.system_ns < before.system_ns + guest_system_target_ns - guest_stat_tick_ns
@@ -77,6 +82,19 @@ fn check_ordinary_split_cpu(pid int) ! {
 		|| sample.user_ns / guest_stat_tick_ns > upper.user_ns / guest_stat_tick_ns
 		|| sample.system_ns / guest_stat_tick_ns > upper.system_ns / guest_stat_tick_ns {
 		return error('split process CPU time disagreed with getrusage or accounting identity')
+	}
+	if at_after <= at_before { return error('monotonic clock did not advance during CPU work') }
+	elapsed := at_after - at_before
+	user_rate, system_rate := sample.utilization_since(before, elapsed)
+	user := user_rate or { return error('missing user CPU utilization') }
+	system := system_rate or { return error('missing system CPU utilization') }
+	// Allow a tick at each endpoint for stat rounding and reads around it.
+	tolerance := 200.0 * f64(guest_stat_tick_ns) / f64(elapsed)
+	user_reference := 100.0 * f64(upper.user_ns - usage_before.user_ns) / f64(elapsed)
+	system_reference := 100.0 * f64(upper.system_ns - usage_before.system_ns) / f64(elapsed)
+	if user <= 0 || system <= 0 || math.abs(user - user_reference) > tolerance
+		|| math.abs(system - system_reference) > tolerance {
+		return error('CPU utilization disagreed with getrusage and the monotonic interval')
 	}
 }
 
@@ -94,6 +112,7 @@ fn raw_stat_split_cpu(path string) !activityproc.ProcessCpuTimes {
 fn check_root_split_cpu(pid int) ! {
 	path := '/proc/${pid}'
 	id := accounting_id(path)!
+	at_before := time.sys_mono_now()
 	process := sample_split_cpu(pid)!
 	stat := raw_stat_split_cpu(path + '/stat')!
 	leader := raw_stat_split_cpu(path + '/task/${pid}/stat')!
@@ -103,4 +122,14 @@ fn check_root_split_cpu(pid int) ! {
 		return error('split CPU time did not include the joined sibling or match raw process stat')
 	}
 	report('HWTEST DETAIL split CPU ns process_user=${process.user_ns} process_system=${process.system_ns} leader_user=${leader.user_ns} leader_system=${leader.system_ns}')
+	time.sleep(20 * time.millisecond)
+	after := sample_split_cpu(pid)!
+	at_after := time.sys_mono_now()
+	if at_after <= at_before || accounting_id(path)! != id {
+		return error('blocked process CPU interval was unverified')
+	}
+	user, system := after.utilization_since(process, at_after - at_before)
+	if user != ?f64(0) || system != ?f64(0) {
+		return error('blocked process did not have zero user and system CPU utilization')
+	}
 }

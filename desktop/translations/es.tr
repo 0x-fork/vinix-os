@@ -2705,6 +2705,12 @@ Tiempo de CPU {0} · Tiempo de GPU {1} · Memoria {2}
 activity.inspector.history_cpu_times
 CPU de usuario {0} s · CPU de sistema {1} s
 -----
+activity.inspector.history_cpu_rates
+Uso de CPU de usuario {0} · Uso de CPU de sistema {1}
+-----
+activity.inspector.history_cpu_percent
+{0} %
+-----
 activity.inspector.final_usage
 Al terminar · Tiempo de CPU {0} · Tiempo de GPU {1} · Pico de memoria {2}
 -----

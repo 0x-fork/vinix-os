@@ -2704,6 +2704,12 @@ CPU 时间 {0} · GPU 时间 {1} · 内存 {2}
 activity.inspector.history_cpu_times
 用户 CPU {0} 秒 · 系统 CPU {1} 秒
 -----
+activity.inspector.history_cpu_rates
+用户 CPU 使用率 {0} · 系统 CPU 使用率 {1}
+-----
+activity.inspector.history_cpu_percent
+{0}%
+-----
 activity.inspector.final_usage
 退出时 · CPU 时间 {0} · GPU 时间 {1} · 最大内存 {2}
 -----

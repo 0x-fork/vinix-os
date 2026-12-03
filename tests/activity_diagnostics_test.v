@@ -219,8 +219,70 @@ fn test_activity_history_shows_cpu_split_only_for_verified_live_samples() {
 	row.state = `Z`
 	inspector.diagnostics.apply(&row, 5, io, true, none, none, busy)
 	inspector.rebuild_diagnostics()
-	assert inspector.diagnostic_lines.filter(it.starts_with('User CPU')) ==
+	assert inspector.diagnostic_lines.filter(it.starts_with('User CPU ') && it.ends_with(' s')) ==
 		['User CPU 2.98 s · System CPU 0.04 s', 'User CPU 0.00 s · System CPU 0.00 s']
+}
+
+fn test_activity_history_shows_user_and_system_cpu_utilization_for_adjacent_live_samples() {
+	mut inspector := ActivityInspector{width: 1000}
+	defer { inspector.close() }
+	mut row := ActivityRow{pid: 42, accounting_id: 300, state: `S`, cpu_time_ns: 8_000_000_000}
+	io := ActivityInspectorIoSnapshot{}
+	zero := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{}}
+	busy := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{
+		user_ns: 3_020_000_000
+	}}
+	user_reset := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{
+		user_ns: 1_000_000_000
+		system_ns: 30_000_000
+	}}
+	system_reset := activityproc.ProcessAccounting{cpu_times: activityproc.ProcessCpuTimes{
+		user_ns: 2_000_000_000
+	}}
+	inspector.diagnostics.apply(&row, 1_000_000_000, io, true, none, none, zero)
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.starts_with('User CPU usage'))
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, busy)
+	inspector.diagnostics.apply(&row, 3_000_000_000, io, true, none, none, zero)
+	inspector.diagnostics.apply(&row, 3_500_000_000, io, true, none, none, user_reset)
+	inspector.diagnostics.apply(&row, 4_500_000_000, io, true, none, none, system_reset)
+	inspector.diagnostics.apply(&row, 5_000_000_000, io, true, none, none, activityproc.ProcessAccounting{})
+	inspector.diagnostics.apply(&row, 6_000_000_000, io, true, none, none, busy)
+	inspector.diagnostics.apply(&row, 7_000_000_000, io, false, none, none, busy)
+	inspector.diagnostics.apply(&row, 8_000_000_000, io, true, none, none, busy)
+	row.state = `Z`
+	inspector.diagnostics.apply(&row, 9_000_000_000, io, true, none, none, busy)
+	inspector.rebuild_diagnostics()
+	assert inspector.diagnostic_lines.filter(it.starts_with('User CPU usage')) ==
+		['User CPU usage 100% · System CPU usage Unknown',
+		'User CPU usage Unknown · System CPU usage 6.0%',
+		'User CPU usage 151% · System CPU usage 0%']
+	assert inspector.diagnostic_lines.any(it.starts_with('CPU time 8.00'))
+	inspector.diagnostics.apply(&row, 1, io, true, none, none, busy)
+	inspector.rebuild_diagnostics()
+	assert !inspector.diagnostic_lines.any(it.starts_with('User CPU usage'))
+}
+
+fn test_activity_history_cpu_utilization_translations_use_drawable_glyphs() {
+	prior := desktop_language
+	defer { set_desktop_language(prior) }
+	fonts := load_fonts()
+	for language in desktop_languages {
+		set_desktop_language(language)
+		percent := activity_diagnostic_cpu_percent_text(1.5)
+		unknown := tr('activity.inspector.io.unknown')
+		line := tr_fill2('activity.inspector.history_cpu_rates', percent, unknown)
+		defer { unsafe { percent.free() line.free() } }
+		assert percent.contains('%') && line.contains(percent) && line.contains(unknown)
+		assert line != tr('activity.inspector.history_cpu_rates')
+		for character in line.runes() {
+			if character == ` ` { continue }
+			for face in fonts {
+				glyph := face.glyph_for(u32(character))
+				assert glyph.width > 0 && glyph.height > 0, '${language.code()} CPU utilization: no glyph for ${character}'
+			}
+		}
+	}
 }
 
 fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pid() {
@@ -262,6 +324,7 @@ fn test_activity_history_keeps_last_sample_on_exit_and_does_not_follow_reused_pi
 	assert joined.contains('Network received 0 B/s · Network sent 16 B/s')
 	assert joined.contains('Minor page faults 2.0/s · Major page faults 0/s')
 	assert joined.contains('User CPU 0.00 s · System CPU 0.51 s')
+	assert joined.contains('User CPU usage 0% · System CPU usage 1.0%')
 	dispatches := tr_fill('activity.inspector.idle_dispatches', '0')
 	defer { unsafe { dispatches.free() } }
 	assert joined.contains(dispatches)

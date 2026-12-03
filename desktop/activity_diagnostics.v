@@ -99,6 +99,27 @@ fn activity_diagnostic_rate_text(rate ?f64) string {
 	return text
 }
 
+fn activity_diagnostic_cpu_percent_text(rate ?f64) string {
+	percent := rate or { return tr('activity.inspector.io.unknown').clone() }
+	number := percent_text(percent)
+	text := tr_fill('activity.inspector.history_cpu_percent', number)
+	unsafe { number.free() }
+	return text
+}
+
+fn (mut inspector ActivityInspector) append_history_cpu_rates(current ?activityproc.ProcessCpuTimes,
+	previous ?activityproc.ProcessCpuTimes, elapsed_ns u64, columns int) {
+	times := current or { return }
+	earlier := previous or { return }
+	user, system := times.utilization_since(earlier, elapsed_ns)
+	if user == none && system == none { return }
+	user_text := activity_diagnostic_cpu_percent_text(user)
+	system_text := activity_diagnostic_cpu_percent_text(system)
+	line := tr_fill2('activity.inspector.history_cpu_rates', user_text, system_text)
+	activity_inspector_append_lines(mut inspector.diagnostic_lines, line, columns)
+	unsafe { user_text.free() system_text.free() line.free() }
+}
+
 fn activity_diagnostic_byte_rate_text(rate ?f64) string {
 	bytes := rate or { return tr('activity.inspector.io.unknown').clone() }
 	if bytes > 0 && bytes < 1 {
@@ -144,6 +165,8 @@ fn (mut inspector ActivityInspector) append_history_rates(point ActivityDiagnost
 	}
 	if current_accounting := point.accounting {
 		if previous_accounting := previous.accounting {
+			inspector.append_history_cpu_rates(current_accounting.cpu_times, previous_accounting.cpu_times,
+				elapsed, columns)
 			inspector.append_history_count_rates('activity.inspector.history_page_fault_rates',
 				activity_diagnostic_rate(current_accounting.page_faults.minor, previous_accounting.page_faults.minor, elapsed),
 				activity_diagnostic_rate(current_accounting.page_faults.major, previous_accounting.page_faults.major, elapsed), columns)

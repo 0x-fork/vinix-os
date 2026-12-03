@@ -25,6 +25,7 @@ fn main() {
 				'HWTEST CASE blocked process kept both page-fault counters stable across two samples',
 				'HWTEST CASE root and UID 1000 matched process page faults to stat and getrusage under protected inspection',
 				'HWTEST CASE root and UID 1000 matched split process CPU time to stat and getrusage under protected inspection',
+				'HWTEST CASE split CPU utilization matched getrusage during work and measured zero while blocked',
 				'HWTEST DETAIL filesystem credentials uid=2402 gid=2403 umask=0027 raw_zero=00',
 				'HWTEST CASE root and UID 1000 verified filesystem UIDs, GIDs and octal umasks under protected inspection',
 				'HWTEST PASS open-file-limits']

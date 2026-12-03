@@ -103,6 +103,13 @@ from the total CPU time shown above it. An available zero displays as `0.00 s`.
 An unavailable split leaves the entry without that row. Earlier verified
 splits remain in History after exit.
 
+History also shows **User CPU usage** and **System CPU usage** from adjacent
+live samples of that split with the same verified accounting identity. The
+rates use elapsed monotonic time. Each is a percentage of one CPU, so work
+spread across several threads can exceed 100%. An unchanged counter shows
+**0%**, and a decreasing counter leaves its rate unknown. An unavailable
+sample breaks the interval. Earlier rates remain visible after exit.
+
 `/dev/process-exits` retains the most recent 256 exits for the current boot as
 versioned records. Each record holds the wait status, accounting ID, monotonic
 timestamp, CPU time, completed GPU time, peak resident bytes, network bytes and

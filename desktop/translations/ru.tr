@@ -2705,6 +2705,12 @@ activity.inspector.history_usage
 activity.inspector.history_cpu_times
 ЦП пользователя {0} с · ЦП системы {1} с
 -----
+activity.inspector.history_cpu_rates
+Загрузка ЦП в режиме пользователя {0} · Загрузка ЦП в режиме ядра {1}
+-----
+activity.inspector.history_cpu_percent
+{0} %
+-----
 activity.inspector.final_usage
 При завершении · Время ЦП {0} · Время ГП {1} · Пик памяти {2}
 -----
