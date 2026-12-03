@@ -62,7 +62,7 @@ fn valid_apply_transition(previous FleetApplyResult, next FleetApplyResult) bool
 	return next.exit_status == status && next.hosts == expected
 }
 
-fn latest_apply_checkpoint(text string, approved string, aliases []string) !string {
+fn latest_apply_checkpoint(text string, approved string, aliases []string) !FleetApplyResult {
 	last_newline := text.last_index('\n') or { return error('no complete fleet result checkpoint') }
 	maximum := 2 * aliases.len + 1
 	lines := text[..last_newline].split_nth('\n', maximum + 1)
@@ -70,7 +70,6 @@ fn latest_apply_checkpoint(text string, approved string, aliases []string) !stri
 		return error('invalid fleet result checkpoint count')
 	}
 	mut previous := FleetApplyResult{}
-	mut latest := ''
 	for index, line in lines {
 		record := json2.decode[FleetApplyResult](line) or {
 			return error('invalid fleet result checkpoint at line ${index + 1}')
@@ -89,14 +88,46 @@ fn latest_apply_checkpoint(text string, approved string, aliases []string) !stri
 			return error('invalid fleet result transition at line ${index + 1}')
 		}
 		previous = record
-		latest = line
 	}
-	return latest
+	return previous
 }
 
-fn inspect_apply_result(path string, directory string, approved string) ! {
+struct ApplyResultCounts {
+	format  int = 1
+	outcome string
+	hosts   int
+mut:
+	confirmed   int
+	unconfirmed int
+	skipped     int
+}
+
+fn summarize_apply_result(result FleetApplyResult) ApplyResultCounts {
+	outcome := if code := result.exit_status {
+		if code == 0 { 'complete' } else { 'failed' }
+	} else {
+		'unfinished'
+	}
+	mut counts := ApplyResultCounts{outcome: outcome, hosts: result.hosts.len}
+	for host in result.hosts {
+		match host.status {
+			'confirmed' { counts.confirmed++ }
+			'unconfirmed' { counts.unconfirmed++ }
+			'skipped' { counts.skipped++ }
+			else {}
+		}
+	}
+	return counts
+}
+
+fn report_apply_result(path string, directory string, approved string, counts_only bool) ! {
 	receipt := load_approved_receipt(directory, approved)!
 	mut aliases := receipt.entries.map(it.host.name)
 	aliases.sort()
-	println(latest_apply_checkpoint(read_apply_result(path)!, approved, aliases)!)
+	result := latest_apply_checkpoint(read_apply_result(path)!, approved, aliases)!
+	if counts_only {
+		println(json2.encode(summarize_apply_result(result)))
+	} else {
+		println(json2.encode(result))
+	}
 }

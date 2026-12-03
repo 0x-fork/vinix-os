@@ -1183,6 +1183,15 @@ fn qualify_saved_apply(fleet string, work string, log string, mut env map[string
 			'saved rollout lost its initial or final outcome for ${test.mode}: ${output.stdout}')!
 		check(records[..records.len - 1].all(it.exit_status == none), 'saved rollout finalized an intermediate state')!
 		expect_inspected_result(fleet, path, receipt, approved, env)!
+		outcome := if code := test.exit_status {
+			if code == 0 { 'complete' } else { 'failed' }
+		} else {
+			'unfinished'
+		}
+		counts := [test.statuses.filter(it == 'confirmed').len,
+			test.statuses.filter(it == 'unconfirmed').len, test.statuses.filter(it == 'skipped').len]!
+		report := expect_exported_result(fleet, [path, receipt, approved], outcome, counts, env)!
+		os.write_file(work + '/saved-rollout-${test.mode}.counts.json', report)!
 		os.write_file(work + '/saved-rollout-${test.mode}.log', 'exit ${output.status}\n${output.stdout}')!
 	}
 	qualify_apply_result_refusals(fleet, work, receipt, approved, env)!
@@ -1199,6 +1208,25 @@ fn expect_inspected_result(fleet string, path string, receipt string, approved s
 	return reply.stdout
 }
 
+fn expect_exported_result(fleet string, args []string, outcome string, counts [3]int,
+	env map[string]string) !string {
+	hosts := counts[0] + counts[1] + counts[2]
+	expected := '{"format":1,"outcome":"${outcome}","hosts":${hosts},"confirmed":${counts[0]},' +
+		'"unconfirmed":${counts[1]},"skipped":${counts[2]}}\n'
+	reply := capture(fleet, ['export-result', ...args], env)!
+	check(reply.status == 0 && reply.stderr == '' && reply.stdout == expected,
+		'exported rollout counts differed for ${args[0]}: ${reply.stdout}${reply.stderr}')!
+	return reply.stdout
+}
+
+fn expect_result_refusal(fleet string, args []string, env map[string]string) ! {
+	for command in ['inspect-result', 'export-result'] {
+		reply := capture(fleet, [command, ...args], env)!
+		check(reply.status == 1 && reply.stdout == '' && reply.stderr != '',
+			'${command} accepted invalid rollout input or printed a report for ${args[0]}')!
+	}
+}
+
 fn qualify_apply_result_refusals(fleet string, work string, receipt string, approved string,
 	env map[string]string) ! {
 	log := work + '/calls.log'
@@ -1212,6 +1240,11 @@ fn qualify_apply_result_refusals(fleet string, work string, receipt string, appr
 	os.chmod(path, 0o600)!
 	check(expect_inspected_result(fleet, path, receipt, approved, env)! == applying + '\n',
 		'inspection did not ignore the torn final line')!
+	expect_exported_result(fleet, [path, receipt, approved], 'unfinished', [0, 1, 1]!, env)!
+	os.write_file(path, initial + '\n')!
+	expect_exported_result(fleet, [path, receipt, approved], 'unfinished', [0, 0, 2]!, env)!
+	expect_result_refusal(fleet, [path, receipt], env)!
+	expect_result_refusal(fleet, [path, receipt, approved, '--format'], env)!
 	for invalid in [
 		'{"format":',
 		initial.replace('"format":1,', '') + '\n',
@@ -1234,9 +1267,7 @@ fn qualify_apply_result_refusals(fleet string, work string, receipt string, appr
 		text + 'a'.repeat(32 * 1024),
 	] {
 		os.write_file(path, invalid)!
-		reply := capture(fleet, ['inspect-result', path, receipt, approved], env)!
-		check(reply.status == 1 && reply.stdout == '' && reply.stderr != '',
-			'invalid complete rollout history was accepted or printed')!
+		expect_result_refusal(fleet, [path, receipt, approved], env)!
 	}
 	os.write_file(path, text)!
 	os.chmod(path, 0o640)!
@@ -1246,12 +1277,10 @@ fn qualify_apply_result_refusals(fleet string, work string, receipt string, appr
 	check(C.mkfifo(fifo.str, 0o600) == 0, 'could not create rollout FIFO fixture')!
 	defer { os.rm(fifo) or {} }
 	for invalid in [path, link, fifo, work, work + '/missing-rollout'] {
-		reply := capture(fleet, ['inspect-result', invalid, receipt, approved], env)!
-		check(reply.status == 1 && reply.stdout == '', 'unsafe fleet result file was read')!
+		expect_result_refusal(fleet, [invalid, receipt, approved], env)!
 	}
 	for invalid in ['bad-digest', '0'.repeat(64)] {
-		reply := capture(fleet, ['inspect-result', success, receipt, invalid], env)!
-		check(reply.status == 1 && reply.stdout == '', 'fleet result bypassed receipt approval')!
+		expect_result_refusal(fleet, [success, receipt, invalid], env)!
 	}
 	// A one-host run emits its sole confirmation together with the terminal exit.
 	single_receipt := work + '/inspect-single-review'
@@ -1269,10 +1298,10 @@ fn qualify_apply_result_refusals(fleet string, work string, receipt string, appr
 	os.write_file(single, body)!
 	os.chmod(single, 0o600)!
 	expect_inspected_result(fleet, single, single_receipt, single_pin, env)!
+	expect_exported_result(fleet, [single, single_receipt, single_pin], 'complete', [1, 0, 0]!, env)!
 	os.write_file(single, body.replace('"exit_status":0,', ''))!
-	reply := capture(fleet, ['inspect-result', single, single_receipt, single_pin], env)!
-	check(reply.status == 1 && reply.stdout == '', 'final host confirmation lacked a terminal result')!
-	check(calls(log)! == before, 'offline rollout inspection reached SSH')!
+	expect_result_refusal(fleet, [single, single_receipt, single_pin], env)!
+	check(calls(log)! == before, 'offline rollout reports reached SSH')!
 }
 
 fn qualify(fleet string, work string) ! {
@@ -1444,6 +1473,11 @@ fn qualify_retained_review_changes(fleet string, work string, captures string) !
 	}
 }
 
+struct ResultExpectation {
+	outcome string
+	counts  [3]int
+}
+
 fn qualify_retained_rollout_results(fleet string, work string, captures string) ! {
 	os.mkdir(work, mode: 0o700)!
 	mut offline := os.environ()
@@ -1452,23 +1486,40 @@ fn qualify_retained_rollout_results(fleet string, work string, captures string) 
 	native := captures + '/native'
 	receipt := native + '/rollout'
 	pin := sha256.hexhash(os.read_file(receipt + '/review.tsv')!)
-	for mode in ['failed-first', 'failed-second', 'interrupt-result', 'preflight-fingerprint',
-		'preflight-fit', 'preflight-incomplete'] {
-		report := expect_inspected_result(fleet, native + '/saved-rollout-${mode}.jsonl',
-			receipt, pin, offline)!
+	for mode, expected in {
+		'failed-first':          ResultExpectation{'failed', [0, 1, 1]!}
+		'failed-second':         ResultExpectation{'failed', [1, 1, 0]!}
+		'interrupt-result':      ResultExpectation{'unfinished', [1, 1, 0]!}
+		'preflight-fingerprint': ResultExpectation{'failed', [0, 0, 2]!}
+		'preflight-fit':         ResultExpectation{'complete', [2, 0, 0]!}
+		'preflight-incomplete':  ResultExpectation{'failed', [0, 0, 2]!}
+	} {
+		path := native + '/saved-rollout-${mode}.jsonl'
+		report := expect_inspected_result(fleet, path, receipt, pin, offline)!
 		os.write_file(work + '/native-${mode}.json', report)!
+		counts := expect_exported_result(fleet, [path, receipt, pin], expected.outcome, expected.counts,
+			offline)!
+		os.write_file(work + '/native-${mode}.counts.json', counts)!
 	}
-	println('FLEET INSPECT RESULT PASS native six retained PTY outcomes')
+	println('FLEET RESULT PASS native six retained PTY inspections and count-only exports without SSH')
 	for arch, dirname in {'aarch64': 'arm-qualified', 'x86_64': 'x86-qualified'} {
 		dir := captures + '/' + dirname
-		for mode in ['blocked', 'denied', 'partial', 'success'] {
+		for mode, expected in {
+			'blocked': ResultExpectation{'failed', [0, 0, 2]!}
+			'denied':  ResultExpectation{'failed', [0, 1, 1]!}
+			'partial': ResultExpectation{'failed', [1, 1, 0]!}
+			'success': ResultExpectation{'complete', [2, 0, 0]!}
+		} {
 			review := dir + if mode == 'success' { '/retry-receipt' } else { '/receipt' }
 			approved := sha256.hexhash(os.read_file(review + '/review.tsv')!)
-			report := expect_inspected_result(fleet, dir + '/rollout-${mode}.jsonl', review,
-				approved, offline)!
+			path := dir + '/rollout-${mode}.jsonl'
+			report := expect_inspected_result(fleet, path, review, approved, offline)!
 			os.write_file(work + '/${arch}-${mode}.json', report)!
+			counts := expect_exported_result(fleet, [path, review, approved], expected.outcome,
+				expected.counts, offline)!
+			os.write_file(work + '/${arch}-${mode}.counts.json', counts)!
 		}
-		println('FLEET INSPECT RESULT PASS ${arch} four retained packaged OpenSSH outcomes without SSH')
+		println('FLEET RESULT PASS ${arch} four retained packaged OpenSSH inspections and count-only exports without SSH')
 	}
 }
 

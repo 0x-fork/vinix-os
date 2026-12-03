@@ -267,6 +267,25 @@ Inspection runs offline and checks the saved local account of the rollout.
 Use [coverage checks](#check-coverage) to establish the current package
 state on an unconfirmed host.
 
+#### Export rollout counts offline
+
+```sh
+/tmp/vinix-fleet export-result nightly-rollout.jsonl nightly-review "$approved_receipt_sha256"
+```
+
+The export applies the same private-file and approved-review checks as
+`inspect-result`. It prints one format-1 JSON object with `hosts`,
+`confirmed`, `unconfirmed`, `skipped`, and `outcome`. The three counts add up
+to `hosts` in the last complete checkpoint. An `outcome` of `complete`
+means all hosts were confirmed. `failed` covers a withheld rollout or an
+unconfirmed apply with a terminal status. `unfinished` means the latest
+checkpoint lacks a terminal status, as it does during a run or after an
+interruption. The report contains no aliases, addresses, filenames, hashes,
+preflight results or recorded exit codes.
+
+The command runs offline and exits 0 for any valid checkpoint. Rejected
+inputs exit 1 and leave standard output empty.
+
 ### Check coverage
 
 ```sh
