@@ -138,3 +138,72 @@ fn test_fleet_comparison_requires_approved_receipt_digests() ! {
 		}
 	}
 }
+
+fn test_fleet_status_counts_only_the_exact_reviewed_host_scope() ! {
+	work := sourcecommand.temporary('vinix-fleet-status-test')!
+	defer { os.rmdir_all(work) or {} }
+	alpha := comparison_host('alpha', 2201, 0)
+	beta := comparison_host('beta', 2202, 1)
+	gamma := comparison_host('gamma', 2203, 2)
+	report := comparison_report([
+		comparison_review('alice', 1000, 'match', 'alice@example.test', 'b'),
+		comparison_review('bob', 1001, 'drift', 'other@example.test', 'b'),
+		comparison_review('carol', 1002, 'absent', '-', 'b'),
+		comparison_review('dan', 1003, 'absent', '-', 'b'),
+	])
+	receipt := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{beta, ''},
+		FleetEntry{alpha, report},
+	]}
+	rendered := receipt.encode()
+	digest := sha256.hexhash(rendered)
+	directory := os.join_path(work, 'review')
+	fleetcore.write_receipt(directory, rendered)!
+	inventory := os.join_path(work, 'inventory')
+	os.write_file(inventory, [gamma, alpha, beta].map(it.row()).join('\n') + '\n')!
+	expected := '{"format":1,"hosts":2,"empty_hosts":1,"match":1,"drift":1,"absent":2}'
+	assert fleet_status(inventory, directory, digest, ['alpha', 'beta'])! == expected
+	assert fleet_status(inventory, directory, digest, ['beta', 'alpha'])! == expected
+	for outside in [[]string{}, ['alpha'], ['alpha', 'beta', 'gamma'], ['alpha', 'gamma'], ['alpha', 'alpha']] {
+		if _ := fleet_status(inventory, directory, digest, outside) {
+			assert false, 'accepted incomplete or different receipt scope ${outside}'
+		}
+	}
+	if _ := fleet_status(inventory, directory, 'a'.repeat(64), ['alpha', 'beta']) {
+		assert false, 'accepted a receipt without its approved SHA-256'
+	}
+}
+
+fn test_fleet_status_verifies_all_inventory_pins_even_for_empty_reports() ! {
+	work := sourcecommand.temporary('vinix-fleet-status-test')!
+	defer { os.rmdir_all(work) or {} }
+	alpha := comparison_host('alpha', 2201, 0)
+	beta := comparison_host('beta', 2202, 1)
+	receipt := FleetReceipt{comparison_authority, comparison_source, [
+		FleetEntry{alpha, ''},
+		FleetEntry{beta, ''},
+	]}
+	rendered := receipt.encode()
+	digest := sha256.hexhash(rendered)
+	directory := os.join_path(work, 'review')
+	fleetcore.write_receipt(directory, rendered)!
+	inventory := os.join_path(work, 'inventory')
+	os.write_file(inventory, [alpha, beta].map(it.row()).join('\n') + '\n')!
+	assert fleet_status(inventory, directory, digest, ['beta', 'alpha'])! ==
+		'{"format":1,"hosts":2,"empty_hosts":2,"match":0,"drift":0,"absent":0}'
+
+	for changed in [
+		fleetcore.Host{...beta, key: comparison_host('beta', 2202, 2).key},
+		fleetcore.Host{...beta, address: 'elsewhere.example.test'},
+		fleetcore.Host{...beta, port: 2212},
+		fleetcore.Host{...beta, user: 'different-admin'},
+		fleetcore.Host{...beta, lock_path: '/different-lock'},
+	] {
+		os.write_file(inventory, [alpha, changed].map(it.row()).join('\n') + '\n')!
+		fleet_status(inventory, directory, digest, ['alpha', 'beta']) or {
+			assert err.msg() == 'the inventory rows differ from the pinned fleet directory receipt'
+			continue
+		}
+		assert false, 'accepted an inventory row that differs from the reviewed row'
+	}
+}

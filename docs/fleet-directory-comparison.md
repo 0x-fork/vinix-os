@@ -59,6 +59,25 @@ four zeroes. Both receipts and their full scope are verified offline before
 the result is printed. An invalid comparison exits with status 1 and empty
 standard output.
 
+## Export the status of one fleet review
+
+Use the original inventory and the approved receipt digest with an explicit
+list of one to eight host aliases. The aliases must cover the receipt
+exactly, and every selected inventory row must match its recorded host
+pin. The inventory can also contain hosts outside the selected scope.
+
+```sh
+vinix-ssh-directory --export-fleet-status fleet.tsv ssh-review \
+    "$receipt_sha256" alpha beta
+```
+
+The JSON object has `format` 1 and counts for `hosts`, `empty_hosts`,
+`match`, `drift`, and `absent`. An empty host has a verified row and no captured
+enrollments for the review's authority. An absent result means a captured
+local enrollment had no directory match. The export reads the saved
+receipt and inventory offline. An invalid digest or scope exits with
+status 1 and empty standard output.
+
 ## Verification
 
 The native V suites exercised the change rows, reordered receipts and
