@@ -853,3 +853,32 @@ The durable archive at
 passed complete byte and metadata checks against the source workspace.
 Its SHA-256 is
 `2e35c36f8b4bf184842d7df528153948d0981895196ac6c92ee917033580d177`.
+
+### Remote control expiry qualification
+
+Revision `c7d579700` passed all 27 native transport cases with manual
+allocation and again with AddressSanitizer and UndefinedBehaviorSanitizer.
+The deadline test accepted input one millisecond before expiry, cleared
+queued input at expiry, and preserved the same viewer socket for video.
+A fresh local approval received its own five-minute window. Simultaneous
+viewer EOF retained its ordinary stop reason.
+
+All 12 headless compositor, clipboard, and input cases passed. The
+compositor cleared held pointer buttons and modifiers, delivered an
+additional frame over the same socket, and recorded one fixed-field expiry
+after revocation. The consent label passed glyph and width checks in six
+languages. All 38 journal cases and 28 heap-tracked journal cases passed.
+The native diagnostics command listed the new event once.
+
+Both guest transports passed using the pinned `14021c7db` kernels, in
+7.1 seconds on AArch64 HVF and 61.1 seconds on x86-64 TCG. The guests
+verified that ordinary-account control expired on the deadline and the
+approved viewer continued receiving video. The native replay used a
+shorter RAM-backed socket path after the initial path exceeded the host
+Unix socket limit.
+
+The complete guest workspaces, native logs, and source patch matched the
+durable archive at
+`~/.local/state/vinix/section18-share-control-expiry.5NYHwe/control-expiry.tar.gz`.
+Its SHA-256 is
+`7d8fb3038ac0ad61c110f0e16fa2d672134ce46221d69bfeb10731f451e95575`.
