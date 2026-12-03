@@ -223,3 +223,24 @@ workspaces are in
 `~/.local/state/vinix/section18-network-traffic-delta.Gauq8h/network-traffic-delta.tar.gz`.
 Complete byte and metadata comparison passed. The archive SHA-256 is
 `62f89669195bf68d39ea5867044fb3a05d8e26a4cf747fbaf10be8f924e8f1d0`.
+
+### Named interface interval qualification
+
+Revision `c3fa32fb4` passed six native test files and five files with
+AddressSanitizer and UndefinedBehaviorSanitizer. The tests changed other
+links within and between the two samples. They also rejected a changed
+or ambiguous target and refused missing or duplicate target counter rows.
+
+The loopback, unconfigured Ethernet and configured Ethernet scenarios
+all passed as UID 1000 on AArch64 HVF and x86-64 TCG with kernel revision
+`14021c7db`. The direct and administrative entrypoints returned a single
+row for the requested interface. A TFTP transfer during the configured
+measurement advanced byte and packet counts in each direction. Invalid
+operands and an absent interface produced no JSON. The same guest runs
+also passed the existing all-interface report.
+
+The source patch, test logs, staged binaries and pinned kernels are in
+`~/.local/state/vinix/section18-interface-traffic-delta.3KprXW/interface-traffic-delta.tar.gz`.
+The archive and a fresh restoration matched the complete byte and metadata
+inventory. The archive SHA-256 is
+`7b3b18821b118ca89e6e4b68a835a330f64366c0d59f4b265437df10efba40cd`.
