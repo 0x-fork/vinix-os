@@ -8,7 +8,11 @@ import os
 import sourcecommand
 import time
 
-fn C.mkfifo(&char, u32) i32
+$if macos || ios {
+	fn C.mkfifo(&char, u16) i32
+} $else {
+	fn C.mkfifo(&char, u32) i32
+}
 
 struct RobloxInput {
 mut:
