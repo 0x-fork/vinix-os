@@ -157,3 +157,41 @@ A separate translator is necessary because QEMU x86-64 user
 mode cannot follow Wine's in-process switch into 32-bit compatibility mode.
 Office 2010 still requires x64 media because that launcher intentionally
 validates and isolates the 64-bit edition.
+
+### Signed Wine runtime qualification
+
+The fixture boots an isolated AArch64 Vinix guest with no network device and
+an authenticated local Xvfb display. It calls the shipped `wine-smoke` and
+`wine-smoke32` scripts, which run the repository's Windows console test
+through the actual Wine launchers. Each workload has 75 seconds. A passing
+run requires both success messages and a guest-initiated shutdown.
+
+```sh
+v -cc clang -path '@vlib|@vmodules|tests/hardware-platform' \
+  -o /tmp/vinix-signed-wine-runtime tests/wine/signed-runtime.v
+/tmp/vinix-signed-wine-runtime KERNEL MINIROOTFS X11_STAGE WINE_STAGE /tmp/new-wine-run
+```
+
+On the pinned `14021c7db` kernel, the retained 238-APK signed stage passed
+the Win64 smoke. The i386 musl loader refused the static Wine preloader.
+Revision `e0510a138` corrected the preloader dispatch. The default stage
+rebuilt from the retained signed cache, reproduced the package selections
+and translator receipt, and passed the Win64 smoke again.
+
+The i386 trace reached Wine's loader, Wineboot and `services.exe` through
+the corrected launchers. During startup QEMU reported a target `SIGSEGV`
+with fault address `0x28`. The separate replay with direct serial output
+stalled before the PE32 console program printed its marker or the fixture
+started the server drain. The fixture recorded the 75-second timeout and
+powered off the guest. PE32 application execution remains unqualified on
+these pinned inputs. Set `VINIX_WINE_SMOKE_TRACE32=1` to replay the
+diagnostic path with i386 syscall tracing and separate console and
+server-drain steps.
+
+The verified source, kernel and minirootfs, guest programs, build logs and
+serial traces are archived at
+`~/.local/state/vinix/section18-signed-wine-runtime.PiYsHD/wine-runtime-qualification.tar.gz`.
+Its SHA-256 is `8ea9f3194ce606f7f3361ee8264d46aba42b0e690bfc91e6f20b328a7361b76a`.
+The rebuilt stage and package cache remain alongside the archive under the
+verified `wine-stage.inventory.json` with SHA-256
+`cf0ac9e6c33d840117fb558e7c2ebfffd7321750ef3f3f5fd6cffd8b9f4dafe1`.
