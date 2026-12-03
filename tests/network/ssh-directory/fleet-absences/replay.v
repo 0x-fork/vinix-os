@@ -10,6 +10,7 @@ const absence_header = 'vinix-ssh-reconciliation-fleet-absences\t1\nhost\taccoun
 const drift_header = 'vinix-ssh-reconciliation-fleet-drift\t1\nhost\taccount\tlocal-principal\tdirectory-principal\n'
 const repeated_selection = '--select-fleet-repeated-review'
 const repeated_drift_selection = '--select-fleet-repeated-drift'
+const repeated_status_export = '--export-fleet-repeated-status'
 
 fn capture(output string, label string, argv []string) !sourcecommand.Output {
 	result := sourcecommand.capture(argv, {'PATH': output + '/empty-path'}, 15, 32 * 1024, unsafe { nil })!
@@ -165,6 +166,56 @@ fn replay_repeated_lists(binary string, retained string, output string, drift bo
 	}
 }
 
+fn replay_repeated_status(binary string, retained string, output string) ! {
+	os.mkdir(output, mode: 0o700)!
+	os.mkdir(output + '/empty-path', mode: 0o700)!
+	help := capture(output, 'help', [binary, '--help'])!
+	if help.status != 0 || !help.stdout.contains('vinix-ssh-directory ${repeated_status_export} PREVIOUS_RECEIPT_DIR') {
+		return error('${repeated_status_export} is missing from help')
+	}
+	for arch in ['arm', 'x86'] {
+		source := retained + '/' + arch + '-input'
+		full := source + '/directory-review'
+		empty := source + '/emptied-last-host'
+		changed := source + '/changed-last-host'
+		truncated := source + '/truncated-receipt'
+		changed_principal := output + '/' + arch + '-changed-principal'
+		change_directory_principal(full, changed_principal)!
+		full_pin := receipt_digest(full)!
+		empty_pin := receipt_digest(empty)!
+		principal_pin := receipt_digest(changed_principal)!
+		truncated_pin := receipt_digest(truncated)!
+		prefix := [binary, repeated_status_export]
+		for label, args in {
+			'full':                [full, full_pin, full, full_pin]
+			'empty-current-host':  [full, full_pin, empty, empty_pin]
+			'empty-previous-host': [empty, empty_pin, full, full_pin]
+			'changed-principal':   [full, full_pin, changed_principal, principal_pin]
+		} {
+			result := capture(output, '${arch}-${label}', [...prefix, ...args])!
+			absences := if label.starts_with('empty-') { 1 } else { 2 }
+			drift := if label == 'full' { 1 } else { 0 }
+			expected := '{"format":1,"hosts":2,"repeated_absent":${absences},"repeated_drift":${drift}}\n'
+			if result.status != 0 || result.stdout != expected || result.stderr != '' {
+				return error('${arch} ${label} did not produce the exact count-only report')
+			}
+		}
+		for label, args in {
+			'wrong-previous-pin':  [full, '0'.repeat(64), full, full_pin]
+			'wrong-current-pin':   [full, full_pin, full, '0'.repeat(64)]
+			'changed-pinned-row':  [full, full_pin, changed, receipt_digest(changed)!]
+			'truncated-previous': [truncated, truncated_pin, full, full_pin]
+			'truncated-current':  [full, full_pin, truncated, truncated_pin]
+		} {
+			result := capture(output, '${arch}-${label}', [...prefix, ...args])!
+			if result.status != 1 || result.stdout != '' || result.stderr == '' {
+				return error('${arch} ${label} failed to refuse with empty standard output')
+			}
+		}
+		println('${arch}: four exact count-only reports and five refusals with empty standard output')
+	}
+}
+
 fn verify_repeated_selection(binary string, baseline string, output string, label string,
 	args []string) ! {
 	reference_args := [baseline, '--select-fleet-review', args[0], ...args[3..]]
@@ -305,11 +356,19 @@ fn main() {
 	repeated_drift := os.args.len == 5 && os.args[4] == '--repeated-drift'
 	selection := os.args.len == 5 && os.args[4] == '--repeated-selection'
 	drift_selection := os.args.len == 5 && os.args[4] == '--repeated-drift-selection'
-	if os.args.len != 4 && !drift && !repeated && !repeated_drift && !selection && !drift_selection {
-		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-drift|--repeated-selection|--repeated-drift-selection]')
+	status := os.args.len == 5 && os.args[4] == '--repeated-status'
+	if os.args.len != 4 && !drift && !repeated && !repeated_drift && !selection && !drift_selection && !status {
+		eprintln('expected DIRECTORY_BINARY RETAINED_STATE NEW_OUTPUT_DIRECTORY [--drift|--repeated|--repeated-drift|--repeated-selection|--repeated-drift-selection|--repeated-status]')
 		exit(2)
 	}
 	binary, inputs, output := os.abs_path(os.args[1]), os.abs_path(os.args[2]), os.abs_path(os.args[3])
+	if status {
+		replay_repeated_status(binary, inputs, output) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
+	}
 	if drift_selection {
 		replay_repeated_drift_selections(binary, inputs, output) or {
 			eprintln(err.msg())

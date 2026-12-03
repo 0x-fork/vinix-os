@@ -59,6 +59,29 @@ four zeroes. Both receipts and their full scope are verified offline before
 the result is printed. An invalid comparison exits with status 1 and empty
 standard output.
 
+## Export shareable repeated directory findings
+
+Use two approved fleet receipts to count repeated LDAP absence and principal
+drift without including private enrollment details in the report.
+
+```sh
+vinix-ssh-directory --export-fleet-repeated-status \
+    previous-ssh-review "$previous_receipt_sha256" \
+    current-ssh-review "$current_receipt_sha256"
+```
+
+The JSON report contains `format` 1 and three counts. `hosts` counts all
+hosts in the verified scope, including hosts with an empty enrollment
+inventory in either receipt. `repeated_absent` and `repeated_drift` count
+the same host and account pairs as the detailed repeated lists. Each pair
+must have the identical enrollment in both receipts. Drift also requires
+the exact same replacement principal, including case. Counts reflect
+agreement between the two supplied receipts.
+
+Both receipts are verified offline against their approvals and must cover
+the same LDAP source, SSH authority, and pinned host scope. A refusal
+exits with status 1 and empty standard output.
+
 ## Export the status of one fleet review
 
 Use the original inventory and the approved receipt digest with an explicit

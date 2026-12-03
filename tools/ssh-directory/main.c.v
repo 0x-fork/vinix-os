@@ -15,7 +15,7 @@ import time
 
 fn C.fstat(int, &C.stat) int
 
-const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --export-fleet-status INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-absences INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-drift INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-changes PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --list-fleet-repeated-absences PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --list-fleet-repeated-drift PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n  vinix-ssh-directory --select-fleet-repeated-review INVENTORY PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256 HOST_ALIAS ACCOUNT\n  vinix-ssh-directory --select-fleet-repeated-drift INVENTORY PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256 HOST_ALIAS ACCOUNT\n'
+const usage = 'Usage\n  vinix-ssh-directory HOST PORT TRUST_PEM BASE_DN ACCOUNT\n  vinix-ssh-directory --reconcile HOST PORT TRUST_PEM BASE_DN < ENROLLMENT.tsv\n  vinix-ssh-directory --reconcile-batch HOST PORT TRUST_PEM BASE_DN < ENROLLMENTS.tsv\n  vinix-ssh-directory --select-review ACCOUNT < BATCH.tsv\n  vinix-ssh-directory --review-fleet INVENTORY NEW_RECEIPT_DIR AUTHORITY HOST PORT TRUST_PEM BASE_DN HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --inspect-fleet RECEIPT_DIR\n  vinix-ssh-directory --export-fleet-status INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-absences INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --list-fleet-drift INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS [HOST_ALIAS ...]\n  vinix-ssh-directory --compare-fleet PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-changes PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --export-fleet-repeated-status PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --list-fleet-repeated-absences PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --list-fleet-repeated-drift PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256\n  vinix-ssh-directory --select-fleet-review INVENTORY RECEIPT_DIR SHA256 HOST_ALIAS ACCOUNT\n  vinix-ssh-directory --select-fleet-repeated-review INVENTORY PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256 HOST_ALIAS ACCOUNT\n  vinix-ssh-directory --select-fleet-repeated-drift INVENTORY PREVIOUS_RECEIPT_DIR PREVIOUS_SHA256 CURRENT_RECEIPT_DIR CURRENT_SHA256 HOST_ALIAS ACCOUNT\n'
 const ca_limit = 128 * 1024
 const wire_timeout = 10 * time.second
 
@@ -135,11 +135,12 @@ fn run(arguments []string) ! {
 			if arguments.len != 2 { return error(usage) }
 			return inspect_fleet(arguments[1])
 		}
-		'--compare-fleet', '--export-fleet-changes', '--list-fleet-repeated-absences', '--list-fleet-repeated-drift' {
+		'--compare-fleet', '--export-fleet-changes', '--export-fleet-repeated-status', '--list-fleet-repeated-absences', '--list-fleet-repeated-drift' {
 			if arguments.len != 5 { return error(usage) }
 			report := match arguments[0] {
 				'--compare-fleet' { FleetComparison.changes }
 				'--export-fleet-changes' { FleetComparison.change_counts }
+				'--export-fleet-repeated-status' { FleetComparison.repeated_counts }
 				'--list-fleet-repeated-absences' { FleetComparison.repeated_absences }
 				else { FleetComparison.repeated_drift }
 			}

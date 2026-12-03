@@ -14,6 +14,7 @@ enum FleetComparison {
 	change_counts
 	repeated_absences
 	repeated_drift
+	repeated_counts
 }
 
 enum FleetChangeKind {
@@ -40,6 +41,14 @@ mut:
 	removed            int
 	changed            int
 	enrollment_changed int
+}
+
+struct FleetRepeatedCounts {
+	format int = 1
+	hosts  int
+mut:
+	repeated_absent int
+	repeated_drift  int
 }
 
 fn fleet_reviews_by_account(report string) !map[string]accountcore.SshDirectoryReview {
@@ -159,6 +168,18 @@ fn unchanged_review(previous accountcore.SshDirectoryReview, current accountcore
 	return current.result == result && previous == current
 }
 
+fn repeated_host_reviews(previous FleetEntry, current FleetEntry) ![]accountcore.SshDirectoryReview {
+	mut reviews := []accountcore.SshDirectoryReview{}
+	if previous.report == '' || current.report == '' { return reviews }
+	before := fleet_reviews_by_account(previous.report)!
+	for review in parse_review_batch(current.report)! {
+		if review.result !in ['absent', 'drift'] { continue }
+		old := before[review.snapshot.account] or { continue }
+		if unchanged_review(old, review, review.result) { reviews << review }
+	}
+	return reviews
+}
+
 fn fleet_repeated_reviews(before []FleetEntry, after []FleetEntry, previous_digest string,
 	current_digest string, list FleetReviewList) !string {
 	header := if list == .drift { fleet_repeated_drift_header } else { fleet_repeated_absences_header }
@@ -166,17 +187,28 @@ fn fleet_repeated_reviews(before []FleetEntry, after []FleetEntry, previous_dige
 	result := list.str()
 	mut rows := []string{}
 	for index, entry in after {
-		if entry.report == '' || before[index].report == '' { continue }
-		previous := fleet_reviews_by_account(before[index].report)!
-		for review in parse_review_batch(entry.report)! {
-			old := previous[review.snapshot.account] or { continue }
-			if unchanged_review(old, review, result) {
+		for review in repeated_host_reviews(before[index], entry)! {
+			if review.result == result {
 				rows << fleet_review_row(entry.host.name, review, list)
 			}
 		}
 	}
 	rows.sort()
 	return '${header}\nprevious-sha256\t${previous_digest}\ncurrent-sha256\t${current_digest}\n${columns}\n' + rows.join('')
+}
+
+fn fleet_repeated_counts_json(before []FleetEntry, after []FleetEntry) !string {
+	mut counts := FleetRepeatedCounts{hosts: after.len}
+	for index, entry in after {
+		for review in repeated_host_reviews(before[index], entry)! {
+			match review.result {
+				'absent' { counts.repeated_absent++ }
+				'drift' { counts.repeated_drift++ }
+				else {}
+			}
+		}
+	}
+	return json2.encode(counts) + '\n'
 }
 
 fn load_comparable_fleet_entries(args []string) !([]FleetEntry, []FleetEntry) {
@@ -196,6 +228,7 @@ fn compare_fleet(args []string, report FleetComparison) !string {
 		.change_counts { fleet_changes_json(fleet_change_rows(before, after)!) }
 		.repeated_absences { fleet_repeated_reviews(before, after, args[1], args[3], .absent)! }
 		.repeated_drift { fleet_repeated_reviews(before, after, args[1], args[3], .drift)! }
+		.repeated_counts { fleet_repeated_counts_json(before, after)! }
 	}
 }
 

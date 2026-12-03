@@ -84,6 +84,7 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 	].join('\n')
 	assert compare_fleet(args, .change_counts)! == '{"format":1,"added":1,"removed":1,"changed":3,"enrollment_changed":1}\n'
 	assert compare_fleet(args, .repeated_absences)!.count('\n') == 4
+	assert compare_fleet(args, .repeated_counts)! == '{"format":1,"hosts":2,"repeated_absent":0,"repeated_drift":0}\n'
 	unchanged := FleetReceipt{comparison_authority, comparison_source, [
 		FleetEntry{alpha, comparison_report([dan, eve, alice, bob, carol])},
 		FleetEntry{zulu, ''},
@@ -92,6 +93,7 @@ fn test_fleet_comparison_reports_only_changes_in_stable_order() ! {
 	unchanged_rows := fleet_change_rows(before, after)!
 	assert fleet_changes_text(unchanged_rows, previous_digest, sha256.hexhash(unchanged.encode())).count('\n') == 4
 	assert fleet_changes_json(unchanged_rows) == '{"format":1,"added":0,"removed":0,"changed":0,"enrollment_changed":0}\n'
+	assert fleet_repeated_counts_json(before, after)! == '{"format":1,"hosts":2,"repeated_absent":2,"repeated_drift":1}\n'
 }
 
 fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() ! {
@@ -142,6 +144,8 @@ fn test_fleet_repeated_absences_require_the_same_enrollment_on_the_same_host() !
 		'zulu\talice',
 		'',
 	].join('\n')
+	assert compare_fleet([previous_directory, previous_digest, current_directory, current_digest],
+		.repeated_counts)! == '{"format":1,"hosts":2,"repeated_absent":3,"repeated_drift":0}\n'
 	inventory := os.join_path(work, 'inventory')
 	os.write_file(inventory, [zulu, alpha].map(it.row()).join('\n') + '\n')!
 	selection := ['--select-fleet-repeated-review', inventory, previous_directory, previous_digest,
@@ -230,6 +234,7 @@ fn test_fleet_repeated_drift_requires_identical_principals_and_enrollment_on_eac
 			'zulu\talice\talice@example.test\tAlice@Directory.Test',
 			'',
 		].join('\n')
+		assert compare_fleet(arguments, .repeated_counts)! == '{"format":1,"hosts":3,"repeated_absent":0,"repeated_drift":2}\n'
 		run(['--select-fleet-repeated-drift', inventory, ...arguments, 'alpha', 'alice'])!
 		run(['--select-fleet-repeated-drift', inventory, ...arguments, 'zulu', 'alice'])!
 	}
@@ -293,8 +298,8 @@ fn test_fleet_comparison_requires_approved_receipt_digests() ! {
 	assert load_approved_fleet_receipt(directory, digest)!.encode() == content
 	empty_drift := compare_fleet([directory, digest, directory, digest], .repeated_drift)!
 	assert empty_drift == '${fleet_repeated_drift_header}\nprevious-sha256\t${digest}\ncurrent-sha256\t${digest}\n${fleet_drift_columns}\n'
-	for command in ['--compare-fleet', '--export-fleet-changes', '--list-fleet-repeated-absences',
-		'--list-fleet-repeated-drift'] {
+	for command in ['--compare-fleet', '--export-fleet-changes', '--export-fleet-repeated-status',
+		'--list-fleet-repeated-absences', '--list-fleet-repeated-drift'] {
 		for bad_args, reason in {
 			[directory, 'a'.repeat(64), directory, digest].join('\t'): 'previous receipt: the fleet directory receipt differs'
 			[directory, digest, directory, 'a'.repeat(64)].join('\t'): 'current receipt: the fleet directory receipt differs'
