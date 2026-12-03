@@ -368,6 +368,12 @@ architectures checked direct and subtree process counts, a real CPU quota,
 ordinary-user scope and refusal of substituted cgroup files.
 [Process resource group qualification](system-diagnostics.md#process-resource-group-qualification)
 
+`vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
+CPU, task quota denials and completed disk changes for a verified cgroup.
+The guest fixture ran a CPU and block workload in a descendant group and
+verified that moving the target during measurement withheld the report.
+[Process resource group interval qualification](system-diagnostics.md#process-resource-group-interval-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1468,6 +1474,12 @@ TLS LDAP reviews from both guest architectures verified the same counts and
 refused partial host selections and altered receipts.
 [Count-only fleet status qualification](fleet-directory-comparison.md#count-only-fleet-status-qualification)
 
+`vinix-ssh-directory --list-fleet-absences` lists the host and account pairs
+with reviewed LDAP absences in an approved fleet receipt. It validates the
+entire pinned scope offline. Both retained OpenSSH and TLS LDAP captures
+passed the replay and preserved the separate withdrawal selector results.
+[Fleet absence list qualification](fleet-directory-comparison.md#fleet-absence-list-qualification)
+
 ## Release verification
 
 `vinix-system-update compare-images` authenticates two approved cached releases
@@ -1698,6 +1710,13 @@ package version changes. Both stages passed the AArch64 Ruby smoke test.
 The unbooted ISO inventory attributed the Ruby interpreter to its
 authenticated APK.
 [Ruby APK authentication qualification](alpine-userland-provenance.md#ruby-apk-authentication-qualification)
+
+The AArch64 OpenJDK builder authenticates both Alpine 3.24 indexes and all
+33 selected APKs before extraction. The signed replay matched the retained
+stage and receipt, and the unbooted ISO inventory attributed `java` to its
+authenticated package. The disposable AArch64 guest passed the OpenJDK
+smoke suite with its documented root W^X compatibility request.
+[OpenJDK APK authentication qualification](alpine-userland-provenance.md#openjdk-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
