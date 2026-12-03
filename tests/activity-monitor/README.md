@@ -255,6 +255,37 @@ The archive and a fresh restoration matched the complete byte and metadata
 inventory. The archive SHA-256 is
 `327a1658b3d535b9b8ed2615f7b34b6c7baf4abc980e39b3648af4cbec975b83`.
 
+### Process page-fault rate qualification
+
+Revision `073dc154c` passed 105 native integration cases and 16 heap and
+lifetime cases. History tests checked measured zero, a rate below 0.1 per
+second, a counter reset, unavailable and unverified samples, and retention
+after exit and PID reuse. All six translations passed placeholder and glyph
+checks. One hundred inspector rebuilds and frames retained zero bytes.
+
+The process limits fixture passed in 6.5 seconds on AArch64 HVF and 39.6
+seconds on x86-64 TCG with kernels from `14021c7db`. A UID 1000 process
+sampled the same accounting identity before and after a sibling thread
+touched demand-paged memory. The minor count rose by 40 on AArch64 and 44
+on x86-64. The major count stayed unchanged. Root verified stable counts
+while the worker was blocked, and the worker verified that it could not read
+a foreign process's protected counters. The final fixture passes the
+worker's delta through its existing pipe because the first x86-64 guest
+could not report the worker's direct serial output.
+
+The normal hook published AArch64 version `3596776439 18553168`.
+An isolated desktop installed that binary in 13.1 seconds and checked
+SHA-256 `5fd01ca5ca2c2e2180cc4fa7142e3a18c40584fda8254e7bd437add93809fdb4`,
+the version, root ownership and executable mode. The packaged desktop
+checksum matched and QMP recorded a guest-initiated shutdown.
+[Live installation fixture](live-sync/README.md)
+
+The source patch, input pins, native and guest logs, and published app are
+in `~/.local/state/vinix/section18-activity-fault-rates.dUeVTr/fault-rates.tar.gz`.
+The archive and a fresh restoration matched all 65 recorded inventory
+entries. The archive SHA-256 is
+`9440ca9e5bd22f94dc5ffefdc5d9e9f39ac3a6fcff1d5c98dff749202716c0b0`.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
