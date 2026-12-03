@@ -380,7 +380,10 @@ the unavailable GPU marker with stable process identities and verified
 exit accounting. Physical AGX timing remains unverified.
 
 The normal Activity Monitor hook cross-compiled and stripped version
-`987956518 18561104`. The shared package write ran out of host storage.
+`987956518 18561104`. The initial shared package write ran out of host
+storage. A retry published the same executable using filesystem compression
+and atomic replacement. The QEMU package server returned the exact binary
+and version from the shared store.
 An isolated AArch64 desktop installed that exact build in 13.1 seconds
 and verified SHA-256
 `2443033960fafbe2eac019be25e13617943ab4f15c2ff7976455503fc3195431`,
@@ -395,6 +398,7 @@ Its SHA-256 is
 The adjacent `RESTORE.md` uses the checked CPU utilization archive above
 as the Zstandard delta base. A fresh restoration from durable storage
 matched the original tar byte-for-byte and all 85 typed inventory entries.
+The endpoint verification and its checksum are alongside the archive.
 
 ## Inspector open-file limits
 
