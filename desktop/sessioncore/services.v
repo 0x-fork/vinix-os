@@ -3,6 +3,10 @@ module sessioncore
 
 pub const max_services = 32
 pub const service_status_header = 'NAME\tSTATE\tENABLED\tREQUESTED\tPID\n'
+pub const service_status_detail_mode = 'detail'
+pub const service_status_detail_header = 'NAME\tSTATE\tENABLED\tREQUESTED\tPID\tLAST_OUTCOME\tLAST_WAIT_STATUS\tRESTART_BUDGET_USED\tRESTART_LIMIT\tBACKOFF_REMAINING_MS\n'
+pub const max_service_restart_limit = 100
+pub const max_service_backoff_ms = i64(60000)
 
 pub enum Restart {
 	never
@@ -37,6 +41,12 @@ pub enum ServiceRunRequest {
 	stop
 }
 
+pub enum ServiceOutcome {
+	none_
+	launch_failed
+	wait_status
+}
+
 pub struct Service {
 pub mut:
 	name             Text
@@ -55,6 +65,7 @@ pub mut:
 	pid              int
 	failures         int
 	exit_status      int
+	last_outcome     ServiceOutcome
 	deadline         i64
 	started_at       i64
 }
@@ -93,7 +104,7 @@ pub fn (mut s Supervisor) validate() ! {
 	for i in 0 .. s.count {
 		v := s.services[i]
 		if !identifier(v.name.str()) || !v.executable.str().starts_with('/') || v.argument_count < 0 || v.argument_count > 16
-			|| v.restart_limit < 0 || v.restart_limit > 100 || v.restart_delay_ms < 100 || v.restart_delay_ms > 60000 || v.stop_timeout_ms < 100 || v.stop_timeout_ms > 60000 {
+			|| v.restart_limit < 0 || v.restart_limit > max_service_restart_limit || v.restart_delay_ms < 100 || v.restart_delay_ms > max_service_backoff_ms || v.stop_timeout_ms < 100 || v.stop_timeout_ms > 60000 {
 			return error('invalid service definition')
 		}
 		allowed := if s.count == 32 { ~u32(0) } else { (u32(1) << s.count) - 1 }
@@ -172,7 +183,8 @@ pub fn (mut s Supervisor) tick(now i64) ServiceCommands {
 pub fn (mut s Supervisor) started(index int, pid int, now i64) RestartOutcome {
 	if index < 0 || index >= s.count || s.services[index].state != .starting { return .no_restart }
 	if pid <= 0 {
-		return s.exited(index, 127, now)
+		// Preserve the text status's synthetic value for a failed launch.
+		return s.record_outcome(index, 127, now, .launch_failed)
 	}
 	s.services[index].pid = pid
 	s.services[index].state = .running
@@ -181,11 +193,16 @@ pub fn (mut s Supervisor) started(index int, pid int, now i64) RestartOutcome {
 }
 
 pub fn (mut s Supervisor) exited(index int, status int, now i64) RestartOutcome {
+	return s.record_outcome(index, status, now, .wait_status)
+}
+
+fn (mut s Supervisor) record_outcome(index int, status int, now i64, outcome ServiceOutcome) RestartOutcome {
 	if index < 0 || index >= s.count { return .no_restart }
 	intentional := s.services[index].state == .stopping
 	was_running := s.services[index].state == .running
 	s.services[index].pid = 0
 	s.services[index].exit_status = status
+	s.services[index].last_outcome = outcome
 	if s.stopping || !s.services[index].requested() || intentional {
 		s.services[index].state = .stopped
 		s.services[index].deadline = now
@@ -203,7 +220,7 @@ pub fn (mut s Supervisor) exited(index int, status int, now i64) RestartOutcome 
 	}
 	shift := if s.services[index].failures > 6 { 6 } else { s.services[index].failures - 1 }
 	delay := s.services[index].restart_delay_ms * (i64(1) << shift)
-	s.services[index].deadline = now + if delay > 60000 { i64(60000) } else { delay }
+	s.services[index].deadline = now + if delay > max_service_backoff_ms { max_service_backoff_ms } else { delay }
 	s.services[index].state = .backoff
 	return .scheduled
 }

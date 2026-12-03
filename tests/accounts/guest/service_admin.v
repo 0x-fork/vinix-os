@@ -6,6 +6,7 @@ import sessioncore
 
 fn service_admin_worker() {
 	os.write_file('/home/sam/service-admin-worker-owner', C.getuid().str()) or { exit(1) }
+	if os.exists('/home/sam/.service-admin-exit') { exit(23) }
 	idle()
 }
 
@@ -30,6 +31,12 @@ fn scenario_service_admin(mut t Test) {
 		t.check(root_status.status == 1 && other_status.status == 1
 			&& !root_status.output.contains('"services"') && !other_status.output.contains('"services"'),
 			'root and another UID receive no status from the ordinary broker')
+		detail_command := [admin_program, 'services', 'status-detail-json']
+		root_detail := run(detail_command, '', none, none)
+		other_detail := run(detail_command, '', db, other)
+		t.check(root_detail.status == 1 && other_detail.status == 1
+			&& !root_detail.output.contains('"services"') && !other_detail.output.contains('"services"'),
+			'root and another UID receive no detailed status from the ordinary broker')
 		log_command := [admin_program, 'services', 'logs-json', 'fixture.service', '2']
 		root_log := run(log_command, '', none, none)
 		other_log := run(log_command, '', db, other)
@@ -50,6 +57,9 @@ fn scenario_service_admin(mut t Test) {
 	}
 	if result.output.contains('administrative service log JSON matched the direct command') {
 		t.info('Service log JSON checked the private tail, byte limit and caller isolation')
+	}
+	if result.output.contains('service restart status checked wait status, retry budget and live backoff') {
+		t.info('Service restart status checked wait status, retry budget, live backoff and caller isolation')
 	}
 	log := read_text('/var/log/vinix/auth.log')
 	for operation in ['start', 'stop', 'enable', 'disable'] {

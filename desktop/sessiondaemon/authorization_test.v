@@ -138,3 +138,40 @@ fn test_authorized_handler_refuses_system_services_and_preserves_state_on_failed
 	}
 	assert daemon.supervisor.services[0] == before
 }
+
+fn test_detailed_service_status_uses_the_same_account_and_a_read_only_backoff_sample() ! {
+	mut daemon := &SessionDaemon{}
+	defer { unsafe { free(daemon) } }
+	const_wait := 23 << 8
+	deadline := sessionipc.monotonic_millis() + 10_000
+	daemon.supervisor.services[0] = sessioncore.Service{
+		name: sessioncore.text('test.service')!
+		state: .backoff
+		exit_status: const_wait
+		last_outcome: .wait_status
+		failures: 2
+		deadline: deadline
+	}
+	daemon.supervisor.count = 1
+	uid := C.getuid()
+	owner := sessionipc.SessionCredentials{ pid: C.getpid(), uid: uid }
+	other := sessionipc.SessionCredentials{ pid: C.getpid(), uid: uid + 1 }
+	request := 'service.status\t64657461696c'
+	if _ := daemon.handle(other, request, false) {
+		assert false, 'another account read the detailed service status'
+	}
+	for malformed in ['service.status\t6f74686572', request + '\t31'] {
+		if _ := daemon.handle(owner, malformed, false) {
+			assert false, 'accepted an invalid detailed service status request'
+		}
+	}
+	legacy := daemon.handle(owner, 'service.status', false)!
+	defer { unsafe { legacy.free() } }
+	assert legacy == sessioncore.service_status_header + 'test.service\tbackoff\t1\t1\t0\n'
+	reply := daemon.handle(owner, request, false)!
+	defer { unsafe { reply.free() } }
+	prefix := sessioncore.service_status_detail_header + 'test.service\tbackoff\t1\t1\t0\twait_status\t${const_wait}\t2\t5\t'
+	assert reply.starts_with(prefix) && reply.ends_with('\n')
+	assert sessioncore.number(reply[prefix.len..reply.len - 1], 0, 10_000)! > 0
+	assert daemon.supervisor.services[0].deadline == deadline && !daemon.changed
+}

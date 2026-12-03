@@ -7,7 +7,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 
 | Group | Commands | Access |
 | --- | --- | --- |
-| `services` | `list`, `status`, `status-json`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
+| `services` | `list`, `status`, `status-json`, `status-detail-json`, `logs NAME LINES`, `logs-json NAME LINES`, `start NAME`, `stop NAME`, `enable NAME`, `disable NAME` | Running desktop session for the calling UID. Changes require the ordinary account's own password |
 | `services` | `ssh-status`, `ssh-status-json`, `ssh-start`, `ssh-stop`, `ssh-reload`, `ssh-enable`, `ssh-disable` manage the packaged OpenSSH listener and boot startup | Administrator password or root through `vinix-authd` |
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
@@ -33,6 +33,17 @@ with `REQUESTED` set to `1` waits for its dependencies when they are down.
 flag, current `requested` flag, and numeric `pid` (zero when no process is
 running). The command reads the desktop broker for the calling UID. From SSH,
 run it under the account that owns the desktop session.
+
+`vinix-admin services status-detail-json` adds restart and exit fields to the
+version 1 JSON report for the same account. `last_outcome` is `none` before a
+recorded outcome, `launch_failed` when the broker could not launch the service,
+or `wait_status` after reaping it. In the last case `last_wait_status` contains
+the raw wait status, including zero, with the guardian's status used when its
+child's status is unavailable. `restart_budget_used` is the supervisor's
+current retry accounting and can reach `restart_limit + 1` when the budget is
+exhausted. An `always` restart policy counts successful exits too.
+`backoff_remaining_ms` appears during backoff and measures the time until the
+retry deadline. Starting still depends on the current request and dependencies.
 
 Lifecycle commands authenticate through `vinix-authd`, which records the
 operation, calling account, and result in its audit log. The broker receives only

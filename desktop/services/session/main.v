@@ -19,22 +19,15 @@ fn desktop_health_receipt(challenge string) !sessionipc.DesktopHealth {
 }
 
 fn main() {
-	if os.args.len >= 2 && os.args[1] == '--service-status-json' {
+	if os.args.len >= 2 && os.args[1] in ['--service-status-json', '--service-status-detail-json']! {
 		if os.args.len != 2 {
-			eprintln('usage: vinix-session --service-status-json')
+			eprintln('usage: vinix-session ${os.args[1]}')
 			exit(2)
 		}
-		reply := sessionipc.service_status() or {
+		print_service_status(os.args[1] == '--service-status-detail-json') or {
 			eprintln('vinix-session: ${err}')
 			exit(1)
 		}
-		defer { unsafe { reply.free() } }
-		snapshot := service_status_json(reply) or {
-			eprintln('vinix-session: ${err}')
-			exit(1)
-		}
-		println(snapshot)
-		unsafe { snapshot.free() }
 		return
 	}
 	if os.args.len >= 2 && os.args[1] in ['--service-logs', '--service-logs-json']! {

@@ -43,6 +43,7 @@ fn test_provider_crash_stops_consumer_and_bounds_restarts() {
 		s.started(i, 10 + i, 1000 + i)
 	}
 	assert s.exited(0, 9, 2000) == .scheduled
+	assert s.services[0].last_outcome == .wait_status && s.services[0].exit_status == 9
 	commands := s.tick(2001)
 	assert commands.count == 1 && commands.items[0].index == 2
 	assert s.services[0].state == .backoff && s.services[0].deadline == 3000
@@ -71,6 +72,7 @@ fn test_failed_spawns_after_uptime_threshold_exhaust_restart_limit() {
 	assert s.tick(123_000).items[0] == ServiceCommand{0, .start}
 	assert s.started(0, 0, 123_000) == .exhausted
 	assert s.services[0].failures == 3 && s.services[0].state == .failed
+	assert s.services[0].last_outcome == .launch_failed && s.services[0].exit_status == 127
 	assert s.tick(124_000).count == 0
 }
 

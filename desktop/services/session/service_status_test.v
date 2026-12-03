@@ -49,3 +49,40 @@ fn test_service_status_json_rejects_incomplete_or_invalid_snapshots() {
 		assert false, 'accepted more services than the broker permits'
 	}
 }
+
+fn test_detailed_service_status_json_preserves_wait_status_and_backoff() ! {
+	header := sessioncore.service_status_detail_header
+	assert service_status_json(header, detailed: true)! == '{"version":1,"services":[]}'
+	initial := header + 'initial\tstopped\t0\t0\t0\tnone\t-\t0\t5\t-\n'
+	assert service_status_json(initial, detailed: true)! == '{"version":1,"services":[{"name":"initial","state":"stopped","enabled":false,"requested":false,"pid":0,"last_outcome":"none","restart_budget_used":0,"restart_limit":5}]}'
+	waiting := header + 'worker\tbackoff\t1\t1\t0\twait_status\t0\t1\t5\t0\n'
+	assert service_status_json(waiting, detailed: true)! == '{"version":1,"services":[{"name":"worker","state":"backoff","enabled":true,"requested":true,"pid":0,"last_outcome":"wait_status","last_wait_status":0,"restart_budget_used":1,"restart_limit":5,"backoff_remaining_ms":0}]}'
+	failed := header + 'worker\tfailed\t1\t1\t0\tlaunch_failed\t-\t6\t5\t-\n'
+	assert service_status_json(failed, detailed: true)! == '{"version":1,"services":[{"name":"worker","state":"failed","enabled":true,"requested":true,"pid":0,"last_outcome":"launch_failed","restart_budget_used":6,"restart_limit":5}]}'
+}
+
+fn test_detailed_service_status_parser_rejects_malformed_or_mixed_protocols() {
+	header := sessioncore.service_status_detail_header
+	row := 'worker\tbackoff\t1\t1\t0\twait_status\t512\t1\t5\t432\n'
+	for record in [
+		sessioncore.service_status_header + 'worker\tstopped\t1\t1\t0\n',
+		header + row + row,
+		header + row.trim_right('\n'),
+		header + 'worker\tbackoff\t1\t1\t0\tunknown\t512\t1\t5\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\tnone\t0\t1\t5\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t-\t1\t5\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t65536\t1\t5\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t512\t7\t5\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t512\t1\t101\t432\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t512\t1\t5\t60001\n',
+		header + 'worker\tbackoff\t1\t1\t0\twait_status\t512\t1\t5\t-\n',
+		header + 'worker\tfailed\t1\t1\t0\twait_status\t512\t1\t5\t0\n',
+	] {
+		if _ := service_status_json(record, detailed: true) {
+			assert false, 'accepted an invalid detailed service status reply'
+		}
+	}
+	if _ := service_status_json(header + row) {
+		assert false, 'accepted a detailed reply using the existing protocol'
+	}
+}

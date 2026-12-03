@@ -15,6 +15,7 @@ const admin_program = '/usr/bin/vinix-admin'
 const service_cli_broker = '/usr/bin/vinix-session'
 const service_cli_name = 'fixture.service'
 const service_cli_worker_record = '/home/sam/service-admin-worker-owner'
+const service_cli_restart_delay = 60_000
 
 struct ServiceStatusRow {
 	name string
@@ -35,6 +36,21 @@ struct ServiceLogReport {
 	requested_lines int
 	truncated       bool
 	text            string
+}
+
+struct ServiceDetailRow {
+	name                 string
+	state                string
+	last_outcome         string
+	last_wait_status     ?int
+	restart_budget_used  int
+	restart_limit        int
+	backoff_remaining_ms ?int
+}
+
+struct ServiceDetailReport {
+	version  int
+	services []ServiceDetailRow
 }
 
 fn run(argv []string, input string) os.Result {
@@ -125,6 +141,42 @@ fn service_admin_log_report(home string) ! {
 	println('administrative service log JSON matched the direct command and kept its byte-limit flag separate')
 }
 
+fn service_admin_restart_status(home string, password string) ! {
+	command := [admin_program, 'services', 'status-detail-json']
+	initial := run(command, '')
+	direct := run([service_cli_broker, '--service-status-detail-json'], '')
+	report := json2.decode[ServiceDetailReport](initial.output)!
+	if initial.exit_code != 0 || direct.exit_code != 0 || initial.output != direct.output
+		|| report.version != 1 || report.services.len != 1
+		|| report.services[0] != ServiceDetailRow{
+			name: service_cli_name
+			state: 'stopped'
+			last_outcome: 'none'
+			restart_limit: 1
+		} || !initial.output.contains('"restart_budget_used":0') {
+		return error('unexpected initial restart status: ${initial.output}')
+	}
+	os.write_file(home + '/.service-admin-exit', 'exit')!
+	service_admin_cli('start', password)!
+	service_admin_wait('backoff', false, true)!
+	backoff := run(command, '')
+	retry_report := json2.decode[ServiceDetailReport](backoff.output)!
+	if backoff.exit_code != 0 || retry_report.version != 1 || retry_report.services.len != 1 {
+		return error('unexpected retry report: ${backoff.output}')
+	}
+	row := retry_report.services[0]
+	remaining := row.backoff_remaining_ms or { return error('missing service backoff duration') }
+	wait_status := row.last_wait_status or { return error('missing reaped service wait status') }
+	if row.name != service_cli_name || row.state != 'backoff' || row.last_outcome != 'wait_status'
+		|| wait_status != (23 << 8) || row.restart_budget_used != 1 || row.restart_limit != 1
+		|| remaining < 1 || remaining > service_cli_restart_delay {
+		return error('unexpected reaped service or backoff values: ${backoff.output}')
+	}
+	service_admin_cli('stop', password)!
+	service_admin_wait('stopped', false, false)!
+	println('service restart status checked wait status, retry budget and live backoff')
+}
+
 fn service_admin_stop_broker(pid int) ! {
 	if !sessionipc.session_call_ok('shutdown', []) { return error('broker rejected shutdown') }
 	sessionipc.session_close_control()
@@ -140,6 +192,9 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 		executable:     desktopcore.text('/sbin/init')!
 		argument_count: 1
 		enabled:        false
+		restart:        .on_failure
+		restart_limit:  1
+		restart_delay_ms: service_cli_restart_delay
 	}
 	service.arguments[0].set('service-admin-worker')!
 	mut supervisor := desktopcore.Supervisor{ count: 1 }
@@ -214,6 +269,7 @@ fn service_admin_as_owner(home string, uid u32, password string) ! {
 	result := run([admin_program, 'services', 'start', service_cli_name], 'incorrect\n')
 	if result.exit_code == 0 { return error('service start succeeded with an incorrect password') }
 	service_admin_wait('stopped', false, false)!
+	service_admin_restart_status(home, password)!
 	service_admin_stop_broker(broker)!
 }
 

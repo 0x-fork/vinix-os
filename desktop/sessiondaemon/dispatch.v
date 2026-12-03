@@ -225,11 +225,16 @@ fn session_handle_services(mut daemon SessionDaemon, mut _ SessionRequest) !stri
 	return w.finish()
 }
 
-fn session_handle_service_status(mut daemon SessionDaemon, mut _ SessionRequest) !string {
+fn session_handle_service_status(mut daemon SessionDaemon, mut request SessionRequest) !string {
+	detailed := request.message.count == 2
+	if detailed && request.message.fields[1].str() != sessioncore.service_status_detail_mode {
+		return error('invalid service status format')
+	}
+	now := if detailed { sessionipc.monotonic_millis() } else { i64(0) }
 	states := ['stopped', 'starting', 'running', 'stopping', 'backoff', 'failed']!
 	mut w := &sessioncore.Writer{}
 	defer { unsafe { free(w) } }
-	w.add(sessioncore.service_status_header)
+	w.add(if detailed { sessioncore.service_status_detail_header } else { sessioncore.service_status_header })
 	for i in 0 .. daemon.supervisor.count {
 		v := unsafe { &daemon.supervisor.services[i] }
 		w.add(v.name.str())
@@ -238,6 +243,23 @@ fn session_handle_service_status(mut daemon SessionDaemon, mut _ SessionRequest)
 		for n in [int(v.enabled), int(v.requested()), v.pid]! {
 			w.add('\t')
 			w.number(n)
+		}
+		if detailed {
+			w.add('\t')
+			w.add(match v.last_outcome {
+				.none_ { 'none' }
+				.launch_failed { 'launch_failed' }
+				.wait_status { 'wait_status' }
+			})
+			w.add('\t')
+			if v.last_outcome == .wait_status { w.number(v.exit_status) } else { w.add('-') }
+			w.add('\t')
+			w.number(v.failures)
+			w.add('\t')
+			w.number(v.restart_limit)
+			w.add('\t')
+			if v.state == .backoff { w.number(if v.deadline > now { v.deadline - now } else { i64(0) }) }
+			else { w.add('-') }
 		}
 		w.add('\n')
 	}

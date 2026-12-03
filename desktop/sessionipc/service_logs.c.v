@@ -22,11 +22,23 @@ fn service_inspection_connection() !int {
 	return fd
 }
 
-pub fn service_status() !string {
+fn request_service_status(request string) !string {
 	fd := service_inspection_connection()!
 	defer { desktop_close(fd) }
-	if !session_send_message(fd, 'service.status') { return error('could not request service status') }
+	if !session_send_message(fd, request) { return error('could not request service status') }
 	return session_receive_timeout(fd, 300)
+}
+
+pub fn service_status() !string {
+	return request_service_status('service.status')
+}
+
+pub fn service_status_detail() !string {
+	args := [sessioncore.service_status_detail_mode]
+	defer { unsafe { (&array(&args)).free() } }
+	request := session_command('service.status', args)
+	defer { unsafe { request.free() } }
+	return request_service_status(request)
 }
 
 fn request_service_log(name string, lines int, report bool) !string {
