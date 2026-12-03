@@ -791,3 +791,27 @@ workspaces. They are in
 | --- | --- |
 | `qualification.tar.gz` | `22758dd9bf8428191386b01b543395f39a2f3cd0f247688b63283eb848781e28` |
 | `guest-workspaces.tar.gz` | `638bff7c9e87e95cd054bb87d0463158a1d66c2d512959ae6e54fa70dfbe0772` |
+
+### Approved protocol rejection qualification
+
+Revision `205371189` passed all 25 native transport cases in standard and
+AddressSanitizer/UndefinedBehaviorSanitizer builds. The new check covers
+incompatible RFB negotiation and an unsupported indexed color format after
+a complete handshake. Replaying the previous server reproduced the missing
+rejection reason. All 36 journal cases and 26 heap-tracked cases passed.
+The diagnostics CLI lists `screen_share_protocol_rejected`.
+
+All 12 headless compositor cases passed. The diagnostics fixture verified
+that early traffic created no record and that the approved rejection added
+one event after the generic stop, with zero PID and value and no viewer
+protocol bytes. It also checked the distinct disconnect, timeout, stall,
+resize and local stop reasons. The AArch64 HVF and x86-64 TCG transport
+guests confirmed the one-shot rejection and closure in 7.3 and 62.8 seconds.
+
+The durable archives at `~/.local/state/vinix/section18-sharing-protocol.RQdycs`
+passed complete byte and metadata checks against their source workspaces.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `qualification.tar.gz` | `b1a99a04f9583aea1de55bf878bd7fbeab9114b79f361a824fee6384cc779def` |
+| `guest-workspaces.tar.gz` | `ee72d369f46f4362ac67c07c321cff88f9fee14a752862bf982285dd2d8d7d89` |
