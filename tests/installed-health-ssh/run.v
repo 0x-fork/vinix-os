@@ -100,11 +100,12 @@ fn controlled_readiness(work string, challenge string) !int {
 	log.writeln(challenge)!
 	log.close()
 	mode := os.read_file(work + '/mode')!
-	if mode == 'never-ready' || (mode in ['ready-pending', 'managed-pending'] && first) { return 75 }
+	if mode in ['never-ready', 'readiness-only-expired']
+		|| (mode in ['ready-pending', 'managed-pending', 'readiness-only-pending'] && first) { return 75 }
 	ready := json2.decode[trialboot.InstalledReadyReceipt](os.read_file(work + '/fixture-ready.json')!)!
 	if mode == 'ready-previous-boot' {
 		println(json2.encode(trialboot.InstalledReadyReceipt{...ready, boot_id: os.read_file(work + '/previous-boot-id')!}))
-	} else if mode == 'ready-bad-measurement' {
+	} else if mode in ['ready-bad-measurement', 'readiness-only-bad-measurement'] {
 		installed := trialboot.InstalledReceipt{...ready.installed,
 			measurement: trialboot.Receipt{...ready.installed.measurement, init_sha256: '0'.repeat(64)}}
 		println(json2.encode(trialboot.InstalledReadyReceipt{...ready, installed: installed}))
@@ -202,10 +203,44 @@ fn run_case(work string, mode string, command []string, environment map[string]s
 	return result
 }
 
+fn qualify_readiness_only(update string, arguments []string, work string, host fleetcore.Host,
+	wrong_pin []string, environment map[string]string) ! {
+	local := tool([update, 'check-installed-ready', ...arguments[1..12]], environment)!
+	command := [update, 'check-installed-ready-ssh', ...arguments[1..11], arguments[12], arguments[13], '10']
+	pending := run_case(work, 'readiness-only-pending', command, environment)!
+	require(pending.status == 0 && pending.stderr == '' && pending.stdout == local,
+		'SSH readiness did not match local verification: ${pending.stderr}')!
+	require(os.read_lines(work + '/readiness-only-pending.readiness-challenges')! == [arguments[8], arguments[8]]
+		&& os.read_lines(work + '/readiness-only-pending.challenges')!.len == 0,
+		'SSH readiness did not retry the same challenge or requested a desktop health sample')!
+
+	mut timeout := command.clone()
+	timeout[timeout.len - 1] = '1'
+	mut unapproved := command.clone()
+	unapproved[2] = '0'.repeat(64)
+	for mode, argv in {'readiness-only-expired': timeout, 'readiness-only-bad-measurement': command,
+		'readiness-only-unapproved': unapproved} {
+		result := run_case(work, mode, argv, environment)!
+		readiness_requested := os.read_lines(work + '/${mode}.readiness-challenges')!.len > 0
+		require(result.status != 0 && result.stdout == '' && os.read_lines(work + '/${mode}.challenges')!.len == 0
+			&& readiness_requested == (mode != 'readiness-only-unapproved'),
+			'${mode} produced an observation or did not apply the expected SSH boundary: ${result.stderr}')!
+	}
+	os.write_file(arguments[12], wrong_pin.join('\t') + '\n')!
+	wrong_host := run_case(work, 'readiness-only-wrong-pin', command, environment)!
+	os.write_file(arguments[12], host.row() + '\n')!
+	require(wrong_host.status != 0 && wrong_host.stdout == '' && wrong_host.stderr.contains('status 255')
+		&& os.read_lines(work + '/readiness-only-wrong-pin.readiness-challenges')!.len == 0
+		&& os.read_lines(work + '/readiness-only-wrong-pin.challenges')!.len == 0,
+		'wrong host key reached the readiness-only command')!
+	println('SSH READINESS ONLY PASS local proof parity, retry, expiry, and host and measurement refusal')
+}
+
 fn qualify_ssh_readiness(update string, arguments []string, ready trialboot.InstalledReadyReceipt, live string,
 	work string, host fleetcore.Host, wrong_pin []string, environment map[string]string) ! {
 	os.write_file(work + '/fixture-ready.json', json2.encode(ready) + '\n')!
 	os.write_file(work + '/previous-boot-id', arguments[10])!
+	qualify_readiness_only(update, arguments, work, host, wrong_pin, environment)!
 	command := [update, 'observe-installed-health-ssh', ...arguments[1..11], arguments[12], arguments[13], '10']
 	observed := run_case(work, 'ready-pending', command, environment)!
 	require(observed.status == 0 && observed.stderr == '', 'SSH readiness and health observation failed: ${observed.stderr}')!

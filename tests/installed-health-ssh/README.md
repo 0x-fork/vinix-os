@@ -18,6 +18,11 @@ before the valid receipt and can also keep readiness pending or substitute
 an older boot UUID or different installed measurement. The managed path
 uses a private trial ticket with the same pinned loopback endpoint.
 
+The readiness-only command retries a pending first frame, matches the local
+receipt verifier byte for byte, and issues zero desktop health requests. The
+fixture also checks expiry and refusal of an altered measurement, an
+unapproved image, or the wrong SSH host key.
+
 Build the workstation tool and runner with V and run them with the
 signed and healthy trial workspaces. Use an ordinary account that can
 log into an unprivileged local OpenSSH daemon with an ephemeral key.

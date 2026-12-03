@@ -249,6 +249,27 @@ different from the saved one. The condition represents the boot helper's
 console graphics observation. Receipt verification relies on trusted guest
 access.
 
+#### Verify first-frame readiness over SSH
+
+`check-installed-ready-ssh` retrieves and verifies the first-frame receipt
+from one host in a fleet inventory. Use the same challenge, EFI partition
+UUID, previous boot UUID and approved cache as in the local receipt check.
+The pinned SSH account must be able to run `vinix-diagnostics installed-ready`
+for the installed desktop.
+
+```sh
+/tmp/vinix-system-update check-installed-ready-ssh "$approved_fingerprint" \
+    "$new_cache_dir" "$allowed_signers" \
+    x86_64 "$review_base_tag" "$expected_tag" "$expected_commit" \
+    "$challenge" "$esp_partuuid" "$previous_boot_id" fleet.tsv desktop-host 30
+```
+
+The workstation verifies the signed cache before connecting. It retries a
+pending first frame or a connection still starting for up to the specified
+1 to 120 seconds. Success returns the same JSON as `check-installed-ready`.
+The proof covers the first frame and verified boot identity. Use the health
+observer when the operator also needs evidence of desktop responsiveness.
+
 ### Verify live health on the installed slot
 
 After obtaining `ready.json`, generate a separate challenge on the
