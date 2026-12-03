@@ -1059,6 +1059,29 @@ source patch are in
 The archive passed complete byte and metadata comparison and has SHA-256
 `a7c20cd81a7e4a599d9d0ebce42519e3aa6374ed8839b0a5fd9f106a2a9789ad`.
 
+### Offline rollout comparison qualification
+
+Revision `088b62ced` passed the native fleet PTY fixture. The comparison
+reported sorted alias changes, different blocked exit statuses, and a
+finished-to-unfinished transition with unchanged host statuses. A torn
+final write preserved the prior checkpoint. Malformed complete records,
+changed aliases, public journals and unapproved receipts left standard
+output empty.
+
+Replays of retained AArch64 and x86-64 packaged OpenSSH journals passed
+with an empty executable search path. They verified the exact JSON for
+both scopes and refused comparisons between the original rollout and a
+separately approved recovery rollout. Both architecture captures also
+passed AddressSanitizer and UndefinedBehaviorSanitizer. The x86-64 Linux
+workstation command linked statically.
+
+The source patch, fixtures, logs and tested binaries are in
+`~/.local/state/vinix/section18-fleet-compare-results.KrF6TS/fleet-result-comparison.tar.gz`.
+The archive SHA-256 is
+`df26289e25248ff444dda90c0af6b24044498bec985707cde2864fb9e397ba38`.
+A fresh restoration matched all 257 typed inventory entries and reproduced
+the retained comparison outputs byte for byte.
+
 ### Checkpoint recovery audit qualification
 
 Revision `8e3c66d93` passed the native PTY fixture. It selected only the
