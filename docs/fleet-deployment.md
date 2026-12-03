@@ -1077,3 +1077,25 @@ The retained source patch, executable hashes, native results, and two guest
 workspaces matched their archive by content and metadata. The archive is
 `~/.local/state/vinix/section18-fleet-export-result-audit.HpuBvq/export-result-audit.tar.gz`
 with SHA-256 `729e9d4462c19ca1686ac375eba09a82571344eb5a0a0c1dab95680c50c7217b`.
+
+### Live audit count export qualification
+
+Revision `99b33a802` passed the native PTY fleet fixture in standard and
+AddressSanitizer and UndefinedBehaviorSanitizer builds. Exact output checks
+covered match, drift, unavailable hosts, and incorrect dependency coverage.
+Both audit modes used the reviewed hosts in alias order, skipped an
+unreviewed inventory entry, and issued no SSH requests after invalid local
+input. The shared package-audit decoder passed and the Linux x86-64
+workstation binary linked statically.
+
+Packaged OpenSSH pairs in AArch64 and x86-64 QEMU returned the same four
+count reports. The export counted two drifted hosts before deployment,
+one drifted and one unavailable when the second lock changed, one matching
+and one drifted after a partial rollout, and two matching after recovery.
+An incorrect review approval left standard output empty. The unavailable
+report used only the generic diagnostic on standard error.
+
+The source patch, binary checksums, native logs, and both guest workspaces
+matched the archive by bytes and metadata. The archive is
+`~/.local/state/vinix/section18-fleet-export-audit-all.6ct3sV/export-audit-all.tar.gz`
+with SHA-256 `e656bcaf529b928103abf95967cbe3be0c8421a84b8f568e9c7abc58efb46d07`.
