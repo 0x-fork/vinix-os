@@ -310,6 +310,13 @@ checked the report against `/proc/meminfo` as root and an ordinary user.
 The output omits unavailable fields and preserves reported zeroes.
 [Live memory report qualification](system-diagnostics.md#live-memory-report-qualification)
 
+`vinix-diagnostics export-timeline` counts journal events by kind in bounded
+uptime buckets for one boot. Both guest architectures verified bucket
+boundaries and session-journal permissions. The report omits boot and
+component identifiers, individual event times, process IDs, and numeric
+event details.
+[Count-only timeline qualification](system-diagnostics.md#count-only-timeline-qualification)
+
 Both architectures passed optional user-stack observations for a blocked
 process and thread. The sampled frames matched the pinned procfs reader,
 and permission revocation after the first sample suppressed the entire
@@ -349,6 +356,13 @@ remaining backoff and last service outcome through the same-account broker.
 Both guest architectures verified an actual service exit and refused the
 detailed report across accounts.
 [Detailed service status qualification](../tests/accounts/README.md#detailed-service-status-qualification)
+
+`vinix-admin services dependencies-json NAME` shows the state and readiness
+of a desktop service's direct providers through the same-account broker. A
+provider's readiness includes the state of its own prerequisites. Both guest
+architectures verified recovery after a stopped prerequisite starts, and
+denial across accounts.
+[Service dependency qualification](../tests/accounts/README.md#service-dependency-qualification)
 
 The AArch64 and x86-64 diagnostics guests also ran the explicit user-stack
 command for a blocked process and thread. The reports matched the kernel's
@@ -1515,6 +1529,11 @@ APK used in the offline test image. The dedicated ISO fixture verified
 five installed runtime binaries and the nested BusyBox executable against
 their APKs, and separately hashed the launcher and generated test image.
 [Docker runtime verification](alpine-userland-provenance.md#docker-runtime-verification)
+
+The AArch64 Minecraft support layer records its 55 Alpine package inputs
+and declared licenses. The ISO fixture matched stock gcompat and software
+Mesa files to their APKs and verified the separate OpenJDK receipt.
+[Minecraft support library verification](alpine-userland-provenance.md#minecraft-support-library-verification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and

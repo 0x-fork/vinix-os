@@ -1261,3 +1261,22 @@ durable archive at
 `~/.local/state/vinix/section18-memory-report.hIDo7t/memory-report.tar.gz`.
 Its SHA-256 is
 `6d78aa033972da0ed2aab1f4627285a9de6850c7447efc28530d02c4357d86cb`.
+
+### Count-only timeline qualification
+
+Revision `6c8893ff4` passed seven native journal and CLI test files. All 28
+journal cases also passed with manual allocation and heap tracking. The
+repeated-read case released 100 reports with no additional retained bytes
+beyond the existing parser baseline.
+
+The `journal-timeline` guest passed on AArch64 HVF in 7.3 seconds and
+x86-64 TCG in 70.3 seconds using the pinned `14021c7db` kernels. Both guests
+checked bucket boundaries, an empty interval, current and retained boot
+selection, exact count-only JSON, and denial of system journal access to
+an ordinary account. The broader `diagnostics` regression scenario also
+passed on both architectures.
+
+The verified archive retains the native logs and successful guest workspaces
+from the runner's `--failures-only` mode, which omits regenerated boot media.
+It is `~/.local/state/vinix/section18-journal-timeline.sec6x6/journal-timeline.tar.gz`
+with SHA-256 `8a2bd170e3d17d888d29b6cc49684508ea94ba41484a89c73b9d691c03ec7ec4`.
