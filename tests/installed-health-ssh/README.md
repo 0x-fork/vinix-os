@@ -173,3 +173,21 @@ The source patch, binaries, retained input pins and transcripts are in
 `~/.local/state/vinix/section18-ssh-only-health.Th2vHo/proof`. The verified
 `proof.inventory.json` beside it has SHA-256
 `dc67a6b104316c765e9f915527071cd62d56c03d732bd218069680e716a74fb7`.
+
+### Readiness-only SSH qualification
+
+Revision `0be8cfdd1` passed six native V test files. The three system-update
+files also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+The loopback OpenSSH fixture served first-frame evidence from the retained
+signed x86-64 QEMU installation. The command retried once with the same
+challenge, matched the local receipt verifier byte for byte, and made zero
+desktop health requests. Pending readiness expired at the requested deadline.
+An altered installed measurement, an invalid approval and the wrong SSH key
+each failed with empty standard output. The invalid approval and wrong key
+produced no guest readiness invocation.
+
+The existing observer, managed confirmation, firmware promotion and template
+selection regressions passed in the same run. The signed cache, retained
+first-frame and firmware inputs, compiled tools, source patch and SSH replays
+matched `~/.local/state/vinix/section18-ready-only-ssh.HZR6a8.tar.gz`.
+Its SHA-256 is `fe5397f166b9250bbeb4339a8dd3a845ac8cb65d9f05e7835c99e6fe1f710aa5`.
