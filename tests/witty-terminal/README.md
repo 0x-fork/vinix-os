@@ -140,3 +140,22 @@ change, Witty `a5f12f2422fd1717dace27e33771b42545b42055`, and V
 The evidence archive has SHA-256
 `81d8135714016bc1be9302d10568a1fd73a489168557906d1c118b58500ec74e`.
 [Evidence archive](/Users/alex/.local/state/vinix/m1-witty-rss.0aHFOh/m1-witty-memory.tar.gz)
+
+### Recheck after reboot
+
+The M1 booted the previous initramfs and launched the pre-fix Witty binary.
+After restoring the binary built with `152f3646d` and stopping the old
+process, Witty passed 9,500 redraw requests with btop on the running M1.
+Its sampled RSS was 46,672–58,448 KiB.
+
+The local base initramfs matched the SHA-256 read from the M1 boot partition.
+The archive comparison checked 4,266 members
+and found one changed executable, Witty. The replacement passed
+`scripts/deploy-m1-efi.sh --check-desktop-initramfs`. Its SHA-256 is
+`0b7c837d5689cb97b8186f4ff10fb9dfb75a29f86b8cb9521792393a12974cce`.
+The M1 exposes its EFI partition as read-only while running Vinix.
+[Replacement boot image](/Users/alex/.local/state/vinix/m1-witty-reboot.csdMLQ/initramfs-desktop.tar.gz)
+
+The evidence archive has SHA-256
+`b28971ab8b3e5a3685c986dd348fbecff50172869560dfc44ecaf86c8b7467c1`.
+[Recheck evidence](/Users/alex/.local/state/vinix/m1-witty-reboot.csdMLQ/reboot-recheck-evidence.tar.gz)
