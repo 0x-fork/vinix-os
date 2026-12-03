@@ -581,3 +581,32 @@ The complete bundles and verified typed inventories are retained in
 | `managed-replay` | `6d619f6132ef4be1906574d8ba9a3d60a68ce1ebcc192947ca7695bb36730035` |
 | `managed-manual` | `fd4a8a482bdc2d16fc562e3ad0f66dfc0c62dc6604c2113843a38f07f5ec8042` |
 | `package-replay` | `8590e7d22109089cc5bbcb01c50ca30d736c15d5cf22ed4479eb36c4ee585999` |
+
+### Managed GPT slot pin qualification
+
+Revision `9d5bde375` replayed the retained signed x86-64 ext2 guest. The
+runner sent the disk and root UUIDs to `vinix-vm trial-slot` in uppercase and
+matched the normalized ticket and fresh guest receipt against the candidate's
+disk, EFI and root IDs. The SSH observer refused a wrong host key, retried
+pending first-frame readiness and verified three responsive samples from the
+same boot. The confirmed candidate stayed up past its 62-second deadline.
+A separate run confirmed from a console-captured receipt and three pinned
+SSH health samples, then kept the candidate running past its 42-second
+deadline. In both runs, an unconfirmed EFI-only trial returned to the
+original slot after its 15-second deadline. The original disk and VARS
+digests matched and `qemu-img check` passed on both managed disks.
+
+With retained signed installation receipts and controlled OpenSSH replies,
+both confirmation commands refused a ticket with a different root UUID
+before requesting health or writing confirmation. All nine focused V test
+files passed in both the native and AddressSanitizer/UndefinedBehaviorSanitizer
+runs. The ticket tests covered omitted pins, malformed pins and an in-place
+pin change after the observer read the ticket.
+
+Both archives restored with complete path, mode, link and byte comparisons.
+They are retained under `~/.local/state/vinix/section18-managed-gpt-pins.OIoxkS`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `managed-gpt-pins.tar.gz` | `2e7857fdcf625ebeb3455994e410a7f46b6df40e5c749578d21839419545a8ae` |
+| `manual/managed-gpt-pins-manual.tar.gz` | `68721363f39e986367f5c0fdd12c2104692c3bdf1092778e0272fc1a8bfab2b2` |
