@@ -994,6 +994,13 @@ fn kmain() {
 		}
 	}
 	if have_dt {
+		if chosen := devicetree.find_node('/chosen') {
+			if version := devicetree.get_string_prop(chosen, 'asahi,m1n1-stage2-version') {
+				if version.len > 0 && version.len <= 128 {
+					C.kprintf(c'm1n1: booted stage 2 %.*s\n', i32(version.len), version.str)
+				}
+			}
+		}
 		if psci := devicetree.find_compatible('arm,psci-0.2') {
 			if devicetree.get_string_prop(psci, 'method') or { '' } == 'smc' {
 				cpu.configure_psci_smc()

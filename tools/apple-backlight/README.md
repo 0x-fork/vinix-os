@@ -53,8 +53,10 @@ v run tools/apple-backlight/replace_m1n1_stage2.v \
 The tool writes `test-stage2/boot.bin` and prints the image and retained
 payload checksums. Keep the original image for restoration before replacing
 `/m1n1/boot.bin` on the mounted EFI partition. The replacement takes effect
-on the next firmware boot. On that boot, check for `/dev/apple-panel-bl`
-and verify that changing brightness in Settings changes the physical panel.
+on the next firmware boot. Check the version that actually handed off to
+Vinix with `grep 'm1n1: booted stage 2' /proc/bootlog`. Then check for
+`/dev/apple-panel-bl` and verify that changing brightness in Settings changes
+the physical panel.
 
 The December 3, 2026 J313 check used Vinix `a486039a5` and installed m1n1
 `v1.4.21`. The kernel adopted both locked DART roots and timed out waiting for
@@ -70,6 +72,14 @@ both parts of the candidate passed byte-for-byte readback. Hardware testing
 is pending. The external evidence archive is
 `~/.local/state/vinix/m1-brightness-m1n1-2.0.1.J5ZesW.tar.gz` with SHA256
 `28d6e18dd9166ff8303ebec1b961b7a6a86aa7663b300a6b33be46f1705afcd7`.
+
+A later SSH readback after the M1 restarted still matched the installed
+`v1.4.21` image. Vinix reported the EFI partition read-only. Repacking the
+readback with the official `v2.0.1` release produced the same candidate
+checksum. The boot-log version check passed under ARM64 QEMU with a device
+tree carrying the m1n1 version property and a kernel built from `5ad326506`
+plus the logging change. The readback, candidate and test logs are retained
+with checksums in `~/.local/state/vinix/m1-stage2-check.l0hiyN/`.
 
 ## What is implemented
 
