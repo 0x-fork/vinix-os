@@ -1105,6 +1105,28 @@ The archive SHA-256 is
 A fresh restoration matched all 257 typed inventory entries and reproduced
 the retained comparison outputs byte for byte.
 
+### Count-only rollout transition qualification
+
+Revision `5326cdb7b` passed the native fleet PTY fixture. Exact JSON checks
+covered all six directions, identical host states with different attempt
+outcomes, and a torn final checkpoint. Invalid histories, unapproved
+reviews, and unsafe journal permissions returned empty standard output.
+
+An offline replay of the retained AArch64 and x86-64 packaged OpenSSH
+journals passed in standard and AddressSanitizer and UndefinedBehaviorSanitizer
+builds with an empty executable search path. The replay checked forward and
+reverse comparisons and refused to combine an original rollout with a
+separately approved recovery. The x86-64 Linux workstation tool linked
+statically using temporary space on a RAM disk.
+
+The source patch, tested binaries, complete native fixture, captured inputs,
+and replay outputs are in
+`~/.local/state/vinix/section18-fleet-result-changes.aBfeOu/fleet-result-changes.tar.gz`.
+Its SHA-256 is
+`a2e62f6114290559b2084a28bdb72cbc741d5e3a23e18ef4c713053bdd3d772e`.
+A fresh restoration matched all 284 typed inventory entries and reproduced
+the retained replay outputs byte for byte.
+
 ### Checkpoint recovery audit qualification
 
 Revision `8e3c66d93` passed the native PTY fixture. It selected only the
