@@ -51,6 +51,7 @@ pub const commands = [
 	Command{'users', 'admin', ['NAME', 'on|off'], auth, ['run', 'account-admin'], false},
 	Command{'storage', 'mounts', [], '', ['/proc/mounts'], false},
 	Command{'storage', 'mounts-json', [], '/usr/sbin/vinix-system', ['mounts-json'], false},
+	Command{'storage', 'mounts-capacity-json', [], '/usr/sbin/vinix-system', ['mounts-capacity-json'], false},
 	Command{'storage', 'capacity-json', ['PATH'], '/usr/sbin/vinix-system', ['filesystem-capacity-json'], false},
 	Command{'storage', 'status', ['DEVICE'], '/usr/sbin/vinix-volume', ['status'], false},
 	Command{'storage', 'status-json', ['DEVICE'], '/usr/sbin/vinix-volume', ['status-json'], false},

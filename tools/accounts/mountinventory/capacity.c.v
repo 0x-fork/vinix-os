@@ -48,6 +48,10 @@ pub fn read_capacity(path string) !Capacity {
 	if C.vinix_mount_statvfs(path.str, &stats) != 0 {
 		return error('could not read filesystem capacity: ${os.last_error()}')
 	}
+	return capacity_report(&stats)
+}
+
+fn capacity_report(stats &C.vinix_mount_statvfs) !Capacity {
 	unit := if stats.f_frsize > 0 { stats.f_frsize } else { stats.f_bsize }
 	return capacity_from_stats(unit, stats.f_blocks, stats.f_bfree, stats.f_bavail,
 		stats.f_flag & u64(C.ST_RDONLY) != 0)

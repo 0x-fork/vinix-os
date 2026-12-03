@@ -27,6 +27,7 @@ const escaped_source = r'/tmp/source\040mount\134part'
 const bind_path = '/tmp/bind mount'
 const escaped_bind = r'/tmp/bind\040mount'
 const private_path = '/tmp/private-capacity/child'
+const covered_path = '/tmp/covered-capacity'
 
 fn run(command string, args []string) os.Result {
 	mut child := os.new_process(command)
@@ -86,6 +87,60 @@ fn check_capacity() ! {
 	}
 }
 
+fn check_mount_capacities(mounts mountinventory.Inventory) ! {
+	args := ['storage', 'mounts-capacity-json']
+	result := run(admin, args)
+	direct := run('/usr/sbin/vinix-system', ['mounts-capacity-json'])
+	if result.exit_code != 0 || direct.exit_code != 0 {
+		return error('mount capacity inventory failed. ${result.output}${direct.output}')
+	}
+	report := json2.decode[mountinventory.CapacityInventory](result.output)!
+	direct_report := json2.decode[mountinventory.CapacityInventory](direct.output)!
+	if report.version != 1 || direct_report.version != 1 || report.mounts.len != mounts.mounts.len
+		|| direct_report.mounts.len != mounts.mounts.len {
+		return error('mount capacity inventory changed the mount table')
+	}
+	for i, row in report.mounts {
+		if json2.encode(row.mount) != json2.encode(mounts.mounts[i])
+			|| json2.encode(row.mount) != json2.encode(direct_report.mounts[i].mount)
+			|| row.status != direct_report.mounts[i].status {
+			return error('mount capacity inventory changed mount metadata. ${json2.encode(row)}')
+		}
+		if row.status == .measured {
+			capacity := row.capacity or { return error('a measured mount has no capacity') }
+			if capacity.version != 1 || capacity.allocation_unit_bytes == 0
+				|| capacity.available_bytes > capacity.free_bytes
+				|| capacity.free_bytes > capacity.total_bytes || capacity.read_only != row.mount.read_only {
+				return error('invalid measured capacity. ${json2.encode(row)}')
+			}
+		} else if _ := row.capacity {
+			return error('an unmeasured mount exposed capacity. ${json2.encode(row)}')
+		}
+	}
+	for point in [escaped_source, escaped_bind, '/proc'] {
+		rows := report.mounts.filter(it.mount.mount_point == point && it.status == .measured)
+		if rows.len != 1 { return error('no confirmed capacity at ${point}. ${result.output}') }
+		capacity := rows[0].capacity or { return error('missing measured capacity at ${point}') }
+		if (point == '/proc') != (capacity.total_bytes == 0) {
+			return error('unexpected total capacity at ${point}. ${json2.encode(capacity)}')
+		}
+	}
+	restricted := report.mounts.filter(it.mount.mount_point == private_path)
+	covered := report.mounts.filter(it.mount.mount_point == covered_path)
+	if restricted.len != 1 || restricted[0].status != .unavailable || covered.len != 2
+		|| covered.filter(it.status == .different_mount).len != 1
+		|| covered.filter(it.status == .measured).len != 1 {
+		return error('restricted or covered mount received an incorrect capacity. ${result.output}')
+	}
+	extra := run(admin, [...args, '/proc/1/mountinfo'])
+	direct_extra := run('/usr/sbin/vinix-system', ['mounts-capacity-json', '/tmp'])
+	help := run(admin, ['help', 'storage'])
+	if extra.exit_code != 2 || direct_extra.exit_code != 1 || help.exit_code != 0
+		|| !help.output.contains('storage mounts-capacity-json') {
+		return error('mount capacity inventory argument dispatch failed')
+	}
+}
+
 fn ordinary_namespace() ! {
 	if C.unshare(C.CLONE_NEWNS) != 0 {
 		return error('could not copy the mount namespace: ${os.last_error()}')
@@ -100,6 +155,11 @@ fn ordinary_namespace() ! {
 	if C.mount(c'none', &char(bind_path.str), unsafe { nil },
 		u64(C.MS_BIND | C.MS_REMOUNT | C.MS_RDONLY | C.MS_NODEV), unsafe { nil }) != 0 {
 		return error('could not make the bind mount read-only: ${os.last_error()}')
+	}
+	for path in [private_path, covered_path, covered_path] {
+		if C.mount(c'tmpfs', &char(path.str), c'tmpfs', 0, unsafe { nil }) != 0 {
+			return error('could not attach fixture mount ${path}: ${os.last_error()}')
+		}
 	}
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('could not enter the ordinary account')
@@ -123,6 +183,7 @@ fn ordinary_namespace() ! {
 		return error('mount text or fixed argument dispatch failed')
 	}
 	check_capacity()!
+	check_mount_capacities(report)!
 }
 
 fn qualify() ! {
@@ -133,11 +194,14 @@ fn qualify() ! {
 	if C.mkdir(c'/tmp/private-capacity', 0o700) != 0 || C.mkdir(private_path.str, 0o755) != 0 {
 		return error('could not create the restricted capacity path: ${os.last_error()}')
 	}
+	if C.mkdir(covered_path.str, 0o755) != 0 {
+		return error('could not create the covered mountpoint: ${os.last_error()}')
+	}
 	capacity_report(run(admin, ['storage', 'capacity-json', private_path]))!
 	child := run('/sbin/init', ['--ordinary-namespace'])
 	if child.exit_code != 0 { return error(child.output.trim_space()) }
 	parent := snapshot()!
-	if parent.mounts.any(it.mount_point == escaped_source || it.mount_point == escaped_bind) {
+	if parent.mounts.any(it.mount_point in [escaped_source, escaped_bind, private_path, covered_path]) {
 		return error('the parent saw mounts from the copied namespace')
 	}
 }
@@ -155,6 +219,7 @@ fn main() {
 	start := 'HWTEST START mounts-json\n'
 	C.write(serial, start.str, uint(start.len))
 	mut message := 'HWTEST CAPACITY PASS caller namespace, read-only bind, and restricted path\n' +
+		'HWTEST MOUNT CAPACITY PASS descriptor identity, covered and restricted mounts\n' +
 		'HWTEST PASS mounts-json uid=1000 private namespace and read-only bind\n'
 	qualify() or {
 		message = 'HWTEST FAIL mounts-json. ${err.msg()}\n'

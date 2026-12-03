@@ -12,7 +12,7 @@ session, use `ssh -t` when a command needs an interactive password prompt.
 | `services` | `ssh-check` validates the packaged OpenSSH configuration and host keys | Administrator password or root through `vinix-authd` |
 | `services` | `audit-status`, `audit-status-json` show the background collector's state and progress. `audit-flush` saves the current kernel security snapshot | Administrator password or root through `vinix-authd` |
 | `users` | `list`, `list-json`, `list-json-after UID`, `check`, `add`, `remove`, `rename`, `password`, `lock`, `admin` | Administrator password or root through `vinix-authd` |
-| `storage` | `mounts`, `mounts-json`, `capacity-json PATH`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount and capacity views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
+| `storage` | `mounts`, `mounts-json`, `mounts-capacity-json`, `capacity-json PATH`, `status DEVICE`, `status-json DEVICE`, `health DEVICE`, `health-json DEVICE`, and reviewed mapping creation, growth and removal | Mount and capacity views use the caller's namespace. Device reads follow the device permissions. Applying a reviewed change requires an administrator password or root |
 | `network` | `status` reads interface traffic counters. `interfaces` lists current links and addresses. `routes` groups published routes by output interface. `snapshot-json` gathers links, addresses, routes and counters in one report. `hostname NAME` changes and saves the hostname. `hosts` manages local mappings. `dns` shows the active resolver profile. The `hosts-*` and `dns-*` commands review and apply changes | Counter, interface, route, mapping and profile reads are public. Changes require an administrator password or root |
 | `updates` | `status` shows the installed image and any cached release notice. `status-json` reports the release tags, channels and their comparison for scripts | Read access to the release marker and cached notice |
 | `updates` | `list`, `review-upgrade`, `apply-upgrade FINGERPRINT` manage application updates | Package service read permissions. Applying a reviewed change requires an administrator password or root |
@@ -238,6 +238,24 @@ against the durable archive at
 `~/.local/state/vinix/section18-storage-capacity.FY0Wu5/filesystem-capacity.tar.gz`.
 Its SHA-256 is
 `4ee1a70ce9ca21cd8f90ac152fed49d1c4e97e7c8793f94269ca1df8fc80c415`.
+
+### Read capacity by mount
+
+`vinix-admin storage mounts-capacity-json` returns a version 1 JSON object
+whose `mounts` array follows the caller's mount table in its original order.
+Each row contains the same `mount` metadata as `mounts-json`, a `status`, and
+the `capacity` fields documented above when measured. The command samples each
+mount in order under the caller's credentials. It verifies the mount ID and
+device numbers on the open descriptor before using it to read capacity.
+
+| Status | Meaning |
+| --- | --- |
+| `measured` | The descriptor matched the listed mount and returned valid capacity counters. |
+| `different_mount` | The mount point resolved to a different mount, for example when a newer mount covers it. |
+| `unavailable` | The path could not be opened, the kernel did not report a mount ID, or capacity could not be read. |
+
+An unmeasured row omits `capacity`. If the mount table itself cannot be read,
+the command exits with an error and leaves standard output empty.
 
 ### Read the local account inventory
 

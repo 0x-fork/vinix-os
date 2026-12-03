@@ -18,6 +18,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['users', 'list-json-after'], ['users', 'list-json-after', '1', '2'], ['services', 'list', 'service.enable'],
 		['storage', 'create', '/dev/vda'], ['network', 'hostname', 'a', 'b'],
 		['storage', 'mounts-json', '/proc/1/mountinfo'], ['storage', 'status-json'],
+		['storage', 'mounts-capacity-json', '/proc/1/mountinfo'],
 		['storage', 'capacity-json'], ['storage', 'capacity-json', '/tmp', 'extra'],
 		['storage', 'status-json', '/dev/vda', 'other'], ['storage', 'health-json'],
 		['storage', 'health-json', '/dev/vda', 'other'],
@@ -103,10 +104,12 @@ fn test_account_inventory_uses_the_fixed_administrator_action() ! {
 }
 
 fn test_mount_inventory_runs_with_the_callers_credentials() ! {
-	mounts := find(['storage', 'mounts-json'])!
-	assert mounts.program == '/usr/sbin/vinix-system'
-	assert mounts.argv([], false) == ['mounts-json']
-	assert mounts.argv([], true) == ['mounts-json']
+	for name in ['mounts-json', 'mounts-capacity-json'] {
+		mounts := find(['storage', name])!
+		assert mounts.program == '/usr/sbin/vinix-system'
+		assert mounts.argv([], false) == [name]
+		assert mounts.argv([], true) == [name]
+	}
 }
 
 fn test_filesystem_capacity_uses_the_callers_path_and_credentials() ! {
