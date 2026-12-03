@@ -25,6 +25,12 @@ system. Use `--execute` to start the staged image or `--unload` to discard it.
 Loading or executing an image requires effective UID 0 and `CAP_SYS_BOOT`
 in the initial user namespace, with a securelevel of 0 or lower.
 
+The loader reads the ELF into virtually contiguous memory backed by
+individual pages. Supported kernels reserve two 32 MiB regions before
+starting userspace for the replacement kernel, its page tables and handoff
+data. An image that exceeds the reserved space still needs a suitable
+contiguous allocation when staged.
+
 On M1, the loader stops the native panel worker and waits for RTKit to
 acknowledge that DCP has quiesced. It removes the old kernel's DCP and PIODMA
 mappings, restores the original DART tables, and verifies translation cache

@@ -105,3 +105,18 @@ SSH remained available and the boot ID and online CPUs stayed the same.
 The retained bundle is `/Users/alex/.local/state/vinix/m1-warm-reload.upOUwy`.
 Its `SHA256SUMS` digest is
 `1691082131faed31141ddbabfcdbe00889dd500936c6d325065056c4300f7823`.
+
+## Staging memory regression
+
+Build the resident and replacement with `LIMINE_MP=1` and
+`VFLAGS='-d warmboot_selftest'` in a separate checkout. Run `reload` with
+`VINIX_WARMBOOT_REQUIRE_RESERVES=1`. The test build disables runtime arena
+allocation after boot so staging has to use the reserved regions. The guest
+loads the same image three times before unloading, then performs the two
+four-CPU handoffs.
+
+The ELF loader tests and all three ARM64 scenarios passed on QEMU 11.1.3
+with the changes applied to `0bb3970b7abd49f4a385eb1ffce2e26c82bf74b7`.
+The bundle is `/Users/alex/.local/state/vinix/m1-warm-staging-fix`. Its
+`QUALIFICATION_SHA256SUMS` digest is
+`b4afaff689f949b94bf8f44cbb50673ff8dadc9dfcbaaec1706e5b1cf98489bf`.

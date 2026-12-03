@@ -80,11 +80,14 @@ fn reload(mut console os.File) {
 		mut replacement := os.open('/boot/replacement.elf') or { panic(err) }
 		checked(load(replacement.fd, 4) == 0, 'load replacement')
 		checked(load(invalid.fd, 4) == -1 && C.errno == C.ENOEXEC, 'reject invalid replacement of staged image')
+		checked(load(replacement.fd, 4) == 0, 'replace staged image in the second arena')
+		checked(load(replacement.fd, 4) == 0, 'reuse the released first arena')
 		checked(load(-1, 1) == 0, 'unload')
 		checked(execute() == -1 && C.errno == C.ENOENT, 'execute after unload')
 		replacement.close()
 		invalid.close()
 		console.writeln('WARMBOOT TEST permissions, invalid ELF, unload and empty execute passed') or { panic(err) }
+		console.writeln('WARMBOOT TEST staged replacement and arena reuse passed') or { panic(err) }
 	} else {
 		console.writeln('WARMBOOT TEST replacement on all four CPUs, round ${round}') or { panic(err) }
 	}

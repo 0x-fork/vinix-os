@@ -14,6 +14,7 @@ import warmboot.image
 const warm_bridge_va = u64(0xffffffff40000000)
 const warm_table_space = u64(517) * kernel_page_size
 const warm_stack_space = u64(0x10000)
+const warm_arena_size = u64(32) * 1024 * 1024
 // This ID identifies the handoff response layout, including the original
 // firmware root and memory map needed by later replacements.
 const warm_id = image.RequestId{0x91d2376df61b1af9, 0x85a07b80fa62d0f9}
@@ -49,6 +50,71 @@ struct WarmOrigin {
 }
 
 __global warm_registers WarmRegisters
+
+struct WarmArena {
+mut:
+	physical u64
+	used bool
+}
+
+__global warm_arenas [2]WarmArena
+
+// Called before PID 1 starts. Limine's kernel address response describes a
+// contiguous physical image. Hold two arenas so a failed load can leave the
+// previous image staged even after ordinary allocations fragment RAM.
+pub fn reserve_warm_arenas() {
+	for mut arena in warm_arenas {
+		arena.physical = u64(pmm_alloc_nozero_fallible(warm_arena_size / page_size))
+		if arena.physical == 0 {
+			C.kprintf(c'warmboot: could not reserve a replacement arena at boot\n')
+		}
+	}
+	$if warmboot_selftest ? {
+		if warm_arenas[0].physical != 0 && warm_arenas[1].physical != 0 {
+			C.kprintf(c'WARMBOOT TEST both replacement arenas reserved\n')
+		}
+	}
+}
+
+// The runtime caller serializes allocation and release with the power
+// transition lock. The early entry test runs alone on its boot CPU.
+fn take_warm_arena(span u64) u64 {
+	if span <= warm_arena_size {
+		for mut arena in warm_arenas {
+			if arena.physical != 0 && !arena.used {
+				arena.used = true
+				unsafe { C.memset(voidptr(arena.physical + higher_half), 0, span) }
+				return arena.physical
+			}
+		}
+	}
+	$if warmboot_selftest ? {
+		// The runtime test must exercise the reservations. Early entry runs
+		// before either reservation has been made.
+		if warm_arenas[0].physical != 0 || warm_arenas[1].physical != 0 { return 0 }
+	}
+	return u64(pmm_alloc_fallible(span / page_size))
+}
+
+fn release_warm_arena(physical u64, span u64) {
+	for mut arena in warm_arenas {
+		if arena.physical == physical {
+			arena.used = false
+			return
+		}
+	}
+	pmm_free(voidptr(physical), span / page_size)
+}
+
+// ELF input needs a contiguous virtual view for validation. Its backing
+// pages can be anywhere because Limine never sees this temporary copy.
+pub fn warm_file_buffer(length u64) voidptr {
+	return vmap_alloc(lib.div_roundup(length, page_size))
+}
+
+pub fn release_warm_file_buffer(buffer voidptr) {
+	vmap_free(u64(buffer))
+}
 
 pub fn capture_warm_registers() {
 	if arrived_from_warmboot() {
@@ -219,14 +285,14 @@ pub fn prepare_warm_image(raw []u8, cpus int, status &u64) ?WarmImage {
 	meta_size := lib.align_up(page_size + u64(next.len) * 32, page_size)
 	span := lib.align_up(plan.image_size + warm_table_space + kernel_page_size +
 		warm_stack_space * u64(cpus) + meta_size, page_size)
-	physical := u64(pmm_alloc_fallible(span / page_size))
+	physical := take_warm_arena(span)
 	if physical == 0 {
 		unsafe { *status = errno.enomem }
 		return none
 	}
 	mut keep := false
 	defer {
-		if !keep { pmm_free(voidptr(physical), span / page_size) }
+		if !keep { release_warm_arena(physical, span) }
 	}
 	virt := physical + higher_half
 	count := image.reserve_arm64_arena(original_regions, physical, span, mut next_regions)?
@@ -332,7 +398,7 @@ pub fn prepare_warm_image(raw []u8, cpus int, status &u64) ?WarmImage {
 }
 
 pub fn (prepared WarmImage) release() {
-	pmm_free(voidptr(prepared.physical), prepared.span / page_size)
+	release_warm_arena(prepared.physical, prepared.span)
 }
 
 pub fn (prepared WarmImage) map_bridge() bool {

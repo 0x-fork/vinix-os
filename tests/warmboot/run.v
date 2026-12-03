@@ -10,6 +10,19 @@ fn main() {
 	if replacement != '' {
 		binaries << hwhost.RootBinary{source: replacement, path: 'boot/replacement.elf'}
 	}
+	mut reload_markers := [
+		'HWTEST START reload',
+		'WARMBOOT TEST permissions, invalid ELF, unload and empty execute passed',
+		'WARMBOOT TEST staged replacement and arena reuse passed',
+		'WARMBOOT: CPUs parked and DMA stopped; entering replacement',
+		'WARMBOOT PASS replacement ARM64 kernel reached its own page tables',
+		'WARMBOOT TEST replacement on all four CPUs, round 1',
+		'WARMBOOT TEST replacement on all four CPUs, round 2',
+		'HWTEST PASS reload',
+	]
+	if os.getenv('VINIX_WARMBOOT_REQUIRE_RESERVES') == '1' {
+		reload_markers << 'WARMBOOT TEST both replacement arenas reserved'
+	}
 	suite := hwhost.Suite{
 		name:      'warmboot'
 		guest:     'tests/warmboot/guest.v'
@@ -58,15 +71,7 @@ fn main() {
 				'-device', 'virtio-blk-device,drive=round',
 				'-netdev', 'user,id=warmnet', '-device', 'virtio-net-device,netdev=warmnet',
 			]
-			required: [
-				'HWTEST START reload',
-				'WARMBOOT TEST permissions, invalid ELF, unload and empty execute passed',
-				'WARMBOOT: CPUs parked and DMA stopped; entering replacement',
-				'WARMBOOT PASS replacement ARM64 kernel reached its own page tables',
-				'WARMBOOT TEST replacement on all four CPUs, round 1',
-				'WARMBOOT TEST replacement on all four CPUs, round 2',
-				'HWTEST PASS reload',
-			]
+			required: reload_markers
 			ending: .running
 			timeout: 120
 		}]

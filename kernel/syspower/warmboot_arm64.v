@@ -12,7 +12,6 @@ import file
 import gpu.agx.driver as agx
 import gpu.dcp
 import katomic
-import lib
 import memory
 import pagecache
 import sched
@@ -34,6 +33,7 @@ __global (
 pub fn configure_warmboot(qemu bool, m1 bool) {
 	warm_qemu = qemu
 	warm_supported = (qemu || m1) && cpu_locals.len <= memory.warm_max_cpus
+	if warm_supported { memory.reserve_warm_arenas() }
 }
 
 fn begin_warm_transition() bool {
@@ -57,21 +57,19 @@ pub fn load_warm_kernel(fdnum int, unload bool) u64 {
 	size := fd.handle.resource.stat.size
 	if size < 64 || u64(size) > memory.warm_max_file { return errno.enoexec }
 	length := u64(size)
-	pages := lib.div_roundup(length, page_size)
-	physical := memory.pmm_alloc_nozero_fallible(pages)
-	if physical == unsafe { nil } { return errno.enomem }
-	defer { memory.pmm_free(physical, pages) }
-	address := u64(physical) + higher_half
+	buffer := memory.warm_file_buffer(length)
+	if buffer == unsafe { nil } { return errno.enomem }
+	defer { memory.release_warm_file_buffer(buffer) }
 	mut offset := u64(0)
 	for offset < length {
 		count := if length - offset > warm_read_chunk { warm_read_chunk } else { length - offset }
-		read, err := file.pread_pinned_descriptor(mut fd, voidptr(address + offset),
+		read, err := file.pread_pinned_descriptor(mut fd, voidptr(u64(buffer) + offset),
 			count, i64(offset), false)
 		if err != 0 { return err }
 		if read == 0 || read > count { return errno.enoexec }
 		offset += read
 	}
-	raw := unsafe { voidptr(address).vbytes(int(length)) }
+	raw := unsafe { buffer.vbytes(int(length)) }
 	status := u64(0)
 	prepared := memory.prepare_warm_image(raw, cpu_locals.len, unsafe { &status }) or { return status }
 	if warm_loaded { warm_image.release() }
