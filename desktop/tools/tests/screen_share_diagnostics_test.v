@@ -544,6 +544,7 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	mut timed_controls := []ui2.Element{}
 	_ = desktop.screen_share_controls(mut timed_controls, 14, 236)
 	assert timed_controls.any(it.id == frame_owned_text_id && it.text.contains('15:00'))
+	assert timed_controls.any(it.id == action_screen_share_pause_video)
 	free_tree(ui2.screen(0, timed_controls))
 	check_screen_share_countdown_frames(&desktop)
 	desktop.dirty = false
@@ -552,6 +553,24 @@ fn test_screen_share_journal_records_only_approved_lifecycle_changes() ! {
 	assert desktop.screen_share_countdown_wait(5000, timed_now + 1) == 999
 	desktop.update_screen_share_countdown(timed_now + 1000)
 	assert desktop.dirty && desktop.screen_share_seconds == 899
+	desktop.handle_tray_action(action_screen_share_pause_video)
+	assert desktop.screen_share.video_paused()
+	begin_frame_elements()
+	paused_controls := desktop.tray_element_fragment_for_share_test()
+	assert paused_controls.children.any(it.id == action_screen_share_resume_video)
+	assert paused_controls.children.all(it.id != action_screen_share_pause_video)
+	assert paused_controls.children.any(it.id == action_screen_share && it.text == tr('tray.share.video.paused'))
+	assert paused_controls.children.any(it.id == frame_owned_text_id && it.text.contains('14:59'))
+	free_tree(paused_controls)
+	check_screen_share_countdown_frames(&desktop)
+	desktop.handle_tray_action(action_screen_share)
+	desktop.handle_tray_action(action_screen_share_resume_video)
+	assert desktop.screen_share.video_paused() && desktop.tray.flyout != .share
+	desktop.handle_tray_action(action_screen_share)
+	desktop.handle_tray_action(action_screen_share_resume_video)
+	assert !desktop.screen_share.video_paused() && desktop.tray.flyout == .share
+	desktop.handle_tray_action(action_screen_share_pause_video)
+	assert desktop.screen_share.video_paused()
 	desktop.update_screen_share_countdown(timed_now + 899_999)
 	assert desktop.screen_share_seconds == 1
 	desktop.tick_screen_share_at(false, timed_now + 899_999)

@@ -5473,6 +5473,18 @@ tray.share.timed_active
 tray.share.timed_remaining
 Только просмотр. Осталось {0}.
 -----
+tray.share.video.pause
+Пауза видео
+-----
+tray.share.video.resume
+Включить видео
+-----
+tray.share.video.paused
+Видео на паузе
+-----
+tray.share.video.paused_remaining
+Видео на паузе. Осталось {0}.
+-----
 tray.share.deny
 Отклонить
 -----

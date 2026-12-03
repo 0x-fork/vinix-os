@@ -5472,6 +5472,18 @@ Partage temporaire en lecture seule.
 tray.share.timed_remaining
 Lecture seule. Encore {0}.
 -----
+tray.share.video.pause
+Pause vidéo
+-----
+tray.share.video.resume
+Reprendre vidéo
+-----
+tray.share.video.paused
+Vidéo en pause
+-----
+tray.share.video.paused_remaining
+Vidéo en pause. Encore {0}.
+-----
 tray.share.deny
 Refuser
 -----

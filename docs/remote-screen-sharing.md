@@ -46,6 +46,15 @@ audio. Select the taskbar badge to see how much viewing time is left. Both
 countdowns show minutes and seconds and keep one second visible until the
 grant reaches its deadline.
 
+During view-only sharing, open the red taskbar badge and choose **Pause
+video**. The viewer can keep the frames already delivered, and desktop
+changes stay local until you choose **Resume video**. If a framebuffer
+update was already being written, pausing closes the connection before any
+more of it can be sent. Start a new invitation to reconnect in that case.
+The original viewing deadline, session lock and display privacy controls
+still apply while paused. Clipboard, file and audio transfers retain their
+independent local consent controls.
+
 The share closes when the display blanks, its dimensions change, an application
 takes over the physical display, or the desktop exits. It streams the composed
 desktop at up to 640 × 480 and five frames per second. The viewer can see the
@@ -88,7 +97,7 @@ attribute the stop.
 
 | Event | When recorded |
 | --- | --- |
-| `screen_share_stopped_locally` | The local user chooses **Stop sharing** after approving a viewer |
+| `screen_share_stopped_locally` | The local user chooses **Stop sharing** or pauses a framebuffer update that has started writing |
 | `screen_share_viewer_disconnected` | An approved viewer socket returns EOF or a closure error while the server checks the connection, reads, or writes |
 | `screen_share_stopped_session_switch` | The desktop ends sharing before requesting the greeter from **Super+L** or **Switch user** |
 | `screen_share_stopped_display_privacy` | The desktop ends sharing for display blanking or a sleep request |

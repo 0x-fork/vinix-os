@@ -5482,6 +5482,18 @@ Timed sharing. View only.
 tray.share.timed_remaining
 View only. {0} remaining.
 -----
+tray.share.video.pause
+Pause video
+-----
+tray.share.video.resume
+Resume video
+-----
+tray.share.video.paused
+Video paused
+-----
+tray.share.video.paused_remaining
+Video paused. {0} left.
+-----
 tray.share.deny
 Deny
 -----

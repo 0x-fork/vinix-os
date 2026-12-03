@@ -532,6 +532,77 @@ fn timed_view_expiry_test(mut server remoteshare.Server, frame remoteshare.Frame
 	expect_eof(upload.fd)!
 }
 
+fn video_pause_test(mut server remoteshare.Server, frame remoteshare.Frame) ! {
+	now := i64(60_000)
+	mut peer := finish_test_handshake(mut server, frame, now, .timed_view_only)!
+	defer { peer.close() }
+	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]
+	send_bytes(peer.fd, request)!
+	server.tick(frame, true, now)
+	if read_bytes(peer.fd, 20)![16..] != [u8(0x56), 0x34, 0x12, 0] {
+		return error('viewer did not receive the last active frame')
+	}
+	if !server.set_video_paused(true, now + 1) || !server.video_paused() {
+		return error('local video pause failed')
+	}
+	pixels := [u32(0xabcdef), 0, 0, 0]!
+	changed := remoteshare.Frame{...frame, pixels: unsafe { &pixels[0] }}
+	send_bytes(peer.fd, request)!
+	server.tick(changed, true, now + 300)
+	server.tick(changed, true, now + 600)
+	if readable(peer.fd, 0) || !server.video_paused() || server.pending_frame() {
+		return error('a changed desktop frame leaked while video was paused')
+	}
+	if !server.send_clipboard('a', now + 601) {
+		return error('video pause blocked an independent clipboard approval')
+	}
+	server.tick(changed, false, now + 601)
+	if read_bytes(peer.fd, 9)! != [u8(3), 0, 0, 0, 0, 0, 0, 1, `a`] || readable(peer.fd, 0) {
+		return error('video pause did not isolate independently approved clipboard bytes')
+	}
+	if !server.set_video_paused(false, now + 602) || !server.pending_frame() {
+		return error('local resume lost the pending viewer request')
+	}
+	server.tick(changed, false, now + 602)
+	if read_bytes(peer.fd, 20)![16..] != [u8(0xef), 0xcd, 0xab, 0] {
+		return error('confirmed resume did not deliver the changed frame')
+	}
+	deadline := now + 900_000
+	if !server.set_video_paused(true, deadline - 1) || server.remaining_ms(deadline - 1) != 1
+		|| server.set_video_paused(false, deadline) || server.take_stop_reason() != .view_expired {
+		return error('video pause or resume changed the original share deadline')
+	}
+	expect_eof(peer.fd)!
+}
+
+fn partial_video_pause_test(mut server remoteshare.Server) ! {
+	pixels := []u32{len: 640 * 480}
+	defer { unsafe { pixels.free() } }
+	frame := remoteshare.Frame{pixels: pixels.data, width: 640, height: 480, stride: 640}
+	now := i64(70_000)
+	mut peer := finish_test_handshake(mut server, frame, now, .view_only)!
+	defer { peer.close() }
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])!
+	server.tick(frame, false, now)
+	header := read_bytes(peer.fd, 16)!
+	if header[0] != 0 || server.input_events() != C.POLLOUT {
+		return error('fixture did not start writing a full-size framebuffer')
+	}
+	if server.set_video_paused(true, now + 1) || server.phase() != .off
+		|| server.take_stop_reason() != .local_request {
+		return error('pause kept a connection with a partly transmitted frame')
+	}
+	mut received := header.len
+	mut buffer := [4096]u8{}
+	for readable(peer.fd, 3000) {
+		count := C.read(peer.fd, &buffer[0], buffer.len)
+		if count == 0 { return }
+		if count < 0 || received + count > 128 * 1024 { break }
+		received += count
+	}
+	return error('paused transport did not close after sending only its first write')
+}
+
 fn write_stall_test(mut server remoteshare.Server) ! {
 	pixels := []u32{len: 640 * 480}
 	defer { unsafe { pixels.free() } }
@@ -700,6 +771,8 @@ fn session_test(ready_pipe int) ! {
 	control_expiry_test(mut server, frame)!
 	timed_view_expiry_test(mut server, frame)!
 	invitation_countdown_test(mut server, frame)!
+	video_pause_test(mut server, frame)!
+	partial_video_pause_test(mut server)!
 }
 
 fn guest() ! {
@@ -748,6 +821,7 @@ fn guest() ! {
 	report('HWTEST STEP screen-sharing timed view expired and revoked transfers')
 	report('HWTEST STEP screen-sharing local countdown matched both grant deadlines')
 	report('HWTEST STEP screen-sharing countdown matched invitation and consent deadlines')
+	report('HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame')
 	report('HWTEST STEP screen-sharing clipboard send canceled')
 	report('HWTEST STEP screen-sharing clipboard receive canceled and discarded')
 	report('HWTEST STEP screen-sharing clipboard writes completed once')

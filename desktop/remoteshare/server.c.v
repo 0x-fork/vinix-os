@@ -121,6 +121,8 @@ mut:
 	output        []u8
 	length        int
 	sent          int
+	queued_frame  bool
+	video_pause   bool
 	last_write    i64
 	requested     bool
 	force_frame   bool
@@ -217,7 +219,31 @@ pub fn (s &Server) input_events() i16 {
 	return if s.sent < s.length || s.clipboard.ready_to_write() { C.POLLOUT } else { C.POLLIN }
 }
 
-pub fn (s &Server) pending_frame() bool { return s.requested && (s.force_frame || s.changed) }
+pub fn (s &Server) pending_frame() bool {
+	return !s.video_pause && s.requested && (s.force_frame || s.changed)
+}
+
+pub fn (s &Server) video_paused() bool { return s.video_pause }
+
+// Local view-only approval stays in force while video is paused. A frame
+// that has started writing cannot be removed from an open RFB stream.
+pub fn (mut s Server) set_video_paused(paused bool, now i64) bool {
+	if s.expire_view(now) || s.state != .sharing || s.controlling() || s.video_pause == paused {
+		return false
+	}
+	if paused && s.queued_frame {
+		if s.sent > 0 {
+			s.stop_for(.local_request)
+			return false
+		}
+		s.length = 0
+		s.queued_frame = false
+		s.requested = true
+	}
+	s.video_pause = paused
+	if !paused { s.changed = true }
+	return true
+}
 
 pub fn (mut s Server) invite(now i64) ! {
 	if s.state != .off { return error('screen sharing is already open') }
@@ -339,7 +365,18 @@ pub fn (mut s Server) approve_with_access(frame Frame, now i64, access Access) b
 fn (mut s Server) queue(length int, now i64) {
 	s.length = length
 	s.sent = 0
+	s.queued_frame = false
 	s.last_write = now
+}
+
+fn (mut s Server) queue_frame(frame Frame, now i64) {
+	length := encode_frame(mut s.output, frame, s.width, s.height, s.region, s.format)
+	s.queue(length, now)
+	s.queued_frame = true
+	s.requested = false
+	s.force_frame = false
+	s.changed = false
+	s.next_frame = now + frame_interval
 }
 
 fn peer_closed(socket_error int) bool {
@@ -365,6 +402,7 @@ fn (mut s Server) flush(now i64) bool {
 	s.sent += n
 	s.last_write = now
 	if s.sent == s.length {
+		s.queued_frame = false
 		if s.handshake_write == .pending { s.handshake_write = .completed }
 		if s.clipboard.packet == .text { s.clipboard.send_completed = true }
 	}
@@ -641,11 +679,6 @@ pub fn (mut s Server) tick(frame Frame, presented bool, now i64) {
 	}
 	if s.write_clipboard(now) { return }
 	if !s.pending_frame() || now < s.next_frame { return }
-	length := encode_frame(mut s.output, frame, s.width, s.height, s.region, s.format)
-	s.queue(length, now)
-	s.requested = false
-	s.force_frame = false
-	s.changed = false
-	s.next_frame = now + frame_interval
+	s.queue_frame(frame, now)
 	if !s.flush(now) { s.stop() }
 }

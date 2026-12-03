@@ -5473,6 +5473,18 @@ Vista temporal sin control.
 tray.share.timed_remaining
 Solo lectura. Quedan {0}.
 -----
+tray.share.video.pause
+Pausar video
+-----
+tray.share.video.resume
+Reanudar video
+-----
+tray.share.video.paused
+Video en pausa
+-----
+tray.share.video.paused_remaining
+Video en pausa. Quedan {0}.
+-----
 tray.share.deny
 Rechazar
 -----

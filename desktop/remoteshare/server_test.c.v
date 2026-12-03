@@ -141,6 +141,90 @@ fn test_consent_and_view_only_rfb() ! {
 	assert C.recv(peer.fd, &byte, 1, 0) == 0
 }
 
+fn test_video_pause_keeps_pending_frame_requests_and_clipboard_consent() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	mut pixels := [u32(0x123456)]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 1, height: 1, stride: 1}
+	finish_handshake(mut server, peer.fd, frame, 200, .timed_view_only)!
+	request := [u8(3), 0, 0, 0, 0, 0, 0, 1, 0, 1]
+	send_bytes(peer.fd, request)
+	server.tick(frame, true, 300)
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0x56), 0x34, 0x12, 0]
+
+	// Defer the first write so the fully encoded frame is still unsent.
+	send_bytes(peer.fd, request)
+	assert server.read_client(500)
+	server.queue_frame(frame, 500)
+	assert server.queued_frame && server.sent == 0
+	assert server.set_video_paused(true, 501)
+	assert server.video_paused() && server.requested && server.length == 0
+	assert !server.pending_frame() && server.input_events() == C.POLLIN
+	pixels[0] = 0xabcdef
+	server.tick(frame, true, 800)
+	assert no_bytes_available(peer.fd)
+	assert server.send_clipboard('separately approved', 801)
+	server.tick(frame, false, 801)
+	assert read_bytes(peer.fd, 27)![8..].bytestr() == 'separately approved'
+	assert server.take_clipboard_send_completed()
+	assert no_bytes_available(peer.fd)
+	assert server.set_video_paused(false, 900)
+	assert !server.video_paused() && server.pending_frame()
+	server.tick(frame, false, 900)
+	assert read_bytes(peer.fd, 20)![16..] == [u8(0xef), 0xcd, 0xab, 0]
+
+	deadline := 200 + timed_view_ms
+	assert server.set_video_paused(true, deadline - 1)
+	assert server.remaining_ms(deadline - 1) == 1
+	send_bytes(peer.fd, request)
+	assert !server.set_video_paused(false, deadline)
+	assert server.phase() == .off && !server.video_paused()
+	assert server.take_stop_reason() == .view_expired
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_video_pause_closes_a_transport_with_a_partly_written_frame() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := []u32{len: max_width * max_height}
+	defer { unsafe { pixels.free() } }
+	frame := Frame{pixels: pixels.data, width: max_width, height: max_height, stride: max_width}
+	finish_handshake(mut server, peer.fd, frame, 200, .view_only)!
+	send_bytes(peer.fd, [u8(3), 0, 0, 0, 0, 0, 2, 128, 1, 224])
+	server.tick(frame, false, 300)
+	sent := server.sent
+	assert server.queued_frame && sent > 0 && sent < server.length
+	assert !server.set_video_paused(true, 301)
+	assert server.phase() == .off && server.take_stop_reason() == .local_request
+	assert !server.video_paused() && !server.set_video_paused(false, 302)
+	assert read_bytes(peer.fd, sent)!.len == sent
+	mut byte := u8(0)
+	assert C.recv(peer.fd, &byte, 1, 0) == 0
+}
+
+fn test_video_pause_allows_only_view_only_grants_and_preserves_resize_checks() ! {
+	mut server := Server{}
+	defer { server.stop() }
+	mut peer := connect_test_peer(mut server, 100)!
+	defer { peer.close() }
+	pixels := [u32(0), 0]!
+	frame := Frame{pixels: unsafe { &pixels[0] }, width: 2, height: 1, stride: 2}
+	assert !server.set_video_paused(true, 101)
+	finish_handshake(mut server, peer.fd, frame, 200, .control)!
+	assert !server.set_video_paused(true, 201)
+	assert !server.video_paused() && server.controlling()
+	server.revoke_control()
+	assert server.set_video_paused(true, 202)
+	server.tick(Frame{...frame, width: 1}, true, 203)
+	assert server.phase() == .off && server.take_stop_reason() == .framebuffer_resized
+	assert !server.video_paused()
+}
+
 fn test_deny_and_eager_peer_never_receive_pixels() ! {
 	mut server := Server{}
 	defer { server.stop() }

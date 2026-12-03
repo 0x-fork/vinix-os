@@ -13,6 +13,8 @@ const action_screen_share_approve = 'tray.share.approve'
 const action_screen_share_approve_timed = 'tray.share.approve_timed'
 const action_screen_share_control = 'tray.share.control'
 const action_screen_share_stop = 'tray.share.stop'
+const action_screen_share_pause_video = 'tray.share.video.pause'
+const action_screen_share_resume_video = 'tray.share.video.resume'
 const action_screen_share_send_text = 'tray.share.text.send'
 const action_screen_share_cancel_send = 'tray.share.text.cancel_send'
 const action_screen_share_receive_text = 'tray.share.text.receive'
@@ -276,6 +278,13 @@ fn (mut d Desktop) handle_screen_share_action_at(action string, now i64) {
 			}
 		}
 		action_screen_share_stop { d.stop_screen_share_for(.local_request) }
+		action_screen_share_pause_video, action_screen_share_resume_video {
+			if state != .sharing { return }
+			if !d.screen_share.set_video_paused(action == action_screen_share_pause_video, now)
+				&& d.screen_share.phase() == .off {
+				d.close_screen_share_ui()
+			}
+		}
 		action_screen_share_offer_file { d.open_screen_share_file_dialog(.offer) }
 		action_screen_share_cancel_file {
 			pending := d.screen_share_file_allowed() && d.screen_share.file_phase() in cancellable_file_phases
@@ -445,6 +454,7 @@ fn (d &Desktop) screen_share_badge(x int, y int, height int) ui2.Element {
 	sharing := d.screen_share.phase() == .sharing
 	controlling := d.screen_share.controlling()
 	mut title := if controlling { tr('tray.share.control_short') }
+	else if d.screen_share.video_paused() { tr('tray.share.video.paused') }
 	else if sharing { tr('tray.share.active_short') } else { tr('tray.share.title') }
 	timed := controlling && d.screen_share_seconds > 0
 	if timed {
@@ -496,11 +506,14 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 			return 234
 		}
 		.sharing {
+			paused := d.screen_share.video_paused()
 			if d.screen_share.timed_viewing() {
-				children << d.screen_share_countdown_line('tray.share.timed_active',
-					'tray.share.timed_remaining', pad, 40, width, false)
+				label := if paused { 'tray.share.video.paused' } else { 'tray.share.timed_active' }
+				remaining := if paused { 'tray.share.video.paused_remaining' } else { 'tray.share.timed_remaining' }
+				children << d.screen_share_countdown_line(label, remaining, pad, 40, width, false)
 			} else {
 				status := if d.screen_share.controlling() { tr('tray.share.control_active') }
+				else if paused { tr('tray.share.video.paused') }
 				else if d.screen_share.control_revoked() { tr('tray.share.control_revoked') }
 				else { tr('tray.share.active') }
 				children << tray_flyout_line(status, pad, 40, width, false)
@@ -513,8 +526,17 @@ fn (d &Desktop) screen_share_controls(mut children []ui2.Element, pad int, width
 				y = d.screen_share_upload_controls(mut children, pad, width, y)
 				y = d.screen_share_audio_controls(mut children, pad, width, y)
 			}
-			children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.stop'), pad,
-				y, width)
+			if d.screen_share.controlling() {
+				children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.stop'), pad,
+					y, width)
+			} else {
+				gap := 8
+				half := (width - gap) / 2
+				video_action := if paused { action_screen_share_resume_video } else { action_screen_share_pause_video }
+				children << d.tray_flyout_button(video_action, tr(video_action), pad, y, half)
+				children << d.tray_flyout_button(action_screen_share_stop, tr('tray.share.stop'),
+					pad + half + gap, y, width - half - gap)
+			}
 			return y + 42
 		}
 	}

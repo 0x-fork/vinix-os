@@ -5472,6 +5472,18 @@ tray.share.timed_active
 tray.share.timed_remaining
 仅限查看。剩余 {0}
 -----
+tray.share.video.pause
+暂停画面
+-----
+tray.share.video.resume
+继续画面
+-----
+tray.share.video.paused
+画面已暂停
+-----
+tray.share.video.paused_remaining
+画面已暂停。剩余 {0}
+-----
 tray.share.deny
 拒绝
 -----

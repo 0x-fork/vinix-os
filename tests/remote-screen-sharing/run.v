@@ -29,6 +29,7 @@ fn main() {
 				'HWTEST STEP screen-sharing timed view expired and revoked transfers',
 				'HWTEST STEP screen-sharing local countdown matched both grant deadlines',
 				'HWTEST STEP screen-sharing countdown matched invitation and consent deadlines',
+				'HWTEST STEP screen-sharing paused video, preserved independent consent, and closed a partial frame',
 				'HWTEST STEP screen-sharing clipboard receive canceled and discarded',
 				'HWTEST STEP screen-sharing clipboard writes completed once',
 				'HWTEST STEP screen-sharing approved clipboard and file transfers expired',
