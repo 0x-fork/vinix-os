@@ -412,6 +412,30 @@ The archive matched the original workspace's bytes, paths, types, modes and
 link targets. Its SHA-256 is
 `5b86a9d912a55df447d09534ead514c2d08cd0da34c74593414c494e1510fffb`.
 
+### Certificate renewal status qualification
+
+Revision `b6e503769` passed all five native account and workstation issuer
+test files. The certificate test also passed AddressSanitizer and
+UndefinedBehaviorSanitizer. The tests checked the exact start, horizon and
+expiry boundaries, invalid horizons and refusal after revocation.
+
+The packaged OpenSSH fixture on AArch64 HVF and x86-64 TCG checked
+`valid`, `expired` and `not_yet_valid` reports and refused the wrong CA,
+wrong principal, malformed certificate and an ordinary SSH login. Both
+guests verified the enrollment snapshot stayed identical. The runner used
+the pinned November 28 kernels, generated its Linux executables for musl,
+and replaced the staged BusyBox `ping` link when the network layer supplied
+a regular binary.
+
+The compact proof at
+`~/.local/state/vinix/section18-ssh-renewal-status.NFd4fg/certificate-renewal-proof.tar.gz`
+contains source, tested binaries, launch arguments, package receipts and
+logs. The archive and a fresh restoration matched the original paths,
+bytes and metadata. Its SHA-256 is
+`385a78d0a23d75affa0bf156b7ab6aa69d6f3a2c61807f21e1479b39579e3293`.
+Its inventory SHA-256 is
+`d70216a766d18bebd35598da76b231d95a12e6288f7ea789eeb7ab65d72e2326`.
+
 ### Live LDAP fixture
 
 Use a local OpenLDAP installation with the LDIF backend, its schema directory
