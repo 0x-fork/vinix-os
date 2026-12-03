@@ -156,3 +156,24 @@ The source patch, binaries, captured inputs and replay logs matched the
 private archive
 `~/.local/state/vinix/section18-fleet-directory-status.mxCSXN.tar.gz`.
 Its SHA-256 is `2f3dbc707ab222c9b20ebbb3aa2ac3ce6014c39f1c4840dabada614d0e93002f`.
+
+### Fleet absence list qualification
+
+Revision `e9354e93f` passed all three native test files, including with
+AddressSanitizer and UndefinedBehaviorSanitizer. The tests covered stable
+ordering across hosts and accounts, header-only output, omission of matching
+and drift results, and exact approved scope and inventory pins. The live
+LDAP regression passed all 36 checks.
+
+The offline replay used retained AArch64 and x86-64 OpenSSH and TLS LDAP
+captures and an empty executable path. Each architecture produced exactly
+two host-account pairs in either selection order and one when the second
+host had no enrollments. A wrong digest, partial or duplicate selection,
+changed inventory row, and truncated receipt all returned status 1 with
+empty standard output. Both individual selectors for each capture matched
+the prior command's standard output and standard error byte for byte.
+
+The source patch, test logs, binaries, input receipts and replay outputs are
+in `~/.local/state/vinix/section18-fleet-absences.Wzivb3/fleet-absences.tar.gz`.
+The archive passed full byte and metadata comparison and has SHA-256
+`659bf4843683f69e25ca31e1150da363361630d23339150a9530ed5c85bda058`.
