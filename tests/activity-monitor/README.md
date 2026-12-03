@@ -509,6 +509,32 @@ The adjacent `RESTORE.md` pins the CPU utilization archive used as the
 Zstandard delta base. A fresh restoration from durable storage matched the
 original tar byte-for-byte and verified the complete typed inventory.
 
+### Resident memory change qualification
+
+Revision `364058371` passed 118 native integration cases and 16 heap and
+lifetime cases. The new coverage checks exact signed byte changes and
+measured zero, retains completed changes across pauses and process exit,
+and requires a new baseline after missed or unverified observations. It
+also verifies the private report, the exact shareable rates output and all
+six localized labels. One hundred repeated inspector and report rebuilds
+retained zero bytes.
+
+The standard hook built the committed sources and published AArch64
+version `1527513161 18567256`. The local package server returned the same
+binary and version byte for byte. The binary SHA-256 is
+`f179b1448f93980c8af576eeb6208147a8ee63bd573af88981f28831d0fca4b7`.
+An isolated AArch64 HVF guest installed the exact binary and version in
+13.5 seconds, verified ownership, mode and packaged desktop identity, and
+shut down from the guest.
+[Live installation fixture](live-sync/README.md)
+
+The source, native logs, build and publication receipts and guest evidence
+are in `~/.local/state/vinix/section18-activity-resident.2wbi9g/activity-resident.tar.gz`.
+Its SHA-256 is
+`2d82bd3e9aaa823da99b444b3174e73b6ab5ec2c79fc7229ba900df54d1a10e0`.
+A fresh restoration matched all 44 typed inventory entries and the exact
+published executable and version.
+
 ## Inspector open-file limits
 
 The process inspector's **Files** tab shows the soft and hard open-file
