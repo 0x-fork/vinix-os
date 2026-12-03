@@ -4,6 +4,14 @@ module main
 import strconv
 import strings
 
+const integer_types = {
+	`Z`: 'u8'
+	`B`: 'i8'
+	`S`: 'i16'
+	`C`: 'u16'
+	`I`: 'i32'
+}
+
 const operators = {
 	'add':  '+'
 	'sub':  '-'
@@ -37,6 +45,7 @@ struct Instruction {
 struct Frame {
 	size   int
 	params int
+	result u8
 }
 
 fn (f Frame) reg(token string) !int {
@@ -69,7 +78,12 @@ fn (f Frame) decode(line string) !Instruction {
 		'return' {
 			if operands.len == 1 {
 				r := f.reg(operands[0])!
-				return Instruction{ code: 'return i32(r${r})', read: u64(1) << r, falls_through: false }
+				value := if f.result == `Z` { 'r${r} != 0' } else { 'r${r}' }
+				return Instruction{
+					code:          'return ${integer_types[f.result]}(${value})'
+					read:          u64(1) << r
+					falls_through: false
+				}
 			}
 		}
 		'goto', 'goto/16', 'goto/32' {
@@ -214,8 +228,9 @@ fn validate_flow(instructions []Instruction, targets []int, entry u64) ![]Flow {
 	return flow
 }
 
-fn lower(body []string, params int, symbol string, index int) !string {
-	mut frame := Frame{ params: params, size: -1 }
+fn lower(body []string, parameters string, result u8, symbol string, index int) !string {
+	params := parameters.len
+	mut frame := Frame{ params: params, size: -1, result: result }
 	mut instructions := []Instruction{}
 	mut labels := map[string]int{}
 	for source in body {
@@ -233,7 +248,7 @@ fn lower(body []string, params int, symbol string, index int) !string {
 			if count < 0 || count > 64 { return error('register count out of range') }
 			size := if words[0] == '.locals' { count + params } else { count }
 			if size < params || size > 64 { return error('register count out of range') }
-			frame = Frame{ size: size, params: params }
+			frame = Frame{ size: size, params: params, result: result }
 			continue
 		}
 		if words[0] in ['.line', '.local', '.param', '.prologue', '.epilogue', '.restart']
@@ -274,9 +289,10 @@ fn lower(body []string, params int, symbol string, index int) !string {
 	mut args := ['_env voidptr', '_class voidptr']
 	for param in 0 .. params {
 		reg := frame.size - params + param
-		args << if used & (u64(1) << reg) != 0 { 'a${param} i32' } else { '_a${param} i32' }
+		name := if used & (u64(1) << reg) != 0 { 'a${param}' } else { '_a${param}' }
+		args << '${name} ${integer_types[parameters[param]]}'
 	}
-	out.writeln('fn art2v_${index}(${args.join(', ')}) i32 {')
+	out.writeln('fn art2v_${index}(${args.join(', ')}) ${integer_types[result]} {')
 	for reg in 0 .. frame.size {
 		bit := u64(1) << reg
 		if used & bit == 0 { continue }

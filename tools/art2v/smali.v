@@ -4,9 +4,10 @@ module main
 import strings
 
 struct Selection {
-	class  string
-	method string
-	params int
+	class      string
+	method     string
+	parameters string
+	result     u8
 }
 
 fn selection(text string) !Selection {
@@ -14,17 +15,20 @@ fn selection(text string) !Selection {
 	class := text[..separator + 1]
 	method := text[separator + 3..]
 	open := method.index('(') or { return error('missing parameter descriptor in ${text}') }
-	if class.len <= 2 || !class.starts_with('L') || open == 0 || !method.ends_with(')I') {
+	close := method.last_index(')') or { return error('missing result descriptor in ${text}') }
+	if class.len <= 2 || !class.starts_with('L') || open == 0 || close <= open || close != method.len - 2 {
 		return error('expected Lpackage/Class;->method(II)I, got ${text}')
 	}
 	name := method[..open]
-	parameters := method[open + 1..method.len - 2]
+	parameters := method[open + 1..close]
+	result := method[close + 1]
 	parts := class[1..class.len - 1].split('/')
 	if !identifier(name) || parts.any(!identifier(it))
-		|| parameters.len > 16 || !parameters.bytes().all(it == `I`) {
-		return error('only ASCII class and method names and up to 16 int parameters are supported: ${text}')
+		|| parameters.len > 16 || !parameters.bytes().all(it in integer_types)
+		|| result !in integer_types {
+		return error('expected ASCII names and up to 16 single-register integer parameters and an integer result: ${text}')
 	}
-	return Selection{ class: class, method: method, params: parameters.len }
+	return Selection{ class: class, method: method, parameters: parameters, result: result }
 }
 
 fn identifier(name string) bool {
@@ -48,7 +52,7 @@ fn jni_escape(text string) string {
 fn (s Selection) jni_name() string {
 	class := s.class[1..s.class.len - 1]
 	name := s.method.all_before('(')
-	return 'Java_${jni_escape(class)}_${jni_escape(name)}__' + 'I'.repeat(s.params)
+	return 'Java_${jni_escape(class)}_${jni_escape(name)}__${s.parameters}'
 }
 
 fn loader(library string) []string {
@@ -115,7 +119,7 @@ fn translate_class(source string, selections []Selection, indices []int, library
 				'final', 'synthetic', 'bridge']) {
 				return error('${selected.class}->${method} requires an ordinary static method')
 			}
-			functions[index] = lower(body, selected.params, selected.jni_name(), index) or {
+			functions[index] = lower(body, selected.parameters, selected.result, selected.jni_name(), index) or {
 				return error('${selected.class}->${method}: ${err}')
 			}
 			out.writeln('.method ${flags.join(' ')} native ${method}')

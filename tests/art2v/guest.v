@@ -2,45 +2,13 @@
 module main
 
 import crypto.sha256
-import encoding.binary
 import os
 import time
+import wsprobe
 
 const width = 256
 const height = 192
 const frame_size = width * height * 4
-
-fn frame(path string) ![]u8 {
-	mut file := os.open(path)!
-	defer { file.close() }
-	header := file.read_bytes(48)
-	if header.len != 48 || header[..4].bytestr() != 'VFS1'
-		|| binary.little_endian_u32(header[12..16]) != width
-		|| binary.little_endian_u32(header[16..20]) != height
-		|| binary.little_endian_u32(header[20..24]) != width * 4
-		|| binary.little_endian_u32(header[36..40]) == 0 {
-		return error('surface has no complete frame')
-	}
-	active := int(binary.little_endian_u32(header[28..32]))
-	if active > 1 {
-		return error('invalid active buffer')
-	}
-	start := 48 + active * frame_size
-	pixels := file.read_bytes_at(frame_size, u64(start))
-	if pixels.len != frame_size || pixels.all(it == 0)
-		|| file.read_bytes(48) != header {
-		return error('frame is incomplete or changed during read')
-	}
-	return pixels
-}
-
-fn rss(pid int) !int {
-	fields := os.read_file('/proc/${pid}/statm')!.fields()
-	if fields.len < 2 || fields[1].int() <= 0 {
-		return error('no resident pages for PID ${pid}')
-	}
-	return fields[1].int() * (os.page_size() / 1024)
-}
 
 fn run(launcher string, fixture string, variant string, round int) ![]u8 {
 	root := '/tmp/art2v-${variant}-${round}'
@@ -58,14 +26,15 @@ fn run(launcher string, fixture string, variant string, round int) ![]u8 {
 	defer { app.close() }
 	mut pixels := []u8{}
 	for app.is_alive() && time.sys_mono_now() - start < 20 * u64(time.second) {
-		pixels = frame(surface) or {
+		snapshot := wsprobe.frame(surface, width, height) or {
 			time.sleep(10 * time.millisecond)
 			continue
 		}
+		pixels = snapshot.pixels.clone()
 		break
 	}
 	elapsed := time.sys_mono_now() - start
-	resident := rss(app.pid) or { -1 }
+	resident := wsprobe.rss(app.pid) or { -1 }
 	maps := os.read_file('/proc/${app.pid}/maps') or { '' }
 	app.signal_kill()
 	app.wait()

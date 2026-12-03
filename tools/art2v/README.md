@@ -42,9 +42,10 @@ VINIX_SURFACE_PATH=/tmp/app-art2v.surface run-android ./app-art2v.apk
 
 ## Supported code
 
-This first version accepts standalone APKs without existing native libraries
-and translates explicitly selected static methods with up to 16 `int`
-arguments, an `int` result, and up to 64 DEX registers. It handles integer
+art2v accepts standalone APKs without existing native libraries and
+translates explicitly selected static methods with up to 16 parameters and
+64 DEX registers. Parameters and results can be `boolean`, `byte`,
+`short`, `char`, or `int`. It handles integer
 constants, moves, wrapping arithmetic, bit operations, shifts, narrow
 conversions, conditional branches, and loops. Methods that contain calls,
 objects, fields, arrays, division, exception handlers, or switches are
