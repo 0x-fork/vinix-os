@@ -51,7 +51,7 @@ fn observe_threads_summary(args []string) !ThreadObservationSummary {
 		directory := scope.member_directory(tid)
 		// Keep each kernel thread identity pinned across the whole interval.
 		// A newly reused TID cannot contribute to the preceding thread's run.
-		fd := open_thread_entry(scope.proc_fd, directory, 'syscall') or {
+		fd := open_inspection_entry(scope.proc_fd, directory, 'syscall') or {
 			unsafe { directory.free() }
 			return err
 		}

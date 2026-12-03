@@ -209,16 +209,20 @@ fn revoke_during_observation(pid int, gate int, ready int) ! {
 	defer { close_observer(mut threads) }
 	mut sampler := start_observer(['process-io-delta-json', pid.str(), '3'])
 	defer { close_observer(mut sampler) }
+	mut fault_sampler := start_observer(['process-page-faults-delta-json', pid.str(), '3'])
+	defer { close_observer(mut fault_sampler) }
 	wait_for_diagnostics_sleep(mut observer)!
 	wait_for_diagnostics_sleep(mut aggregate)!
 	wait_for_diagnostics_sleep(mut threads)!
 	wait_for_diagnostics_sleep(mut sampler)!
+	wait_for_diagnostics_sleep(mut fault_sampler)!
 	release_wait(gate, `d`)!
 	awaiting_tid(ready)!
 	require_revoked_observation(mut observer)!
 	require_revoked_observation(mut aggregate)!
 	require_revoked_observation(mut threads)!
 	require_revoked_observation(mut sampler)!
+	require_revoked_observation(mut fault_sampler)!
 }
 
 fn require_observation_summary(executable string, args []string, sleeping bool) ! {
@@ -289,6 +293,10 @@ fn inspect_own_process() ! {
 			prepare_worker_io() or { C._exit(2) }
 			command = observed_wait(reader)
 		}
+		if command == `f` {
+			touch_process_fault_pages() or { C._exit(2) }
+			command = observed_wait(reader)
+		}
 		if command != `d` || C.prctl(C.PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 || observed_wait(reader) != `x` {
 			C._exit(2)
 		}
@@ -321,6 +329,7 @@ fn inspect_own_process() ! {
 		return error('live worker I/O did not match between command paths')
 	}
 	inspect_worker_io_delta(pid, gate[1], ready[0])!
+	inspect_worker_page_faults(pid, gate[1], ready[0])!
 	require_stack_report('/usr/bin/vinix-admin', pid, pid, ['diagnostics', ...stack_args])!
 	require_observation('/usr/bin/vinix-admin', pid, pid, 1, ['diagnostics', 'observe', pid.str(), '1'])!
 	require_observation(program, pid, pid, 1, ['observe', pid.str(), '1', '--stack'])!
@@ -338,6 +347,7 @@ fn inspect_own_process() ! {
 	revoke_during_observation(pid, gate[1], ready[0])!
 	check_denied(program, args)!
 	check_denied(program, io_args)!
+	check_denied(program, ['process-page-faults-json', pid.str()])!
 	check_denied(program, stack_args)!
 	check_denied(program, ['observe', pid.str(), '1'])!
 	check_denied(program, ['observe-summary', pid.str(), '1'])!
@@ -352,6 +362,7 @@ fn inspect_own_process() ! {
 	if gone_io.exit_code != 1 || gone_io.output.contains('"pid"') {
 		return error('exited process produced I/O counters')
 	}
+	check_no_page_fault_report(['process-page-faults-json', pid.str()])!
 	gone_stack := run(program, stack_args)
 	if gone_stack.exit_code != 1 || gone_stack.output.contains('"frames"') {
 		return error('exited task produced a stack report')
@@ -471,6 +482,8 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 		|| !help.output.contains('diagnostics process-threads-json PID')
 		|| !help.output.contains('diagnostics process-io-json PID')
 		|| !help.output.contains('diagnostics process-io-delta-json PID SECONDS')
+		|| !help.output.contains('diagnostics process-page-faults-json PID')
+		|| !help.output.contains('diagnostics process-page-faults-delta-json PID SECONDS')
 		|| !help.output.contains('diagnostics observe PID SECONDS') || !help.output.contains('diagnostics stack PID')
 		|| !help.output.contains('diagnostics observe-summary PID SECONDS')
 		|| !help.output.contains('diagnostics observe-threads-summary PID SECONDS')
@@ -490,6 +503,8 @@ fn ordinary_process_inspection(foreign int, foreign_crash int) !int {
 	check_denied(admin, ['diagnostics', 'process-threads-json', '1'])!
 	check_denied(admin, ['diagnostics', 'process-io-json', '1'])!
 	check_denied(admin, ['diagnostics', 'process-io-delta-json', '1', '1'])!
+	check_denied(admin, ['diagnostics', 'process-page-faults-json', '1'])!
+	check_denied(admin, ['diagnostics', 'process-page-faults-delta-json', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'stack', '1'])!
 	check_denied(admin, ['diagnostics', 'observe', '1', '1'])!
 	check_denied(admin, ['diagnostics', 'observe-summary', '1', '1'])!
@@ -524,6 +539,7 @@ fn test_process_guest() ! {
 	os.chown(private_home, 1000, 1000)!
 	self := int(C.getpid())
 	require_process_io('/usr/bin/vinix-admin', self, ['diagnostics', 'process-io-json', self.str()])!
+	check_page_fault_bind_mount(self)!
 	inspect_own_thread()!
 	foreign := reaped_exit(29, true)!
 	foreign_crash := reaped_crash(true, true)!
@@ -565,6 +581,7 @@ fn test_process_guest() ! {
 	report('HWTEST OBSERVATION SUMMARY PASS task state counts and no output after access revocation')
 	report('HWTEST PROCESS IO PASS kernel counters with caller scope and live identity')
 	report('HWTEST PROCESS IO DELTA PASS new file I/O isolated and revoked output withheld')
+	report('HWTEST PROCESS PAGE FAULTS PASS minor fault interval matched procfs and foreign, exited, revoked and substituted targets were refused')
 	report('HWTEST PROCESS THREAD INVENTORY PASS verified worker state, join, caller scope and mount substitution')
 	report('HWTEST PROCESS THREAD OBSERVATION PASS repeated waits and caller, membership and mount checks')
 	report('HWTEST EXIT EXPORT PASS counts-only current-boot output with UID filtering and inclusive uptime bounds')

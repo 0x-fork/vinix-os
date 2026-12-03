@@ -74,13 +74,6 @@ fn (report ProcessIoReport) counters() [8]?u64 {
 		report.event_wakeups, report.idle_dispatches]!
 }
 
-fn process_io_identity(pid int, status TaskStatus) !u64 {
-	if status.pid != pid || status.tid != pid || status.state == 'zombie' || status.accounting_id == 0 {
-		return error('live process identity is unavailable')
-	}
-	return status.accounting_id
-}
-
 fn read_process_io(args []string) !ProcessIoReport {
 	if args.len != 1 { return error('usage: vinix-diagnostics ${process_io_syntax}') }
 	sample := capture_process_io(positive_id(args[0])!)!
@@ -96,7 +89,7 @@ fn capture_process_io(pid int) !ProcessIoSample {
 			io_path.free()
 		}
 	}
-	before := process_io_identity(pid, task_status(status_path)!)!
+	before := live_process_identity(pid, task_status(status_path)!)!
 	fd := open_task_file(io_path, 'I/O counters')!
 	defer { C.close(fd) }
 	mut data := [process_io_limit]u8{}
@@ -104,7 +97,7 @@ fn capture_process_io(pid int) !ProcessIoSample {
 	count := C.diagnostics_pread(fd, &data[0], data.len, 0)
 	if count < 0 { return task_read_error('I/O counters', C.errno) }
 	at_ns := time.sys_mono_now()
-	after := process_io_identity(pid, task_status(status_path)!)!
+	after := live_process_identity(pid, task_status(status_path)!)!
 	if before != after { return error('process changed during I/O inspection') }
 	return ProcessIoSample{
 		identity: before
@@ -133,18 +126,8 @@ fn process_io_delta(before ProcessIoSample, after ProcessIoSample) !ProcessIoRep
 	return ProcessIoReport{ ...report, elapsed_ms: (after.at_ns - before.at_ns) / u64(time.millisecond) }
 }
 
-fn parse_process_io_interval(args []string) !(int, int) {
-	if args.len != 2 { return error('usage: vinix-diagnostics ${process_io_delta_syntax}') }
-	pid := positive_id(args[0])!
-	seconds := decimal(args[1]) or { return error('process I/O sampling duration must be 1 to 10 seconds') }
-	if seconds < 1 || seconds > 10 {
-		return error('process I/O sampling duration must be 1 to 10 seconds')
-	}
-	return pid, seconds
-}
-
 fn sample_process_io(args []string) !ProcessIoReport {
-	pid, seconds := parse_process_io_interval(args)!
+	pid, seconds := parse_process_counter_interval(args, process_io_delta_syntax, 'I/O')!
 	before := capture_process_io(pid)!
 	time.sleep(seconds * time.second)
 	after := capture_process_io(pid)!

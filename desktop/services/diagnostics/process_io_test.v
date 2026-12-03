@@ -29,7 +29,7 @@ fn test_process_io_rejects_missing_truncated_or_invalid_counters() {
 
 fn test_process_io_requires_available_leader_identity() ! {
 	valid := parse_task_status(base_process_status + 'VinixAccountingId:\t18446744073709551615\n')!
-	assert process_io_identity(14, valid)! == max_u64
+	assert live_process_identity(14, valid)! == max_u64
 	invalid := [parse_task_status(base_process_status)!,
 		parse_task_status(base_process_status + 'VinixAccountingId:\t0\n')!,
 		parse_task_status(base_process_status + 'VinixAccountingId:\t2\nVinixAccountingId:\t2\n')!,
@@ -37,7 +37,7 @@ fn test_process_io_requires_available_leader_identity() ! {
 		TaskStatus{ ...valid, tid: 15 }, TaskStatus{ ...valid, pid: 15 },
 		TaskStatus{ ...valid, state: 'zombie' }]
 	for status in invalid {
-		if _ := process_io_identity(14, status) {
+		if _ := live_process_identity(14, status) {
 			assert false, 'accepted unverified process'
 		}
 	}
@@ -85,11 +85,11 @@ fn test_process_io_delta_rejects_process_changes_and_backwards_counters() {
 }
 
 fn test_process_io_delta_accepts_only_a_bounded_positive_interval() ! {
-	pid, seconds := parse_process_io_interval(['14', '10'])!
+	pid, seconds := parse_process_counter_interval(['14', '10'], process_io_delta_syntax, 'I/O')!
 	assert pid == 14 && seconds == 10
 	for invalid in [['0', '1'], ['4'], ['4', '1', '--system'], ['4', '0'], ['4', '-2'], ['4', '11'],
 		['4', '0.5'], ['4/../14', '2']] {
-		if _, _ := parse_process_io_interval(invalid) {
+		if _, _ := parse_process_counter_interval(invalid, process_io_delta_syntax, 'I/O') {
 			assert false, 'accepted an invalid interval'
 		}
 	}

@@ -498,6 +498,25 @@ up to 128 threads. Detected membership changes, a failed permission or
 identity check, or a process exceeding the limit return an error with empty
 standard output. Thread states describe successive samples from one process.
 
+### Read per-process page faults
+
+```sh
+vinix-admin diagnostics process-page-faults-json PID
+vinix-admin diagnostics process-page-faults-delta-json PID SECONDS
+```
+
+The same subcommands are available directly through `vinix-diagnostics`.
+The version 1 JSON report contains `pid`, `minor_faults` and `major_faults`.
+The totals cover the selected process and all its threads, including threads
+that exited. Reaped child processes have separate counters.
+
+The interval command reports the increase in each counter and the actual
+monotonic `elapsed_ms` for a requested interval of 1 to 10 seconds. A measured
+zero is `0`. Both commands check protected task access and the live process
+identity around each read. If access is revoked, the process exits or changes
+identity, or a counter goes backwards between samples, the command exits with
+an error and empty standard output. These samples stay out of the journal.
+
 ### Read per-process I/O counters
 
 `vinix-diagnostics process-io-json PID` and `vinix-admin diagnostics
