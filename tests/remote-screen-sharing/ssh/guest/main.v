@@ -400,6 +400,9 @@ fn smoke() ! {
 			// viewer channel and verifies that the SSH transports stay live.
 			keep_listener = true
 		}
+		$if graphical_ssh_reinvite ? {
+			keep_listener = true
+		}
 	} $else {
 		transport_share(uid)!
 	}

@@ -394,6 +394,23 @@ fn graphical_limit_view(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one viewing deadline and one lock stop')
 }
 
+fn graphical_reinvite(path string, active string, uid u32) ! {
+	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
+	wait_sharing_record(journal, 'screen_share_viewer_disconnected', 1)!
+	if os.read_file(active)!.trim_space() != uid.str() || os.exists(path) {
+		return error('disconnect changed the active seat or left the old invitation available')
+	}
+	report('GRAPHICAL SSH first viewer disconnected with the desktop seat active')
+	wait_path(path, true, sessionipc.monotonic_millis() + 20000)!
+	report('GRAPHICAL SSH replacement invitation ready')
+	wait_path(path, false, sessionipc.monotonic_millis() + 15000)!
+	report('GRAPHICAL SSH replacement viewer waiting for local consent')
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_stopped', 'screen_share_viewer_disconnected', 'screen_share_started',
+		'screen_share_handshake_completed', 'screen_share_stopped', 'screen_share_stopped_session_switch'])!
+	report('GRAPHICAL SSH owner-only journal contains two approved viewers and one disconnect')
+}
+
 fn graphical_share(uid u32) ! {
 	configure_graphical_password()!
 	$if amd64 && graphical_ssh_file_send ? {
@@ -436,6 +453,8 @@ fn graphical_share(uid u32) ! {
 			graphical_file(path, active, uid)!
 		} $else $if graphical_ssh_file_send ? {
 			graphical_file_send(path, active, uid)!
+		} $else $if graphical_ssh_reinvite ? {
+			graphical_reinvite(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {
 			graphical_pause(active, uid)!
 		} $else $if graphical_ssh_limit_view ? {

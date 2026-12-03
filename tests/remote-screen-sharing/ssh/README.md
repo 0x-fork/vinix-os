@@ -84,6 +84,23 @@ viewer reports EOF after the local lock while the SSH connection is still
 alive. The runner also checks that the guest removed the seat and invitation
 and painted the greeter again.
 
+### Fresh invitation after viewer disconnect
+
+Use `--reinvite` to run two independently authenticated OpenSSH forwards
+under the same ordinary desktop account. The first viewer stays silent
+until the local user approves it. An attempted second connection gets
+EOF with zero RFB bytes and the guest SSH server reports that the
+invitation socket is absent. The original viewer still receives a frame
+after the refusal.
+
+Closing the first viewer leaves the local seat active. The old endpoint
+still refuses a connection. A local **Invite** click opens a fresh
+endpoint. The replacement viewer waits without RFB data until a separate
+local approval, then receives its own framebuffer. Local lock gives it
+EOF and keeps both SSH forwards connected. The owner-only journal records
+two starts and handshakes, a viewer disconnect, and the final session
+switch. Screenshots and matching frame counts are in the run directory.
+
 ### Local keyboard takeback
 
 Append `--control-takeback` to the graphical runner command to use its
