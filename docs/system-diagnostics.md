@@ -863,6 +863,26 @@ substituted. The command rechecks the process and group identities and the
 caller's inspection access before printing. A failed identity or access
 check exits with empty standard output.
 
+#### Process group I/O limits qualification
+
+Revision `f6740a7e1` passed 28 native diagnostics, controller, and admin CLI
+test files. Three focused files passed with AddressSanitizer and
+UndefinedBehaviorSanitizer. Activity Monitor passed 118 integration and 16
+lifetime tests, including repeated group sampling with zero retained bytes.
+
+AArch64 HVF and x86-64 TCG verified two devices with different finite
+rates, including a 64-bit maximum rate and a cleared device. Both guests
+distinguished an empty child control from an unavailable one, checked
+same-device substitution, and verified ordinary-user access and refusal.
+The disk throughput scenario also passed on both architectures with two
+emulated disks. The broader diagnostic x86-64 report passed on replay
+after an intermittent memory-stat mismatch across separate reads.
+
+The complete archive restored all 129 typed entries and all ten executable
+checksums. It is stored at
+`~/.local/state/vinix/section18-group-io-limits.N407r4/process-group-io-limits.tar.gz`
+with SHA-256 `0e9677ae06192496c09019ddc3fd32888d56a9ef1f00a54fb743decd148d9916`.
+
 ### Measure process group activity over an interval
 
 ```sh
