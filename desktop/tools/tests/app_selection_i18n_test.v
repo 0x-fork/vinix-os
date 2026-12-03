@@ -3,11 +3,12 @@ module main
 
 fn test_setup_translations_are_complete_and_every_glyph_is_bundled() {
 	fonts := load_fonts()
-	for key, english in desktop_translations['en'] {
+	for entry in desktop_catalog(.en) {
+		key, english := entry.key, entry.text
 		if !key.starts_with('app_selection.') { continue }
 		assert english.len > 0
 		for language in desktop_languages {
-			text := desktop_translations[language.code()][key]
+			text := desktop_translation(language, key)
 			assert text.len > 0, '${language.code()} lacks ${key}'
 			for r in text.runes() {
 				if r in [` `, `\n`, `\t`, `\r`] { continue }

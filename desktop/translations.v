@@ -8,8 +8,8 @@
 // Everything the desktop and its native applications show is looked up by key
 // with tr(). The text itself lives in translations/<code>.tr, one file per
 // DesktopLanguage, in the format of V's i18n module: a key line, the text, and
-// a `-----` separator. The staging step compiles those files in as
-// desktop_translation_files (translations_data.v), and i18n parses them once.
+// a `-----` separator. The staging step parses and sorts the catalogs so
+// the compositor and app processes can borrow strings from the executable.
 //
 // A key a translation lacks falls back to English, so an unfinished language
 // shows English words rather than keys. tools/tests/i18n_test.v keeps every
@@ -30,13 +30,12 @@
 // which the caller owns like any other formatted string.
 module main
 
-import i18n
-
-const desktop_translations = i18n.load_tr_map_from_files(desktop_translation_files)
-
-// Each plural's forms, split once at startup so choosing one allocates
-// nothing. Keyed like desktop_translations: language code, then key.
-const desktop_plural_forms = split_desktop_plurals(desktop_translations)
+struct DesktopTranslation {
+	key          string
+	text         string
+	plural_start int
+	plural_count int
+}
 
 // The language tr() answers in. It mirrors Settings.language: the compositor
 // sets it when it loads or accepts preferences, an application process
@@ -47,29 +46,49 @@ fn set_desktop_language(language DesktopLanguage) {
 	desktop_language = language
 }
 
-fn split_desktop_plurals(translations map[string]map[string]string) map[string]map[string][]string {
-	mut plurals := map[string]map[string][]string{}
-	for code, table in translations {
-		// Keep an entry even for languages that have no multi-form plurals.
-		// A missing outer map would allocate an empty map on every lookup.
-		plurals[code] = map[string][]string{}
-		for key, text in table {
-			if text.contains('|') {
-				plurals[code][key] = text.split('|')
-			}
+fn desktop_translation(language DesktopLanguage, key string) string {
+	return desktop_translation_entry(language, key).text
+}
+
+fn desktop_translation_entry(language DesktopLanguage, key string) DesktopTranslation {
+	catalog := desktop_catalog(language)
+	mut first := 0
+	mut end := catalog.len
+	for first < end {
+		middle := first + (end - first) / 2
+		entry := catalog[middle]
+		order := entry.key.compare(key)
+		if order == 0 {
+			return entry
+		}
+		if order < 0 {
+			first = middle + 1
+		} else {
+			end = middle
 		}
 	}
-	return plurals
+	return DesktopTranslation{}
 }
 
 // tr returns the text for key in the desktop's language.
 fn tr(key string) string {
-	text := desktop_translations[desktop_language.code()][key]
-	if text.len > 0 {
-		return text
+	entry, _ := desktop_resolve_translation(key)
+	return entry.text
+}
+
+fn desktop_resolve_translation(key string) (DesktopTranslation, DesktopLanguage) {
+	entry := desktop_translation_entry(desktop_language, key)
+	if entry.text.len > 0 {
+		return entry, desktop_language
 	}
-	// i18n reports a key English lacks too, and shows the key itself.
-	return i18n.tr_from_map(desktop_translations, 'en', key)
+	if desktop_language != .en {
+		english := desktop_translation_entry(.en, key)
+		if english.text.len > 0 {
+			return english, .en
+		}
+	}
+	eprintln('NO TRANSLATION FOR KEY "${key}"')
+	return DesktopTranslation{ text: key }, .en
 }
 
 // tr_fill returns key's text with `{0}` replaced by a. The result is newly
@@ -108,23 +127,13 @@ fn tr_count_fill(key string, count i64, b string) string {
 // tr_plural_form picks, without allocating, the form of key that suits count
 // in the desktop's language, and English's when that language lacks the key.
 fn tr_plural_form(key string, count i64) string {
-	mut language := desktop_language
-	mut forms := desktop_plural_forms[language.code()][key]
-	if forms.len == 0 {
-		// Japanese and Chinese use a single complete form without `|`.
-		text := desktop_translations[language.code()][key]
-		if text.len > 0 {
-			return text
-		}
-		language = .en
-		forms = desktop_plural_forms['en'][key]
-	}
-	if forms.len == 0 {
-		// Not a plural after all: the text is its own only form.
-		return tr(key)
+	entry, language := desktop_resolve_translation(key)
+	if entry.plural_count == 0 {
+		return entry.text
 	}
 	index := desktop_plural_index(language, count)
-	return forms[if index < forms.len { index } else { forms.len - 1 }]
+	form := if index < entry.plural_count { index } else { entry.plural_count - 1 }
+	return desktop_catalog_plurals[entry.plural_start + form]
 }
 
 // desktop_plural_index is which of a language's plural forms a count takes.

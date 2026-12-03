@@ -24,7 +24,7 @@ fn test_release_choice_translations_include_every_prompt_key() {
 	for language in desktop_languages {
 		for suffix in ['heading', 'intro', 'removals', 'confirm', 'review', 'skip', 'save_failed']! {
 			key := 'app_selection.release.' + suffix
-			assert desktop_translations[language.code()][key].len > 0, '${language.code()} lacks ${key}'
+			assert desktop_translation(language, key).len > 0, '${language.code()} lacks ${key}'
 		}
 	}
 }

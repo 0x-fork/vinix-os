@@ -41,10 +41,6 @@ pub fn test(v string, args []string, work string, name string) ! {
 	run('${work}/test', [])!
 }
 
-fn literal(value string) string {
-	return "'" + value.replace('\\', '\\\\').replace("'", "\\'").replace('$', '\\$').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + "'"
-}
-
 pub fn stage(root string, ui string, dest string, cross bool) ! {
 	if os.exists(dest) { os.rmdir_all(dest)! }
 	os.mkdir_all(dest)!
@@ -98,11 +94,7 @@ pub fn stage(root string, ui string, dest string, cross bool) ! {
 	for name in os.ls('${ui}/examples/calculator')! {
 		if !name.ends_with('.v') && os.is_file('${ui}/examples/calculator/${name}') { os.cp('${ui}/examples/calculator/${name}', '${dest}/${name}')! }
 	}
-	mut translations := "module main\nconst desktop_translation_files = {\n"
-	for name in os.ls('${root}/desktop/translations')! {
-		if name.ends_with('.tr') { translations += "'${name}': " + literal(os.read_file('${root}/desktop/translations/${name}')!) + ',\n' }
-	}
-	os.write_file('${dest}/translations_data.v', translations + '}\n')!
+	stagehost.stage_translations(dest, '${root}/desktop')!
 	mut icons := strings.new_builder(1024 * 1024)
 	icons.write_string('#include <string.h>\n#include <stddef.h>\n')
 	mut entries := []string{}

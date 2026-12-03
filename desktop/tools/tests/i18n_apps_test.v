@@ -218,7 +218,7 @@ fn test_first_run_install_messages_are_safe_inside_shell_quotes() {
 	for language in desktop_languages {
 		for key in ['app_selection.install.started', 'app_selection.install.failed',
 			'app_selection.install.done'] {
-			text := desktop_translations[language.code()][key]
+			text := desktop_translation(language, key)
 			assert text.len > 0, '${language.code()} lacks ${key}'
 			for ch in ["'", '"', '$', '`', '\\'] {
 				assert !text.contains(ch), '${language.code()} ${key} contains ${ch}'

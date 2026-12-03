@@ -816,7 +816,7 @@ fn test_file_offer_labels_are_translated_and_renderable() {
 		for key in ['tray.share.file.offer', 'tray.share.file.cancel', 'tray.share.file.waiting',
 			'tray.share.file.sending', 'tray.share.file.complete', 'tray.share.file.failed',
 			'tray.share.file.invalid', action_screen_share_cancel_transfers]! {
-			text := desktop_translations[language.code()][key]
+			text := desktop_translation(language, key)
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
 			for point in text.runes() {
 				if point == ` ` { continue }
@@ -959,7 +959,7 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 			action_screen_share_pause_video, action_screen_share_resume_video, action_screen_share_stop,
 			'tray.share.video.paused', 'tray.share.video.paused_remaining',
 			'tray.share.audio.complete', 'tray.share.audio.failed']! {
-			text := desktop_translations[language.code()][key]
+			text := desktop_translation(language, key)
 			assert text.len > 0, '${language.code()} ${key} lacks a label'
 			if key in ['tray.share.control', 'tray.share.control_revoked', action_screen_share_approve_timed,
 				action_screen_share_limit_view, action_screen_share_shorten_view, 'tray.share.timed_active']! {
@@ -980,24 +980,24 @@ fn test_incoming_file_labels_are_translated_and_renderable() {
 				}
 			}
 		}
-		words := desktop_translations[language.code()]
 		for index, key in ['tray.share.timed_remaining', 'tray.share.waiting_remaining',
 			'tray.share.confirm_remaining', 'tray.share.video.paused_remaining']! {
-			assert words[key].contains('{0}')
-			timed := tr_substitute(words[key], ['15:00', '2:00', '0:30', '15:00']![index], '', '')
+			text := desktop_translation(language, key)
+			assert text.contains('{0}')
+			timed := tr_substitute(text, ['15:00', '2:00', '0:30', '15:00']![index], '', '')
 			for scale in [1, 2]! {
 				desktop := Desktop{fonts: fonts, canvas: Canvas{scale: scale}}
 				assert desktop.face_for(ui2.TextStyle{size: 12}).text_width(timed) <= tray_flyout_width - 28, '${language.code()} ${key} does not fit the panel'
 			}
 			unsafe { timed.free() }
 		}
-		badge := '${words['tray.share.control_short']} 5:00'
+		badge := '${desktop_translation(language, 'tray.share.control_short')} 5:00'
 		for scale in [1, 2]! {
 			desktop := Desktop{fonts: fonts, canvas: Canvas{scale: scale}}
 			assert desktop.face_for(ui2.TextStyle{size: 11, bold: true}).text_width(badge) <= screen_share_badge_width - 8, '${language.code()} countdown does not fit the badge'
-			assert desktop.face_for(ui2.TextStyle{size: 11, bold: true}).text_width(words['tray.share.video.paused']) <= screen_share_badge_width - 8, '${language.code()} paused status does not fit the badge'
+			assert desktop.face_for(ui2.TextStyle{size: 11, bold: true}).text_width(desktop_translation(language, 'tray.share.video.paused')) <= screen_share_badge_width - 8, '${language.code()} paused status does not fit the badge'
 			for key in [action_screen_share_pause_video, action_screen_share_resume_video, action_screen_share_stop]! {
-				assert desktop.face_for(ui2.TextStyle{size: 12}).text_width(words[key]) <= (tray_flyout_width - 36) / 2, '${language.code()} ${key} does not fit its sharing button'
+				assert desktop.face_for(ui2.TextStyle{size: 12}).text_width(desktop_translation(language, key)) <= (tray_flyout_width - 36) / 2, '${language.code()} ${key} does not fit its sharing button'
 			}
 		}
 		unsafe { badge.free() }

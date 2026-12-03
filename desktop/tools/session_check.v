@@ -5,6 +5,7 @@ module main
 import os
 import strings
 import hosttest
+import stagehost
 
 fn run(program string, args []string) ! {
 	mut p := os.new_process(program)
@@ -193,14 +194,7 @@ fn stage(root string, dest string) ! {
 			os.cp('${ui}/examples/calculator/${name}', '${dest}/${name}')!
 		}
 	}
-	mut translations := 'module main\nconst desktop_translation_files = {\n'
-	for name in os.ls('${root}/desktop/translations')! {
-		if !name.ends_with('.tr') { continue }
-		contents := os.read_file('${root}/desktop/translations/${name}')!
-		translations += "'${name}': " + literal(contents) + ',\n'
-	}
-	translations += '}\n'
-	os.write_file('${dest}/translations_data.v', translations)!
+	stagehost.stage_translations(dest, '${root}/desktop')!
 	// Artwork is generated data, not handwritten C implementation.
 	mut icons := strings.new_builder(1024 * 1024)
 	icons.write_string('#include <string.h>\n#include <stddef.h>\n')
@@ -217,10 +211,6 @@ fn stage(root string, dest string) ! {
 	icons.write_string('static void* vinix_app_icon_data(const char* name, size_t* size) {\n' + entries.join('\n') + '\nif (size) *size = 0; return NULL; }\n')
 	icons.write_string('static size_t vinix_app_icon_size(const char* name) { size_t size = 0; vinix_app_icon_data(name, &size); return size; }\n')
 	os.write_file('${dest}/app_icon_data.h', icons.str())!
-}
-
-fn literal(value string) string {
-	return "'" + value.replace('\\', '\\\\').replace("'", "\\'").replace('$', '\\$').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + "'"
 }
 
 fn main() {

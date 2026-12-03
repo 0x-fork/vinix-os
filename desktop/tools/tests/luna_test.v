@@ -591,7 +591,7 @@ fn test_xp_destinations_are_translated_with_complete_glyphs_and_footer_bounds() 
 	for language in desktop_languages {
 		set_desktop_language(language)
 		for link in luna_menu_links {
-			assert link.key in desktop_translations[language.code()]
+			assert desktop_translation(language, link.key).len > 0
 			for r in tr(link.key).runes() {
 				if r == ` ` { continue }
 				for face in desktop.fonts {
@@ -601,7 +601,7 @@ fn test_xp_destinations_are_translated_with_complete_glyphs_and_footer_bounds() 
 			}
 		}
 		for key in ['start.xp.turn_off', 'start.xp.log_off', 'start.xp.internet'] {
-			assert key in desktop_translations[language.code()]
+			assert desktop_translation(language, key).len > 0
 		}
 		begin_frame_elements()
 		menu := desktop.start_menu_element()
