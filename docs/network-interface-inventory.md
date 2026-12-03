@@ -194,3 +194,24 @@ The complete verified archive contains the source patches, native logs, both
 final guest workspaces, pinned kernels, and physical SSH capture.
 It is `~/.local/state/vinix/section18-network-snapshot.wscIWd.tar.gz`,
 SHA-256 `eacc0193542abe99b7c57b00fa0ed6d9cb6d5c1b091aae947e10f35375a09f5d`.
+
+### Network traffic interval qualification
+
+Revision `75ced9728` passed six native test files and five files under
+AddressSanitizer and UndefinedBehaviorSanitizer. The unit tests checked all
+16 counter columns, the largest unsigned counter, interval validation,
+link replacement, a reset in a non-byte counter, and an unchanged clock.
+
+With kernel revision `14021c7db`, the loopback, unconfigured Ethernet and
+configured Ethernet scenarios passed on AArch64 HVF and x86-64 TCG. UID 1000
+ran the direct and administrative commands. After the first reading, each
+configured guest transferred a file over TFTP and saw positive byte and
+packet changes in both directions. All deltas fit within the surrounding
+cumulative readings. The loopback fields remained zero and invalid operands
+produced an error before JSON output. This qualification used QEMU guests.
+
+The source patch, native and guest logs, pinned kernels and full guest
+workspaces are in
+`~/.local/state/vinix/section18-network-traffic-delta.Gauq8h/network-traffic-delta.tar.gz`.
+Complete byte and metadata comparison passed. The archive SHA-256 is
+`62f89669195bf68d39ea5867044fb3a05d8e26a4cf747fbaf10be8f924e8f1d0`.
