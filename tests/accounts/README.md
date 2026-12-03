@@ -117,6 +117,35 @@ comparisons. Its SHA-256 is
 `466cbe529b732560ada9ee4bec08e60f17577c1d919b7708309ec09e7368f01e`.
 The archive check compared every decoded entry against the retained workspace.
 
+### Service log JSON qualification
+
+Revision `ab7ae5c5b` passed five focused native test files. The broker and
+IPC log tests also passed under AddressSanitizer and UndefinedBehaviorSanitizer.
+All six heap-tracked broker cases passed, including 100 requests in each log
+format with zero retained allocations. The native broker authorization,
+migration, lifecycle and network-settings checks also passed.
+
+The `service-admin` scenario passed on AArch64 and x86-64 using pinned
+`14021c7db` kernels. It checked the actual session broker as the service owner,
+matched the JSON alias against the direct command, preserved the text tail,
+and distinguished the byte-limit flag from a literal omission marker. Root
+and a second ordinary account were refused. The x86-64 replay reused the built
+guest tools on a larger APFS volume after the first ISO build ran out of
+scratch space.
+
+Run the focused scenario with the matching kernel for either architecture.
+
+```sh
+v -path '@vlib|@vmodules|tests/hardware-platform' run tests/accounts/run-service-admin.v \
+  --arch aarch64 --kernel /path/to/vinix --state-dir /path/to/new-state
+```
+
+The complete guest workspaces, native results and input pins are in
+`~/.local/state/vinix/section18-service-log-json.taj69U/service-logs.tar.gz`.
+The durable archive was compared with the complete retained workspace.
+Its SHA-256 is
+`dcd849881beb64824f4a5903f3bf6bb4e2f8d909c0b1a0e8cac9a5eceafce443`.
+
 ## Account inventory qualification
 
 Revision `1619ade8d` passed all 11 native account, administrator CLI and
