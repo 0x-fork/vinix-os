@@ -2,6 +2,7 @@
 module main
 
 import desktop.diagnosticlog
+import json2
 import os
 
 fn check_boot_status(args []string, state string, start bool, elapsed ?int, missed int, unavailable int) ! {
@@ -13,7 +14,7 @@ fn check_boot_status(args []string, state string, start bool, elapsed ?int, miss
 	}
 }
 
-fn ordinary_boot_status(previous string) ! {
+fn ordinary_boot_status(previous string, live string) ! {
 	if C.setgid(1000) != 0 || C.setuid(1000) != 0 || C.geteuid() != 1000 {
 		return error('cannot enter the ordinary diagnostics account')
 	}
@@ -27,6 +28,20 @@ fn ordinary_boot_status(previous string) ! {
 	if denied.exit_code != 1 || !denied.output.contains('require root') || denied.output.contains('"state"') {
 		return error('the administrative command exposed the system boot status: ${denied.output}')
 	}
+	comparisons := [run(program, ['compare-boot-status']),
+		run(program, ['compare-boot-status', previous, live]),
+		run(admin_program, ['diagnostics', 'compare-boot-status'])]
+	for result in comparisons {
+		if result.exit_code != 1 || !result.output.contains('require root') || result.output.contains('"before"') {
+			return error('ordinary account received a boot status comparison')
+		}
+	}
+}
+
+fn check_status_comparison(result os.Result, expected diagnosticlog.BootStatusComparison) ! {
+	if result.exit_code != 0 || result.output != json2.encode(expected) + '\n' {
+		return error('unexpected boot status comparison: ${result.output}')
+	}
 }
 
 fn test_boot_status_guest() ! {
@@ -37,6 +52,11 @@ fn test_boot_status_guest() ! {
 	missing := run(program, ['boot-status', '--previous-boot'])
 	if missing.exit_code != 1 || !missing.output.contains('no previous boot') {
 		return error('missing previous boot was not reported: ${missing.output}')
+	}
+	missing_pair := run(program, ['compare-boot-status'])
+	if missing_pair.exit_code != 1 || !missing_pair.output.contains('no previous boot')
+		|| missing_pair.output.contains('"before"') {
+		return error('comparison did not refuse a missing previous boot: ${missing_pair.output}')
 	}
 	start := diagnosticlog.Event{ ...diagnosticlog.event(.boot_started, 'init', 0, 0), boot_id: live }
 	prior := diagnosticlog.Event{ ...diagnosticlog.event(.desktop_timeout, 'desktop', 0, 45), boot_id: previous }
@@ -63,11 +83,37 @@ fn test_boot_status_guest() ! {
 	if refused.exit_code != 2 || refused.output.contains('"state"') {
 		return error('the administrative command accepted a boot selector')
 	}
+	expected := diagnosticlog.BootStatusComparison{
+		before: diagnosticlog.BootStatus{state: .deadline_exceeded, elapsed_seconds: 45, deadline_misses: 1}
+		after:  diagnosticlog.BootStatus{state: .ready, start_retained: true, elapsed_seconds: 53, unavailable_checks: 1}
+	}
+	check_status_comparison(run(program, ['compare-boot-status']), expected)!
+	check_status_comparison(run(program, ['compare-boot-status', '--current-vs-previous']), expected)!
+	check_status_comparison(run(program, ['compare-boot-status', previous, live]), expected)!
+	check_status_comparison(run(admin_program, ['diagnostics', 'compare-boot-status']), expected)!
+	invalid_pair := run(program, ['compare-boot-status', live, live])
+	if invalid_pair.exit_code != 1 || !invalid_pair.output.contains('two distinct boot UUIDs')
+		|| invalid_pair.output.contains('"before"') {
+		return error('comparison accepted the current boot twice')
+	}
+	refused_pair := run(admin_program, ['diagnostics', 'compare-boot-status', previous, live])
+	if refused_pair.exit_code != 2 || refused_pair.output.contains('"before"') {
+		return error('the administrative comparison accepted explicit selectors')
+	}
+	mut later := os.open_append(system_log)!
+	prior_ready := diagnosticlog.Event{...diagnosticlog.event(.desktop_ready, 'desktop', 0, 61), boot_id: previous}
+	later.write_string(diagnosticlog.json_line(prior_ready) + '\n')!
+	later.close()
+	check_status_comparison(run(program, ['compare-boot-status']), diagnosticlog.BootStatusComparison{
+		...expected
+		before: diagnosticlog.BootStatus{state: .ready, elapsed_seconds: 61, deadline_misses: 1}
+		ready_elapsed_delta_seconds: i64(-8)
+	})!
 	journal.append(start)!
 	check_boot_status([], 'started', true, none, 0, 0)!
 	child := C.fork()
 	if child == 0 {
-		ordinary_boot_status(previous) or {
+		ordinary_boot_status(previous, live) or {
 			report(err.msg())
 			C._exit(1)
 			return
@@ -80,4 +126,5 @@ fn test_boot_status_guest() ! {
 		return error('ordinary account boot status checks failed')
 	}
 	report('HWTEST BOOT STATUS PASS selected probe attempt, retained deadlines and root-only access')
+	report('HWTEST BOOT STATUS COMPARISON PASS retained outcomes, elapsed delta and root-only access')
 }

@@ -71,6 +71,25 @@ fn test_boot_status_only_accepts_one_boot_selector() {
 	assert false, 'accepted an invalid boot status selector'
 }
 
+fn test_boot_status_comparison_rejects_scope_overrides_and_invalid_pairs() {
+	assert help.contains('vinix-diagnostics ${compare_boot_status_usage}')
+	for args in [['compare-boot-status', '--session'], ['compare-boot-status', '--current-boot'],
+		['compare-boot-status', '--current-vs-previous', sample_boot],
+		['compare-boot-status', sample_boot, second_boot, '--system'],
+		['compare-boot-status', '--boot-id', sample_boot]] {
+		view_journal(args) or {
+			assert err.msg() == 'usage: vinix-diagnostics ${compare_boot_status_usage}'
+			continue
+		}
+		assert false, 'accepted unsupported boot comparison arguments ${args}'
+	}
+	view_journal(['compare-boot-status', sample_boot.to_upper(), second_boot]) or {
+		assert err.msg() == 'diagnostics compare-boot-status requires two canonical lowercase boot UUIDs'
+		return
+	}
+	assert false, 'accepted an invalid comparison pair'
+}
+
 fn test_retention_only_accepts_one_scope() {
 	assert help.contains('vinix-diagnostics ${retention_usage}')
 	for args in [['retention', '--system', '--session'], ['retention', '--session', '--session'],

@@ -49,6 +49,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'cpu-json'], ['diagnostics', 'cpu-json', '1', '/tmp/stat'],
 		['diagnostics', 'system-io-json'], ['diagnostics', 'system-io-json', '1', '/tmp/activity_io'],
 		['diagnostics', 'boot-status', '--previous-boot'],
+		['diagnostics', 'compare-boot-status', '--current-vs-previous'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'compare-boots', '--current-vs-previous', '--session'],
 		['diagnostics', 'compare-timelines', 'one', 'two', '1000'],
@@ -160,6 +161,10 @@ fn test_current_boot_status_uses_the_callers_credentials() ! {
 	assert command.program == '/usr/bin/vinix-diagnostics'
 	assert command.argv([], false) == ['boot-status']
 	assert command.argv([], true) == ['boot-status']
+	pair := find(['diagnostics', 'compare-boot-status'])!
+	assert pair.program == command.program && !pair.approves
+	assert pair.argv([], false) == ['compare-boot-status']
+	assert pair.argv([], true) == ['compare-boot-status']
 }
 
 fn test_account_inventory_uses_the_fixed_administrator_action() ! {

@@ -74,7 +74,8 @@ fn main() {
 			name:     'boot-status'
 			about:    'structured outcomes from current and retained system boot probes'
 			arches:   ['aarch64', 'x86_64']
-			required: ['HWTEST START boot-status', 'HWTEST BOOT STATUS PASS', 'HWTEST PASS boot-status']
+			required: ['HWTEST START boot-status', 'HWTEST BOOT STATUS PASS',
+				'HWTEST BOOT STATUS COMPARISON PASS', 'HWTEST PASS boot-status']
 			ending:   .poweroff
 			timeout:  40
 		}, hwhost.Scenario{

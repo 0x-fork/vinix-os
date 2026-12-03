@@ -334,6 +334,89 @@ fn test_boot_status_releases_the_retained_snapshot_on_repeated_reads() ! {
 	}
 }
 
+fn test_boot_status_comparison_uses_one_snapshot_for_both_probe_attempts() ! {
+	home := private_home()!
+	defer { os.rmdir_all(home) or {} }
+	journal := session(home)!
+	current := '00112233-4455-4677-8899-aabbccddeeff'
+	previous := 'fedcba98-7654-4321-a234-56789abcdef0'
+	other := '11111111-2222-4333-8444-555555555555'
+	missing := 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+	active := os.join_path(home, '.vinix-diagnostics', active_file)
+	rotated := os.join_path(home, '.vinix-diagnostics', previous_file)
+	journal.append(event(.service_started, 'other', 0, 0))!
+	os.write_file(active, '')!
+	append_boot_status_fixture(active, Event{...event(.desktop_timeout, 'desktop', 0, 45), boot_id: previous})!
+	os.mv(active, rotated)!
+	os.write_file(active, '')!
+	os.chmod(active, 0o600)!
+	append_boot_status_fixture(active, Event{...event(.boot_started, 'init', 0, 0), boot_id: current})!
+	append_boot_status_fixture(active, Event{...event(.desktop_ready, 'desktop', 0, 52), boot_id: current})!
+	files := journal.files()!
+	defer {
+		files[0].close()
+		files[1].close()
+	}
+	append_boot_status_fixture(active, Event{...event(.desktop_ready, 'desktop', 0, 40), boot_id: other})!
+	append_boot_status_fixture(active, Event{...event(.boot_started, 'init', 0, 0), boot_id: current})!
+	os.mv(active, rotated)!
+	os.write_file(active, '')!
+	os.chmod(active, 0o600)!
+	frozen := compare_boot_status_snapshot(files, '', current)!
+	assert frozen == BootStatusComparison{
+		before: BootStatus{state: .deadline_exceeded, elapsed_seconds: 45, deadline_misses: 1}
+		after:  BootStatus{state: .ready, start_retained: true, elapsed_seconds: 52}
+	}
+	assert journal.compare_current_previous_boot_status(current)! == BootStatusComparison{
+		before: BootStatus{state: .ready, elapsed_seconds: 40}
+		after:  BootStatus{state: .started, start_retained: true}
+	}
+	append_boot_status_fixture(active, Event{...event(.desktop_ready, 'desktop', 0, 28), boot_id: current})!
+	paired := journal.compare_boot_status(other, current)!
+	assert paired.ready_elapsed_delta_seconds == ?i64(-12)
+	assert paired == journal.compare_current_previous_boot_status(current)!
+	assert journal.compare_boot_status(current, other)!.ready_elapsed_delta_seconds == ?i64(12)
+	for pair in [[missing, current], [current, missing], [current, current], [other, 'invalid']] {
+		if _ := journal.compare_boot_status(pair[0], pair[1]) {
+			assert false, 'accepted an invalid or unretained boot pair'
+		}
+	}
+	append_boot_status_fixture(active, Event{...event(.service_started, 'private-boot-service', 120, 0), boot_id: missing})!
+	without_probe := journal.compare_current_previous_boot_status(current)!
+	assert without_probe.before == BootStatus{}
+	assert without_probe.after == paired.after
+	assert without_probe.ready_elapsed_delta_seconds == none
+}
+
+fn test_boot_status_comparison_releases_selected_records_on_repeated_reads() ! {
+	$if track_heap ? {
+		home := private_home()!
+		defer { os.rmdir_all(home) or {} }
+		journal := session(home)!
+		current := '00112233-4455-4677-8899-aabbccddeeff'
+		previous := 'fedcba98-7654-4321-a234-56789abcdef0'
+		journal.append(event(.service_started, 'other', 0, 0))!
+		active := os.join_path(home, '.vinix-diagnostics', active_file)
+		os.write_file(active, '')!
+		append_boot_status_fixture(active, Event{...event(.desktop_ready, 'desktop', 0, 24), boot_id: previous})!
+		append_boot_status_fixture(active, Event{...event(.desktop_ready, 'desktop', 0, 29), boot_id: current})!
+		ignore := fn (_ Event) {}
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			journal.scan(ignore)!
+			journal.tail(2, ignore)!
+		}
+		parser_bytes := C.vinix_heap_end()
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			report := journal.compare_current_previous_boot_status(current)!
+			assert report.ready_elapsed_delta_seconds == ?i64(5)
+		}
+		retained := C.vinix_heap_end()
+		assert retained <= parser_bytes, 'boot status comparison retained ${retained} bytes, parser baseline ${parser_bytes}'
+	}
+}
+
 fn test_boot_inventory_groups_retained_records_and_counts_untagged_rows() ! {
 	home := private_home()!
 	defer { os.rmdir_all(home) or {} }

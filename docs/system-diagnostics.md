@@ -90,6 +90,21 @@ The report describes retained evidence. A recorded start alone gives no
 current liveness information. The JSON omits the boot UUID, component
 names, process identifiers and absolute timestamps.
 
+### Compare two boot probe outcomes
+
+Run `vinix-admin diagnostics compare-boot-status` as root to compare the
+latest retained earlier boot with the running boot. The direct
+`vinix-diagnostics compare-boot-status` command accepts the same default,
+`--current-vs-previous`, or an explicit pair of boot UUIDs in before and
+after order. Both boots must have a retained record. Automatic selection
+and both outcome summaries use the same system journal snapshot.
+
+The version 1 JSON contains the two `boot-status` reports under `before`
+and `after`. When both probes recorded a first frame with a valid elapsed
+time, `ready_elapsed_delta_seconds` subtracts the `before` time from the
+`after` time. Negative values mean the after boot reached its first frame
+sooner. The report contains the probe outcomes and counts.
+
 ### Read live memory and swap counters
 
 Run `vinix-admin diagnostics memory-json` or `vinix-diagnostics memory-json`
