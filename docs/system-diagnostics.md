@@ -398,6 +398,31 @@ bucket is an array of event kinds and counts. A bucket with no matches is
 an empty array. The report omits boot and component identifiers, individual
 event times, process IDs, and numeric event details.
 
+### Compare count-only event timelines
+
+Use `compare-timelines BEFORE_UUID AFTER_UUID BUCKET_MS BUCKET_COUNT` to
+compare the same elapsed intervals across two retained boots in one journal
+snapshot. To compare the most recently retained boot other than the running
+boot with the running boot, replace the UUIDs with `--current-vs-previous`.
+Select the scope, kind, component and starting uptime as with `export-timeline`.
+
+```sh
+vinix-diagnostics compare-timelines --current-vs-previous 10000 12 \
+    --kind service_start_failed --component sshd
+```
+
+Version 1 reports `uptime_from_ms`, `bucket_ms`, and `buckets`. Each bucket
+contains `kind`, `before`, `after`, and signed `delta` for kinds present in either
+boot during that interval. `delta` is the after count minus the before count.
+Each bucket includes its lower bound and excludes its upper bound. Both boots
+must be retained, even when the filters leave every bucket empty. The report
+omits boot and component identifiers, individual timestamps, and process details.
+
+`vinix-admin diagnostics export-timeline BUCKET_MS BUCKET_COUNT` exports the
+current boot's timeline from the caller's default journal starting at boot.
+`vinix-admin diagnostics compare-timelines BEFORE_UUID AFTER_UUID BUCKET_MS BUCKET_COUNT`
+compares two selected boots in the same default journal, starting at boot.
+
 ## Inspect a process or thread
 
 Use `inspect` for a single observation of a native, hosted or unsupervised

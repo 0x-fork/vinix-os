@@ -22,6 +22,8 @@ const follow_replay_option = ' [--include-retained]'
 const uptime_options = ' [--uptime-from-ms MS] [--uptime-to-ms MS]'
 const export_last_option = ' [--last N]'
 const timeline_syntax = 'export-timeline BUCKET_MS BUCKET_COUNT'
+const compare_timelines_syntax = 'compare-timelines BEFORE_UUID AFTER_UUID BUCKET_MS BUCKET_COUNT'
+const compare_previous_timelines_syntax = 'compare-timelines --current-vs-previous BUCKET_MS BUCKET_COUNT'
 const timeline_start_option = ' [--uptime-from-ms MS]'
 const uptime_error = 'diagnostics uptime bounds must be decimal milliseconds from 0 to 9223372036854775807'
 const boots_options = '${scope_options} [--kind KIND]'
@@ -31,7 +33,7 @@ const compare_boots_usage = '${compare_boots_syntax} ${boots_options}${component
 const compare_previous_selector = '--current-vs-previous'
 const compare_previous_syntax = 'compare-boots ${compare_previous_selector}'
 const compare_previous_usage = '${compare_previous_syntax} ${boots_options}${component_option}${uptime_options}'
-const help = 'Usage\n  vinix-diagnostics show ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics tail N ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics ${boots_usage}\n  vinix-diagnostics ${retention_usage}\n  vinix-diagnostics ${boot_status_usage}\n  vinix-diagnostics ${compare_boots_usage}\n  vinix-diagnostics ${compare_previous_usage}\n  vinix-diagnostics export ${retained_options}${component_option}${uptime_options}${export_last_option}\n  vinix-diagnostics ${timeline_syntax} ${retained_options}${component_option}${timeline_start_option}\n  vinix-diagnostics follow SECONDS ${journal_options}${component_option}${follow_replay_option}\n  vinix-diagnostics ${cpu_sample_syntax}\n  vinix-diagnostics ${system_io_syntax}\n  vinix-diagnostics memory-json\n  vinix-diagnostics kinds\n  vinix-diagnostics inspect PID [--thread TID]\n  vinix-diagnostics ${process_io_syntax}\n  vinix-diagnostics ${process_io_delta_syntax}\n  vinix-diagnostics ${process_group_syntax}\n  vinix-diagnostics ${process_group_delta_syntax}\n  vinix-diagnostics ${group_pressure_syntax}\n  vinix-diagnostics observe PID [--thread TID] SECONDS [--stack]\n  vinix-diagnostics ${observation_summary_syntax}\n  vinix-diagnostics stack PID [--thread TID]\n  vinix-diagnostics process-exits-json\n  vinix-diagnostics ${process_exit_export_usage}\n  vinix-diagnostics failures\n  vinix-diagnostics ${failure_export_usage}\n  vinix-diagnostics crashes\n  vinix-diagnostics ${crash_export_usage}\n  vinix-diagnostics installed-ready CHALLENGE\n\nshow prints private JSON Lines records. export prints aggregate event counts.\nexport --last N counts only the last 1 to ${diagnosticlog.max_tail_records} matching retained records.\nexport-timeline counts events in successive uptime buckets for one boot.\ntail prints the last 1 to ${diagnosticlog.max_tail_records} matching retained records in journal order.\nboots lists the identifiers and record counts in the retained journal.\nretention reports the file size limit, byte usage and record counts for both private journal files.\nboot-status reports the retained root desktop boot probe outcome.\ncompare-boots reports changes in event counts between two retained boots. --current-vs-previous selects both from one journal snapshot.\nfollow streams new private records for 1 to 30 seconds. --include-retained replays the existing snapshot first.\nRoot reads the system journal by default. Other users read their session journal.\n--current-boot limits journal commands to records from this boot.\n--previous-boot selects the most recent retained boot other than the running boot.\n--boot-id UUID selects one retained boot for show, tail or export.\nUptime bounds are inclusive milliseconds. Show, tail and export require a boot selector. compare-boots applies the same bounds to each boot.\ncpu-json measures aggregate and per-CPU utilization for 1 to 10 seconds.\nsystem-io-json measures completed disk and network bytes over 1 to 10 seconds.\nmemory-json reports live RAM, swap and memory pressure counters.\nkinds lists names accepted by --kind.\n--component selects records with an exact component identifier.\ninspect prints a read-only snapshot of an accessible task.\nprocess-io-json reports live counters for an accessible process.\nprocess-io-delta-json measures counter changes for one process over 1 to 10 seconds.\nprocess-group-json reports counters from the verified cgroup of an accessible process.\nprocess-group-delta-json measures cgroup counter changes for 1 to 10 seconds.\nwait-process-group-pressure waits up to 30 seconds for the next verified cgroup pressure notification.\nobserve samples the same task once a second for 1 to 30 seconds. --stack adds its user stack to each sample.\nobserve-summary reports aggregate states and repeated waits for the same authorized task.\nstack prints a bounded private sample of user instruction addresses.\nprocess-exits-json reports final resource counters for accessible recent process exits.\nexport-process-exits totals retained exit outcomes and resource use. Uptime bounds are inclusive.\nfailures lists accessible recent signal deaths and nonzero exits.\nexport-failures prints shareable counts for the caller from the current boot. Uptime bounds are inclusive.\ncrashes prints accessible recent synchronous user crash stacks.\nexport-crashes counts the caller\'s retained crash samples by signal from the current boot. Uptime bounds are inclusive.\ninstalled-ready prints the installed boot receipt after the current desktop first frame.'
+const help = 'Usage\n  vinix-diagnostics show ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics tail N ${retained_options}${component_option}${uptime_options}\n  vinix-diagnostics ${boots_usage}\n  vinix-diagnostics ${retention_usage}\n  vinix-diagnostics ${boot_status_usage}\n  vinix-diagnostics ${compare_boots_usage}\n  vinix-diagnostics ${compare_previous_usage}\n  vinix-diagnostics export ${retained_options}${component_option}${uptime_options}${export_last_option}\n  vinix-diagnostics ${timeline_syntax} ${retained_options}${component_option}${timeline_start_option}\n  vinix-diagnostics ${compare_timelines_syntax} ${boots_options}${component_option}${timeline_start_option}\n  vinix-diagnostics ${compare_previous_timelines_syntax} ${boots_options}${component_option}${timeline_start_option}\n  vinix-diagnostics follow SECONDS ${journal_options}${component_option}${follow_replay_option}\n  vinix-diagnostics ${cpu_sample_syntax}\n  vinix-diagnostics ${system_io_syntax}\n  vinix-diagnostics memory-json\n  vinix-diagnostics kinds\n  vinix-diagnostics inspect PID [--thread TID]\n  vinix-diagnostics ${process_io_syntax}\n  vinix-diagnostics ${process_io_delta_syntax}\n  vinix-diagnostics ${process_group_syntax}\n  vinix-diagnostics ${process_group_delta_syntax}\n  vinix-diagnostics ${group_pressure_syntax}\n  vinix-diagnostics observe PID [--thread TID] SECONDS [--stack]\n  vinix-diagnostics ${observation_summary_syntax}\n  vinix-diagnostics stack PID [--thread TID]\n  vinix-diagnostics process-exits-json\n  vinix-diagnostics ${process_exit_export_usage}\n  vinix-diagnostics failures\n  vinix-diagnostics ${failure_export_usage}\n  vinix-diagnostics crashes\n  vinix-diagnostics ${crash_export_usage}\n  vinix-diagnostics installed-ready CHALLENGE\n\nshow prints private JSON Lines records. export prints aggregate event counts.\nexport --last N counts only the last 1 to ${diagnosticlog.max_tail_records} matching retained records.\nexport-timeline counts events in successive uptime buckets for one boot.\ncompare-timelines compares the same uptime buckets across two retained boots.\ntail prints the last 1 to ${diagnosticlog.max_tail_records} matching retained records in journal order.\nboots lists the identifiers and record counts in the retained journal.\nretention reports the file size limit, byte usage and record counts for both private journal files.\nboot-status reports the retained root desktop boot probe outcome.\ncompare-boots reports changes in event counts between two retained boots. --current-vs-previous selects both from one journal snapshot.\nfollow streams new private records for 1 to 30 seconds. --include-retained replays the existing snapshot first.\nRoot reads the system journal by default. Other users read their session journal.\n--current-boot limits journal commands to records from this boot.\n--previous-boot selects the most recent retained boot other than the running boot.\n--boot-id UUID selects one retained boot for show, tail or export.\nUptime bounds are inclusive milliseconds. Show, tail and export require a boot selector. compare-boots applies the same bounds to each boot.\ncpu-json measures aggregate and per-CPU utilization for 1 to 10 seconds.\nsystem-io-json measures completed disk and network bytes over 1 to 10 seconds.\nmemory-json reports live RAM, swap and memory pressure counters.\nkinds lists names accepted by --kind.\n--component selects records with an exact component identifier.\ninspect prints a read-only snapshot of an accessible task.\nprocess-io-json reports live counters for an accessible process.\nprocess-io-delta-json measures counter changes for one process over 1 to 10 seconds.\nprocess-group-json reports counters from the verified cgroup of an accessible process.\nprocess-group-delta-json measures cgroup counter changes for 1 to 10 seconds.\nwait-process-group-pressure waits up to 30 seconds for the next verified cgroup pressure notification.\nobserve samples the same task once a second for 1 to 30 seconds. --stack adds its user stack to each sample.\nobserve-summary reports aggregate states and repeated waits for the same authorized task.\nstack prints a bounded private sample of user instruction addresses.\nprocess-exits-json reports final resource counters for accessible recent process exits.\nexport-process-exits totals retained exit outcomes and resource use. Uptime bounds are inclusive.\nfailures lists accessible recent signal deaths and nonzero exits.\nexport-failures prints shareable counts for the caller from the current boot. Uptime bounds are inclusive.\ncrashes prints accessible recent synchronous user crash stacks.\nexport-crashes counts the caller\'s retained crash samples by signal from the current boot. Uptime bounds are inclusive.\ninstalled-ready prints the installed boot receipt after the current desktop first frame.'
 
 // The desktop switches the console to KD_GRAPHICS on its first frame. The
 // existing ARM watchdog still sends its deeper thread dump to the console.
@@ -172,21 +174,24 @@ fn view_journal(args []string) ! {
 	command := args[0]
 	if command == 'retention' { return print_retention_report(args[1..]) }
 	if command == 'boot-status' { return print_boot_status(args[1..]) }
-	if command !in ['show', 'tail', 'export', 'export-timeline', 'follow', 'boots', 'compare-boots'] {
+	if command !in ['show', 'tail', 'export', 'export-timeline', 'follow', 'boots', 'compare-boots', 'compare-timelines'] {
 		return error('unknown diagnostics command. Run vinix-diagnostics --help.')
 	}
-	compare_previous := command == 'compare-boots' && args.len > 1 && args[1] == compare_previous_selector
+	compares_boots := command in ['compare-boots', 'compare-timelines']
+	timeline_command := command in ['export-timeline', 'compare-timelines']
+	compare_previous := compares_boots && args.len > 1 && args[1] == compare_previous_selector
 	syntax := match command {
 		'tail' { 'tail N' }
 		'follow' { 'follow SECONDS' }
 		'export-timeline' { timeline_syntax }
 		'compare-boots' { if compare_previous { compare_previous_syntax } else { compare_boots_syntax } }
+		'compare-timelines' { if compare_previous { compare_previous_timelines_syntax } else { compare_timelines_syntax } }
 		else { command }
 	}
 	supports_boot_selection := command in ['show', 'tail', 'export', 'export-timeline']
-	supports_uptime := supports_boot_selection || command == 'compare-boots'
+	supports_uptime := supports_boot_selection || compares_boots
 	base_options := match command {
-		'boots', 'compare-boots' { boots_options }
+		'boots', 'compare-boots', 'compare-timelines' { boots_options }
 		'follow' { journal_options }
 		else { retained_options }
 	}
@@ -194,7 +199,7 @@ fn view_journal(args []string) ! {
 		'boots' { '' }
 		'follow' { follow_replay_option }
 		'export' { uptime_options + export_last_option }
-		'export-timeline' { timeline_start_option }
+		'export-timeline', 'compare-timelines' { timeline_start_option }
 		else { uptime_options }
 	}
 	usage := 'usage: vinix-diagnostics ${syntax} ${base_options}${component_option}${extra_options}'
@@ -213,18 +218,19 @@ fn view_journal(args []string) ! {
 			decimal(args[1]) or { return error('diagnostics follow duration must be 1 to 30 seconds') }
 		}
 		option_start++
-	} else if command == 'export-timeline' {
-		if args.len < 3 { return error(usage) }
-		bucket_ms = uptime_bound(args[1]) or { return error(uptime_error) }
-		limit = decimal(args[2]) or {
-			return error('diagnostics timeline bucket count must be 1 to ${diagnosticlog.max_timeline_buckets}')
-		}
-		option_start = 3
-	} else if command == 'compare-boots' {
+	} else if compares_boots {
 		option_start = if compare_previous { 2 } else { 3 }
 		if args.len < option_start {
 			return error(usage)
 		}
+	}
+	if timeline_command {
+		if args.len < option_start + 2 { return error(usage) }
+		bucket_ms = uptime_bound(args[option_start]) or { return error(uptime_error) }
+		limit = decimal(args[option_start + 1]) or {
+			return error('diagnostics timeline bucket count must be 1 to ${diagnosticlog.max_timeline_buckets}')
+		}
+		option_start += 2
 	}
 	mut scope := ''
 	mut boot_selector := ''
@@ -270,7 +276,7 @@ fn view_journal(args []string) ! {
 		} else if supports_uptime && option == '--uptime-from-ms' && from_ms == none && at + 1 < args.len {
 			at++
 			from_ms = uptime_bound(args[at]) or { return error(uptime_error) }
-		} else if supports_uptime && command != 'export-timeline' && option == '--uptime-to-ms'
+		} else if supports_uptime && !timeline_command && option == '--uptime-to-ms'
 			&& to_ms == none && at + 1 < args.len {
 			at++
 			to_ms = uptime_bound(args[at]) or { return error(uptime_error) }
@@ -279,12 +285,12 @@ fn view_journal(args []string) ! {
 		}
 	}
 	window := diagnosticlog.TimelineWindow{from_ms or { i64(0) }, bucket_ms, limit}
-	if command == 'export-timeline' {
+	if timeline_command {
 		window.validate()!
-		if boot_selector == '' { boot_selector = '--current-boot' }
+		if command == 'export-timeline' && boot_selector == '' { boot_selector = '--current-boot' }
 		from_ms = none
 	}
-	if command != 'compare-boots' && boot_selector == '' && (from_ms != none || to_ms != none) {
+	if !compares_boots && boot_selector == '' && (from_ms != none || to_ms != none) {
 		return error('diagnostics uptime bounds require --current-boot, --previous-boot or --boot-id')
 	}
 	journal := journal_in_scope(scope)!
@@ -332,6 +338,16 @@ fn view_journal(args []string) ! {
 		timeline := journal.timeline(window, options)!
 		defer { timeline.release() }
 		line := json2.encode(timeline)
+		defer { unsafe { line.free() } }
+		println(line)
+	} else if command == 'compare-timelines' {
+		comparison := if compare_previous {
+			journal.compare_current_previous_timelines(window, live_boot, options)!
+		} else {
+			journal.compare_timelines(window, args[1], args[2], options)!
+		}
+		defer { comparison.release() }
+		line := json2.encode(comparison)
 		defer { unsafe { line.free() } }
 		println(line)
 	} else {

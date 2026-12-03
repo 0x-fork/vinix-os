@@ -16,6 +16,18 @@ fn check_timeline_export(result os.Result, buckets [][]diagnosticlog.Count) ! {
 	}
 }
 
+fn check_timeline_comparison(result os.Result, from_ms i64, bucket_ms i64,
+	buckets [][]diagnosticlog.BootEventComparison) ! {
+	expected := json2.encode(diagnosticlog.TimelineComparison{
+		uptime_from_ms: from_ms
+		bucket_ms:      bucket_ms
+		buckets:        buckets
+	})
+	if result.exit_code != 0 || result.output != expected + '\n' {
+		return error('timeline comparison did not match the selected boot pair and buckets: ${result.output}')
+	}
+}
+
 fn qualify_timeline(journal diagnosticlog.Journal, path string) ! {
 	boot := diagnosticlog.current_boot_id()!
 	old_boot := 'fedcba98-7654-4321-a234-56789abcdef0'
@@ -48,6 +60,33 @@ fn qualify_timeline(journal diagnosticlog.Journal, path string) ! {
 	check_timeline_export(run(program, [...args, '--boot-id', old_boot]), prior)!
 	check_timeline_export(run(program, [...args, '--kind', 'service_exited']),
 		[empty, [diagnosticlog.Count{.service_exited, 1}], empty])!
+
+	window := ['1000', '3', '--uptime-from-ms', '5000', '--component', 'private-test-unit']
+	changes := [[diagnosticlog.BootEventComparison{.service_started, 0, 2, 2}],
+		[diagnosticlog.BootEventComparison{.service_exited, 0, 1, 1}],
+		[diagnosticlog.BootEventComparison{.service_started, 1, 0, -1}]]
+	check_timeline_comparison(run(program, ['compare-timelines', old_boot, boot, ...window]),
+		5000, 1000, changes)!
+	check_timeline_comparison(run(program, ['compare-timelines', '--current-vs-previous', ...window]),
+		5000, 1000, changes)!
+	check_timeline_comparison(run(program, ['compare-timelines', boot, old_boot, ...window,
+		'--kind', 'service_exited']), 5000, 1000, [[],
+		[diagnosticlog.BootEventComparison{.service_exited, 1, 0, -1}], []])!
+	missing := run(program, ['compare-timelines', '11111111-2222-4333-8444-555555555555', boot,
+		...window])
+	if missing.exit_code != 1 || !missing.output.contains('before boot is not retained')
+		|| missing.output.contains('{') {
+		return error('timeline comparison published a report for a missing boot: ${missing.output}')
+	}
+	check_timeline_comparison(run(admin_program, ['diagnostics', 'compare-timelines', old_boot, boot,
+		'5000', '2']), 0, 5000, [[diagnosticlog.BootEventComparison{.service_started, 0, 1, 1}],
+		[diagnosticlog.BootEventComparison{.service_started, 1, 4, 3},
+			diagnosticlog.BootEventComparison{.service_exited, 0, 1, 1}]])!
+	admin_export := run(admin_program, ['diagnostics', 'export-timeline', '1000', '8'])
+	if admin_export.exit_code != 0 || admin_export.output != run(program, ['export-timeline',
+		'1000', '8']).output {
+		return error('administrator timeline export did not preserve the caller\'s journal scope: ${admin_export.output}')
+	}
 }
 
 fn test_timeline_guest() ! {
@@ -68,6 +107,7 @@ fn test_timeline_guest() ! {
 		return error('ordinary account timeline checks failed')
 	}
 	report('HWTEST JOURNAL TIMELINE PASS bucket boundaries, boot selection, redaction and caller scope')
+	report('HWTEST JOURNAL TIMELINE COMPARISON PASS explicit and automatic boot pairs, deltas and caller scope')
 }
 
 fn qualify_ordinary_timeline() ! {
@@ -79,5 +119,14 @@ fn qualify_ordinary_timeline() ! {
 	denied := run(program, ['export-timeline', '1000', '1', '--system'])
 	if denied.exit_code != 1 || !denied.output.contains('require root') || denied.output.contains('{') {
 		return error('ordinary account received a system journal timeline')
+	}
+	compared := run(program, ['compare-timelines', '--current-vs-previous', '1000', '1', '--system'])
+	if compared.exit_code != 1 || !compared.output.contains('require root') || compared.output.contains('{') {
+		return error('ordinary account received a system journal timeline comparison')
+	}
+	override := run(admin_program, ['diagnostics', 'compare-timelines', '--current-vs-previous',
+		'1000', '1', '--system'])
+	if override.exit_code != 2 || override.output.contains('{') {
+		return error('administrator wrapper accepted a system scope override: ${override.output}')
 	}
 }

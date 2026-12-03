@@ -96,6 +96,22 @@ fn test_timeline_buckets_filter_one_boot_and_preserve_empty_intervals() ! {
 	if _ := journal.timeline(window, boot_id: boot, uptime_to_ms: 4100) {
 		assert false, 'accepted independent bounds that would change the timeline window'
 	}
+	comparison := journal.compare_timelines(window, old_boot, boot, component: 'private-unit')!
+	defer { comparison.release() }
+	assert json2.encode(comparison) == '{"version":1,"uptime_from_ms":4050,"bucket_ms":1000,"buckets":[[{"kind":"service_started","before":1,"after":2,"delta":1}],[{"kind":"service_exited","before":0,"after":1,"delta":1}],[]]}'
+	reversed := journal.compare_timelines(window, boot, old_boot, kind: .service_exited)!
+	defer { reversed.release() }
+	assert reversed.buckets == [[], [BootEventComparison{.service_exited, 1, 0, -1}],
+		[BootEventComparison{.service_exited, 1, 0, -1}]]
+	empty := journal.compare_current_previous_timelines(window, boot, component: 'no-match')!
+	defer { empty.release() }
+	assert empty.buckets == [[], [], []]
+	if _ := journal.compare_timelines(window, old_boot, '11111111-2222-4333-8444-555555555555',
+		component: 'no-match') {
+		assert false, 'accepted an absent boot with no matching records'
+	} else {
+		assert err.msg() == 'after boot is not retained in this diagnostics journal'
+	}
 }
 
 fn test_repeated_timeline_reads_release_each_bucket() ! {
@@ -430,7 +446,7 @@ fn test_boot_comparison_keeps_both_counts_in_the_open_snapshot() ! {
 	before := 'fedcba98-7654-4321-a234-56789abcdef0'
 	after := '00112233-4455-4677-8899-aabbccddeeff'
 	newer := '11111111-2222-4333-8444-555555555555'
-	base := event(.service_started, 'private-service', 1122, 0)
+	base := Event{...event(.service_started, 'private-service', 1122, 0), uptime_ms: 500}
 	journal.append(base)!
 	previous := '${home}/.vinix-diagnostics/${previous_file}'
 	active := '${home}/.vinix-diagnostics/${active_file}'
@@ -465,6 +481,14 @@ fn test_boot_comparison_keeps_both_counts_in_the_open_snapshot() ! {
 	assert frozen_auto.events == frozen.events
 	assert live.events == [BootEventComparison{.service_started, 1, 3, 2}]
 	assert live_auto.events != live.events && live_auto.events == live_explicit.events
+	window := TimelineWindow{0, 1000, 2}
+	bounded := window.scan_options(ScanOptions{})!
+	frozen_timelines := compare_timeline_snapshot(files, window, '', after, bounded)!
+	defer { frozen_timelines.release() }
+	live_timelines := journal.compare_current_previous_timelines(window, after)!
+	defer { live_timelines.release() }
+	assert frozen_timelines.buckets == [frozen.events, []]
+	assert live_timelines.buckets == [live_auto.events, []]
 }
 
 fn test_previous_boot_selects_by_retention_before_filters() ! {
@@ -967,6 +991,15 @@ fn test_repeated_boot_comparisons_release_counts_and_identifiers() {
 		}
 		auto_retained := C.vinix_heap_end()
 		assert auto_retained <= auto_parser_bytes, 'automatic comparison retained ${auto_retained} bytes, parser baseline ${auto_parser_bytes}'
+		C.vinix_heap_begin()
+		for _ in 0 .. 100 {
+			comparison := journal.compare_current_previous_timelines(TimelineWindow{0, 1000,
+				max_timeline_buckets}, after)!
+			assert comparison.buckets.len == max_timeline_buckets
+			comparison.release()
+		}
+		timeline_retained := C.vinix_heap_end()
+		assert timeline_retained <= auto_parser_bytes, 'timeline comparison retained ${timeline_retained} bytes, parser baseline ${auto_parser_bytes}'
 	}
 }
 

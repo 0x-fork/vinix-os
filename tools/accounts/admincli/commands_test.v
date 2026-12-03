@@ -43,6 +43,11 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'system-io-json'], ['diagnostics', 'system-io-json', '1', '/tmp/activity_io'],
 		['diagnostics', 'boot-status', '--previous-boot'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
+		['diagnostics', 'compare-boots', '--current-vs-previous', '--session'],
+		['diagnostics', 'compare-timelines', 'one', 'two', '1000'],
+		['diagnostics', 'compare-timelines', 'one', 'two', '1000', '3', '--system'],
+		['diagnostics', 'compare-timelines', '--current-vs-previous', '1000', '3', '--session'],
+		['diagnostics', 'export-timeline', '1000'], ['diagnostics', 'export-timeline', '1000', '3', '--session'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
 		['diagnostics', 'desktop-health', '1000'], ['network', 'interfaces', 'eth0'],
 		['network', 'routes', 'eth0'],
@@ -267,6 +272,13 @@ fn test_journal_readers_run_with_the_callers_credentials() ! {
 	assert compare.program == '/usr/bin/vinix-diagnostics'
 	assert compare.argv(ids, false) == ['compare-boots', ...ids]
 	assert compare.argv(ids, true) == ['compare-boots', ...ids]
+	for verb in ['export-timeline', 'compare-timelines'] {
+		arguments := if verb == 'export-timeline' { ['1000', '3'] } else { [...ids, '1000', '3'] }
+		timeline := find(['diagnostics', verb, ...arguments])!
+		assert timeline.program == '/usr/bin/vinix-diagnostics'
+		assert timeline.argv(arguments, false) == [verb, ...arguments]
+		assert timeline.argv(arguments, true) == [verb, ...arguments]
+	}
 	recent := find(['diagnostics', 'export-last', '3'])!
 	assert recent.program == '/usr/bin/vinix-diagnostics'
 	assert recent.argv(['3'], false) == ['export', '--last', '3']

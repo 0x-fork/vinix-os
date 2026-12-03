@@ -28,6 +28,31 @@ fn test_timeline_requires_a_bounded_window_and_compatible_filters() {
 	}
 }
 
+fn test_timeline_comparison_requires_one_boot_pair_and_a_bounded_window() {
+	assert help.contains('vinix-diagnostics ${compare_timelines_syntax}')
+	assert help.contains('vinix-diagnostics ${compare_previous_timelines_syntax}')
+	prefix := ['compare-timelines', sample_boot, second_boot, '1000', '3']
+	for args in [prefix[..4], [...prefix, '--previous-boot'], [...prefix, '--kind'],
+		[...prefix, '--system', '--session'], [...prefix, '--uptime-to-ms', '3000'],
+		[...prefix, '--uptime-from-ms', '0', '--uptime-from-ms', '1000']] {
+		view_journal(args) or {
+			assert err.msg().starts_with('usage: vinix-diagnostics ${compare_timelines_syntax}')
+			continue
+		}
+		assert false, 'accepted invalid timeline comparison arguments ${args}'
+	}
+	for args in [['compare-timelines', sample_boot, sample_boot, '1000', '3'],
+		['compare-timelines', sample_boot, second_boot.to_upper(), '1000', '3'],
+		['compare-timelines', sample_boot, second_boot, '1000', '129'],
+		['compare-timelines', compare_previous_selector, '9223372036854775807', '2']] {
+		view_journal(args) or {
+			assert err.msg().contains('UUIDs') || err.msg().contains('bucket') || err.msg().contains('uptime')
+			continue
+		}
+		assert false, 'accepted an invalid boot pair or timeline window ${args}'
+	}
+}
+
 fn test_boot_status_only_accepts_one_boot_selector() {
 	assert help.contains('vinix-diagnostics ${boot_status_usage}')
 	for args in [['boot-status', '--system'], ['boot-status', '--session'], ['boot-status', '--boot-id'],

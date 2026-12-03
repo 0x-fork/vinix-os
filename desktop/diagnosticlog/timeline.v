@@ -23,6 +23,18 @@ pub fn (window TimelineWindow) validate() ! {
 	}
 }
 
+fn (window TimelineWindow) scan_options(options ScanOptions) !ScanOptions {
+	window.validate()!
+	if options.uptime_from_ms != none || options.uptime_to_ms != none {
+		return error('diagnostics timeline derives its uptime bounds from its window')
+	}
+	return ScanOptions{
+		...options
+		uptime_from_ms: window.from_ms
+		uptime_to_ms:   window.from_ms + window.bucket_ms * window.bucket_count - 1
+	}
+}
+
 pub struct Timeline {
 pub:
 	version        int = 1
@@ -41,15 +53,7 @@ pub fn (timeline &Timeline) release() {
 // Use one retained snapshot for the selected boot and all counts. Each
 // bucket includes its lower uptime bound and excludes its upper bound.
 pub fn (j Journal) timeline(window TimelineWindow, options ScanOptions) !Timeline {
-	window.validate()!
-	if options.uptime_from_ms != none || options.uptime_to_ms != none {
-		return error('diagnostics timeline derives its uptime bounds from its window')
-	}
-	bounded := ScanOptions{
-		...options
-		uptime_from_ms: window.from_ms
-		uptime_to_ms:   window.from_ms + window.bucket_ms * window.bucket_count - 1
-	}
+	bounded := window.scan_options(options)!
 	bounded.validate(true)!
 	files := j.files()!
 	defer {
@@ -81,6 +85,67 @@ pub fn (j Journal) timeline(window TimelineWindow, options ScanOptions) !Timelin
 		buckets << summary_counts(counts[index]).events
 	}
 	return Timeline{
+		uptime_from_ms: window.from_ms
+		bucket_ms:      window.bucket_ms
+		buckets:        buckets
+	}
+}
+
+pub struct TimelineComparison {
+pub:
+	version        int = 1
+	uptime_from_ms i64
+	bucket_ms      i64
+	buckets        [][]BootEventComparison
+}
+
+pub fn (comparison &TimelineComparison) release() {
+	unsafe {
+		for bucket in comparison.buckets { bucket.free() }
+		comparison.buckets.free()
+	}
+}
+
+// Count matching events in corresponding intervals from two retained boots.
+pub fn (j Journal) compare_timelines(window TimelineWindow, before_id string, after_id string,
+	options ScanOptions) !TimelineComparison {
+	validate_boot_pair(before_id, after_id, 'compare-timelines')!
+	return j.compare_retained_timelines(window, before_id, after_id, options)
+}
+
+pub fn (j Journal) compare_current_previous_timelines(window TimelineWindow, current_id string,
+	options ScanOptions) !TimelineComparison {
+	if !valid_boot_id(current_id) {
+		return error('diagnostics compare-timelines requires a canonical lowercase current boot UUID')
+	}
+	return j.compare_retained_timelines(window, '', current_id, options)
+}
+
+fn (j Journal) compare_retained_timelines(window TimelineWindow, requested_before_id string,
+	after_id string, options ScanOptions) !TimelineComparison {
+	if options.boot_id != '' || options.previous_to_boot_id != '' {
+		return error('diagnostics compare-timelines does not accept other boot selectors')
+	}
+	bounded := window.scan_options(options)!
+	bounded.validate_filters()!
+	files := j.files()!
+	defer {
+		files[0].close()
+		files[1].close()
+	}
+	return compare_timeline_snapshot(files, window, requested_before_id, after_id, bounded)
+}
+
+fn compare_timeline_snapshot(files [2]File, window TimelineWindow, requested_before_id string,
+	after_id string, bounded ScanOptions) !TimelineComparison {
+	mut counts := []BootBucketCounts{len: window.bucket_count}
+	defer { unsafe { counts.free() } }
+	count_boot_events(files, requested_before_id, after_id, bounded, window.bucket_ms, mut counts)!
+	mut buckets := [][]BootEventComparison{cap: window.bucket_count}
+	for index in 0 .. window.bucket_count {
+		buckets << counts[index].events()
+	}
+	return TimelineComparison{
 		uptime_from_ms: window.from_ms
 		bucket_ms:      window.bucket_ms
 		buckets:        buckets

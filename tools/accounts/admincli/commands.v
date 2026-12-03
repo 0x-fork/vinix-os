@@ -137,8 +137,12 @@ pub const commands = [
 	Command{'diagnostics', 'boot-status', [], '/usr/bin/vinix-diagnostics', ['boot-status'], false},
 	Command{'diagnostics', 'compare-boots', ['BEFORE_UUID', 'AFTER_UUID'], '/usr/bin/vinix-diagnostics',
 		['compare-boots'], false},
+	Command{'diagnostics', 'compare-timelines', ['BEFORE_UUID', 'AFTER_UUID', 'BUCKET_MS', 'BUCKET_COUNT'],
+		'/usr/bin/vinix-diagnostics', ['compare-timelines'], false},
 	Command{'diagnostics', 'export', [], '/usr/bin/vinix-diagnostics', ['export'], false},
 	Command{'diagnostics', 'export-last', ['N'], '/usr/bin/vinix-diagnostics', ['export', '--last'], false},
+	Command{'diagnostics', 'export-timeline', ['BUCKET_MS', 'BUCKET_COUNT'], '/usr/bin/vinix-diagnostics',
+		['export-timeline'], false},
 	Command{'diagnostics', 'export-auth-audit', [], auth, ['run', 'auth-audit-export'], false},
 	Command{'diagnostics', 'follow', ['SECONDS'], '/usr/bin/vinix-diagnostics', ['follow'], false},
 	Command{'diagnostics', 'desktop-health', [], '/usr/bin/vinix-session', ['--desktop-health'], false},
@@ -172,6 +176,13 @@ pub fn find(args []string) !Command {
 		for command in commands {
 			if args[0] != command.group || args[1] != command.verb { continue }
 			if args.len != command.parameters.len + 2 {
+				return error('usage: vinix-admin ' + command.usage())
+			}
+			// The direct diagnostics command also accepts a shorter automatic
+			// boot selector. The wrapper requires the explicit pair so an option
+			// cannot fill the now-vacant positional argument.
+			if command.group == 'diagnostics' && command.verb in ['compare-boots', 'compare-timelines']
+				&& args[2].starts_with('-') {
 				return error('usage: vinix-admin ' + command.usage())
 			}
 			return command

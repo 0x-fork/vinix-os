@@ -81,15 +81,19 @@ pub:
 	events []BootEventComparison
 }
 
+fn validate_boot_pair(before_id string, after_id string, command string) ! {
+	if !valid_boot_id(before_id) || !valid_boot_id(after_id) {
+		return error('diagnostics ${command} requires two canonical lowercase boot UUIDs')
+	}
+	if before_id == after_id {
+		return error('diagnostics ${command} requires two distinct boot UUIDs')
+	}
+}
+
 // Compare count-only event totals for two distinct boot IDs in one retained snapshot.
 // A boot must have at least one retained record, independently of the count filters.
 pub fn (j Journal) compare_boots(before_id string, after_id string, options ScanOptions) !BootComparison {
-	if !valid_boot_id(before_id) || !valid_boot_id(after_id) {
-		return error('diagnostics compare-boots requires two canonical lowercase boot UUIDs')
-	}
-	if before_id == after_id {
-		return error('diagnostics compare-boots requires two distinct boot UUIDs')
-	}
+	validate_boot_pair(before_id, after_id, 'compare-boots')!
 	if options.boot_id != '' || options.previous_to_boot_id != '' {
 		return error('diagnostics compare-boots takes its two boot UUIDs as positional arguments')
 	}
@@ -118,6 +122,32 @@ fn (j Journal) compare_retained_boots(requested_before_id string, after_id strin
 }
 
 fn compare_boot_snapshot(files [2]File, requested_before_id string, after_id string, options ScanOptions) !BootComparison {
+	mut counts := []BootBucketCounts{len: 1}
+	defer { unsafe { counts.free() } }
+	count_boot_events(files, requested_before_id, after_id, options, 0, mut counts)!
+	return BootComparison{events: counts[0].events()}
+}
+
+struct BootBucketCounts {
+mut:
+	by_boot [2][kind_count]int
+}
+
+fn (bucket &BootBucketCounts) events() []BootEventComparison {
+	mut events := []BootEventComparison{cap: kind_count}
+	$for kind in Kind.values {
+		before := bucket.by_boot[0][kind.value]
+		after := bucket.by_boot[1][kind.value]
+		if before > 0 || after > 0 {
+			events << BootEventComparison{kind.value, before, after, after - before}
+		}
+	}
+	return events
+}
+
+// A zero bucket width collects the entire filtered interval into one bucket.
+fn count_boot_events(files [2]File, requested_before_id string, after_id string, options ScanOptions,
+	bucket_ms i64, mut counts []BootBucketCounts) ! {
 	before_id := if requested_before_id == '' {
 		previous_boot_in_snapshot(files, after_id)!
 	} else {
@@ -125,7 +155,7 @@ fn compare_boot_snapshot(files [2]File, requested_before_id string, after_id str
 	}
 	defer { if requested_before_id == '' { unsafe { before_id.free() } } }
 	mut found := [2]bool{}
-	mut counts := [2][kind_count]int{}
+	from_ms := options.uptime_from_ms or { i64(0) }
 	for file in files {
 		if file.size == 0 { continue }
 		buffer := read_file_buffer(file, 0)!
@@ -144,7 +174,8 @@ fn compare_boot_snapshot(files [2]File, requested_before_id string, after_id str
 				wanted_kind := options.kind or { entry.kind }
 				if entry.kind == wanted_kind && (options.component == '' || entry.component == options.component)
 					&& options.includes_uptime(entry.uptime_ms) {
-					counts[position][int(entry.kind)]++
+					bucket := if bucket_ms == 0 { 0 } else { int((entry.uptime_ms - from_ms) / bucket_ms) }
+					counts[bucket].by_boot[position][int(entry.kind)]++
 				}
 			}
 			entry.release_decoded()
@@ -156,13 +187,4 @@ fn compare_boot_snapshot(files [2]File, requested_before_id string, after_id str
 	if !found[1] {
 		return error('after boot is not retained in this diagnostics journal')
 	}
-	mut events := []BootEventComparison{cap: kind_count}
-	$for kind in Kind.values {
-		before := counts[0][kind.value]
-		after := counts[1][kind.value]
-		if before > 0 || after > 0 {
-			events << BootEventComparison{kind.value, before, after, after - before}
-		}
-	}
-	return BootComparison{events: events}
 }

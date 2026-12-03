@@ -344,6 +344,12 @@ event counts in your default journal. Get the two UUIDs from
 `vinix-admin diagnostics boots`.
 [Compare retained boots](system-diagnostics.md#compare-retained-boots)
 
+Use `vinix-admin diagnostics export-timeline BUCKET_MS BUCKET_COUNT` to report
+counts for consecutive intervals in the current boot. Use `compare-timelines`
+with two boot UUIDs followed by the same bucket settings to compare two
+retained boots. Both commands use your default journal and count from boot time.
+[Compare event timelines](system-diagnostics.md#compare-count-only-event-timelines)
+
 `vinix-admin diagnostics inspect PID` prints one JSON snapshot of the process.
 Use `vinix-diagnostics inspect PID --thread TID` to inspect a specific thread.
 `vinix-admin diagnostics process-group-json PID` reads verified counters for

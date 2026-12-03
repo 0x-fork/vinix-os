@@ -86,9 +86,10 @@ fn main() {
 			timeout:  40
 		}, hwhost.Scenario{
 			name:     'journal-timeline'
-			about:    'count-only journal timeline for one boot under the journal owner'
+			about:    'count-only journal timeline and comparison under the journal owner'
 			arches:   ['aarch64', 'x86_64']
-			required: ['HWTEST START journal-timeline', 'HWTEST JOURNAL TIMELINE PASS', 'HWTEST PASS journal-timeline']
+			required: ['HWTEST START journal-timeline', 'HWTEST JOURNAL TIMELINE PASS',
+				'HWTEST JOURNAL TIMELINE COMPARISON PASS', 'HWTEST PASS journal-timeline']
 			ending:   .poweroff
 			timeout:  40
 		}, hwhost.Scenario{
