@@ -200,12 +200,15 @@ remain connected. The greeter paints again.
 
 Use `--file-send` with host curl and a desktop build that supports outgoing
 files. The same outside RFB client stays connected through the local
-**Offer a file** action, local picker selection, and confirmation. The
-owner's SSH forward refuses a request before opening the picker and again
-after selection, before confirmation. An authenticated second account is
-denied while the confirmed offer is active. The owner's first download
-returns HTTP 200 with the exact binary fixture, and a replay returns zero
-bytes.
+**Offer a file** action, local picker selection, and confirmation. A full
+framebuffer request stays pending while the picker is visible and its local
+selection changes. Confirmation satisfies that request with the first
+picker-free frame, which matches every pixel of the local desktop at the
+viewer's resolution. The owner's SSH forward refuses a download before
+opening the picker and again after selection, before confirmation. An
+authenticated second account is denied while the confirmed offer is active.
+The owner's first download returns HTTP 200 with the exact binary fixture,
+and a replay returns zero bytes.
 
 The local user confirms another offer and clicks **Cancel file offer**. The
 owner's forward again refuses the download with zero bytes. The original

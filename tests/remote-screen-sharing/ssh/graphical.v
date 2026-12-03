@@ -549,16 +549,31 @@ fn drive_file_send(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	// Bottom-aligned panel: the completed status moves Offer a file up 30 px.
 	// A live offer also adds the bulk cancellation button below it.
 	click(mut monitor, 792, 752)!
-	shot(mut monitor, state, 'send-local-panel')!
+	local_panel := shot(mut monitor, state, 'send-local-panel')!
 	click(mut monitor, 792, 558)!
-	shot(mut monitor, state, 'send-picker')!
+	picker := shot(mut monitor, state, 'send-picker')!
+	if picture_region_changes(local_panel, picker, 140, 90, 650, 450)! < 1024 {
+		return error('the outgoing file picker did not paint locally')
+	}
+	request_desktop_picture(mut viewer)!
+	expect_quiet(mut viewer, 800 * time.millisecond, 'RFB sent a frame while the outgoing file picker was open')!
 	select_outgoing_picker_file(mut monitor, row)!
-	shot(mut monitor, state, 'send-picker-selected')!
+	selected := shot(mut monitor, state, 'send-picker-selected')!
+	selection_changes := picture_region_changes(picker, selected, 140, 90, 650, 450)!
+	if selection_changes < 256 { return error('local file selection did not change the picker') }
 	expect_transfer_refusal(state, 'send-before-picker-confirmation', owner_probe, remote, owner_log,
 		missing, '000 0')!
+	expect_quiet(mut viewer, 800 * time.millisecond, 'RFB sent a frame after the local file selection changed')!
 	key(mut monitor, ['ret'])!
 	wait_marker(mut child, state, 'GRAPHICAL SSH local outgoing file offer available')!
-	shot(mut monitor, state, 'send-local-offered')!
+	// The request made while the picker was open must return the first public frame.
+	resumed := read_desktop_picture(mut viewer, state + '/send-rfb-resumed.ppm')!
+	offered := shot(mut monitor, state, 'send-local-offered')!
+	resumed_matches := count_matching_pixels(resumed, offered)!
+	if resumed_matches != resumed.width * resumed.height
+		|| picture_region_changes(selected, offered, 140, 90, 650, 450)! < 1024 {
+		return error('first frame after picker confirmation did not match the complete picker-free desktop')
+	}
 	expect_transfer_refusal(state, 'send-wrong-uid', download_file_command(other_socket, '/dev/null'),
 		remote, other_log, 'Permission denied', '000 0')!
 	output := state + '/send-received.bin'
@@ -590,7 +605,7 @@ fn drive_file_send(mut monitor qmpclient.Monitor, mut child os.Process, mut view
 	expect_transfer_refusal(state, 'send-after-lock', owner_probe, remote, owner_log, missing, '000 0')!
 	if owner.poll() || other.poll() { return error('file SSH forwarding disconnected during the lock check') }
 	os.write_file(state + '/host-file-send-check.log', 'No download before opening or confirming the local picker\nWrong UID rejected while the first offer was active\nHTTP 200 returned exactly ${outgoing_payload.len} selected bytes\nNo download on replay, after local cancellation, or after lock\nFile SSH tunnels stayed connected after lock\n')!
-	return 'Before the first offer ${first_matches} viewer pixels matched the local desktop\nAfter local cancellation ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\n'
+	return 'Before the first offer ${first_matches} viewer pixels matched the local desktop\nThe pending RFB request received zero bytes while the picker showed and while ${selection_changes} local picker pixels changed\nAfter confirmation the same request matched all ${resumed_matches} picker-free pixels\nAfter local cancellation ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\n'
 }
 
 fn check_audio_recording(state string) ! {
