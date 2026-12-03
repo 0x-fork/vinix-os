@@ -141,6 +141,12 @@ its viewer used packaged OpenSSH, and verified continued frames on the
 same connection. The private journal recorded the deadline decision.
 [Active viewing limit qualification](remote-screen-sharing.md#active-viewing-limit-qualification)
 
+The local user can also shorten an active view-only share to five minutes.
+The headless compositor checked the local action, paused video and the
+private journal. Both QEMU transport guests kept the viewer connected until
+the shortened deadline and revoked pending transfers at expiry.
+[Five-minute viewing limit qualification](remote-screen-sharing.md#five-minute-viewing-limit-qualification)
+
 The local panel can cancel pending clipboard, file and audio transfers in
 one action. Both guest transports closed the transfer sockets and kept the
 same timed viewer receiving frames. Canceling a partly written clipboard
@@ -410,6 +416,12 @@ kernel counters for an ordinary worker and refused reports after exit,
 revoked access, and procfs substitution.
 [Process page-fault report qualification](system-diagnostics.md#process-page-fault-report-qualification)
 
+`vinix-diagnostics process-cpu-json` reports user and system CPU time for an
+authorized live process. `process-cpu-delta-json` reports increases during an
+interval. The direct commands and `vinix-admin diagnostics` use the same
+protected process snapshot and withhold output after exit or revoked access.
+[Process CPU diagnostics qualification](system-diagnostics.md#process-cpu-diagnostics-qualification)
+
 `vinix-admin diagnostics process-io-json PID` reports cumulative byte and
 event counters for an accessible live process. Both QEMU architectures
 matched the protected procfs counters and refused a foreign, non-dumpable or
@@ -677,6 +689,12 @@ against procfs and process resource usage after a sibling thread ran
 user code and issued system calls under an ordinary account. An isolated
 AArch64 desktop installed and verified the published app.
 [Process CPU time split qualification](../tests/activity-monitor/README.md#process-cpu-time-split-qualification)
+
+Activity Monitor History also shows separate user and system utilization
+rates since the previous verified sample. Both guest architectures checked
+active CPU usage and a blocked process's zero rates. An isolated AArch64
+desktop installed and verified the app published by the normal hook.
+[Process CPU utilization qualification](../tests/activity-monitor/README.md#process-cpu-utilization-qualification)
 
 The Activity Monitor inspector shows the live process's out-of-memory
 adjustment after verifying its accounting identity. A real zero is distinct
