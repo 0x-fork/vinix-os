@@ -2047,3 +2047,21 @@ The source patch, logs, pinned kernels and full guest workspaces are in
 `~/.local/state/vinix/section18-pressure-filter.XfWgm4/pressure-filter.tar.gz`.
 Byte and metadata comparison passed. The archive SHA-256 is
 `1971a712d21b70bad4f1e5f80471d0475175aa90ef3f90e4f9843070ffd2a79c`.
+
+### Process group pressure count export qualification
+
+Revision `69b2a23be` passed the focused native diagnostics and admin CLI
+tests, including AddressSanitizer and UndefinedBehaviorSanitizer runs.
+The diagnostics executable also built with `-gc none -manualfree`.
+
+With pinned `14021c7db` kernels, the pressure scenario passed on AArch64 HVF
+in 25.0 seconds and x86-64 TCG in 60.0 seconds. Both guests verified the
+exact count-only JSON, updates returned at the deadline and update limit,
+and the same-UID `vinix-admin` command. A foreign target, a cgroup move or a
+same-device pressure-file substitution withheld the report. The x86-64 run
+used APFS scratch after the first ISO assembly exhausted its output space.
+
+The complete evidence inventory matched a fresh extraction of
+`~/.local/state/vinix/section18-pressure-counts.d5WBTH/pressure-counts.tar.gz`.
+The archive SHA-256 is
+`8637910cbf4980dd65934100377f1f9c4b5e6d2aa9169485c7088d245c2059dc`.
