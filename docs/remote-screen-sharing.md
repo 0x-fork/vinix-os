@@ -1279,3 +1279,31 @@ Its SHA-256 is
 The adjacent `RESTORE.txt` pins and decodes the retained playback failure
 archive used as the Zstandard delta base. A fresh restoration from durable
 storage matched the entire original tar and its complete typed inventory.
+
+### Graphical OpenSSH outgoing clipboard qualification
+
+Fixture revision `7e90deac1` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the retained `2618a06c5` compositor. The
+ordinary user entered a number into the native Calculator with the local
+keyboard and copied its display. The outside viewer received no clipboard
+data before the local **Send clipboard text** action. The action announced
+one value, and the viewer decoded the exact Calculator text after its
+request. A replay produced no bytes. The local user canceled a second send
+after its announcement, and the subsequent request also produced no bytes.
+
+The next frame on the same connection matched all 307,200 pixels of the
+local desktop on each architecture. Local lock closed the viewer, retired
+the active seat and returned to the greeter while the SSH tunnel stayed
+connected. The owner-only journal recorded exactly two approvals, one send
+completion, one cancellation and one lock stop with fixed fields and zero
+numeric detail. The existing incoming clipboard replay passed on AArch64,
+and all 38 native RFB transport cases passed.
+[Graphical clipboard send fixture](../tests/remote-screen-sharing/ssh/README.md#one-shot-outgoing-clipboard)
+
+The complete evidence is in
+`~/.local/state/vinix/section18-graphical-clipboard-send.7e90deac1/graphical-clipboard-send.zdelta`.
+Its SHA-256 is
+`c6e9b0f0e3b579f1736b99bcfe08717216556c78e7a0ba6c48808c096eff1979`.
+The adjacent `RESTORE.txt` pins the graphical video-pause archive used as
+the delta base. A fresh restoration from durable storage matched the
+original tar byte-for-byte and its complete typed inventory.
