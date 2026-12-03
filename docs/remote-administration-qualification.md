@@ -304,6 +304,13 @@ disconnected, the local desktop required a new invitation and separate local
 approval before the replacement viewer could receive a frame.
 [Graphical viewer reinvitation qualification](remote-screen-sharing.md#graphical-openssh-reinvitation-qualification)
 
+Both graphical guests also delivered one locally approved clipboard value
+through pinned OpenSSH while video was paused. The pending framebuffer
+request stayed silent through local redraw and clipboard replay. Local
+Resume returned that request, and the next stable frame matched the local
+display pixel for pixel. Lock closed the viewer while SSH stayed connected.
+[Graphical paused video and clipboard qualification](remote-screen-sharing.md#graphical-openssh-clipboard-during-video-pause-qualification)
+
 One-shot audio playback reached the emulated active-seat output on both
 architectures, using VirtIO sound on AArch64 and Intel HDA on x86-64. The
 guest checks rejected another UID and captured both a completed tone and
@@ -554,6 +561,13 @@ process group. Both guest architectures checked the limits and policy and
 omitted values from substituted controls. Older kernels without the peak
 field can still report the other verified values.
 [Process group memory qualification](system-diagnostics.md#process-group-memory-qualification)
+
+`vinix-admin diagnostics process-group-topology-json PID` reports descendant
+groups, topology limits, subtree population, and the local and effective
+freeze state. Both guest architectures verified an empty descendant, a zero
+limit, inherited freeze, and omission of substituted fields under the
+caller's process-inspection permissions.
+[Process group topology qualification](system-diagnostics.md#process-group-topology-qualification)
 
 `vinix-admin diagnostics process-group-delta-json PID SECONDS` measures
 CPU, task quota denials and completed disk changes for a verified cgroup.
@@ -1833,6 +1847,12 @@ reports each attempt's preflight and outcome and the host statuses that
 changed. Retained AArch64 and x86-64 rollout journals passed the offline
 replay and refusal checks.
 [Offline rollout comparison qualification](fleet-deployment.md#offline-rollout-comparison-qualification)
+
+`vinix-fleet export-result-changes` reports the two attempt outcomes and
+counts of host status transitions from the same approved review. The
+offline check used saved packaged OpenSSH journals from both guest
+architectures and verified each direction with the exact count-only schema.
+[Count-only rollout transition qualification](fleet-deployment.md#count-only-rollout-transition-qualification)
 
 `vinix-fleet export-result` validates the same saved history and reports
 confirmed, unconfirmed and skipped host counts. The offline replay checked
