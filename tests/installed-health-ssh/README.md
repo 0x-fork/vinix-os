@@ -30,6 +30,10 @@ earlier challenge, a different expected EFI partition, an altered init
 measurement, a second receipt, and a nonzero guest exit status. It also
 checks host key and approval refusals and replaces a private cache during SSH.
 
+The full-slot cases append `--slot-uuids` to check the expected GPT disk and
+root UUIDs as well. They compare successful local and pinned SSH reports and
+check that a mismatch prevents desktop health requests and firmware promotion.
+
 Build the workstation tool and runner with V and run them with the
 signed and healthy trial workspaces. Use an ordinary account that can
 log into an unprivileged local OpenSSH daemon with an ephemeral key.
@@ -221,3 +225,25 @@ The source patch, binaries, logs, and input pins are in
 The archive and its fresh restoration matched the complete byte and
 metadata inventory. Archive SHA-256 is
 `be6d054f9e6c1109a0c19bb8716c23c3a237a817c4af2fed5f04cf1062923416`.
+
+### Installed GPT UUID qualification
+
+Revision `281306d08` passed eight native system-update and trial-boot test
+files, plus five update files with AddressSanitizer and
+UndefinedBehaviorSanitizer. The selector fixture passed on APFS scratch,
+where its change checks can distinguish subsecond timestamp updates.
+
+The production workstation tool passed the full loopback OpenSSH replay
+using retained readiness from the signed x86-64 ext2 installation. A
+read-only inspection of its checksum-verified disk corroborated the disk,
+EFI partition and root partition UUIDs. Matching full-slot verification
+preserved the successful JSON. Mismatched disk and root UUIDs produced
+empty standard output. Invalid pins stopped before SSH. A slot mismatch
+also stopped health sampling, left the requested firmware output absent,
+and preserved the firmware template selector.
+
+The source patch, tested binaries, native and OpenSSH logs, and disk and
+release input pins are in
+`~/.local/state/vinix/section18-installed-gpt-pins.kBJ2t9/installed-gpt-pins.tar.gz`.
+The complete archive matched both the original and restored workspaces.
+Its SHA-256 is `88ad6f0a7e163989a6a07cad8cebf562848fec2cfd024071e11d73a9eca01182`.
