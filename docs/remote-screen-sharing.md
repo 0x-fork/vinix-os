@@ -1424,3 +1424,34 @@ The archive SHA-256 is
 `d03877085f183e5c1706d5a4572229e5a4bd6bbc3982f70e42960cc2cc4238d1`.
 A fresh restoration matched all 165 typed entries and reverified the fixture
 binaries and received payloads.
+
+### Graphical OpenSSH reinvitation qualification
+
+Fixture revision `4fe6cea17` passed on AArch64 QEMU HVF and x86-64 QEMU TCG
+with packaged OpenSSH 9.9p2 and the pinned `2618a06c5` compositor. The
+fixture authenticated two separate host-key-pinned SSH connections as the
+same desktop user. The second connection's forward reached EOF with zero
+bytes while the approved viewer was active and again after that viewer
+disconnected. The first viewer continued to receive frames after the
+duplicate was refused. Disconnecting it retired the invitation and left
+the same local desktop session active.
+
+The local user created a new invitation. The replacement viewer received
+zero bytes while local approval was pending, then received a frame after
+the user approved it. On each guest all 307,200 pixels matched the local
+desktop in the first viewer's frames before and after the refusal and in
+the replacement viewer's first approved frame. Local lock closed the
+replacement viewer while both SSH transports remained connected. The
+owner-only journal recorded the handshake and disconnect sequence for the
+first viewer and the handshake and session-switch stop for the second.
+All 38 native RFB cases and the AArch64 graphical outgoing-file regression
+also passed.
+[Fresh invitation fixture](../tests/remote-screen-sharing/ssh/README.md#fresh-invitation-after-viewer-disconnect)
+
+The full frames, logs, fixture binaries and input pins are in
+`~/.local/state/vinix/section18-graphical-reinvite.4fe6cea17/graphical-reinvite.tar.gz`.
+The archive SHA-256 is
+`5aa3d7bcb60cfa711ff0e1cf36cb32086b19632c0199028d0a8f84c88f142953`.
+A fresh restoration matched all 95 typed entries and reverified the
+fixture binaries, frame pairs, both SSH refusals and all eight private
+journal records on each architecture.
