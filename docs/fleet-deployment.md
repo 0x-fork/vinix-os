@@ -1258,3 +1258,24 @@ are in `~/.local/state/vinix/section18-fleet-recovery-verification.zzLm90/qualif
 Archive verification and a fresh restoration matched all bytes and metadata.
 The restored records passed the replay. Archive SHA-256 is
 `6572140a72ab065f31b9dbad6bb16d7ffc08c47f0e372552ba90889b5c4deb5e`.
+
+### Offline recovery review export qualification
+
+Revision `5bd206270` passed the full native fleet PTY fixture in standard
+and AddressSanitizer and UndefinedBehaviorSanitizer builds. Exact JSON
+checks covered a failed partial rollout, an interrupted rollout with a torn
+final record, and a blocked rollout with every host skipped. Refusals left
+standard output empty and reported the same generic diagnostic for an
+invalid checkpoint, approval, lock, pinned host or package closure.
+
+The standard and sanitized binaries also replayed the retained AArch64 and
+x86-64 packaged OpenSSH recovery reviews with an empty executable search
+path. Each approved recovery counted one confirmed and one unconfirmed host,
+with two locked packages per remaining host. Both rejected completed and
+mismatched rollouts. The x86-64 Linux workstation binary linked statically.
+
+The source patch, tested binaries, logs, native fixtures and replay inputs
+are in `~/.local/state/vinix/section18-fleet-recovery-counts.Q2VCzF/recovery-review-counts.tar.gz`.
+A fresh restoration matched all 314 typed entries and reproduced the retained
+replay output byte for byte. The archive SHA-256 is
+`1412c3aa2229175423651659dfb764eed742855d3881816a1d0a50c9351e6af0`.
