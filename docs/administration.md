@@ -138,6 +138,26 @@ that would otherwise make the JSON string invalid UTF-8 also use octal
 escapes. Mount IDs describe the caller's current mount namespace. Use
 `vinix-admin storage mounts` for the text view.
 
+#### Mount inventory qualification
+
+Revision `98d30b582` passed the three native test files. The parser also passed
+with AddressSanitizer and UndefinedBehaviorSanitizer. The AArch64 and x86-64
+QEMU guests used the packaged command paths. A fixture copied the mount
+namespace, created a temporary filesystem and a read-only bind, then dropped
+to UID 1000. The command preserved spaces and backslashes as octal escapes,
+reported the bind's shared device and separate mount ID, and refused an
+alternate proc path. The parent namespace did not see either new mount.
+
+The physical M1 ran the same AArch64 `vinix-system` binary from a private
+temporary directory over host-key-pinned SSH as UID 1000. All eight JSON
+records matched the raw mount table before and after the read. The temporary
+directory was removed after the check.
+
+The source patch, binaries, native and guest logs, M1 readback and replay
+commands matched the private archive
+`~/.local/state/vinix/section18-mount-inventory.HVu2sb.tar.gz`.
+Its SHA-256 is `7de8b1d996a96f2ba5bdc9f56ee9894f0d50379995238226016be5b0ece2b42e`.
+
 ### Inspect and configure the network
 
 `vinix-admin network interfaces` reports the current links and addresses
