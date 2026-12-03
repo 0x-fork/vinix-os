@@ -44,7 +44,8 @@ commands:
   info PACKAGE...     show package information
   list                list installed packages
 
-Alpine package names can be used directly. Vinix currently tracks Alpine 3.21
+Alpine package names can be used directly. The top alias installs procps-ng.
+Vinix currently tracks Alpine 3.21
 for aarch64; package changes affect the running root filesystem. Installing a
 graphical application also installs X11, which the desktop runs it on.
 EOF
@@ -327,6 +328,9 @@ resolve_packages() {
 			firefox)
 				resolved="$resolved firefox-esr"
 				;;
+			top)
+				resolved="$resolved procps-ng"
+				;;
 			gtk)
 				# Keep GTK out of the image while making the obvious command
 				# produce a complete, demonstrably useful desktop install.
@@ -415,6 +419,9 @@ install_packages() {
 			ffmpeg)
 				apk_install ffmpeg
 				finalize_ffmpeg
+				;;
+			top)
+				apk_install procps-ng
 				;;
 			obs|obs-studio)
 				apk_install obs-studio qt6-qtbase-x11 font-dejavu

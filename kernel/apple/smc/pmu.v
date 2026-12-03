@@ -29,7 +29,10 @@ fn probe_pmu() Pmu {
 		return Pmu{ simulated: selftest_m1_air() }
 	}
 	controller := devicetree.find_compatible('apple,t8103-spmi') or { return Pmu{} }
-	pmic := devicetree.find_compatible('apple,sera-pmic') or { return Pmu{} }
+	// Older m1n1 device trees name the same Sera device `apple,sera-pmu`.
+	pmic := devicetree.find_compatible('apple,sera-pmic') or {
+		devicetree.find_compatible('apple,sera-pmu') or { return Pmu{} }
+	}
 	if !enabled(controller) || !enabled(pmic) || pmic.parent != controller {
 		return Pmu{}
 	}
