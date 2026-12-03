@@ -115,6 +115,27 @@ member fields can be omitted. Exit status zero means the comparison succeeded,
 including when there are differences. Failures produce no comparison JSON.
 The report covers the boot archive represented in the signed image inventories.
 
+### Boot archive comparison qualification
+
+The macOS workstation build from `9fed9116e302b106a755ec4096cfd2f449485745`
+compared the retained `iso-preview-2026-12-01` and `iso-preview-2026-12-02`
+x86-64 fixture images with OpenSSH verification. The report identified only
+`/.vinix-image-id` and `/etc/vinix-release` as changed. The reverse comparison
+swapped their values, and comparing the same image returned zero changes.
+The command refused a mismatched approval pin, a same-length ISO edit and a
+modified signed inventory without emitting a report. All eleven retained
+inputs matched the original qualification inventory after the replay.
+
+Seven native test files passed, including an AArch64-target synthetic signed
+comparison with package receipts. The four system update test files also
+passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The evidence archive is
+`~/.local/state/vinix/section18-compare-images.WmgJrY.tar.gz`, SHA-256
+`70300329c846627576ddd5e90a28d3997c6f00a7c155507e6b72f1461af1513a`.
+Its verified inventory covers the signed assets, saved approvals, executable
+and reports, and was checked against the complete retained workspace.
+
 ## Select and restore separate trial media
 
 Keep a trial media directory of mode `0700` owned by the workstation user.
