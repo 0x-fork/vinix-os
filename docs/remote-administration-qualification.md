@@ -279,6 +279,13 @@ payload to a new owner-only file, and revoked a separate pending upload on
 lock. The other authenticated UID was denied, and locking closed RFB while
 SSH remained connected. [Graphical incoming file qualification](../tests/remote-screen-sharing/ssh/README.md#graphical-incoming-file-qualification)
 
+Graphical guests on both architectures also staged one outgoing file through
+the local picker and fetched its exact bytes through pinned OpenSSH. They
+refused requests before consent, from another UID, on replay and after
+cancellation. The same viewer received updated video until local lock. The
+private journal recorded one completed transfer and one cancellation.
+[Graphical outgoing file qualification](remote-screen-sharing.md#graphical-openssh-outgoing-file-qualification)
+
 One-shot audio playback reached the emulated active-seat output on both
 architectures, using VirtIO sound on AArch64 and Intel HDA on x86-64. The
 guest checks rejected another UID and captured both a completed tone and
@@ -1900,6 +1907,15 @@ mismatch that agrees across two approved reviews of the same pinned scope.
 Retained captures from both architectures checked exact principal casing
 and scope validation. A separate live loopback TLS LDAP regression passed.
 [Repeated fleet drift qualification](fleet-directory-comparison.md#repeated-fleet-drift-qualification)
+
+`vinix-ssh-directory --select-fleet-repeated-drift` selects one account and
+host whose enrollment and replacement principal agree in two approved
+receipts. On that host, `vinix-account ssh-update-principal-reviewed` applies
+the review under the account lock and preserves the installed authority.
+Retained receipts from both architectures verified selection. Packaged
+OpenSSH guests on both architectures rejected stale reviews and accepted the
+replacement certificate after the update.
+[Fleet selection qualification](fleet-directory-comparison.md#repeated-fleet-principal-change-selection-qualification) · [Host update qualification](remote-organization.md#reviewed-principal-update-qualification)
 
 ## Release verification
 

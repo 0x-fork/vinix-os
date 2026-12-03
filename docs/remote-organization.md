@@ -460,6 +460,28 @@ bytes and metadata. Its SHA-256 is
 Its inventory SHA-256 is
 `d70216a766d18bebd35598da76b231d95a12e6288f7ea789eeb7ab65d72e2326`.
 
+### Reviewed principal update qualification
+
+Revision `2dbafbe1c` passed all four native account test files. The enrollment
+tests also passed AddressSanitizer and UndefinedBehaviorSanitizer. They
+verified exact principal casing, preservation of the stored public key,
+and refusal of stale revisions and mismatched account, UID and authority.
+
+The packaged OpenSSH fixture passed on AArch64 HVF and x86-64 TCG with
+pinned November 28 kernels. Both guests accepted the replacement certificate
+and rejected the old certificate, replay, an absence report, and a request
+from an ordinary account. The original password and group databases,
+neighboring enrollment, independent SSH key and home data matched the
+pre-update state. The fixtures generated disposable keys inside each guest.
+
+The replay commands, input pins, binaries and logs are in
+`~/.local/state/vinix/section18-reviewed-principal-update.tMVI1L/reviewed-principal-proof.tar.gz`.
+The archive and a fresh restoration matched the complete typed proof
+inventory. The archive SHA-256 is
+`1421b2afcc5404e0a7b600e6c6ffe04380c4d78cbbe288c108a2d190b43ae99a`.
+The inventory SHA-256 is
+`3a8b8d5c076e6d523d3e5dff4d4158e71a068d1d41e87fd6be6417e60fbf6149`.
+
 ### Live LDAP fixture
 
 Use a local OpenLDAP installation with the LDIF backend, its schema directory
