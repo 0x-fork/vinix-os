@@ -264,8 +264,8 @@ transitions, and a mismatch with the approved receipt exit 1 with empty
 standard output.
 
 Inspection runs offline and checks the saved local account of the rollout.
-Use [coverage checks](#check-coverage) to establish the current package
-state on an unconfirmed host.
+Use [checkpoint recovery](#audit-the-unconfirmed-host-from-a-saved-rollout)
+to check the current package state on an unconfirmed host.
 
 #### Export rollout counts offline
 
@@ -285,6 +285,31 @@ preflight results or recorded exit codes.
 
 The command runs offline and exits 0 for any valid checkpoint. Rejected
 inputs exit 1 and leave standard output empty.
+
+#### Audit the unconfirmed host from a saved rollout
+
+```sh
+/tmp/vinix-fleet audit-result inventory.tsv nightly-rollout.jsonl nightly-review \
+    "$approved_receipt_sha256" editor-lock.json
+```
+
+The command validates the complete saved history against the approved review
+and checks the local deployment lock. It uses the latest complete checkpoint
+to select at most one unconfirmed host. The host's current inventory entry
+must match the SSH endpoint and host key in the approved review, and the
+remote audit must cover every package in the locked closure.
+
+The versioned JSON report contains `format`, `status`, `host`, and the
+package `audit`. `match` exits 0 and `drift` exits 3. A valid checkpoint
+with no unconfirmed host returns only `format` and `status` with value
+`no_unconfirmed`, exits 0, and makes no SSH connection. Invalid inputs and
+unavailable or incomplete audits exit 1 with empty standard output.
+
+The command reads live installed metadata over pinned SSH and leaves the
+checkpoint and the installation untouched. An unfinished checkpoint can
+come from a rollout still in progress. The audit describes package state
+when queried. An interactive apply uses the approved review fingerprint
+and requires administrator approval.
 
 ### Check coverage
 

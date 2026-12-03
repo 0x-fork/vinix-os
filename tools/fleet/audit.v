@@ -63,6 +63,39 @@ fn request_complete_audit(ssh string, pins string, receipt Receipt, host fleetco
 	return report
 }
 
+struct ApplyResultAudit {
+	format int = 1
+	status string
+	host   ?string
+	audit  ?pkgprotocol.DeploymentAudit
+}
+
+fn audit_apply_result(inventory string, result_file string, directory string, approved string,
+	lock_path string) !int {
+	receipt := load_approved_receipt(directory, approved)!
+	checkpoint := load_apply_checkpoint(result_file, approved, receipt)!
+	versions := checked_audit_review_versions(lock_path, receipt)!
+	for entry in checkpoint.hosts {
+		if entry.status != 'unconfirmed' { continue }
+		hosts := reviewed_hosts(inventory, receipt, [entry.host])!
+		ssh := os.find_abs_path_of_executable('ssh')!
+		work := sourcecommand.temporary('vinix-fleet')!
+		defer { os.rmdir_all(work) or {} }
+		pins := fleetcore.ssh_pins(work, hosts)!
+		mut report := request_complete_audit(ssh, pins, receipt, hosts[0], versions)!
+		defer { report.close() }
+		println(json2.encode(ApplyResultAudit{
+			status: if report.matches { 'match' } else { 'drift' }
+			host:   entry.host
+			audit:  report
+		}))
+		return if report.matches { 0 } else { 3 }
+	}
+	fleetcore.read_inventory(inventory)!
+	println(json2.encode(ApplyResultAudit{status: 'no_unconfirmed'}))
+	return 0
+}
+
 struct AuditHostStatus {
 	host   string
 	status string

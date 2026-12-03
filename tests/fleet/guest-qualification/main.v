@@ -153,13 +153,51 @@ fn check_audit_rows(result sourcecommand.Output, lines []string, digest string, 
 		if !line.starts_with(prefix) { return error('missing audit for ${name}: ${line}') }
 		mut report := pkgprotocol.decode_deployment_audit(line[prefix.len..])!
 		defer { report.close() }
-		if report.matches != matched || report.deployment_sha256 != digest
-			|| report.rows.map(it.id) != ['fleet-common', 'fleet-editor']
-			|| report.rows.any(it.expected_version != '1.0.0'
-			|| it.status != (if matched { 'match' } else { 'missing' })) {
-			return error('incorrect audit details for ${name}: ${line}')
-		}
+		check_guest_audit_details(report, digest, matched)!
 	}
+}
+
+fn check_guest_audit_details(report pkgprotocol.DeploymentAudit, digest string, matched bool) ! {
+	if report.matches != matched || report.deployment_sha256 != digest
+		|| report.rows.map(it.id) != ['fleet-common', 'fleet-editor']
+		|| report.rows.any(it.expected_version != '1.0.0'
+		|| it.status != (if matched { 'match' } else { 'missing' })) {
+		return error('incorrect package audit details: ${json2.encode(report)}')
+	}
+}
+
+struct SavedGuestAudit {
+	format int
+	status string
+	host   ?string
+	audit  ?pkgprotocol.DeploymentAudit
+}
+
+fn (fixture &Fixture) audit_result(result_file string, scope []string, lock_digest string,
+	host string, status string) ! {
+	result := fixture.command('audit saved result ${os.base(result_file)} ${status}', ['audit-result',
+		scope[0], result_file, ...scope[1..]])!
+	if status == 'unavailable' {
+		if result.status != 1 || result.stdout != '' || !result.stderr.contains('${host} returned status')
+			|| !result.stderr.contains('SHA-256 differs') {
+			return error('checkpoint audit accepted the substituted remote lock: ${result.stdout}${result.stderr}')
+		}
+		return
+	}
+	require_status(result, if status == 'drift' { 3 } else { 0 }, [])!
+	report := json2.decode[SavedGuestAudit](result.stdout)!
+	if report.format != 1 || report.status != status || result.stderr != '' {
+		return error('unexpected checkpoint audit report: ${result.stdout}${result.stderr}')
+	}
+	if status == 'no_unconfirmed' {
+		if report.host != none || report.audit != none {
+			return error('checkpoint with no unconfirmed host returned a package audit')
+		}
+		return
+	}
+	if report.host != ?string(host) { return error('checkpoint audit selected the wrong host') }
+	details := report.audit or { return error('checkpoint audit omitted package coverage') }
+	check_guest_audit_details(details, lock_digest, status == 'match')!
 }
 
 fn (fixture &Fixture) saved_audit(arguments []string, label string, lock_digest string, matches []bool) ! {
@@ -317,6 +355,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.apply([...rollout, '--save-result', denied_result], [wrong_password])!, 1, ['password was rejected',
 		'first unconfirmed', 'second skipped'])!
 	require_saved_rollout(denied_result, digest, 'not_requested', 1, ['unconfirmed', 'skipped'])!
+	fixture.audit_result(denied_result, saved_audit, lock_digest, first.name, 'drift')!
 	fixture.audit(audit, lock_digest, [false, false])!
 	changed := work + '/changed-lock.json'
 	os.write_file(changed, bytes + ' ')!
@@ -330,6 +369,7 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.apply([...checked_rollout, '--save-result', blocked_result], [])!, 1, ['first match, space sufficient',
 		'second unavailable', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
 	require_saved_rollout(blocked_result, digest, 'blocked', 1, ['skipped', 'skipped'])!
+	fixture.audit_result(blocked_result, saved_audit, lock_digest, '', 'no_unconfirmed')!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['drift', 'unavailable'])!
 	partial := work + '/audit-partial'
 	require_status(fixture.command('refuse partial coverage', ['audit-save-all', ...saved_audit, partial])!,
@@ -345,7 +385,9 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 	require_status(fixture.apply([...rollout, '--save-result', partial_result], [test_password, test_password])!, 1, ['first confirmed',
 		'second unconfirmed', 'SHA-256 differs'])!
 	require_saved_rollout(partial_result, digest, 'not_requested', 1, ['confirmed', 'unconfirmed'])!
+	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'unavailable')!
 	second.stage_lock(work, env, deployment_path)!
+	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'drift')!
 	fixture.check_review(saved_audit, document.architecture, lock_digest, ['changed', 'match'])!
 	require_status(fixture.apply(checked_rollout, [])!, 3, ['first changed, space sufficient',
 		'second match, space sufficient', 'first skipped', 'second skipped', 'fleet preflight withheld the rollout'])!
@@ -362,6 +404,9 @@ fn (fixture &Fixture) deploy(first &Target, second &Target) ! {
 		[test_password, test_password])!, 0, ['first match, space sufficient', 'second match, space sufficient',
 		'first confirmed', 'second confirmed'])!
 	require_saved_rollout(success_result, retry_digest, 'passed', 0, ['confirmed', 'confirmed'])!
+	fixture.audit_result(success_result, [inventory, retry, retry_digest, deployment_path], lock_digest,
+		'', 'no_unconfirmed')!
+	fixture.audit_result(partial_result, saved_audit, lock_digest, second.name, 'match')!
 	fixture.audit(audit, lock_digest, [true, true])!
 	fixture.audit_all(saved_audit, document.architecture, lock_digest, ['match', 'match'])!
 	fixture.saved_audit(saved_audit, 'after', lock_digest, [true, true])!

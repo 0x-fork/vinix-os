@@ -120,11 +120,15 @@ fn summarize_apply_result(result FleetApplyResult) ApplyResultCounts {
 	return counts
 }
 
-fn report_apply_result(path string, directory string, approved string, counts_only bool) ! {
-	receipt := load_approved_receipt(directory, approved)!
+fn load_apply_checkpoint(path string, approved string, receipt Receipt) !FleetApplyResult {
 	mut aliases := receipt.entries.map(it.host.name)
 	aliases.sort()
-	result := latest_apply_checkpoint(read_apply_result(path)!, approved, aliases)!
+	return latest_apply_checkpoint(read_apply_result(path)!, approved, aliases)
+}
+
+fn report_apply_result(path string, directory string, approved string, counts_only bool) ! {
+	receipt := load_approved_receipt(directory, approved)!
+	result := load_apply_checkpoint(path, approved, receipt)!
 	if counts_only {
 		println(json2.encode(summarize_apply_result(result)))
 	} else {
