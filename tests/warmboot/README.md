@@ -85,3 +85,23 @@ The ELF loader and display codec tests passed along with `display-dma`,
 applied to `89c24180be0f435c2f554c59f54f4119ce8952de`. The retained bundle
 is `/Volumes/V17KernelX86/dcp-handoff-proof`. Its `SHA256SUMS` digest is
 `82216992e9349d30ec0917da5a5a4855cd7d8cd1281bfd1550b233cf5dd6db91`.
+
+## Physical M1 staging test
+
+On 2026-12-03, the M1 booted the EFI deployment of
+`f6eb8a2ced5889457f3e3bf03d2be515123dfb75` with four CPUs online. The external
+GOP handoff suppressed native DCP. A separately linked production ELF passed
+the host loader tests with and without debug sections. Both copies matched
+their checksums after transfer over SSH to the M1.
+
+Both `--load` calls returned `ENOMEM`. A sparse 4 MiB invalid file reached
+ELF validation and returned `ENOEXEC`. An 8 MiB invalid file returned `ENOMEM`
+and increased the physical allocator's failure counter by two while
+`/proc/vmpressure` reported about 5.55 GiB free. This isolates the first
+failure to the contiguous file buffer allocated before ELF validation. The
+loader returned before allocating the replacement arena or stopping devices.
+SSH remained available and the boot ID and online CPUs stayed the same.
+
+The retained bundle is `/Users/alex/.local/state/vinix/m1-warm-reload.upOUwy`.
+Its `SHA256SUMS` digest is
+`1691082131faed31141ddbabfcdbe00889dd500936c6d325065056c4300f7823`.
