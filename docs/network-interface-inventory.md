@@ -153,3 +153,30 @@ was removed after the read.
 The source patch, guest workspaces, native logs and physical SSH checks
 matched `~/.local/state/vinix/section18-network-traffic-json.F27TG4.tar.gz`.
 Its SHA-256 is `b69f42b41990023fa9a9cef99506dc7de3e35264811b3b4db00d91dd2197cc81`.
+
+### Combined network snapshot qualification
+
+Revision `211c1f556` passed five native test files in standard and
+AddressSanitizer/UndefinedBehaviorSanitizer builds. The decoder tests cover
+link identity changes, IPv4 address and route association, missing and
+unmatched traffic rows, and the largest unsigned 64-bit counter.
+
+Using fixture revision `790a37b2e`, the stock runner passed loopback,
+unconfigured Ethernet and static IPv4 on AArch64 HVF and x86-64 TCG with
+the retained traffic qualification kernels. UID 1000 invoked the packaged
+command, compared its links and routes to surrounding inventory reads, and
+observed packet and byte counters increase in both directions during TFTP.
+The fixture uses direct link reads before and after each snapshot to account
+for IPv6 duplicate address detection completing during an observation.
+
+The physical M1 ran the identical AArch64 `vinix-system` binary over pinned
+SSH as UID 1000. The two link and route inventories matched the combined
+snapshot, and every counter was within the surrounding reads. The temporary
+executable and its directory were removed after the run. The capture checker
+verifies the UID, executable digest, snapshot fields and cleanup receipt.
+[Capture checker](../tests/network-interface-inventory/check-physical.v)
+
+The complete verified archive contains the source patches, native logs, both
+final guest workspaces, pinned kernels, and physical SSH capture.
+It is `~/.local/state/vinix/section18-network-snapshot.wscIWd.tar.gz`,
+SHA-256 `eacc0193542abe99b7c57b00fa0ed6d9cb6d5c1b091aae947e10f35375a09f5d`.
