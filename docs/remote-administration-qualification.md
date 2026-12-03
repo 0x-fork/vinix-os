@@ -349,6 +349,12 @@ checked successful, nonzero and signal exits against the kernel table, and
 verified that an ordinary account cannot see foreign or non-dumpable exits.
 [Final process exit counters qualification](system-diagnostics.md#final-process-exit-counters-qualification)
 
+`vinix-admin diagnostics export-process-exits` reports aggregate outcomes
+and resource use from exits visible to the caller. Both QEMU architectures
+matched the export to the caller's retained records and verified an
+inclusive uptime window that selected one loopback worker.
+[Aggregate process exit qualification](system-diagnostics.md#aggregate-process-exit-qualification)
+
 `vinix-diagnostics export-timeline` counts journal events by kind in bounded
 uptime buckets for one boot. Both guest architectures verified bucket
 boundaries and session-journal permissions. The report omits boot and
@@ -1380,6 +1386,12 @@ confirmed, unconfirmed and skipped host counts. The offline replay checked
 all 14 retained results and the complete, failed and unfinished outcomes.
 [Count-only rollout result qualification](fleet-deployment.md#count-only-rollout-result-qualification)
 
+`vinix-fleet audit-result` validates a saved checkpoint and uses the approved
+package lock to audit its unconfirmed host over pinned SSH. A checkpoint with
+no unconfirmed host returns locally. The packaged OpenSSH guests checked
+drift and match after partial rollout and refusal when the remote lock changed.
+[Checkpoint recovery audit qualification](fleet-deployment.md#checkpoint-recovery-audit-qualification)
+
 `vinix-fleet export-review-check` counts ready, changed, insufficient-space,
 and unavailable hosts from the approved live preflight. Both packaged
 OpenSSH guest pairs verified the counts and exit statuses for readiness,
@@ -1658,6 +1670,13 @@ failed authentication. On macOS, both also preserved the previous stage
 and companion files after publication was deliberately refused.
 Each unbooted layer ISO matched 371 installed files to its authenticated APKs.
 [Network tools APK authentication qualification](alpine-userland-provenance.md#network-tools-apk-authentication-qualification)
+
+The AArch64 Go builder authenticates both Alpine indexes and all nine
+selected APKs before extraction. The build matched the previous stage and
+provenance receipt, and preserved them when input verification or macOS
+publication failed. An offline rebuild used the authenticated cache.
+The unbooted ISO inventory traced the Go compiler to its source APK.
+[Go APK authentication qualification](alpine-userland-provenance.md#go-apk-authentication-qualification)
 
 The system update reviewer passed for both signed fixture architectures.
 It checked the exact release tag and source commit, matched the whole ISO and
