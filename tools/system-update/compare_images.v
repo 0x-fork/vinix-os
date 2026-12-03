@@ -105,13 +105,15 @@ fn image_members(inventory string) !map[string]ImageMember {
 	return members
 }
 
-fn compare_image_members(before ReviewedMedia, after ReviewedMedia) !ImageComparison {
-	base := before.review.candidate
-	next := after.review.candidate
+fn check_image_comparison_scope(base Candidate, next Candidate) ! {
 	if base.architecture != next.architecture || base.channel != next.channel
 		|| base.signers_sha256 != next.signers_sha256 {
 		return error('image reviews must share the architecture, release channel and allowed signers')
 	}
+}
+
+fn compare_image_members(before ReviewedMedia, after ReviewedMedia) !ImageComparison {
+	check_image_comparison_scope(before.review.candidate, after.review.candidate)!
 	old := image_members(before.inventory) or { return error('before image: ${err.msg()}') }
 	new := image_members(after.inventory) or { return error('after image: ${err.msg()}') }
 	mut paths := old.keys()
@@ -145,11 +147,15 @@ fn compare_images(signers string, before ApprovedImage, after ApprovedImage) !Im
 	new := open_approved_image(signers, after) or { return error('after image: ${err.msg()}') }
 	defer { new.close() }
 	result := compare_image_members(old, new)!
-	check_installed_media_stamp(old, before.cache) or {
+	check_comparison_media(old, before.cache, new, after.cache)!
+	return result
+}
+
+fn check_comparison_media(before ReviewedMedia, before_cache string, after ReviewedMedia, after_cache string) ! {
+	check_installed_media_stamp(before, before_cache) or {
 		return error('before image cache or ISO changed during comparison')
 	}
-	check_installed_media_stamp(new, after.cache) or {
+	check_installed_media_stamp(after, after_cache) or {
 		return error('after image cache or ISO changed during comparison')
 	}
-	return result
 }

@@ -41,11 +41,12 @@ struct MediaSelection {
 }
 
 struct ReviewedMedia {
-	directory int
-	image     StageInput
-	stamp     [4]i64
-	review    Review
-	inventory string
+	directory       int
+	image           StageInput
+	stamp           [4]i64
+	review          Review
+	inventory       string
+	package_receipt string // Exact receipt bytes authenticated with the inventory.
 }
 
 fn (media ReviewedMedia) close() {
@@ -158,7 +159,7 @@ fn review_staged_cache(directory int, cache string, request Request, fingerprint
 	if !cache_name_matches(directory, C.AT_FDCWD, cache) {
 		return error('staged system image cache path changed')
 	}
-	result, inventory := review_candidate_inventory(Request{ ...request, directory: cache })!
+	result, inventory, package_receipt := review_candidate_inventory(Request{ ...request, directory: cache })!
 	confirm_review(result, fingerprint)!
 	asset := result.candidate.image
 	image := open_stage_input(directory, StageAsset{asset.name, asset.bytes, true})!
@@ -175,7 +176,7 @@ fn review_staged_cache(directory int, cache string, request Request, fingerprint
 		return error('staged system image changed while hashing')
 	}
 	ready = true
-	return ReviewedMedia{directory, image, stamp, result, inventory}
+	return ReviewedMedia{directory, image, stamp, result, inventory, package_receipt}
 }
 
 fn select_media(request Request, fingerprint string, cancel fn () bool) !MediaSelection {

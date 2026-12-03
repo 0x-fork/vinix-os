@@ -9,7 +9,7 @@ import tools.releasesignature
 import tools.releaseversion
 
 const repository = 'vlang/vinix'
-const usage = 'Usage\n  vinix-system-update review DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update check FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update stage FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT NEW_CACHE_DIR\n  vinix-system-update select-media FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update boot-challenge\n  vinix-system-update check-boot FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE RECEIPT\n  vinix-system-update check-installed FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID RECEIPT\n  vinix-system-update check-installed-ready FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID RECEIPT\n  vinix-system-update check-installed-ready-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update check-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT HEALTH_CHALLENGE HEALTH_RECEIPT\n  vinix-system-update observe-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update observe-installed-health-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update confirm-managed-trial FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update confirm-managed-trial-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE FLEET_INVENTORY HOST\n  vinix-system-update stage-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT OVMF_VARS CURRENT_ESP NEW_VARS\n  vinix-system-update select-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT TEMPLATE_BANK EXPECTED_TEMPLATE_SHA256 CURRENT_ESP\n  vinix-system-update compare-images ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n'
+const usage = 'Usage\n  vinix-system-update review DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update check FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update stage FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT NEW_CACHE_DIR\n  vinix-system-update select-media FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update boot-challenge\n  vinix-system-update check-boot FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE RECEIPT\n  vinix-system-update check-installed FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID RECEIPT\n  vinix-system-update check-installed-ready FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID RECEIPT\n  vinix-system-update check-installed-ready-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update check-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT HEALTH_CHALLENGE HEALTH_RECEIPT\n  vinix-system-update observe-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update observe-installed-health-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS\n  vinix-system-update confirm-managed-trial FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update confirm-managed-trial-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE FLEET_INVENTORY HOST\n  vinix-system-update stage-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT OVMF_VARS CURRENT_ESP NEW_VARS\n  vinix-system-update select-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT TEMPLATE_BANK EXPECTED_TEMPLATE_SHA256 CURRENT_ESP\n  vinix-system-update compare-images ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update compare-packages ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n'
 
 struct Request {
 	directory     string
@@ -85,7 +85,7 @@ fn verify_metadata(directory string, name string, verified releasesignature.Veri
 	return content, Asset{name, u64(content.len), digest}
 }
 
-fn verify_package_receipt(request Request, name string, declared Asset, iso Asset, checksums releasesignature.VerifiedChecksums) ! {
+fn verify_package_receipt(request Request, name string, declared Asset, iso Asset, checksums releasesignature.VerifiedChecksums) !string {
 	if declared.name != name {
 		return error('the image inventory names a different package receipt')
 	}
@@ -96,9 +96,10 @@ fn verify_package_receipt(request Request, name string, declared Asset, iso Asse
 		|| receipt.architecture != request.architecture {
 		return error('package receipt belongs to a different image or architecture')
 	}
+	return content
 }
 
-fn review_candidate_inventory(request Request) !(Review, string) {
+fn review_candidate_inventory(request Request) !(Review, string, string) {
 	suffix := target_suffix(request.architecture)!
 	installed := releaseversion.parse(request.installed_tag)!
 	version := releaseversion.parse(request.expected_tag)!
@@ -125,8 +126,9 @@ fn review_candidate_inventory(request Request) !(Review, string) {
 		return error('image inventory and signed ISO checksum disagree')
 	}
 	receipt_name := 'vinix-packages-${suffix}.json'
-	if receipt := inventory.image.signed_package_receipt {
-		verify_package_receipt(request, receipt_name, receipt, image, checksums)!
+	mut packages := ''
+	if declared := inventory.image.signed_package_receipt {
+		packages = verify_package_receipt(request, receipt_name, declared, image, checksums)!
 	} else if _ := checksums.digest(receipt_name) {
 		return error('the image inventory omits the signed package receipt')
 	}
@@ -146,11 +148,11 @@ fn review_candidate_inventory(request Request) !(Review, string) {
 	return Review{
 		candidate:   candidate
 		fingerprint: sha256.hexhash('Vinix system update review v1\n' + json2.encode(candidate))
-	}, text
+	}, text, packages
 }
 
 fn review_candidate_metadata(request Request) !Review {
-	result, _ := review_candidate_inventory(request)!
+	result, _, _ := review_candidate_inventory(request)!
 	return result
 }
 
@@ -181,11 +183,15 @@ fn run(args []string) ! {
 		println(new_boot_challenge()!)
 		return
 	}
-	if args[0] == 'compare-images' {
+	if args[0] in ['compare-images', 'compare-packages'] {
 		if args.len != 8 { return error(usage) }
 		before := ApprovedImage{args[2], args[3], args[4]}
 		after := ApprovedImage{args[5], args[6], args[7]}
-		println(json2.encode(compare_images(args[1], before, after)!))
+		if args[0] == 'compare-images' {
+			println(json2.encode(compare_images(args[1], before, after)!))
+		} else {
+			println(json2.encode(compare_packages(args[1], before, after)!))
+		}
 		return
 	}
 	count := match args[0] {

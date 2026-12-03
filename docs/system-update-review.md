@@ -136,6 +136,34 @@ The evidence archive is
 Its verified inventory covers the signed assets, saved approvals, executable
 and reports, and was checked against the complete retained workspace.
 
+## Compare two approved package selections
+
+Use the saved reviews, separately approved fingerprints, and private staged
+caches for two releases in the same architecture and channel. Both releases
+must carry signed package receipts and use the same allowed signers file.
+
+```sh
+/tmp/vinix-system-update compare-packages "$allowed_signers" \
+    "$before_cache" "$before_review" "$before_fingerprint" \
+    "$after_cache" "$after_review" "$after_fingerprint"
+```
+
+The workstation rechecks both release signatures, complete ISO digests,
+approved reviews, and receipt bindings using local files. The JSON report
+includes both verified reviews, the before and after configuration and
+deployment digests, and the added and removed application IDs. Publisher
+changes are ordered by publisher ID within each list. Changed publishers
+include both pins, so a key, sequence, index digest, payload size, or
+reviewed origin change is visible. Applications are ordered by ID. A
+configuration-only receipt can have an empty deployment digest and no
+applications or publishers. Exit status zero means the comparison succeeded,
+including when there are changes. A missing or invalid receipt produces no
+comparison JSON.
+
+The report compares the package selections attested by the release receipts.
+Use `package-receipt verify-receipt` to check the package files inside an ISO.
+[Release package verification](release-management.md#verify-an-image-and-its-inventory)
+
 ## Select and restore separate trial media
 
 Keep a trial media directory of mode `0700` owned by the workstation user.

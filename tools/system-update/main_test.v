@@ -12,19 +12,25 @@ const update_test_tag = 'iso-2026-12-01-10'
 const update_test_commit = '0123456789abcdef0123456789abcdef01234567'
 const comparison_root = ImageMember{path: '/', type: 'directory', mode: 0o755, uid: 0, gid: 0}
 
-fn stage_comparison_fixture(request Request, key string) !ApprovedImage {
+fn stage_comparison_fixture(request Request, key string, packages ?pkgcore.IsoPackageReceipt) !ApprovedImage {
 	os.mkdir(request.directory, mode: 0o700)!
 	suffix := target_suffix(request.architecture)!
 	iso := 'vinix-${suffix}.iso'
 	manifest := 'vinix-image-${suffix}.json'
-	receipt := 'vinix-packages-${suffix}.json'
 	os.write_file(os.join_path(request.directory, iso), 'image for ${request.expected_tag}')!
 	asset := fixture_asset(request.directory, iso)!
-	os.write_file(os.join_path(request.directory, receipt), json2.encode(pkgcore.IsoPackageReceipt{
-		architecture: request.architecture
-		iso_sha256:   asset.sha256
-	}))!
-	receipt_asset := fixture_asset(request.directory, receipt)!
+	mut assets := [iso, manifest]
+	mut receipt_asset := ?Asset(none)
+	if selection := packages {
+		receipt := 'vinix-packages-${suffix}.json'
+		os.write_file(os.join_path(request.directory, receipt), json2.encode(pkgcore.IsoPackageReceipt{
+			...selection
+			architecture: request.architecture
+			iso_sha256: asset.sha256
+		}))!
+		receipt_asset = fixture_asset(request.directory, receipt)!
+		assets << receipt
+	}
 	// Only the image member extension varies from the base review schema.
 	os.write_file(os.join_path(request.directory, manifest), json2.encode(Inventory{
 		format:       1
@@ -38,7 +44,7 @@ fn stage_comparison_fixture(request Request, key string) !ApprovedImage {
 			signed_package_receipt: receipt_asset
 		}
 	}).replace('"image":{', '"image":{"members":' + json2.encode([comparison_root]) + ','))!
-	fixture_sign(request, key, [iso, manifest, receipt])!
+	fixture_sign(request, key, assets)!
 	plan := review(request)!
 	cache := request.directory + '-staged'
 	saved := request.directory + '-review.json'
@@ -63,13 +69,13 @@ fn test_image_comparison_reverifies_both_staged_images_and_saved_reviews() ! {
 	signers := os.join_path(work, 'allowed-signers')
 	os.write_file(signers, '${repository} namespaces="${releasesignature.signature_namespace}" ${os.read_file(key + '.pub')!}')!
 	request := Request{os.join_path(work, 'before'), signers, 'aarch64', 'iso-preview-2026-11-30', 'iso-preview-2026-12-01', update_test_commit}
-	before := stage_comparison_fixture(request, key)!
+	before := stage_comparison_fixture(request, key, pkgcore.IsoPackageReceipt{})!
 	after := stage_comparison_fixture(Request{
 		...request
 		directory:     os.join_path(work, 'after')
 		installed_tag: request.expected_tag
 		expected_tag:  'iso-preview-2026-12-02'
-	}, key)!
+	}, key, pkgcore.IsoPackageReceipt{})!
 	assert compare_images(signers, before, after)!.changes.len == 0
 	image_comparison_refused(signers, before, ApprovedImage{ ...after, fingerprint: before.fingerprint }, 'after image: system update review fingerprint differs')!
 	text := os.read_file(after.review_path)!
@@ -80,6 +86,49 @@ fn test_image_comparison_reverifies_both_staged_images_and_saved_reviews() ! {
 	contents := os.read_file(iso_path)!
 	os.write_file(iso_path, contents.replace('image', 'other'))!
 	image_comparison_refused(signers, before, after, 'after image: staged ISO must match')!
+}
+
+fn package_comparison_refused(signers string, before ApprovedImage, after ApprovedImage, reason string) ! {
+	compare_packages(signers, before, after) or {
+		assert err.msg().contains(reason), err.msg()
+		return
+	}
+	return error('accepted invalid package comparison input')
+}
+
+fn test_package_comparison_reverifies_signed_receipts_from_both_approved_caches() ! {
+	work := sourcecommand.temporary('vinix-compare-package-receipts')!
+	defer { os.rmdir_all(work) or {} }
+	key := os.join_path(work, 'key')
+	run_fixture_tool(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', key])!
+	signers := os.join_path(work, 'allowed-signers')
+	os.write_file(signers, '${repository} namespaces="${releasesignature.signature_namespace}" ${os.read_file(key + '.pub')!}')!
+	request := Request{os.join_path(work, 'before'), signers, 'x86_64', 'iso-preview-2026-11-30', 'iso-preview-2026-12-01', update_test_commit}
+	selection := pkgcore.IsoPackageReceipt{configuration_sha256: 'a'.repeat(64)}
+	before := stage_comparison_fixture(request, key, selection)!
+	next := Request{...request, directory: os.join_path(work, 'after'),
+		installed_tag: request.expected_tag, expected_tag: 'iso-preview-2026-12-02'}
+	after := stage_comparison_fixture(next, key, pkgcore.IsoPackageReceipt{
+		...selection
+		deployment_sha256: 'b'.repeat(64)
+		applications: ['org.vinix.editor']
+	})!
+	report := compare_packages(signers, before, after)!
+	assert report.before.fingerprint == before.fingerprint
+	assert report.after.fingerprint == after.fingerprint
+	assert report.applications.added == ['org.vinix.editor']
+	assert report.applications.removed.len == 0
+	assert report.publishers.added.len == 0
+	run(['compare-packages', signers, before.cache, before.review_path, before.fingerprint,
+		after.cache, after.review_path, after.fingerprint])!
+	no_receipt := stage_comparison_fixture(Request{...next, directory: os.join_path(work, 'no-receipt')}, key, none)!
+	package_comparison_refused(signers, no_receipt, after, 'before image: no signed package receipt')!
+	package_comparison_refused(signers, before, no_receipt, 'after image: no signed package receipt')!
+	package_comparison_refused(signers, before, ApprovedImage{...after, fingerprint: before.fingerprint}, 'after image: system update review fingerprint differs')!
+	receipt_path := os.join_path(after.cache, 'vinix-packages-amd64.json')
+	text := os.read_file(receipt_path)!
+	os.write_file(receipt_path, text.replace('org.vinix.editor', 'org.vinix.viewer'))!
+	package_comparison_refused(signers, before, after, 'vinix-packages-amd64.json differs from the signed checksums')!
 }
 
 fn run_fixture_tool(argv []string) ! {
