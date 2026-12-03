@@ -359,7 +359,8 @@ changes in that group's CPU, task quota denials and completed disk I/O.
 `vinix-admin diagnostics wait-process-group-pressure PID SECONDS` waits for
 the next controller notification. `observe-process-group-pressure` takes a
 PID, a duration and an update limit, then reports the observed snapshots
-and their elapsed times. [Process group pressure](system-diagnostics.md#observe-process-group-pressure-changes)
+and their elapsed times. `observe-process-group-pressure-for` adds a resource
+selector for memory, swap, CPU, I/O or task quota pressure. [Process group pressure](system-diagnostics.md#observe-pressure-for-one-resource)
 `vinix-admin diagnostics observe-summary PID SECONDS` collects scheduling-state
 counts and the longest run of sleeping samples at one syscall.
 `vinix-admin diagnostics stack PID` prints a private user-stack sample.

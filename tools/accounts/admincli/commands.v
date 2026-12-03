@@ -157,6 +157,8 @@ pub const commands = [
 		['wait-process-group-pressure'], false},
 	Command{'diagnostics', 'observe-process-group-pressure', ['PID', 'SECONDS', 'MAX_UPDATES'],
 		'/usr/bin/vinix-diagnostics', ['observe-process-group-pressure'], false},
+	Command{'diagnostics', 'observe-process-group-pressure-for', ['PID', 'SECONDS', 'MAX_UPDATES',
+		'memory|swap|cpu|io|tasks'], '/usr/bin/vinix-diagnostics', ['observe-process-group-pressure-for'], false},
 	Command{'diagnostics', 'process-exits-json', [], '/usr/bin/vinix-diagnostics', ['process-exits-json'], false},
 	Command{'diagnostics', 'export-process-exits', [], '/usr/bin/vinix-diagnostics', ['export-process-exits'], false},
 	Command{'diagnostics', 'process-io-delta-json', ['PID', 'SECONDS'], '/usr/bin/vinix-diagnostics', [

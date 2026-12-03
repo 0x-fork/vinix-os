@@ -17,7 +17,17 @@ fn C.poll(&C.pollfd, uint, int) int
 
 const group_pressure_syntax = 'wait-process-group-pressure PID SECONDS'
 const group_pressure_observe_syntax = 'observe-process-group-pressure PID SECONDS MAX_UPDATES'
+const group_pressure_filter_syntax = 'observe-process-group-pressure-for PID SECONDS MAX_UPDATES memory|swap|cpu|io|tasks'
 const max_group_pressure_updates = 32
+
+enum GroupPressureResource {
+	all
+	memory
+	swap
+	cpu
+	io
+	tasks
+}
 
 struct GroupPressureReport {
 	version   int = 1
@@ -38,6 +48,7 @@ struct GroupPressureObservation {
 	version    int = 1
 	pid        int
 	cgroup     string
+	resource   ?GroupPressureResource
 	status     string
 	elapsed_ms u64
 	initial    activitygroupio.PressureNotice
@@ -67,6 +78,32 @@ fn parse_group_pressure_observation_args(args []string) !(int, int, int) {
 		return error('group pressure update limit must be 1 to ${max_group_pressure_updates}')
 	}
 	return pid, seconds, updates
+}
+
+fn parse_group_pressure_resource(name string) !GroupPressureResource {
+	return match name {
+		'memory' { .memory }
+		'swap' { .swap }
+		'cpu' { .cpu }
+		'io' { .io }
+		'tasks' { .tasks }
+		else { return error('group pressure resource must be memory, swap, cpu, io or tasks') }
+	}
+}
+
+fn (resource GroupPressureResource) changed(previous activitygroupio.PressureNotice,
+	current activitygroupio.PressureNotice) bool {
+	// The pressure parser requires both summaries.
+	before := previous.pressure.summary or { return false }
+	after := current.pressure.summary or { return false }
+	return match resource {
+		.all { true }
+		.memory { before.memory != after.memory || previous.pressure.memory != current.pressure.memory }
+		.swap { previous.pressure.swap_limit_events != current.pressure.swap_limit_events }
+		.cpu { before.cpu_throttles != after.cpu_throttles }
+		.io { before.io_throttles != after.io_throttles }
+		.tasks { previous.task_limit != current.task_limit || previous.task_denials != current.task_denials }
+	}
 }
 
 fn read_group_pressure(fd int) !activitygroupio.PressureNotice {
@@ -109,7 +146,7 @@ fn verify_group_pressure_target(pid int, identity u64, binding ProcessGroupBindi
 	}
 }
 
-fn collect_group_pressure(pid int, seconds int, limit int) !GroupPressureObservation {
+fn collect_group_pressure(pid int, seconds int, limit int, resource GroupPressureResource) !GroupPressureObservation {
 	process := capture_process_io(pid)!
 	binding := read_group_binding(pid, process.identity)!
 	defer { release_task_bytes(binding.path.str, u32(binding.path.len)) }
@@ -126,21 +163,23 @@ fn collect_group_pressure(pid int, seconds int, limit int) !GroupPressureObserva
 	mut updates := []GroupPressureUpdate{cap: limit}
 	mut complete := false
 	defer { if !complete { unsafe { updates.free() } } }
-	mut generation := initial.generation
+	mut previous := initial
 	mut previous_time := started
 	for updates.len < limit {
 		if !poll_group_pressure(fd, started, deadline)! { break }
 		notice := read_group_pressure(fd)!
-		if notice.generation <= generation {
+		if notice.generation <= previous.generation {
 			return error('process group pressure generation did not advance')
 		}
 		now := time.sys_mono_now()
 		if now < previous_time { return error('process group pressure clock went backwards') }
-		updates << GroupPressureUpdate{
-			elapsed_ms: (now - started) / u64(time.millisecond)
-			snapshot:   notice
+		if resource.changed(previous, notice) {
+			updates << GroupPressureUpdate{
+				elapsed_ms: (now - started) / u64(time.millisecond)
+				snapshot:   notice
+			}
 		}
-		generation = notice.generation
+		previous = notice
 		previous_time = now
 		if updates.len < limit { verify_group_pressure_target(pid, process.identity, binding)! }
 	}
@@ -151,6 +190,7 @@ fn collect_group_pressure(pid int, seconds int, limit int) !GroupPressureObserva
 	return GroupPressureObservation{
 		pid:        pid
 		cgroup:     binding.path.clone()
+		resource:   if resource == .all { none } else { ?GroupPressureResource(resource) }
 		status:     if updates.len == limit { 'limit' } else { 'timeout' }
 		elapsed_ms: (finished - started) / u64(time.millisecond)
 		initial:    initial
@@ -160,7 +200,7 @@ fn collect_group_pressure(pid int, seconds int, limit int) !GroupPressureObserva
 
 fn wait_process_group_pressure(args []string) !GroupPressureReport {
 	pid, seconds := parse_group_pressure_args(args)!
-	observation := collect_group_pressure(pid, seconds, 1)!
+	observation := collect_group_pressure(pid, seconds, 1, .all)!
 	defer { unsafe { observation.updates.free() } }
 	ready := observation.updates.len != 0
 	return GroupPressureReport{
@@ -173,7 +213,15 @@ fn wait_process_group_pressure(args []string) !GroupPressureReport {
 	}
 }
 
-fn observe_process_group_pressure(args []string) !GroupPressureObservation {
-	pid, seconds, limit := parse_group_pressure_observation_args(args)!
-	return collect_group_pressure(pid, seconds, limit)
+fn observe_process_group_pressure(args []string, filtered bool) !GroupPressureObservation {
+	mut operands := args
+	resource := if filtered {
+		if args.len != 4 { return error('usage: vinix-diagnostics ${group_pressure_filter_syntax}') }
+		operands = args[..3]
+		parse_group_pressure_resource(args[3])!
+	} else {
+		GroupPressureResource.all
+	}
+	pid, seconds, limit := parse_group_pressure_observation_args(operands)!
+	return collect_group_pressure(pid, seconds, limit, resource)
 }

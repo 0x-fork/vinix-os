@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import desktop.activitygroupio
+import json2
 import time
 
 @[c: 'pipe']
@@ -47,4 +49,75 @@ fn test_group_pressure_wait_limits_operands() ! {
 			assert false, 'accepted ${invalid}'
 		}
 	}
+}
+
+fn test_group_pressure_resource_matches_only_its_own_controller_fields() ! {
+	buffer := activitygroupio.PressureSnapshot{
+		memory_bytes: u64(20)
+		memory_peak_bytes: u64(25)
+		memory: activitygroupio.MemoryControls{high_bytes: u64(100)}
+		swap_limit_events: u64(0)
+		summary: activitygroupio.PressureSummary{}
+	}
+	initial := activitygroupio.PressureNotice{
+		generation: 1
+		pressure: buffer
+		swap_bytes: u64(0)
+		tasks: u64(3)
+		task_limit: u64(8)
+		task_denials: u64(0)
+	}
+	cases := {
+		'memory': activitygroupio.PressureNotice{
+			...initial
+			pressure: activitygroupio.PressureSnapshot{
+				...buffer
+				summary: activitygroupio.PressureSummary{memory: .warning}
+			}
+		}
+		'swap': activitygroupio.PressureNotice{
+			...initial
+			pressure: activitygroupio.PressureSnapshot{...buffer, swap_limit_events: u64(1)}
+		}
+		'cpu': activitygroupio.PressureNotice{
+			...initial
+			pressure: activitygroupio.PressureSnapshot{
+				...buffer
+				summary: activitygroupio.PressureSummary{cpu_throttles: 1}
+			}
+		}
+		'io': activitygroupio.PressureNotice{
+			...initial
+			pressure: activitygroupio.PressureSnapshot{
+				...buffer
+				summary: activitygroupio.PressureSummary{io_throttles: 1}
+			}
+		}
+		'tasks': activitygroupio.PressureNotice{...initial, task_denials: u64(1)}
+	}
+	usage_only := activitygroupio.PressureNotice{
+		...initial
+		generation: 2
+		pressure: activitygroupio.PressureSnapshot{...buffer, memory_bytes: u64(30), memory_peak_bytes: u64(30)}
+		swap_bytes: u64(11)
+		tasks: u64(4)
+	}
+	for name, _ in cases {
+		resource := parse_group_pressure_resource(name)!
+		assert !resource.changed(initial, usage_only)
+		for changed, notice in cases {
+			assert resource.changed(initial, notice) == (name == changed)
+		}
+	}
+	assert GroupPressureResource.all.changed(initial, usage_only)
+	for name in ['all', '', 'Memory', '--system', '/tmp'] {
+		if _ := parse_group_pressure_resource(name) {
+			assert false, 'accepted ${name}'
+		}
+	}
+}
+
+fn test_group_pressure_unfiltered_json_keeps_existing_shape() {
+	assert !json2.encode(GroupPressureObservation{}).contains('"resource"')
+	assert json2.encode(GroupPressureObservation{resource: .cpu}).contains('"resource":"cpu"')
 }

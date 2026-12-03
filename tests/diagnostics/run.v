@@ -128,6 +128,7 @@ fn main() {
 			arches:   ['aarch64', 'x86_64']
 			required: ['HWTEST START process-group-pressure', 'HWTEST PROCESS GROUP PRESSURE PASS',
 				'HWTEST PROCESS GROUP PRESSURE OBSERVATION PASS',
+				'HWTEST PROCESS GROUP PRESSURE FILTER PASS',
 				'HWTEST PASS process-group-pressure']
 			ending:   .poweroff
 			timeout:  70

@@ -27,6 +27,7 @@ struct GroupPressureObservation {
 	version    int @[required]
 	pid        int @[required]
 	cgroup     string @[required]
+	resource   ?string
 	status     string @[required]
 	elapsed_ms u64 @[required]
 	initial    activitygroupio.PressureNotice @[required]
@@ -157,6 +158,36 @@ fn check_group_pressure_observation_move(target int) ! {
 	group_control(report_batch + '/cgroup.procs', target.str())!
 }
 
+fn check_group_pressure_resource_filter(target int) ! {
+	mut memory := start_observer(['observe-process-group-pressure-for', target.str(), '8', '1', 'memory'])
+	defer { close_observer(mut memory) }
+	mut cpu := start_observer(['observe-process-group-pressure-for', target.str(), '5', '1', 'cpu'])
+	defer { close_observer(mut cpu) }
+	wait_for_group_poll(mut memory)!
+	wait_for_group_poll(mut cpu)!
+	group_control(report_batch + '/pids.max', '29')!
+	C.usleep(1_400_000)
+	if !memory.is_alive() || !cpu.is_alive() {
+		return error('group pressure filter stopped after a task limit notification')
+	}
+	group_control(report_batch + '/memory.high', '1048576')!
+	memory.wait()
+	changed := require_pressure_observation(os.Result{exit_code: memory.code,
+		output: memory.stdout_slurp() + memory.stderr_slurp()}, target, 30)!
+	if changed.resource != ?string('memory') || changed.status != 'limit' || changed.updates.len != 1
+		|| changed.updates[0].snapshot.pressure.memory.high_bytes != ?u64(1048576)
+		|| changed.initial.pressure.memory.high_bytes == ?u64(1048576) {
+		return error('memory filter did not return the changed memory control after the ignored task limit')
+	}
+	cpu.wait()
+	timed := require_pressure_observation(os.Result{exit_code: cpu.code,
+		output: cpu.stdout_slurp() + cpu.stderr_slurp()}, target, 30)!
+	if timed.resource != ?string('cpu') || timed.status != 'timeout' || timed.updates.len != 0 || timed.elapsed_ms < 4800 {
+		return error('CPU filter counted an unrelated notification or ended before its deadline')
+	}
+	group_control(report_batch + '/pids.max', '30')!
+}
+
 fn check_group_pressure_ordinary(target int) ! {
 	if !ordinary_group_credentials() { return error('cannot switch to the ordinary pressure observer') }
 	view := require_group_pressure(run(program, ['wait-process-group-pressure', target.str(), '1']), target, 30)!
@@ -175,6 +206,15 @@ fn check_group_pressure_ordinary(target int) ! {
 	blocked := run(admin_program, ['diagnostics', 'observe-process-group-pressure', '1', '1', '2'])
 	if blocked.exit_code == 0 || blocked.output.contains('"initial"') {
 		return error('administrator pressure observation exposed an uninspectable process')
+	}
+	filtered := require_pressure_observation(run(admin_program, ['diagnostics', 'observe-process-group-pressure-for',
+		target.str(), '1', '1', 'tasks']), target, 30)!
+	if filtered.resource != ?string('tasks') || filtered.status != 'timeout' || filtered.updates.len != 0 {
+		return error('ordinary resource filter did not report an idle task quota')
+	}
+	denied := run(admin_program, ['diagnostics', 'observe-process-group-pressure-for', '1', '1', '1', 'tasks'])
+	if denied.exit_code == 0 || denied.output.contains('"initial"') {
+		return error('resource filter exposed an uninspectable process through the administrative command')
 	}
 }
 
@@ -206,6 +246,7 @@ fn test_process_group_pressure_guest() ! {
 	check_group_pressure_move(target)!
 	check_group_pressure_observation(target)!
 	check_group_pressure_observation_move(target)!
+	check_group_pressure_resource_filter(target)!
 	check_group_pressure_bind(target)!
 	observer := C.fork()
 	if observer == 0 {
@@ -229,4 +270,5 @@ fn test_process_group_pressure_guest() ! {
 	}
 	report('HWTEST PROCESS GROUP PRESSURE PASS notification, timeout, move, and same-device bind refusal')
 	report('HWTEST PROCESS GROUP PRESSURE OBSERVATION PASS ordered updates, limit, deadline and caller scope')
+	report('HWTEST PROCESS GROUP PRESSURE FILTER PASS ignores unrelated notifications and preserves caller scope')
 }

@@ -33,6 +33,8 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'wait-process-group-pressure', '1', '1', '--system'],
 		['diagnostics', 'observe-process-group-pressure', '1', '1'],
 		['diagnostics', 'observe-process-group-pressure', '1', '1', '2', '/tmp'],
+		['diagnostics', 'observe-process-group-pressure-for', '1', '1', '2'],
+		['diagnostics', 'observe-process-group-pressure-for', '1', '1', '2', 'cpu', '/tmp'],
 		['diagnostics', 'process-exits-json', '--system'], ['diagnostics', 'process-exits-json', '/dev/process-exits'],
 		['diagnostics', 'export-process-exits', '--system'],
 		['diagnostics', 'export-process-exits', '--uptime-from-ms', '1'],
@@ -123,6 +125,11 @@ fn test_process_group_uses_the_callers_permissions() ! {
 		assert pressure.argv(args, false) == [verb, ...args]
 		assert pressure.argv(args, true) == [verb, ...args]
 	}
+	args := ['observe-process-group-pressure-for', '42', '2', '3', 'cpu']
+	filtered := find(['diagnostics', ...args])!
+	assert filtered.program == command.program && !filtered.approves
+	assert filtered.argv(args[1..], false) == args
+	assert filtered.argv(args[1..], true) == args
 }
 
 fn test_service_detailed_status_uses_the_callers_session() ! {

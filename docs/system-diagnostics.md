@@ -562,8 +562,26 @@ The command polls and acknowledges generations through one open pressure
 file. Generation gaps can occur when the kernel coalesces changes. The
 caller must retain permission to inspect the selected process, and its
 verified cgroup must match at each check. Failed verification produces an
-error before the JSON report. Both pressure commands use the caller's
+error before the JSON report. The pressure commands use the caller's
 credentials when invoked through `vinix-admin`.
+
+### Observe pressure for one resource
+
+```sh
+vinix-diagnostics observe-process-group-pressure-for PID SECONDS MAX_UPDATES RESOURCE
+vinix-admin diagnostics observe-process-group-pressure-for PID SECONDS MAX_UPDATES RESOURCE
+```
+
+Choose `memory` for changes to memory pressure level, configured thresholds
+or their event counts. Use `swap` for swap limit events, `cpu` or `io` for
+throttle events, or `tasks` for task quota changes and denials. Ordinary
+changes in memory usage, swap usage or task counts leave these filters idle.
+
+The report adds the selected `resource` to the observation JSON. It keeps
+the initial snapshot and the full snapshots for matching updates. The
+observer acknowledges unrelated notifications but they do not use the update
+limit or extend the deadline. The caller's access and cgroup binding are
+checked even when a notification is omitted.
 
 ### Observe a task over time
 
