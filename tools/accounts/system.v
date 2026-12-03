@@ -13,10 +13,12 @@
 //	vinix-system interfaces
 //	vinix-system routes
 //	vinix-system network-status-json
+//	vinix-system auth-audit-export
 //	vinix-system ssh status|status-json|check|start|stop|reload|enable|disable|boot
 module main
 
 import json2
+import authcore
 import networkdns
 import networkhosts
 import networkinterfaces
@@ -166,6 +168,15 @@ fn main() {
 	}
 	if C.geteuid() != 0 {
 		fail('only root may do this; ask through vinix-auth')
+	}
+	if args.len > 0 && args[0] == 'auth-audit-export' {
+		if args.len != 1 { fail('usage: vinix-system auth-audit-export') }
+		summary := authcore.read_auth_audit_summary() or {
+			fail(err.msg())
+			return
+		}
+		println(json2.encode(summary))
+		return
 	}
 	if args.len > 0 && args[0] == 'ssh' {
 		sshservice.run(args[1..]) or { fail(err.msg()) }

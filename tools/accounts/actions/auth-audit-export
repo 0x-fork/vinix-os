@@ -1,0 +1,4 @@
+description = Export counts from the private authentication audit log
+auth = admin
+exec = /usr/sbin/vinix-system
+arg = auth-audit-export

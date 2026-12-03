@@ -19,6 +19,7 @@ fn test_only_a_discoverable_command_with_the_right_arity_is_admitted() ! {
 		['diagnostics', 'watch-boot'], ['diagnostics', 'inspect'], ['diagnostics', 'inspect', '1', '2'],
 		['diagnostics', 'tail'], ['diagnostics', 'tail', '1', '--system'],
 		['diagnostics', 'export-last'], ['diagnostics', 'export-last', '1', '--system'],
+		['diagnostics', 'export-auth-audit', '/var/log/vinix/auth.log'],
 		['diagnostics', 'boots', '--system'], ['diagnostics', 'boots', '--kind', 'boot_started'],
 		['diagnostics', 'compare-boots', 'one'], ['diagnostics', 'compare-boots', 'one', 'two', '--system'],
 		['diagnostics', 'follow'], ['diagnostics', 'follow', '1', '--system'],
@@ -108,6 +109,13 @@ fn test_journal_readers_run_with_the_callers_credentials() ! {
 	assert recent.program == '/usr/bin/vinix-diagnostics'
 	assert recent.argv(['3'], false) == ['export', '--last', '3']
 	assert recent.argv(['3'], true) == ['export', '--last', '3']
+}
+
+fn test_authentication_audit_export_uses_an_administrator_action() ! {
+	command := find(['diagnostics', 'export-auth-audit'])!
+	assert command.program == auth
+	assert command.argv([], false) == ['run', 'auth-audit-export']
+	assert command.argv([], true) == ['run', 'auth-audit-export']
 }
 
 fn test_desktop_health_runs_in_the_callers_session() ! {

@@ -21,6 +21,7 @@ fn C.unlinkat(int, &char, int) int
 
 const audit_limit = 256 * 1024
 const audit_interrupted = ' [interrupted]\n'
+const auth_audit_path = '/var/log/vinix/auth.log'
 
 struct AuditFile {
 	fd   int = -1
@@ -90,29 +91,39 @@ fn retain_legacy_audit(dir int, source AuditFile, previous string) ! {
 	}
 }
 
-fn append_audit(path string, line string) ! {
-	directory := os.dir(path)
-	os.mkdir_all(directory, mode: 0o700)!
+fn open_audit_directory(directory string) !int {
 	dir := C.open(&char(directory.str), C.O_RDONLY | C.O_DIRECTORY | C.O_NOFOLLOW | C.O_CLOEXEC,
 		0)
 	if dir < 0 {
-		return error('cannot open authentication log directory')
+		return error_with_code('cannot open authentication log directory', C.errno)
 	}
-	defer { C.close(dir) }
 	mut info := C.stat{}
 	if C.fstat(dir, unsafe { &info }) != 0 || info.st_uid != u32(os.geteuid())
 		|| u32(info.st_mode) & 0o077 != 0 {
+		C.close(dir)
 		return error('unsafe authentication log directory')
 	}
-	name := os.file_name(path)
-	previous := name + '.1'
+	return dir
+}
+
+fn lock_audit_directory(dir int, mode int) ! {
 	// Lock the directory before creating either log slot. Concurrent first
 	// opens must never race to create a separate lock file.
-	for C.flock(dir, C.LOCK_EX) != 0 {
+	for C.flock(dir, mode) != 0 {
 		if C.errno != C.EINTR {
 			return error('cannot lock authentication log')
 		}
 	}
+}
+
+fn append_audit(path string, line string) ! {
+	directory := os.dir(path)
+	os.mkdir_all(directory, mode: 0o700)!
+	dir := open_audit_directory(directory)!
+	defer { C.close(dir) }
+	name := os.file_name(path)
+	previous := name + '.1'
+	lock_audit_directory(dir, C.LOCK_EX)!
 	flags := C.O_RDWR | C.O_CREAT | C.O_APPEND
 	mut active := open_audit_file(dir, name, flags)!
 	defer { active.close() }

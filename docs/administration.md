@@ -205,3 +205,18 @@ reporting continues if the log file is unavailable. `users add` and
 CLI never grants access beyond the underlying tool. The authentication client
 checks the server's root peer credentials before sending a request.
 [Accounts and privilege boundaries](accounts.md), [managed host mappings](managed-hosts.md), [managed DNS profiles](managed-dns.md).
+
+### Export authentication audit counts
+
+Run `vinix-admin diagnostics export-auth-audit` as root or authorize it
+with an administrator password. The command returns one version 1 JSON
+object with `verification_records`, `password_change_records`,
+`action_records`, `sudo_records`, and `other_records` counts. A sudo
+operation can produce more than one record. The report omits times,
+accounts, process IDs, action names, and outcome details.
+
+The reader takes one snapshot of the two retained files under the rotation
+lock. For an older oversized file it counts complete records in the newest
+256 KiB. Interrupted writes are skipped, and complete older rows with an
+unrecognized format count toward `other_records`. The authorization service
+records access to the export after the snapshot finishes.

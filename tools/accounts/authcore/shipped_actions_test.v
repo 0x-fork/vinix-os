@@ -95,6 +95,10 @@ fn test_shipped_actions_parse() ! {
 			assert action.exec == '/usr/sbin/vinix-system' && action.auth == .admin
 			assert action.args == ['ssh', verb] && action.params.len == 0 && !action.input
 		}
+		if name == 'auth-audit-export' {
+			assert action.exec == '/usr/sbin/vinix-system' && action.auth == .admin
+			assert action.args == ['auth-audit-export'] && action.params.len == 0 && !action.input
+		}
 		if action.exec == '/usr/sbin/vinix-security-events' || name.starts_with('system-audit-') {
 			verb := name.all_after('system-audit-')
 			assert name.starts_with('system-audit-') && verb in ['status', 'status-json', 'flush']

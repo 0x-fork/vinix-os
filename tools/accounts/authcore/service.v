@@ -53,7 +53,7 @@ pub:
 	// the machine, and the log.
 	actions string = '/usr/share/vinix/actions'
 	session string = '/run/vinix/session/active'
-	log     string = '/var/log/vinix/auth.log'
+	log     string = auth_audit_path
 	// Where the kernel takes reports of a service's decisions, so that they
 	// are in one stream with its own (kernel/security/events.v); '' for none.
 	events  string = '/proc/security_events'

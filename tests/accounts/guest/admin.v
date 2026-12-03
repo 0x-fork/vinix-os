@@ -39,6 +39,7 @@ fn scenario_admin(mut t Test) {
 		t.check(audit.contains('uid=${alex.uid} run ${action} as alex: exit 0'), 'audit attributes ${action} to the administrator')
 	}
 	t.check(!audit.contains(alex_password) && !audit.contains(sam_password), 'audit omits credentials')
+	qualify_auth_audit_export(mut t, db, alex, sam) or { t.check(false, 'authentication audit export: ${err.msg()}') }
 	qualify_auth_log(mut t, db, sam) or { t.check(false, 'auth log fixture: ${err.msg()}') }
 }
 
@@ -67,6 +68,42 @@ fn qualify_ssh_inventory(mut t Test, db accountcore.Database, alex accountcore.U
 		&& !audit.contains('sam@example.test'), 'inventory audit records the actor without including the directory principal')
 }
 
+fn qualify_auth_audit_export(mut t Test, db accountcore.Database, alex accountcore.User, sam accountcore.User) ! {
+	path := '/var/log/vinix/auth.log'
+	os.write_file(path + '.1', '100 pid=31 uid=1000 verify private-user: denied\n'
+		+ '101 pid=32 uid=1000 password private-user: changed\n')!
+	os.chmod(path + '.1', 0o600)!
+	os.write_file(path, '102 pid=42 uid=0 sudo /private/executable: ok\n'
+		+ '103 pid=53 uid=1000 run private-action: exit 0\n'
+		+ '104 pid=53 uid=1000 run incomplete-action: denied [interrupted]\n'
+		+ '105 pid=53 uid=1000 run trailing-action: denied')!
+
+	direct := ['/usr/sbin/vinix-system', 'auth-audit-export']
+	command := [admin_program, 'diagnostics', 'export-auth-audit']
+	snapshot := run(direct, '', none, none)
+	expected := '{"version":1,"verification_records":1,"password_change_records":1,"action_records":1,"sudo_records":1,"other_records":0}'
+	t.check(snapshot.status == 0 && snapshot.output == expected + '\n',
+		'root reads exactly the complete retained operation counts: ${snapshot.output}')
+	help := run([admin_program, 'help', 'diagnostics'], '', db, sam)
+	invalid := run([...command, path], '', db, sam)
+	t.check(help.status == 0 && help.output.contains('diagnostics export-auth-audit')
+		&& invalid.status == 2, 'authentication export is discoverable and refuses path overrides')
+	denied_direct := run(direct, '', db, sam)
+	denied_admin := run(command, sam_password + '\n', db, sam)
+	t.check(denied_direct.status != 0 && denied_admin.status != 0
+		&& !denied_direct.output.contains('"version":') && !denied_admin.output.contains('"version":'),
+		'an ordinary account cannot read the counts through either command')
+
+	before := run(direct, '', none, none)
+	allowed := run(command, alex_password + '\n', db, alex)
+	report := allowed.output.split_into_lines().filter(it.starts_with('{"version":'))
+	t.check(before.status == 0 && allowed.status == 0 && report == [before.output.trim_space()],
+		'an authenticated administrator reads the current counts: ${allowed.output}')
+	t.check(read_text(path).contains('uid=${alex.uid} run auth-audit-export as alex: exit 0'),
+		'the authentication service records access to the summary')
+	t.info('Authentication audit export checked redaction, retained slots and authorization')
+}
+
 fn qualify_auth_log(mut t Test, db accountcore.Database, sam accountcore.User) ! {
 	log := '/var/log/vinix/auth.log'
 	recent := 'most recent complete legacy entry\n'
@@ -86,6 +123,9 @@ fn qualify_auth_log(mut t Test, db accountcore.Database, sam accountcore.User) !
 	os.chmod(victim, 0o600)!
 	os.rm(log)!
 	os.symlink(victim, log)!
+	refused := run(['/usr/sbin/vinix-system', 'auth-audit-export'], '', none, none)
+	t.check(refused.status != 0 && !refused.output.contains('"version":'),
+		'a substituted log prevents publication of a partial summary')
 	hostname := run([admin_program, 'network', 'hostname', 'vinix-audit-sink-test'], '', none, none)
 	t.check(hostname.status == 0 && read_text(victim) == 'unchanged\n',
 		'a substituted symlink cannot redirect the file or stop administration')
