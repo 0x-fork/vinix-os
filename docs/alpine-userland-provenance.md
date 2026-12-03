@@ -1218,6 +1218,37 @@ source archives, and ISO evidence. It is
 `~/.local/state/vinix/section18-docker-provenance.y2kr3S.tar.gz` with
 SHA-256 `9a8aa7e85e832348388597b66f261e27508d48109198c0a685547697f4ce4489`.
 
+### Docker APK authentication qualification
+
+Revision `1b19d37e1` authenticated both historical Alpine v3.21 signed
+indexes and all 15 selected AArch64 APKs before extraction. The cached
+production replay reproduced the 14-package Docker runtime, the
+`busybox-static` selection, the provenance receipt, and the offline
+BusyBox tar. The staged and offline-image trees matched the previous
+build in paths, modes, link targets, and bytes.
+
+All seven native test files passed. A local signed mirror supported the
+cold build, and the cached inputs reproduced both payloads with the
+mirror offline. The fixture refused unsigned and changed legacy caches,
+a damaged signed index, a substituted runtime APK, and a corrupted smoke
+payload before extraction. Forced publication failure preserved the
+previous stage, restored its associated selections and offline artifacts,
+and left the uncached BusyBox APK unpublished.
+
+The unbooted AArch64 ISO built from `1b19d37e1` recorded all 15 APKs and
+verified 8 initramfs entries. Repeat inventory captures matched. The
+fixture also checked the nested BusyBox executable against its source
+APK. The Docker daemon was not started for this qualification.
+
+The archive and fresh restoration both verified, including the restored
+ISO. The archive is
+`~/.local/state/vinix/section18-docker-authentication.Yo1D5B/docker-authentication.tar.gz`.
+Its SHA-256 is
+`c0b9bf61ac42d9f53371af8f53a549cad143b0abefcd814db49fe33b2153b212`.
+The inventory SHA-256 is
+`011babebabd3a033cce56d4969deef4fdfb8a1b9896a8e4456fa7eb5199f3de8`.
+The historical Docker provenance archive retains the original APKs.
+
 ### Minecraft support library verification
 
 Revision `4ed57bbe7` staged 55 AArch64 Alpine v3.21 APKs through the
