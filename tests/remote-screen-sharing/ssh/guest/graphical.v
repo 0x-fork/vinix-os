@@ -12,6 +12,8 @@ import x.json2
 fn C.ioctl(int, u64, ...) int
 
 const sndctl_dsp_setfmt = u64(0xc0045005)
+const outgoing_name = 'outgoing.bin'
+const outgoing_payload = '\x00graphical outgoing file\xff\r\n'
 
 fn configure_graphical_password() ! {
 	// The fixture creates disposable credentials. Use the same work factor as
@@ -263,6 +265,48 @@ fn graphical_clipboard_send(active string, uid u32) ! {
 	report('GRAPHICAL SSH owner-only journal contains one completed clipboard send and one cancellation')
 }
 
+fn graphical_file_send(path string, active string, uid u32) ! {
+	file_socket := path + '-file'
+	home := '/home/${owner}'
+	selected := home + '/' + outgoing_name
+	journal := home + '/.vinix-diagnostics/events.jsonl'
+	os.write_file(selected, outgoing_payload)!
+	os.chmod(selected, 0o600)!
+	os.chown(selected, int(uid), int(uid))!
+	wait_sharing_record(journal, 'screen_share_handshake_completed', 1)!
+	// The picker lists the same directory entries in filesystem order.
+	names := os.ls(home)!
+	row := names.index(outgoing_name)
+	if row < 0 || row >= 128 { return error('outgoing fixture is outside the picker’s ${names.len} entries') }
+	if os.exists(file_socket) { return error('outgoing file socket existed before local consent') }
+	report('GRAPHICAL SSH outgoing picker ready at row ${row}')
+	for count in 1 .. 3 {
+		wait_sharing_record(journal, 'screen_share_file_send_approved', count)!
+		if !os.exists(file_socket) { return error('local approval did not open the file socket') }
+		if count == 1 {
+			report('GRAPHICAL SSH local outgoing file offer available')
+			wait_sharing_record(journal, 'screen_share_file_send_completed', 1)!
+		} else {
+			report('GRAPHICAL SSH second local outgoing file offer available')
+			wait_sharing_record(journal, 'screen_share_file_send_cancelled', 1)!
+		}
+		if os.exists(file_socket) || os.read_file(active)!.trim_space() != uid.str() {
+			return error('closing a file offer left a socket or retired the active desktop')
+		}
+		report(if count == 1 { 'GRAPHICAL SSH outgoing file downloaded once' } else {
+			'GRAPHICAL SSH second outgoing file locally cancelled'
+		})
+	}
+	check_sharing_journal(active, uid, journal, ['screen_share_started', 'screen_share_handshake_completed',
+		'screen_share_file_send_approved', 'screen_share_file_send_completed',
+		'screen_share_file_send_approved', 'screen_share_file_send_cancelled', 'screen_share_stopped',
+		'screen_share_stopped_session_switch'])!
+	if os.exists(file_socket) || os.read_file(selected)! != outgoing_payload {
+		return error('lock left the outgoing file socket or changed the selected source file')
+	}
+	report('GRAPHICAL SSH owner-only journal contains one completed file send and one cancellation')
+}
+
 fn graphical_control_takeback(active string, uid u32) ! {
 	journal := '/home/${owner}/.vinix-diagnostics/events.jsonl'
 	wait_sharing_record(journal, 'screen_share_control_granted', 1)!
@@ -333,6 +377,8 @@ fn graphical_share(uid u32) ! {
 			graphical_control_takeback(active, uid)!
 		} $else $if graphical_ssh_file ? {
 			graphical_file(path, active, uid)!
+		} $else $if graphical_ssh_file_send ? {
+			graphical_file_send(path, active, uid)!
 		} $else $if graphical_ssh_pause ? {
 			graphical_pause(active, uid)!
 		} $else $if graphical_ssh_limit_view ? {

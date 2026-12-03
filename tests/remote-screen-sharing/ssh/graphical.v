@@ -22,6 +22,8 @@ const denied_level = 13_000
 const lock_prefix_level = 9_000
 const lock_tail_level = 16_000
 const login_marker = 'GRAPHICAL SSH wait for login'
+const outgoing_payload = '\x00graphical outgoing file\xff\r\n'
+const outgoing_picker_marker = 'GRAPHICAL SSH outgoing picker ready at row '
 
 enum ViewerCheck {
 	none_
@@ -31,6 +33,7 @@ enum ViewerCheck {
 	clipboard_send
 	control_takeback
 	file
+	file_send
 	pause
 	limit_view
 }
@@ -277,6 +280,12 @@ fn post_transfer(socket string, endpoint string, source string, log string) ! {
 	hwhost.run_tool(transfer_command(socket, endpoint, source), {}, log, 7)!
 }
 
+fn download_file_command(socket string, output string) []string {
+	return ['curl', '-q', '--fail', '--silent', '--http1.0', '--max-time', '5',
+		'--remove-on-error', '--noproxy', '*', '--unix-socket', socket, '--output', output,
+		'--write-out', '%{http_code} %{size_download}\n', 'http://localhost/file']
+}
+
 fn wait_audio_before_lock(mut upload hwhost.Child, state string) !int {
 	deadline := time.sys_mono_now() + 3 * time.second
 	for !upload.poll() && !hwhost.interrupted() && time.sys_mono_now() < deadline {
@@ -297,23 +306,28 @@ fn wait_audio_before_lock(mut upload hwhost.Child, state string) !int {
 }
 
 fn transfer_refused(state string, name string, endpoint string, source string, socket string, remote_socket string, ssh_log string, reason string) ! {
+	expect_transfer_refusal(state, name, transfer_command(socket, endpoint, source), remote_socket,
+		ssh_log, reason, '000')!
+}
+
+fn expect_transfer_refusal(state string, name string, command []string, remote_socket string, ssh_log string, reason string, response string) ! {
 	serial := '${state}/boot/serial.log'
 	serial_before := os.read_file(serial)!.len
 	ssh_before := os.read_file(ssh_log)!.len
 	log := '${state}/${name}.log'
-	post_transfer(socket, endpoint, source, log) or {
+	hwhost.run_tool(command, {}, log, 7) or {
 		ssh := os.read_file(ssh_log)!
 		guest := os.read_file(serial)!
 		// OpenSSH reports only a generic stream-local connect failure to the
 		// client. Its guest log identifies the actual socket and errno.
-		if os.read_file(log)!.trim_space() == '000'
+		if os.read_file(log)!.trim_space() == response
 			&& ssh[ssh_before..].contains('open failed: connect failed:')
 			&& guest[serial_before..].contains('connect to ${remote_socket} port -2 failed: ${reason}') {
 			return
 		}
 		return error('${name}: expected SSH to reject the channel with ${reason}; see ${ssh_log} and ${log}')
 	}
-	return error('${name}: denied upload reached the ${endpoint} endpoint')
+	return error('${name}: denied transfer reached ${remote_socket}')
 }
 
 fn external_audio(mut monitor qmpclient.Monitor, mut child os.Process, state string, port u16, remote_socket string) ! {
@@ -500,6 +514,83 @@ fn external_file(mut monitor qmpclient.Monitor, mut child os.Process, state stri
 		return error('SSH file forwarding disconnected during the lock check')
 	}
 	os.write_file('${state}/host-file-check.log', 'Owner upload rejected before local consent\nWrong UID rejected while consent was active\nOne-shot upload accepted with HTTP 204 and replay refused\nLocal picker preserved the existing file and saved exact owner-only bytes\nLocal lock retired the pending upload while SSH stayed connected\n')!
+}
+
+fn select_outgoing_picker_file(mut monitor qmpclient.Monitor, row int) ! {
+	for _ in 0 .. row / 9 { click(mut monitor, 300, 510)! }
+	click(mut monitor, 500, 184 + row % 9 * 30)!
+}
+
+fn drive_file_send(mut monitor qmpclient.Monitor, mut child os.Process, mut viewer net.TcpConn, state string, port u16, remote_socket string) !string {
+	wait_marker(mut child, state, outgoing_picker_marker)!
+	serial := os.read_file(state + '/boot/serial.log')!
+	row_text := serial.all_after_last(outgoing_picker_marker).all_before('\n').trim_space()
+	row := row_text.int()
+	if row < 0 || row >= 128 || row_text != row.str() { return error('invalid outgoing file picker row') }
+	remote := remote_socket + '-file'
+	owner_socket := state + '/send-owner.sock'
+	other_socket := state + '/send-other.sock'
+	owner_log := state + '/send-owner-ssh.log'
+	other_log := state + '/send-other-ssh.log'
+	mut owner := start_ssh_forward(state, port, 'viewer', 'share-owner', '${owner_socket}:${remote}',
+		'Local forwarding listening on path ${owner_socket}', owner_log)!
+	defer { owner.stop() }
+	mut other := start_ssh_forward(state, port, 'other', 'share-other', '${other_socket}:${remote}',
+		'Local forwarding listening on path ${other_socket}', other_log)!
+	defer { other.stop() }
+	missing := 'No such file or directory'
+	owner_probe := download_file_command(owner_socket, '/dev/null')
+	expect_transfer_refusal(state, 'send-before-consent', owner_probe, remote, owner_log, missing, '000 0')!
+	request_desktop_picture(mut viewer)!
+	before := read_desktop_picture(mut viewer, state + '/send-rfb-before.ppm')!
+	local_before := shot(mut monitor, state, 'send-local-before')!
+	first_matches := count_matching_pixels(before, local_before)!
+
+	// Bottom-aligned panel: the completed status moves Offer a file up 30 px.
+	// A live offer also adds the bulk cancellation button below it.
+	click(mut monitor, 792, 752)!
+	shot(mut monitor, state, 'send-local-panel')!
+	click(mut monitor, 792, 558)!
+	shot(mut monitor, state, 'send-picker')!
+	select_outgoing_picker_file(mut monitor, row)!
+	shot(mut monitor, state, 'send-picker-selected')!
+	expect_transfer_refusal(state, 'send-before-picker-confirmation', owner_probe, remote, owner_log,
+		missing, '000 0')!
+	key(mut monitor, ['ret'])!
+	wait_marker(mut child, state, 'GRAPHICAL SSH local outgoing file offer available')!
+	shot(mut monitor, state, 'send-local-offered')!
+	expect_transfer_refusal(state, 'send-wrong-uid', download_file_command(other_socket, '/dev/null'),
+		remote, other_log, 'Permission denied', '000 0')!
+	output := state + '/send-received.bin'
+	accepted := state + '/send-approved.log'
+	hwhost.run_tool(download_file_command(owner_socket, output), {}, accepted, 7)!
+	if os.read_file(accepted)!.trim_space() != '200 ${outgoing_payload.len}'
+		|| os.read_file(output)! != outgoing_payload {
+		return error('outgoing file did not return HTTP 200 with the exact selected bytes')
+	}
+	wait_marker(mut child, state, 'GRAPHICAL SSH outgoing file downloaded once')!
+	expect_transfer_refusal(state, 'send-replayed', owner_probe, remote, owner_log, missing, '000 0')!
+
+	click(mut monitor, 792, 528)!
+	select_outgoing_picker_file(mut monitor, row)!
+	key(mut monitor, ['ret'])!
+	wait_marker(mut child, state, 'GRAPHICAL SSH second local outgoing file offer available')!
+	shot(mut monitor, state, 'send-local-second-offer')!
+	click(mut monitor, 792, 492)!
+	wait_marker(mut child, state, 'GRAPHICAL SSH second outgoing file locally cancelled')!
+	expect_transfer_refusal(state, 'send-after-cancel', owner_probe, remote, owner_log, missing, '000 0')!
+	request_desktop_picture(mut viewer)!
+	after := read_desktop_picture(mut viewer, state + '/send-rfb-after.ppm')!
+	local_after := shot(mut monitor, state, 'send-local-cancelled')!
+	last_matches := count_matching_pixels(after, local_after)!
+	changed := count_updated_pixels(before, local_before, after, local_after)
+	if changed < 256 { return error('only ${changed} changed pixels reached the viewer after file cancellation') }
+	key(mut monitor, ['meta_l', 'l'])!
+	wait_marker(mut child, state, 'GRAPHICAL SSH lock retired the active seat and invitation')!
+	expect_transfer_refusal(state, 'send-after-lock', owner_probe, remote, owner_log, missing, '000 0')!
+	if owner.poll() || other.poll() { return error('file SSH forwarding disconnected during the lock check') }
+	os.write_file(state + '/host-file-send-check.log', 'No download before opening or confirming the local picker\nWrong UID rejected while the first offer was active\nHTTP 200 returned exactly ${outgoing_payload.len} selected bytes\nNo download on replay, after local cancellation, or after lock\nFile SSH tunnels stayed connected after lock\n')!
+	return 'Before the first offer ${first_matches} viewer pixels matched the local desktop\nAfter local cancellation ${last_matches} pixels matched on the same RFB connection, including ${changed} changed pixels\n'
 }
 
 fn check_audio_recording(state string) ! {
@@ -940,7 +1031,7 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 	shot(mut monitor, state, '03-local-consent')!
 	approve_y := match check {
 		.control_takeback { 666 }
-		.limit_view, .audio_failure, .clipboard, .clipboard_send { 594 }
+		.limit_view, .audio_failure, .clipboard, .clipboard_send, .file_send { 594 }
 		else { 630 }
 	}
 	click(mut monitor, 792, approve_y)!
@@ -968,6 +1059,8 @@ fn drive_rfb_viewer(mut monitor qmpclient.Monitor, mut child os.Process, state s
 		evidence = drive_clipboard_send(mut monitor, mut child, mut viewer, state)!
 	} else if check == .control_takeback {
 		evidence = drive_control_takeback(mut monitor, mut child, mut viewer, state)!
+	} else if check == .file_send {
+		evidence = drive_file_send(mut monitor, mut child, mut viewer, state, ssh_port, remote_socket)!
 	} else {
 		viewer.write([u8(3), 0, 0, 0, 0, 0, 0, 16, 0, 16])!
 		expect_rfb(mut viewer, [u8(0), 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0, 0, 0])!
@@ -1044,7 +1137,7 @@ fn run() ! {
 	arch := if explicit_arch { os.args[1] } else { 'aarch64' }
 	args := os.args[if explicit_arch { 2 } else { 1 }..]
 	if args.len !in [5, 6] {
-		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --control-takeback | --file | --pause | --limit-view]')
+		return error('Usage: graphical [aarch64|x86_64] KERNEL NETWORK_AND_ACCOUNT_ROOT SESSION_SERVICES_ROOT DESKTOP NEW_STATE_DIR [PPMTEST_EXECUTABLE | --audio | --audio-failure | --clipboard | --clipboard-send | --control-takeback | --file | --file-send | --pause | --limit-view]')
 	}
 	root := hwhost.find_root(@FILE)!
 	host := hwhost.find_host(root, arch, '')!
@@ -1056,13 +1149,14 @@ fn run() ! {
 		'--clipboard-send' { ViewerCheck.clipboard_send }
 		'--control-takeback' { ViewerCheck.control_takeback }
 		'--file' { ViewerCheck.file }
+		'--file-send' { ViewerCheck.file_send }
 		'--pause' { ViewerCheck.pause }
 		'--limit-view' { ViewerCheck.limit_view }
 		else { ViewerCheck.none_ }
 	}
 	viewer := if args.len == 6 && check == .none_ { os.abs_path(args[5]) } else { '' }
 	external := viewer != '' || check != .none_
-	transfer := check in [.audio, .file]!
+	transfer := check in [.audio, .file, .file_send]!
 	if viewer != '' && !os.is_executable(viewer) {
 		return error('supply an executable LibVNCClient ppmtest')
 	}
@@ -1116,6 +1210,7 @@ fn run() ! {
 	}
 	if transfer { guest_flags << ['-d', 'graphical_ssh_transfer'] }
 	if check == .file { guest_flags << ['-d', 'graphical_ssh_file'] }
+	if check == .file_send { guest_flags << ['-d', 'graphical_ssh_file_send'] }
 	if check == .pause { guest_flags << ['-d', 'graphical_ssh_pause'] }
 	if check == .limit_view { guest_flags << ['-d', 'graphical_ssh_limit_view'] }
 	if check == .audio_failure { guest_flags << ['-d', 'graphical_ssh_audio_failure'] }

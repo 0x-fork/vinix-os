@@ -196,6 +196,25 @@ that file awaiting a save. The receiver socket stays closed, the local files
 retain their contents, and the viewer sees EOF while the SSH transports
 remain connected. The greeter paints again.
 
+### One-shot outgoing file
+
+Use `--file-send` with host curl and a desktop build that supports outgoing
+files. The same outside RFB client stays connected through the local
+**Offer a file** action, local picker selection, and confirmation. The
+owner's SSH forward refuses a request before opening the picker and again
+after selection, before confirmation. An authenticated second account is
+denied while the confirmed offer is active. The owner's first download
+returns HTTP 200 with the exact binary fixture, and a replay returns zero
+bytes.
+
+The local user confirms another offer and clicks **Cancel file offer**. The
+owner's forward again refuses the download with zero bytes. The original
+viewer receives a changed framebuffer that matches the local display and
+closes at local lock while the SSH tunnels stay connected. The private
+session journal contains two approvals, one download completion, one
+cancellation and one stop attributed to local lock. Its transfer records
+contain no filenames or payload fields.
+
 ### View-only video pause
 
 Use `--pause` with a desktop supporting the local **Pause video** and
