@@ -30,9 +30,31 @@ pub interface TextAccessVolume {
 	text_access_volume() u64
 }
 
+// A writable description can outlive the final content seals on a memfd.
+// This callback certifies that its bytes can no longer change.
+pub interface TextAccessSealedImage {
+mut:
+	text_access_sealed_image() bool
+}
+
 struct TextAccessVolumeCall {
 mut:
 	volume TextAccessVolume
+}
+
+struct TextAccessSealCall {
+mut:
+	image TextAccessSealedImage
+}
+
+fn text_access_has_sealed_image(mut res Resource) bool {
+	if mut res is TextAccessSealedImage {
+		mut call := unsafe { &TextAccessSealCall(C.vinix_stack_alloc(sizeof(TextAccessSealCall))) }
+		unsafe { call.image = TextAccessSealedImage(res) }
+		mut image := unsafe { &call.image }
+		return image.text_access_sealed_image()
+	}
+	return false
 }
 
 fn text_access_device(mut res Resource) u64 {
@@ -56,12 +78,16 @@ pub fn (mut claim TextAccess) acquire(res &Resource, executing bool) ? {
 	mut file := unsafe { res }
 	device := if stable_inode { text_access_device(mut file) } else { u64(0) }
 	inode := if stable_inode { res.stat.ino } else { unsafe { u64(&res.refcount) } }
+	// Observe the permanent seal state before taking the access bucket lock.
+	// Write-side acquisitions still reject every existing executable claim.
+	sealed_image := executing && text_access_has_sealed_image(mut file)
 	mut bucket := unsafe { &text_access_table[text_access_index(device, inode)] }
 	bucket.lock.acquire()
 	defer { bucket.lock.release() }
 	mut current := bucket.first
 	for current != unsafe { nil } {
-		if current.device == device && current.inode == inode && current.executing != executing {
+		if current.device == device && current.inode == inode && current.executing != executing
+			&& !sealed_image {
 			errno.set(errno.etxtbsy)
 			return none
 		}

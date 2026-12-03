@@ -31,6 +31,7 @@ fn C.__errno_location() &i32
 fn C.printf(&char, ...) i32
 fn C.snprintf(&char, u64, &char, ...) i32
 fn C.fflush(voidptr) i32
+fn C.execve(&char, &&char, &&char) i32
 fn C.puts(&char) i32
 fn C.pause() i32
 fn C.fork() i32
@@ -69,7 +70,10 @@ const invalid_flags = u64(1 << 30)
 const f_get_seals = 1034
 const f_add_seals = 1033
 const f_seal_seal = 1
+const f_seal_shrink = 2
 const f_seal_grow = 4
+const f_seal_write = 8
+const f_seal_future_write = 0x10
 const publication_rounds = 256
 
 fn need(ok bool, name &char) {
@@ -211,7 +215,7 @@ fn check_publication() {
 	}
 }
 
-fn execute_copy(flags u64, expected_error i32) {
+fn copy_executable(flags u64) i32 {
 	unsafe {
 		image := C.open(c'/proc/self/exe', C.O_RDONLY | C.O_CLOEXEC)
 		destination := create(c'elf-copy', flags | mfd_cloexec)
@@ -223,24 +227,79 @@ fn execute_copy(flags u64, expected_error i32) {
 			need(count > 0 && C.write(destination, &buffer[0], u64(count)) == count,
 				c'copy complete probe into memfd')
 		}
+		need(C.close(image) == 0, c'close image source descriptor')
+		return destination
+	}
+}
+
+fn execute_descriptor(fd i32, expected_error i32, through_proc bool) {
+	unsafe {
 		mut path := [48]char{}
-		C.snprintf(&path[0], path.len, c'/proc/self/fd/%d', destination)
-		fd := C.open(&path[0], C.O_RDONLY | C.O_CLOEXEC)
-		need(fd >= 0 && C.close(image) == 0 && C.close(destination) == 0, c'reopen memfd image read-only')
+		C.snprintf(&path[0], path.len, c'/proc/self/fd/%d', fd)
 		child := C.fork()
 		need(child >= 0, c'fork executable memfd child')
 		if child == 0 {
 			args := [&char(c'memfd-copy'), &char(c'--memfd-image'), &char(nil)]!
 			env := [&char(nil)]!
-			ret := C.syscall(i64(C.SYS_execveat), fd, c'', &args[0], &env[0], C.AT_EMPTY_PATH)
+			ret := if through_proc {
+				i64(C.execve(&path[0], &args[0], &env[0]))
+			} else {
+				C.syscall(i64(C.SYS_execveat), fd, c'', &args[0], &env[0], C.AT_EMPTY_PATH)
+			}
 			need(expected_error != 0 && ret == -1 && *C.__errno_location() == expected_error,
-				c'execveat memfd verdict')
+				c'memfd execution result')
 			C._exit(0)
 		}
 		mut status := i32(-1)
 		expected_status := if expected_error == 0 { 43 << 8 } else { 0 }
 		need(C.waitpid(child, &status, 0) == child && status == expected_status, c'memfd image child verdict')
+	}
+}
+
+fn execute_copy(flags u64, expected_error i32) {
+	unsafe {
+		destination := copy_executable(flags)
+		mut path := [48]char{}
+		C.snprintf(&path[0], path.len, c'/proc/self/fd/%d', destination)
+		fd := C.open(&path[0], C.O_RDONLY | C.O_CLOEXEC)
+		need(fd >= 0 && C.close(destination) == 0, c'reopen memfd image read-only')
+		execute_descriptor(fd, expected_error, false)
 		need(C.close(fd) == 0, c'close memfd image')
+	}
+}
+
+fn check_sealed_execution(reference bool) {
+	unsafe {
+		fd := copy_executable(mfd_exec | mfd_allow_sealing)
+		mut path := [48]char{}
+		C.snprintf(&path[0], path.len, c'/proc/self/fd/%d', fd)
+		writer := C.open(&path[0], C.O_RDWR | C.O_CLOEXEC)
+		need(writer >= 0, c'reopen executable memfd writable')
+		execute_descriptor(fd, C.ETXTBSY, true)
+		need(C.fcntl(fd, f_add_seals, f_seal_future_write | f_seal_shrink | f_seal_grow) == 0,
+			c'apply a future-write seal and both size seals')
+		execute_descriptor(fd, C.ETXTBSY, true)
+		need(C.close(writer) == 0, c'close ordinary writable description')
+		need(C.fcntl(fd, f_add_seals, f_seal_write | f_seal_seal) == 0,
+			c'finish sealing the executable memfd')
+		byte := u8(0)
+		need(C.write(fd, &byte, 1) == -1 && *C.__errno_location() == C.EPERM,
+			c'creator descriptor cannot change sealed contents')
+		execute_descriptor(fd, 0, true)
+		need(C.close(fd) == 0, c'close sealed executable memfd')
+		if !reference {
+			mapped := copy_executable(mfd_exec | mfd_allow_sealing)
+			page := u64(C.sysconf(C._SC_PAGESIZE))
+			writable := C.mmap(nil, page, C.PROT_READ | C.PROT_WRITE, C.MAP_SHARED, mapped, 0)
+			need(isize(writable) != -1, c'map a write-capable executable range')
+			need(C.fcntl(mapped, f_add_seals, f_seal_exec) == 0,
+				c'execution seal implicitly adds content and size seals')
+			execute_descriptor(mapped, C.ETXTBSY, true)
+			need(C.munmap(writable, page) == 0, c'release the last write-capable range')
+			execute_descriptor(mapped, 0, true)
+			need(C.close(mapped) == 0, c'close previously mapped executable memfd')
+		}
+		C.puts(c'LINUX MEMFDCREATE SEALED EXEC: PASS')
 	}
 }
 
@@ -259,6 +318,7 @@ pub fn run(argc i32, argv &&char) i32 {
 		if !reference { check_noexec_acl() }
 		execute_copy(mfd_exec, 0)
 		execute_copy(mfd_noexec_seal, C.EACCES)
+		check_sealed_execution(reference)
 		C.printf(c'LINUX MEMFDCREATE SUMMARY: publication=%d exec=43 noexec=EACCES\n', publication_rounds)
 		C.puts(if reference { c'LINUX MEMFDCREATE REFERENCE: PASS' } else { c'LINUX MEMFDCREATE: PASS' })
 		C.fflush(nil)

@@ -115,6 +115,13 @@ fn (mut this TmpFSResource) retain_mapping_range(_handle voidptr, _offset u64, _
 	if flags & mmap.map_shared == 0 { return true }
 	this.l.acquire()
 	defer { this.l.release() }
+	// A fault or remap can retain a previously sampled range after its last
+	// writable reference closed. A write seal prevents reviving that range.
+	if flags & mmap.map_no_write == 0 && this.seals & f_seal_write != 0
+		&& this.writable_mapping_ranges == 0 {
+		errno.set(errno.eperm)
+		return false
+	}
 	return this.retain_shared_range_locked(flags)
 }
 
@@ -173,6 +180,17 @@ const f_seal_grow = u32(0x4)
 const f_seal_write = u32(0x8)
 const f_seal_future_write = u32(0x10)
 const f_seal_exec = u32(0x20)
+
+fn (mut this TmpFSResource) text_access_sealed_image() bool {
+	if !this.memfd { return false }
+	this.l.acquire()
+	defer { this.l.release() }
+	// F_SEAL_EXEC can imply F_SEAL_WRITE while writable mappings survive.
+	// Once the final such reference is gone, neither admission nor retention
+	// can create another. Seals can only be added, so this result stays true.
+	image_seals := f_seal_shrink | f_seal_grow | f_seal_write
+	return this.seals & image_seals == image_seals && this.writable_mapping_ranges == 0
+}
 
 // The caller holds l so execute-bit changes and seals serialize together.
 fn (this &TmpFSResource) check_exec_seal_locked(mode u32) ? {
