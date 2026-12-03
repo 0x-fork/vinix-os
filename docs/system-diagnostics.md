@@ -1088,3 +1088,26 @@ kinds and counts.
 The private archive `~/.local/state/vinix/section18-boot-compare-current.JJIO5Z.tar.gz`
 matched the source patch, input pins, native logs and guest workspaces. Its
 SHA-256 is `9c757590e2605b0a998b7297ff1b574ab352d5d7a3ce2385b9226e6e1434e21c`.
+
+### Journal retention report qualification
+
+Revision `747fcdbb5` passed all eight native test files. The journal suite
+passed under AddressSanitizer and UndefinedBehaviorSanitizer, and the
+heap-tracked run passed 24 cases. A hundred retention reports kept no more
+memory than the equivalent record scan. The native snapshot test appended
+and rotated the journal after opening its files and verified that the
+original byte bounds still applied.
+
+The focused retention and standard diagnostics scenarios both passed in
+AArch64 HVF and x86-64 TCG guests with the retained `14021c7db` kernels. Root
+and UID 1000 got different counts from their default journals, with matching
+admin and direct output. The fixture distinguished absent files, valid
+records, ignored complete lines and incomplete tail bytes. UID 1000 was
+denied system scope, and the administrative command refused a scope override.
+The guest binaries also carried the immediate IPv4 event identifiers from
+the concurrent qualification work.
+
+The complete verified archive contains the source patch, kernel and tool
+pins, native logs and both guest workspaces. It is
+`~/.local/state/vinix/section18-journal-retention.prB96a.tar.gz`, SHA-256
+`681bca3de3f6547f8a4856ed0d963dfdb04f1b480c83f7125d78ec42a9becb36`.
