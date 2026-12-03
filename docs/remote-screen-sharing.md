@@ -1129,3 +1129,15 @@ The source patch, native logs, guest workspaces and kernel pins are in
 `~/.local/state/vinix/section18-share-picker-privacy.H5fAWI/picker-privacy.tar.gz`.
 The archive and a fresh restoration matched all 48 inventory entries. Its
 SHA-256 is `f7690e0467c3dd6e70e9f386bb4929f5a5b289d249b9791121174e496dbf568d`.
+
+Revision `0bb4c5304` kept public window thumbnails intact while the picker
+was open and discarded private glass backdrops before the first complete
+picker-free redraw. All 11 headless screen-sharing clipboard cases and all
+11 glass cases passed. The broader taskbar suite reported the same center
+pixel mismatch with the change, at `1cd252e4e`, and at the turn baseline
+`043d9a6c9`.
+
+The follow-up source patch, headless logs and both baseline replays are in
+`~/.local/state/vinix/section18-share-picker-cache.8C0TOz/picker-cache-all-baselines.tar.gz`.
+The archive and a fresh restoration matched all 11 inventory entries. Its
+SHA-256 is `3b09ab1b2127e3c68a96cc5771bbf592f916e3663fcc94d4d1c43d6108bf93fc`.
