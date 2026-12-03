@@ -39,6 +39,27 @@ struct AuditComparison {
 	hosts []HostAuditComparison
 }
 
+enum AuditChange {
+	introduced
+	resolved
+	changed
+}
+
+struct AuditChangeCounts {
+	format int = 1
+mut:
+	introduced int
+	resolved int
+	changed int
+}
+
+fn audit_change_kind(previous pkgprotocol.DeploymentAuditRow, current pkgprotocol.DeploymentAuditRow) ?AuditChange {
+	if previous == current { return none }
+	if current.status == 'match' { return .resolved }
+	if previous.status == 'match' { return .introduced }
+	return .changed
+}
+
 fn package_audit_state(row pkgprotocol.DeploymentAuditRow) PackageAuditState {
 	return PackageAuditState{status: row.status.clone(), installed_version: row.installed_version.clone(),
 		differences: row.differences.map(it.clone())}
@@ -50,28 +71,27 @@ fn audit_changes(host string, previous pkgprotocol.DeploymentAudit, current pkgp
 	// requires sorted, unique package IDs.
 	for index, old in previous.rows {
 		new := current.rows[index]
-		if old == new { continue }
-		change := if new.status == 'match' {
-			'resolved'
-		} else if old.status == 'match' {
-			'introduced'
-		} else {
-			'changed'
-		}
+		change := audit_change_kind(old, new) or { continue }
 		changes << PackageAuditChange{id: old.id.clone(), expected_version: old.expected_version.clone(),
-			change: change, previous: package_audit_state(old), current: package_audit_state(new)}
+			change: change.str(), previous: package_audit_state(old), current: package_audit_state(new)}
 	}
 	return HostAuditComparison{host: host, previous_generation: previous.generation,
 		current_generation: current.generation, previous_matches: previous.matches,
 		current_matches: current.matches, changes: changes}
 }
 
-fn compare_audit(args []string) !int {
-	if !pkgcore.digest_valid(args[1]) || !pkgcore.digest_valid(args[3]) {
+fn load_audit_pair(previous_directory string, previous_pin string, current_directory string,
+	current_pin string) !(SavedAudit, SavedAudit) {
+	if !pkgcore.digest_valid(previous_pin) || !pkgcore.digest_valid(current_pin) {
 		return error('supply both complete audit SHA-256 values')
 	}
-	previous := load_audit(args[0], args[1]) or { return error('previous audit: ${err.msg()}') }
-	current := load_audit(args[2], args[3]) or { return error('current audit: ${err.msg()}') }
+	previous := load_audit(previous_directory, previous_pin) or { return error('previous audit: ${err.msg()}') }
+	current := load_audit(current_directory, current_pin) or { return error('current audit: ${err.msg()}') }
+	return previous, current
+}
+
+fn compare_audit(args []string) !int {
+	previous, current := load_audit_pair(args[0], args[1], args[2], args[3])!
 	if previous.architecture != current.architecture || previous.lock_sha256 != current.lock_sha256 {
 		return error('fleet audits use different architectures or deployment locks')
 	}
@@ -104,5 +124,32 @@ fn compare_audit(args []string) !int {
 		review_sha256: previous.review_sha256, lock_sha256: previous.lock_sha256,
 		previous_audit_sha256: previous.sha256, current_audit_sha256: current.sha256,
 		current_matches: matches, hosts: hosts}))
+	return if matches { 0 } else { 3 }
+}
+
+fn export_audit_changes(args []string) !int {
+	previous, current := load_audit_pair(args[0], args[1], args[2], args[3])!
+	receipt := load_approved_receipt(args[4], args[5])!
+	before := reviewed_audit_entries(previous, receipt, args[5]) or { return error('previous audit: ${err.msg()}') }
+	after := reviewed_audit_entries(current, receipt, args[5]) or { return error('current audit: ${err.msg()}') }
+	versions := checked_audit_review_versions(args[6], receipt)!
+	mut counts := AuditChangeCounts{}
+	mut matches := true
+	for index, entry in before {
+		mut old := checked_saved_report(previous, entry, versions) or { return error('previous audit: ${err.msg()}') }
+		defer { old.close() }
+		mut new := checked_saved_report(current, after[index], versions) or { return error('current audit: ${err.msg()}') }
+		defer { new.close() }
+		for row, old_row in old.rows {
+			kind := audit_change_kind(old_row, new.rows[row]) or { continue }
+			match kind {
+				.introduced { counts.introduced++ }
+				.resolved { counts.resolved++ }
+				.changed { counts.changed++ }
+			}
+		}
+		matches = matches && new.matches
+	}
+	println(json2.encode(counts))
 	return if matches { 0 } else { 3 }
 }

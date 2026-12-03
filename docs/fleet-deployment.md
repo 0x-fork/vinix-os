@@ -258,6 +258,26 @@ an empty `changes` array. Exit status 0 means the current report matches on
 every host, 3 means the current report contains drift, and 1 means verification
 failed. Verification failure produces no comparison on stdout.
 
+### Export shareable drift changes offline
+
+Pass both audit digests, the reviewed deployment receipt and its digest,
+and the original deployment lock.
+
+```sh
+/tmp/vinix-fleet export-audit-changes previous-coverage "$previous_audit_sha256" \
+    current-coverage "$current_audit_sha256" reviewed-deployment \
+    "$approved_receipt_sha256" editor-lock.json
+```
+
+Both saved audits must cover every locked package on every pinned host in
+the approved review. The command verifies the review and lock once and
+checks both audits against them offline. The format-1 JSON object contains
+`introduced`, `resolved`, and `changed` totals across all reviewed hosts.
+The counts use the same per-package change definitions as `compare-audit`.
+An unchanged drift row adds zero to these counts. Exit status 0 means the
+current report matches on every host, 3 means the current report contains
+drift, and 1 means verification failed before writing JSON.
+
 ## Verification
 
 The local fixture drives the compiled fleet command with a controlled SSH

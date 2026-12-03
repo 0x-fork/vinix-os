@@ -201,11 +201,7 @@ struct AuditCoverageCounts {
 	drift_fields   []AuditFieldCount
 }
 
-fn verify_audit(audit_directory string, audit_pin string, review_directory string, review_pin string,
-	lock_path string, count_only bool) !int {
-	if !pkgcore.digest_valid(audit_pin) { return error('supply a complete audit SHA-256') }
-	audit := load_audit(audit_directory, audit_pin)!
-	receipt := load_approved_receipt(review_directory, review_pin)!
+fn reviewed_audit_entries(audit SavedAudit, receipt Receipt, review_pin string) ![]Entry {
 	if audit.review_sha256 != review_pin {
 		return error('the audit records a different approved fleet receipt')
 	}
@@ -219,19 +215,36 @@ fn verify_audit(audit_directory string, audit_pin string, review_directory strin
 	if captured.map(it.host.name) != reviewed.map(it.host.name) {
 		return error('the audit does not cover the complete reviewed host set')
 	}
+	for index, entry in captured {
+		if entry.host != reviewed[index].host {
+			return error('${entry.host.name} differs from the pinned reviewed host')
+		}
+	}
+	return captured
+}
+
+fn checked_audit_review_versions(lock_path string, receipt Receipt) !map[string]string {
 	versions := locked_versions(lock_path, receipt.lock_sha256, receipt.architecture, receipt.names)!
+	for approved in receipt.entries {
+		mut proposal := checked_locked_review(approved, versions)!
+		proposal.close()
+	}
+	return versions
+}
+
+fn verify_audit(audit_directory string, audit_pin string, review_directory string, review_pin string,
+	lock_path string, count_only bool) !int {
+	if !pkgcore.digest_valid(audit_pin) { return error('supply a complete audit SHA-256') }
+	audit := load_audit(audit_directory, audit_pin)!
+	receipt := load_approved_receipt(review_directory, review_pin)!
+	captured := reviewed_audit_entries(audit, receipt, review_pin)!
+	versions := checked_audit_review_versions(lock_path, receipt)!
 	mut hosts := []AuditHostStatus{cap: captured.len}
 	mut drifting_hosts := 0
 	mut matching_rows := 0
 	mut drifting_rows := 0
 	mut differences := map[string]int{}
-	for index, entry in captured {
-		approved := reviewed[index]
-		if entry.host != approved.host {
-			return error('${entry.host.name} differs from the pinned reviewed host')
-		}
-		mut proposal := checked_locked_review(approved, versions)!
-		proposal.close()
+	for entry in captured {
 		mut report := checked_saved_report(audit, entry, versions)!
 		if !report.matches { drifting_hosts++ }
 		if count_only {

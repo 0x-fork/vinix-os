@@ -520,6 +520,15 @@ fn expected_audit_export(matching_hosts int, drifting_hosts int, matching_rows i
 	return '{"format":1,"matching_hosts":${matching_hosts},"drifting_hosts":${drifting_hosts},"matching_rows":${matching_rows},"drifting_rows":${drifting_rows},"drift_fields":[${fields.join(',')}]}\n'
 }
 
+fn expect_audit_change_export(fleet string, previous []string, current []string, review []string,
+	status int, counts [3]int, offline map[string]string) !string {
+	result := capture(fleet, ['export-audit-changes', ...previous, ...current, ...review], offline)!
+	expected := '{"format":1,"introduced":${counts[0]},"resolved":${counts[1]},"changed":${counts[2]}}\n'
+	check(result.status == status && result.stdout == expected && result.stderr == '',
+		'wrong count-only audit comparison: ${result.status} ${result.stdout}${result.stderr}')!
+	return result.stdout
+}
+
 fn qualify_audit_verification(fleet string, work string, log string, env map[string]string) ! {
 	receipt := work + '/all-audit-review'
 	proposal := os.read_file(receipt + '/review.tsv')!
@@ -532,7 +541,8 @@ fn qualify_audit_verification(fleet string, work string, log string, env map[str
 	initial := calls(log)!
 	help := capture(fleet, ['--help'], offline)!
 	check(help.status == 0 && help.stdout.contains('verify-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK')
-		&& help.stdout.contains('export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK'),
+		&& help.stdout.contains('export-audit AUDIT_DIR AUDIT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK')
+		&& help.stdout.contains('export-audit-changes PREVIOUS_DIR PREVIOUS_SHA256 CURRENT_DIR CURRENT_SHA256 REVIEW_DIR REVIEW_SHA256 LOCK'),
 		'offline full audit verification or its export was missing from help')!
 	for suffix, second in {'': 'drift', '-matched': 'match'} {
 		dir := work + '/saved-audit-all' + suffix
@@ -582,6 +592,19 @@ fn qualify_audit_verification(fleet string, work string, log string, env map[str
 		&& exported.stdout == expected_audit_export(1, 1, 2, 2, {'metadata_sha256': 2, 'public_key': 1, 'sequence': 1, 'version': 1}),
 		'export did not count overlaps without exposing report data: ${exported.stdout}${exported.stderr}')!
 	os.write_file(work + '/exported-audit-changed.json', exported.stdout)!
+	old := [work + '/saved-audit-all', sha256.hexhash(saved)]
+	matched := work + '/saved-audit-all-matched'
+	clean := [matched, sha256.hexhash(os.read_file(matched + '/audit.tsv')!)]
+	drifted := [modified, sha256.hexhash(changed_audit)]
+	approved_scope := [receipt, approved, deployment]
+	os.write_file(work + '/audit-change-counts-resolved.json',
+		expect_audit_change_export(fleet, old, clean, approved_scope, 0, [0, 1, 0]!, offline)!)!
+	os.write_file(work + '/audit-change-counts-introduced.json',
+		expect_audit_change_export(fleet, clean, old, approved_scope, 3, [1, 0, 0]!, offline)!)!
+	os.write_file(work + '/audit-change-counts-changed.json',
+		expect_audit_change_export(fleet, old, drifted, approved_scope, 3, [1, 0, 1]!, offline)!)!
+	os.write_file(work + '/audit-change-counts-identical.json',
+		expect_audit_change_export(fleet, old, old, approved_scope, 3, [0, 0, 0]!, offline)!)!
 	omission := fields[..6].join('\t') + '\t' + base64.encode_str(json2.encode(audit_reply(lock_pin, true, 'missing-dependency')))
 	for invalid, message in {
 		lines[..3].join('\n') + '\n': 'complete reviewed host set'
@@ -599,6 +622,12 @@ fn qualify_audit_verification(fleet string, work string, log string, env map[str
 			check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains(message),
 				'${command} did not refuse ${message}: ${refused.stderr}')!
 		}
+		bad := [modified, sha256.hexhash(invalid)]
+		for pair in [[...old, ...bad], [...bad, ...old], [...bad, ...bad]] {
+			refused := capture(fleet, ['export-audit-changes', ...pair, ...approved_scope], offline)!
+			check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains(message),
+				'count-only comparison did not refuse ${message}: ${refused.stderr}')!
+		}
 	}
 	os.write_file(audit_path, saved)!
 	pin := sha256.hexhash(saved)
@@ -608,18 +637,27 @@ fn qualify_audit_verification(fleet string, work string, log string, env map[str
 			check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('SHA-256'),
 				'${command} accepted a missing or stale pin')!
 		}
+		refused := capture(fleet, ['export-audit-changes', ...old, modified, audit_pin, receipt, review_pin, deployment], offline)!
+		check(refused.status == 1 && refused.stdout == '' && refused.stderr.contains('SHA-256'),
+			'count-only comparison accepted a missing or stale pin')!
 	}
 	for command in ['verify-audit', 'export-audit'] {
 		no_review_pin := capture(fleet, [command, modified, pin, receipt, '', deployment], offline)!
 		check(no_review_pin.status == 1 && no_review_pin.stdout == '' && no_review_pin.stderr.contains('receipt SHA-256'),
 			'${command} accepted a missing review pin')!
 	}
+	missing_review := capture(fleet, ['export-audit-changes', ...old, ...clean, receipt, '', deployment], offline)!
+	check(missing_review.status == 1 && missing_review.stdout == '' && missing_review.stderr.contains('receipt SHA-256'),
+		'count-only comparison accepted a missing review pin')!
 	os.write_file(deployment, fixture_lock + ' ')!
 	for command in ['verify-audit', 'export-audit'] {
 		wrong_lock := capture(fleet, [command, modified, pin, receipt, approved, deployment], offline)!
 		check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
 			'${command} accepted different deployment lock bytes')!
 	}
+	wrong_lock := capture(fleet, ['export-audit-changes', ...old, ...clean, ...approved_scope], offline)!
+	check(wrong_lock.status == 1 && wrong_lock.stdout == '' && wrong_lock.stderr.contains('local deployment lock differs'),
+		'count-only comparison accepted different deployment lock bytes')!
 	os.write_file(deployment, fixture_lock)!
 	mut proposal_lines := proposal.split_into_lines()
 	review := review_reply('second')
@@ -635,6 +673,10 @@ fn qualify_audit_verification(fleet string, work string, log string, env map[str
 		check(bad_review.status == 1 && bad_review.stdout == '' && bad_review.stderr.contains('review differs from the complete locked package set'),
 			'${command} accepted an incomplete proposal')!
 	}
+	bound := [modified, sha256.hexhash(bound_to_incomplete)]
+	bad_review := capture(fleet, ['export-audit-changes', ...bound, ...bound, receipt, new_approval, deployment], offline)!
+	check(bad_review.status == 1 && bad_review.stdout == '' && bad_review.stderr.contains('review differs from the complete locked package set'),
+		'count-only comparison accepted an incomplete proposal')!
 	os.write_file(receipt + '/review.tsv', proposal)!
 	check(calls(log)! == initial, 'offline audit verification or export reached SSH')!
 }
@@ -835,6 +877,47 @@ fn qualify(fleet string, work string) ! {
 	println('FLEET PASS review, inspect, terminal apply, route pinning, retry audit, saved coverage, full reviewed coverage, JSON audit, pinned offline audit verification, count-only export and comparison, ordered rollout and proposal comparison')
 }
 
+fn retained_audit(directory string) ![]string {
+	return [directory, sha256.hexhash(os.read_file(directory + '/audit.tsv')!)]
+}
+
+fn qualify_retained_audit_changes(fleet string, work string, captures string) ! {
+	os.mkdir(work, mode: 0o700)!
+	mut offline := os.environ()
+	offline['PATH'] = work + '/no-ssh'
+	os.mkdir(offline['PATH'], mode: 0o700)!
+	for arch in ['aarch64', 'x86_64'] {
+		dir := os.join_path(captures, arch)
+		previous := retained_audit(dir + '/audit-before')!
+		first := retained_audit(dir + '/audit-first')!
+		full := retained_audit(dir + '/audit-after')!
+		review := dir + '/receipt'
+		lock_file := dir + '/lock.json'
+		scope := [review, sha256.hexhash(os.read_file(review + '/review.tsv')!), lock_file]
+		for label, output in {
+			'before-first': expect_audit_change_export(fleet, previous, first, scope, 3, [0, 2, 0]!, offline)!
+			'first-after': expect_audit_change_export(fleet, first, full, scope, 0, [0, 2, 0]!, offline)!
+			'after-before': expect_audit_change_export(fleet, full, previous, scope, 3, [4, 0, 0]!, offline)!
+		} {
+			os.write_file(work + '/${arch}-${label}.json', output)!
+		}
+		partial := retained_audit(dir + '/subset')!
+		retry := dir + '/retry-receipt'
+		retry_pin := sha256.hexhash(os.read_file(retry + '/review.tsv')!)
+		for label, args in {
+			'partial-previous': [...partial, ...full, ...scope]
+			'partial-current': [...full, ...partial, ...scope]
+			'wrong-review': [...previous, ...full, retry, retry_pin, lock_file]
+		} {
+			result := capture(fleet, ['export-audit-changes', ...args], offline)!
+			check(result.status == 1 && result.stdout == '' && result.stderr != '',
+				'${arch} ${label} was not rejected before JSON: ${result.stdout}${result.stderr}')!
+			os.write_file(work + '/${arch}-${label}.log', 'exit ${result.status}\n${result.stderr}')!
+		}
+		println('FLEET AUDIT CHANGES PASS ${arch} restored OpenSSH captures with no SSH executable')
+	}
+}
+
 fn main() {
 	if os.file_name(os.args[0]) == 'ssh' {
 		exit(fake_ssh(os.args[1..]) or {
@@ -842,8 +925,16 @@ fn main() {
 			1
 		})
 	}
+	if os.args.len == 5 && os.args[3] == '--retained-captures' {
+		qualify_retained_audit_changes(os.real_path(os.args[1]), os.abs_path(os.args[2]),
+			os.real_path(os.args[4])) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
 	if os.args.len != 3 {
-		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR')
+		eprintln('usage: fleet-fixture FLEET_BINARY NEW_STATE_DIR [--retained-captures CAPTURE_DIR]')
 		exit(2)
 	}
 	qualify(os.real_path(os.args[1]), os.abs_path(os.args[2])) or {
