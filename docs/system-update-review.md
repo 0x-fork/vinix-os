@@ -164,6 +164,37 @@ The report compares the package selections attested by the release receipts.
 Use `package-receipt verify-receipt` to check the package files inside an ISO.
 [Release package verification](release-management.md#verify-an-image-and-its-inventory)
 
+### Signed package comparison qualification
+
+Revision `e4a13b52bcaad86c3bd46892a87bb8cbe5429ff0` passed nine native test
+files and all five system update test files under AddressSanitizer and
+UndefinedBehaviorSanitizer. The native tests checked missing and malformed
+receipts, changed publisher pins, a mismatched approval and a same-length
+receipt edit. The previous signed boot archive comparison reproduced its
+earlier report byte for byte.
+
+The workstation replay created local signed release fixtures around the
+retained configuration-only and mixed-catalog ISOs for both architectures.
+Each forward comparison found seven selected applications and one publisher.
+Each reverse comparison removed the same selections. Both directions
+matched the configuration and deployment digests from the retained receipts.
+All eight ISO and receipt inputs matched their historical inventory before
+and after the replay. [Earlier ISO receipt verification](../tests/packages/image-requirements-check.md#verify-a-downloaded-iso-against-its-package-receipt)
+
+The replay accepts directories with `aarch64` and `x86_64` subdirectories
+containing `image.iso` and `receipt.json`. Supply the configuration-only
+inputs first and the populated inputs second.
+
+```sh
+v -cc clang -path '@vlib|@vmodules|.|tools/accounts|build-support' run \
+    tests/system-update-review compare-packages "$release_signature" \
+    "$vinix_system_update" "$configuration_only" "$mixed_catalog" "$new_state"
+```
+
+The complete retained workspace matched the verified archive
+`~/.local/state/vinix/section18-compare-package-receipts.k5TNKu.tar.gz`,
+SHA-256 `edca6b52ee68db143770306709c1e949addfb43f2d359c58a9539b802fc1afed`.
+
 ## Select and restore separate trial media
 
 Keep a trial media directory of mode `0700` owned by the workstation user.
