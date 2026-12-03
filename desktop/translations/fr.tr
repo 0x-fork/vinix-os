@@ -2446,6 +2446,15 @@ Contrôleurs disponibles
 activity.groups.enabled_controllers
 Activés pour les sous-groupes
 -----
+activity.groups.configured_cpus
+Processeurs configurés
+-----
+activity.groups.configured_memory_nodes
+Nœuds mémoire configurés
+-----
+activity.groups.inherited
+Hérité
+-----
 activity.groups.effective_cpus
 Processeurs effectifs
 -----

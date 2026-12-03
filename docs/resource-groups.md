@@ -53,13 +53,14 @@ shows **Empty** for a verified empty list and a dash for an unavailable
 list. Each read uses the verified group directory and happens while its row
 is visible.
 
-**Effective CPUs** and **Effective memory nodes** show the ID lists from
-`cpuset.cpus.effective` and `cpuset.mems.effective`. The files can report an
-ancestor's selection when the group has no local selection. Vinix exposes
-these sets for compatibility reporting. Actual scheduler and memory
-placement can differ. Each field refreshes while visible and reports
-**Empty** for an empty verified list or a dash when the list is unavailable.
-`0` identifies CPU or memory node zero.
+**Configured CPUs** and **Configured memory nodes** show the group's local
+selections from `cpuset.cpus` and `cpuset.mems`. A verified unset selection
+shows **Inherited**. **Effective CPUs** and **Effective memory nodes** show
+the resulting selections from `cpuset.cpus.effective` and
+`cpuset.mems.effective`, with **Empty** for a verified empty effective list.
+Each field refreshes while visible and shows a dash when unavailable.
+`0` identifies CPU or memory node zero. Vinix exposes these sets for
+compatibility reporting. Actual scheduler and memory placement can differ.
 
 | Control | Enforcement and accounting |
 | --- | --- |

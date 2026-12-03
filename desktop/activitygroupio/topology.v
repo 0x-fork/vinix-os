@@ -136,6 +136,23 @@ fn cpuset_list(data string) ?string {
 	return unsafe { tos(data.str, data.len - 1) }.clone()
 }
 
+fn configured_cpuset(directory int, name &char, device u64, buffer &u8, capacity int) ?string {
+	data := verified_control_text(directory, name, device, buffer, capacity)?
+	// Vinix can return EOF for an unset local selection. Linux returns a blank line.
+	if data.len == 0 { return '' }
+	return cpuset_list(data)
+}
+
+// The caller owns the returned local CPU list. An empty list means inheritance.
+pub fn configured_cpus(directory int, device u64, buffer &u8, capacity int) ?string {
+	return configured_cpuset(directory, c'cpuset.cpus', device, buffer, capacity)
+}
+
+// The caller owns the returned local memory-node list. An empty list means inheritance.
+pub fn configured_memory_nodes(directory int, device u64, buffer &u8, capacity int) ?string {
+	return configured_cpuset(directory, c'cpuset.mems', device, buffer, capacity)
+}
+
 // The caller owns the returned effective CPU ID list.
 pub fn effective_cpus(directory int, device u64, buffer &u8, capacity int) ?string {
 	return cpuset_list(verified_control_text(directory, c'cpuset.cpus.effective', device, buffer, capacity)?)

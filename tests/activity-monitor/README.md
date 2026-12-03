@@ -545,12 +545,14 @@ next refresh.
 An empty list displays **Empty**, and an unavailable list displays a dash.
 Each list refreshes while its own row is visible.
 
-**Effective CPUs** and **Effective memory nodes** show the CPU and memory-node
-IDs reported by `cpuset.cpus.effective` and `cpuset.mems.effective`. These can
-reflect the group's inherited selection. Vinix uses the sets for compatibility
-reporting, and actual CPU and memory placement can differ. Each row refreshes
-while visible. A verified empty list shows **Empty**, ID zero shows `0`, and an
-unavailable or malformed list shows a dash.
+**Configured CPUs** and **Configured memory nodes** show the IDs selected
+locally in `cpuset.cpus` and `cpuset.mems`. A verified unset selection shows
+**Inherited**. **Effective CPUs** and **Effective memory nodes** show the
+resulting selections from `cpuset.cpus.effective` and `cpuset.mems.effective`.
+A verified empty effective list shows **Empty**. Every row refreshes while
+visible, shows ID zero as `0`, and shows a dash for an unavailable or malformed
+control. Vinix exposes the sets for compatibility reporting. Actual CPU and
+memory placement can differ.
 
 **Group CPU time** reads the kernel's cumulative CPU time for the group and
 its descendants, including work retained after members exit. **Sampled CPU
@@ -673,7 +675,7 @@ Activity Monitor opens `cpu.stat`, `cpu.max`, `resource.pressure`, `io.stat`,
 `io.max`, `memory.events`, `memory.oom.group`, `memory.swap.current`,
 `memory.swap.max`, `pids.current`, `pids.max`, `pids.peak`, `pids.events`,
 `cgroup.stat`, `cgroup.max.descendants`, `cgroup.max.depth`, `cgroup.freeze`,
-`cgroup.events`, `cgroup.controllers`, `cgroup.subtree_control`,
+`cgroup.events`, `cgroup.controllers`, `cgroup.subtree_control`, `cpuset.cpus`, `cpuset.mems`,
 `cpuset.cpus.effective` and `cpuset.mems.effective`
 relative to the same pinned directory as the verified process-count file.
 Live lookups refuse links and nested mounts.

@@ -56,6 +56,7 @@ fn main() {
 					'HWTEST CASE verified cgroup population empty, populated through descendant, empty PASS',
 					'HWTEST CASE verified group controller delegation, revocation and independent same-device bind refusal PASS',
 					'HWTEST CASE verified effective CPU and memory-node sets, inheritance and independent bind refusal PASS',
+					'HWTEST CASE verified configured CPU and memory-node sets, unset inheritance and independent bind refusal PASS',
 					'HWTEST CASE verified split CPU time after exit',
 					'HWTEST CASE group pressure reported CPU throttle events',
 					'HWTEST CASE verified scheduled CPU throttle time',

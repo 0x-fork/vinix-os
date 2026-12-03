@@ -2446,6 +2446,15 @@ activity.groups.available_controllers
 activity.groups.enabled_controllers
 对子组启用
 -----
+activity.groups.configured_cpus
+配置的 CPU 集合
+-----
+activity.groups.configured_memory_nodes
+配置的内存节点
+-----
+activity.groups.inherited
+父组设置
+-----
 activity.groups.effective_cpus
 有效 CPU 集合
 -----

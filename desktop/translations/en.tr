@@ -2447,6 +2447,15 @@ Available controllers
 activity.groups.enabled_controllers
 Enabled for child groups
 -----
+activity.groups.configured_cpus
+Configured CPUs
+-----
+activity.groups.configured_memory_nodes
+Configured memory nodes
+-----
+activity.groups.inherited
+Inherited
+-----
 activity.groups.effective_cpus
 Effective CPUs
 -----

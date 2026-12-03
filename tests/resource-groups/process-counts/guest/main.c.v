@@ -341,6 +341,19 @@ fn expect_effective_cpusets(directory int, device u64, buffer &u8, capacity int,
 	}
 }
 
+fn expect_configured_cpusets(directory int, device u64, buffer &u8, capacity int,
+	cpus ?string, nodes ?string) ! {
+	actual_cpus := activitygroupio.configured_cpus(directory, device, buffer, capacity)
+	actual_nodes := activitygroupio.configured_memory_nodes(directory, device, buffer, capacity)
+	defer {
+		if value := actual_cpus { unsafe { value.free() } }
+		if value := actual_nodes { unsafe { value.free() } }
+	}
+	if actual_cpus != cpus || actual_nodes != nodes {
+		return error('configured CPUs ${actual_cpus}, memory nodes ${actual_nodes}. Expected ${cpus}, ${nodes}')
+	}
+}
+
 fn check_group_effective_cpusets() ! {
 	ancestor := open_group(parent)!
 	defer { C.close(ancestor) }
@@ -348,15 +361,37 @@ fn check_group_effective_cpusets() ! {
 	defer { C.close(descendant) }
 	device := u64(os.stat(parent + counts_name)!.dev)
 	mut data := [128]u8{}
+	expect_configured_cpusets(ancestor, device, &data[0], data.len, '', '')!
+	expect_configured_cpusets(descendant, device, &data[0], data.len, '', '')!
 	expect_effective_cpusets(ancestor, device, &data[0], data.len, '0', '0')!
 	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0')!
 	// Both spellings select ID 0. A one-ID range makes inheritance observable
 	// in this single-CPU, single-node guest.
 	write_control(parent + '/cpuset.cpus', '0-0', 0)!
 	write_control(branch + '/cpuset.mems', '0-0', 0)!
+	expect_configured_cpusets(ancestor, device, &data[0], data.len, '0-0', '')!
+	expect_configured_cpusets(descendant, device, &data[0], data.len, '', '')!
 	expect_effective_cpusets(ancestor, device, &data[0], data.len, '0-0', '0')!
 	expect_effective_cpusets(descendant, device, &data[0], data.len, '0-0', '0-0')!
 	write_control(leaf + '/cpuset.cpus', '0', 0)!
+	write_control(leaf + '/cpuset.mems', '0', 0)!
+	expect_configured_cpusets(descendant, device, &data[0], data.len, '0', '0')!
+	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0')!
+	for file in ['cpuset.cpus', 'cpuset.mems']! {
+		source := parent + '/' + file
+		target := leaf + '/' + file
+		if C.mount(&char(source.str), &char(target.str), unsafe { nil }, u64(C.MS_BIND), unsafe { nil }) != 0 {
+			return error('bind ${file}: errno ${last_error()}')
+		}
+		cpus := if file == 'cpuset.cpus' { ?string(none) } else { ?string('0') }
+		nodes := if file == 'cpuset.mems' { ?string(none) } else { ?string('0') }
+		expect_configured_cpusets(descendant, device, &data[0], data.len, cpus, nodes) or {
+			C.umount2(&char(target.str), 0)
+			return err
+		}
+		if C.umount2(&char(target.str), 0) != 0 { return error('unmount ${file}: errno ${last_error()}') }
+	}
+	write_control(leaf + '/cpuset.mems', '\n', 0)!
 	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0-0')!
 	for file in ['cpuset.cpus.effective', 'cpuset.mems.effective']! {
 		source := parent + '/' + file
@@ -380,11 +415,13 @@ fn check_group_effective_cpusets() ! {
 		}
 	}
 	write_control(leaf + '/cpuset.cpus', '\n', 0)!
+	expect_configured_cpusets(descendant, device, &data[0], data.len, '', '')!
 	expect_effective_cpusets(descendant, device, &data[0], data.len, '0-0', '0-0')!
 	write_control(parent + '/cpuset.cpus', '\n', 0)!
 	write_control(branch + '/cpuset.mems', '\n', 0)!
 	expect_effective_cpusets(descendant, device, &data[0], data.len, '0', '0')!
 	report('HWTEST CASE verified effective CPU and memory-node sets, inheritance and independent bind refusal PASS')
+	report('HWTEST CASE verified configured CPU and memory-node sets, unset inheritance and independent bind refusal PASS')
 }
 
 fn check_group_local_freeze() ! {
@@ -1218,6 +1255,7 @@ fn check_child_namespace(group_fd i32, ancestor_fd i32, outside_identity i32, pa
 	expect_effective_freeze(directory, device, &data[0], false)!
 	expect_population(directory, device, &data[0], true)!
 	expect_controllers(directory, device, &data[0], 'cpuset cpu io memory pids', '')!
+	expect_configured_cpusets(directory, device, &data[0], data.len, '', '')!
 	expect_effective_cpusets(directory, device, &data[0], data.len, '0', '0')!
 	tasks := read_group_tasks(parent, true)!
 	peak := tasks.peak or { return error('ordinary namespace member could not read its task peak') }

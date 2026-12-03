@@ -124,3 +124,39 @@ fn test_effective_cpuset_lists_require_independently_verified_complete_files() !
 	os.symlink(nodes, cpus)!
 	assert effective_cpus(directory, device, &buffer[0], buffer.len) == none
 }
+
+fn test_configured_cpuset_lists_distinguish_inheritance_from_missing_controls() ! {
+	root := os.join_path(os.temp_dir(), 'vinix-cgroup-local-cpusets-${os.getpid()}')
+	os.mkdir(root)!
+	defer { os.rmdir_all(root) or {} }
+	directory := open_directory(root)
+	assert directory >= 0
+	defer { C.close(directory) }
+	device := u64(os.stat(root)!.dev)
+	cpus := root + '/cpuset.cpus'
+	nodes := root + '/cpuset.mems'
+	mut buffer := [128]u8{}
+	assert configured_cpus(directory, device, &buffer[0], buffer.len) == none
+	os.write_file(cpus, '')!
+	os.write_file(nodes, '\n')!
+	assert configured_cpus(directory, device, &buffer[0], buffer.len)? == ''
+	assert configured_memory_nodes(directory, device, &buffer[0], buffer.len)? == ''
+	assert configured_cpus(directory, device + 1, &buffer[0], buffer.len) == none
+	os.write_file(cpus, '0\n')!
+	os.write_file(nodes, '0-2,5\n')!
+	cpu_ids := configured_cpus(directory, device, &buffer[0], buffer.len)?
+	node_ids := configured_memory_nodes(directory, device, &buffer[0], buffer.len)?
+	defer {
+		unsafe { cpu_ids.free() }
+		unsafe { node_ids.free() }
+	}
+	assert cpu_ids == '0' && node_ids == '0-2,5'
+	os.write_file(cpus, '2-1\n')!
+	assert configured_cpus(directory, device, &buffer[0], buffer.len) == none
+	os.rm(cpus)!
+	os.symlink(nodes, cpus)!
+	assert configured_cpus(directory, device, &buffer[0], buffer.len) == none
+	verified_nodes := configured_memory_nodes(directory, device, &buffer[0], buffer.len)?
+	defer { unsafe { verified_nodes.free() } }
+	assert verified_nodes == node_ids
+}

@@ -160,6 +160,8 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 		os.write_file(counts_dir + '/cgroup.freeze', if pid % 2 == 0 { '1\n' } else { '0\n' })!
 		os.write_file(counts_dir + '/cgroup.controllers', 'cpuset cpu io memory pids\n')!
 		os.write_file(counts_dir + '/cgroup.subtree_control', 'cpu memory\n')!
+		os.write_file(counts_dir + '/cpuset.cpus', if pid % 2 == 0 { '0\n' } else { '' })!
+		os.write_file(counts_dir + '/cpuset.mems', '0-1\n')!
 		os.write_file(counts_dir + '/cpuset.cpus.effective', '0-3,7\n')!
 		os.write_file(counts_dir + '/cpuset.mems.effective', '0\n')!
 		os.write_file(counts_dir + '/cgroup.events', if pid % 4 != 3 {
@@ -196,6 +198,8 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[0].population_label() == '—'
 	assert groups.rows[0].live?.available_controllers == none
 	assert groups.rows[0].live?.enabled_controllers == none
+	assert groups.rows[0].live?.configured_cpus == none
+	assert groups.rows[0].live?.configured_memory_nodes == none
 	assert groups.rows[0].live?.effective_cpus == none
 	assert groups.rows[0].live?.effective_memory_nodes == none
 	assert groups.rows[0].memory_anonymous_text == '—' && groups.rows[0].memory_kernel_text == '—'
@@ -216,6 +220,8 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[1].effective_freeze_label() == '—'
 	assert groups.rows[0].live?.available_controllers? == 'cpuset cpu io memory pids'
 	assert groups.rows[0].live?.enabled_controllers? == 'cpu memory'
+	assert groups.rows[0].live?.configured_cpus? == '0'
+	assert groups.rows[0].live?.configured_memory_nodes? == '0-1'
 	assert groups.rows[0].live?.effective_cpus? == '0-3,7'
 	assert groups.rows[0].live?.effective_memory_nodes? == '0'
 	assert groups.rows[2].effective_freeze_label() == '—'
@@ -230,6 +236,11 @@ fn test_activity_group_sampling_and_scrolled_frames_release_their_buffers() ! {
 	assert groups.rows[2].effective_freeze_label() == tr('activity.groups.freeze_on')
 	assert groups.rows[3].effective_freeze_label() == tr('activity.groups.freeze_off')
 	assert groups.rows[4].effective_freeze_label() == '—'
+	assert groups.rows[0].live?.configured_cpus == none && groups.rows[0].live?.configured_memory_nodes == none
+	assert groups.rows[1].live?.configured_cpus? == '' && groups.rows[1].live?.configured_memory_nodes? == '0-1'
+	assert groups.rows[2].live?.configured_cpus? == '0' && groups.rows[2].live?.configured_memory_nodes? == '0-1'
+	assert groups.rows[3].live?.configured_cpus? == '' && groups.rows[3].live?.configured_memory_nodes? == '0-1'
+	assert groups.rows[4].live?.configured_cpus == none && groups.rows[4].live?.configured_memory_nodes == none
 	assert groups.rows[0].memory_anonymous_text == '—'
 	assert groups.rows[1].memory_anonymous_text == human_size(3145728)
 	assert groups.rows[2].memory_anonymous_text == '—'

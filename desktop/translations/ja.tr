@@ -2446,6 +2446,15 @@ activity.groups.available_controllers
 activity.groups.enabled_controllers
 子グループで有効
 -----
+activity.groups.configured_cpus
+設定したCPUセット
+-----
+activity.groups.configured_memory_nodes
+設定したメモリノード
+-----
+activity.groups.inherited
+上位の設定
+-----
 activity.groups.effective_cpus
 有効なCPUセット
 -----

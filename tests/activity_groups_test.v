@@ -116,10 +116,14 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	os.write_file(proc_root + '/22/cgroup_identity', '6 ${info.dev} ${info.inode}\n0::/batch\n')!
 	available := directory + '/cgroup.controllers'
 	enabled := directory + '/cgroup.subtree_control'
+	configured_cpus := directory + '/cpuset.cpus'
+	configured_nodes := directory + '/cpuset.mems'
 	cpus := directory + '/cpuset.cpus.effective'
 	nodes := directory + '/cpuset.mems.effective'
 	os.write_file(available, 'cpuset cpu io memory pids\n')!
 	os.write_file(enabled, '\n')!
+	os.write_file(configured_cpus, '0\n')!
+	os.write_file(configured_nodes, '')!
 	os.write_file(cpus, '0-3,7\n')!
 	os.write_file(nodes, '\n')!
 	monitor := ActivityMonitor{rows: [ActivityRow{pid: 22, pid_text: '22', accounting_id: 6}]}
@@ -128,6 +132,8 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	groups.sample(&monitor, proc_root, height: 600)
 	assert groups.rows[0].live?.available_controllers == none
 	assert groups.rows[0].live?.enabled_controllers == none
+	assert groups.rows[0].live?.configured_cpus == none
+	assert groups.rows[0].live?.configured_memory_nodes == none
 	assert groups.rows[0].live?.effective_cpus == none
 	assert groups.rows[0].live?.effective_memory_nodes == none
 	available_top := activity_group_top + activity_group_available_controllers_top
@@ -138,7 +144,7 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	groups.sample(&monitor, proc_root, scroll: enabled_top, height: 35)
 	assert groups.rows[0].live?.available_controllers == none
 	assert groups.rows[0].live?.enabled_controllers? == ''
-	assert activity_group_list_label(groups.rows[0].live?.enabled_controllers) == tr('activity.groups.empty')
+	assert activity_group_list_label(groups.rows[0].live?.enabled_controllers, 'activity.groups.empty') == tr('activity.groups.empty')
 	os.write_file(enabled, 'cpu memory\n')!
 	groups.sample(&monitor, proc_root, scroll: available_top, height: 80)
 	begin_frame_elements()
@@ -153,8 +159,18 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	os.rm(available)!
 	os.symlink(enabled, available)!
 	groups.sample(&monitor, proc_root, scroll: available_top, height: 80)
-	assert activity_group_list_label(groups.rows[0].live?.available_controllers) == '—'
+	assert activity_group_list_label(groups.rows[0].live?.available_controllers, 'activity.groups.empty') == '—'
 	assert groups.rows[0].live?.enabled_controllers? == 'cpu memory'
+	configured_cpus_top := activity_group_top + activity_group_configured_cpus_top
+	configured_nodes_top := activity_group_top + activity_group_configured_memory_nodes_top
+	groups.sample(&monitor, proc_root, scroll: configured_cpus_top, height: 35)
+	assert groups.rows[0].live?.configured_cpus? == '0'
+	assert groups.rows[0].live?.configured_memory_nodes == none
+	assert groups.rows[0].live?.effective_cpus == none
+	groups.sample(&monitor, proc_root, scroll: configured_nodes_top, height: 35)
+	assert groups.rows[0].live?.configured_cpus == none
+	assert groups.rows[0].live?.configured_memory_nodes? == ''
+	assert groups.rows[0].live?.effective_memory_nodes == none
 	cpus_top := activity_group_top + activity_group_effective_cpus_top
 	nodes_top := activity_group_top + activity_group_effective_memory_nodes_top
 	groups.sample(&monitor, proc_root, scroll: cpus_top, height: 35)
@@ -162,7 +178,21 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	assert groups.rows[0].live?.effective_memory_nodes == none
 	groups.sample(&monitor, proc_root, scroll: nodes_top, height: 35)
 	assert groups.rows[0].live?.effective_cpus == none
-	assert activity_group_list_label(groups.rows[0].live?.effective_memory_nodes) == tr('activity.groups.empty')
+	assert activity_group_list_label(groups.rows[0].live?.effective_memory_nodes, 'activity.groups.empty') == tr('activity.groups.empty')
+	groups.sample(&monitor, proc_root, scroll: configured_cpus_top, height: 160)
+	begin_frame_elements()
+	configured_view := groups.build(320, groups.content_height(), configured_cpus_top, 160)
+	assert configured_view.children.any(it.text == tr('activity.groups.configured_cpus')
+		&& it.frame.y == f64(configured_cpus_top) && it.frame.width == 296)
+	assert configured_view.children.any(it.text == tr('activity.groups.configured_memory_nodes')
+		&& it.frame.y == f64(configured_nodes_top) && it.frame.width == 296)
+	assert configured_view.children.any(it.text == '0' && it.tooltip == '0'
+		&& it.frame.y == f64(configured_cpus_top + 18))
+	assert configured_view.children.any(it.text == tr('activity.groups.inherited')
+		&& it.tooltip == tr('activity.groups.inherited') && it.frame.y == f64(configured_nodes_top + 18))
+	assert configured_view.children.any(it.text == tr('activity.groups.empty')
+		&& it.frame.y == f64(nodes_top + 18))
+	free_tree(configured_view)
 	os.write_file(nodes, '0\n')!
 	groups.sample(&monitor, proc_root, scroll: cpus_top, height: 80)
 	begin_frame_elements()
@@ -177,7 +207,13 @@ fn test_activity_groups_read_control_lists_only_in_their_viewport() ! {
 	free_tree(cpuset_view)
 	os.write_file(cpus, '3-0\n')!
 	groups.sample(&monitor, proc_root, scroll: cpus_top, height: 80)
-	assert activity_group_list_label(groups.rows[0].live?.effective_cpus) == '—'
+	assert activity_group_list_label(groups.rows[0].live?.effective_cpus, 'activity.groups.empty') == '—'
+	assert groups.rows[0].live?.effective_memory_nodes? == '0'
+	os.rm(configured_cpus)!
+	os.write_file(configured_nodes, '2-1\n')!
+	groups.sample(&monitor, proc_root, scroll: configured_cpus_top, height: 160)
+	assert groups.rows[0].live?.configured_cpus == none
+	assert groups.rows[0].live?.configured_memory_nodes == none
 	assert groups.rows[0].live?.effective_memory_nodes? == '0'
 }
 
@@ -1003,6 +1039,9 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 		assert table['activity.groups.populated'] != table['activity.groups.empty']
 		assert table['activity.groups.available_controllers'] != table['activity.groups.enabled_controllers']
 		assert table['activity.groups.effective_cpus'] != table['activity.groups.effective_memory_nodes']
+		assert table['activity.groups.configured_cpus'] != table['activity.groups.effective_cpus']
+		assert table['activity.groups.configured_memory_nodes'] != table['activity.groups.effective_memory_nodes']
+		assert table['activity.groups.inherited'] != table['activity.groups.empty']
 		for key in ['activity.view.groups', 'activity.groups.scope', 'activity.groups.skipped',
 			'activity.groups.rss', 'activity.groups.live_count', 'activity.groups.sampled_count',
 			'activity.groups.live_cpu', 'activity.groups.sampled_cpu', 'activity.groups.live_memory', 'activity.groups.memory_peak',
@@ -1015,6 +1054,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 			'activity.groups.local_freeze', 'activity.groups.effective_freeze', 'activity.groups.freeze_on',
 			'activity.groups.freeze_off', 'activity.groups.population', 'activity.groups.populated',
 			'activity.groups.empty', 'activity.groups.available_controllers', 'activity.groups.enabled_controllers',
+			'activity.groups.configured_cpus', 'activity.groups.configured_memory_nodes', 'activity.groups.inherited',
 			'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes',
 			'activity.groups.memory_high', 'activity.groups.memory_limit', 'activity.groups.memory_high_events',
 			'activity.groups.memory_limit_events', 'activity.groups.unlimited',
@@ -1064,6 +1104,7 @@ fn test_activity_group_labels_are_available_in_each_desktop_language() {
 				'activity.inspector.scheduling.policy', 'activity.inspector.scheduling.nice',
 				'activity.inspector.scheduling.realtime_priority']!)
 			if key in ['activity.groups.available_controllers', 'activity.groups.enabled_controllers',
+				'activity.groups.configured_cpus', 'activity.groups.configured_memory_nodes', 'activity.groups.inherited',
 				'activity.groups.effective_cpus', 'activity.groups.effective_memory_nodes']! {
 				for face in fonts {
 					if face.size == 11 && face.raster_scale == 1 && !face.bold && !face.mono {

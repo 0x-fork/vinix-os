@@ -2447,6 +2447,15 @@ activity.groups.available_controllers
 activity.groups.enabled_controllers
 Включены для дочерних групп
 -----
+activity.groups.configured_cpus
+Заданный набор ЦП
+-----
+activity.groups.configured_memory_nodes
+Заданные узлы памяти
+-----
+activity.groups.inherited
+Наследуется
+-----
 activity.groups.effective_cpus
 Итоговый набор ЦП
 -----

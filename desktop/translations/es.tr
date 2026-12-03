@@ -2447,6 +2447,15 @@ Controladores disponibles
 activity.groups.enabled_controllers
 Activos para los subgrupos
 -----
+activity.groups.configured_cpus
+CPU configuradas
+-----
+activity.groups.configured_memory_nodes
+Nodos de memoria configurados
+-----
+activity.groups.inherited
+Heredado
+-----
 activity.groups.effective_cpus
 Conjunto efectivo de CPU
 -----

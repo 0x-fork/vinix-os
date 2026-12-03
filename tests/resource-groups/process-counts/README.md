@@ -53,6 +53,12 @@ same-device file over one control leaves the other readable. UID 1000 reads
 both effective lists at its namespace root, and repeated slab checks include
 both files.
 
+The configured CPU and memory-node set checks distinguish an unset local
+selection from an explicit ID zero. They read the selections before and after
+ancestor and leaf changes and verify that a same-device bind over either
+configured control leaves its sibling readable. UID 1000 reads both local
+selections at its cgroup namespace root.
+
 The Activity Monitor task reader follows hierarchical counts through migration
 and thread exit. The checks cover finite, zero and unlimited configured
 limits, peak retention after migration and exit, and quota denials charged
