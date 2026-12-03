@@ -137,6 +137,7 @@ mut:
 	leader_scheduling ?activityproc.LeaderScheduling
 	limits            activityproc.ProcessLimits
 	locked_bytes      ?u64
+	page_faults       ?activityproc.ProcessPageFaults
 	security          activityproc.ProcessSecurity
 	capabilities      activityproc.ProcessCapabilities
 	exited            bool
@@ -346,6 +347,7 @@ fn (mut inspector ActivityInspector) sample_details(pid int) {
 	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
 	if pid <= 0 { return }
@@ -407,12 +409,14 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 	mut leader_scheduling := ?activityproc.LeaderScheduling(none)
 	mut capabilities := activityproc.ProcessCapabilities{}
 	mut limits := activityproc.ProcessLimits{}
+	mut page_faults := ?activityproc.ProcessPageFaults(none)
 	if row.state != `Z` && first_accounting_id != 0 && first_accounting_id == row.accounting_id {
 		adjustment, adjustment_ok := inspector.read_proc('oom_score_adj')
 		if adjustment_ok { oom_adjustment = activity_oom_adjustment(adjustment) }
 		unsafe { adjustment.free() }
 		limits = inspector.read_limits()
 		capabilities = status.inspected_capabilities(row.pid)
+		page_faults = activityproc.process_page_faults(row.pid)
 		if inspector.memory_available {
 			cpu_affinity = activityproc.process_cpu_affinity(row.pid)
 			leader_scheduling = activityproc.process_leader_scheduling(row.pid)
@@ -441,6 +445,7 @@ fn (mut inspector ActivityInspector) sample_process(row &ActivityRow, sampled_ns
 		inspector.leader_scheduling = leader_scheduling
 		inspector.limits = limits
 		inspector.locked_bytes = activityproc.locked_memory_bytes(inspector.status)
+		inspector.page_faults = page_faults
 		inspector.security = status.security
 		inspector.capabilities = capabilities
 	}
@@ -465,6 +470,7 @@ fn (mut inspector ActivityInspector) mark_exited() {
 	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
 	inspector.final_usage = activity_exit_record(inspector.accounting_id)
@@ -505,6 +511,7 @@ fn (mut inspector ActivityInspector) clear_details() {
 	inspector.leader_scheduling = none
 	inspector.limits = activityproc.ProcessLimits{}
 	inspector.locked_bytes = none
+	inspector.page_faults = none
 	inspector.security = activityproc.ProcessSecurity{}
 	inspector.capabilities = activityproc.ProcessCapabilities{}
 }
@@ -555,6 +562,17 @@ fn (mut inspector ActivityInspector) rebuild_memory_lines(columns int) {
 			'activity.inspector.memory.locked_soft', 'activity.inspector.memory.locked_hard', 'B', columns)
 		activity_inspector_append_limit_pair(mut inspector.memory_lines, inspector.limits.address_space,
 			'activity.inspector.memory.address_soft', 'activity.inspector.memory.address_hard', 'B', columns)
+		unavailable := tr('activity.inspector.not_available')
+		minor, major := if faults := inspector.page_faults {
+			faults.minor.str(), faults.major.str()
+		} else {
+			unavailable.clone(), unavailable.clone()
+		}
+		minor_line := tr_fill('activity.inspector.memory.minor_faults', minor)
+		major_line := tr_fill('activity.inspector.memory.major_faults', major)
+		activity_inspector_append_lines(mut inspector.memory_lines, minor_line, columns)
+		activity_inspector_append_lines(mut inspector.memory_lines, major_line, columns)
+		unsafe { minor.free() major.free() minor_line.free() major_line.free() }
 	}
 	// The raw map sections retain their existing line budget and truncation flag.
 	limit := inspector.memory_lines.len + activity_inspect_line_limit

@@ -2155,6 +2155,12 @@ activity.inspector.memory.address_soft
 activity.inspector.memory.address_hard
 アドレス空間のハード上限：{0}
 -----
+activity.inspector.memory.minor_faults
+ページフォールト (Minor)：{0}
+-----
+activity.inspector.memory.major_faults
+ページフォールト (Major)：{0}
+-----
 activity.inspector.memory_unavailable
 メモリマップを取得できません（プロセス終了、またはアクセス拒否）。
 -----

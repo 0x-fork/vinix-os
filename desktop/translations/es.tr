@@ -2156,6 +2156,12 @@ Límite blando del espacio de direcciones: {0}
 activity.inspector.memory.address_hard
 Límite estricto del espacio de direcciones: {0}
 -----
+activity.inspector.memory.minor_faults
+Fallos de página menores: {0}
+-----
+activity.inspector.memory.major_faults
+Fallos de página mayores: {0}
+-----
 activity.inspector.memory_unavailable
 Mapas no disponibles (proceso finalizado o permiso denegado).
 -----

@@ -2155,6 +2155,12 @@ activity.inspector.memory.address_soft
 activity.inspector.memory.address_hard
 地址空间的硬限制：{0}
 -----
+activity.inspector.memory.minor_faults
+次要缺页次数：{0}
+-----
+activity.inspector.memory.major_faults
+主要缺页次数：{0}
+-----
 activity.inspector.memory_unavailable
 内存映射不可用（进程已退出或访问被拒绝）。
 -----

@@ -66,15 +66,37 @@ pub fn process_leader_scheduling(pid int) ?LeaderScheduling {
 		if pid <= 0 { return none }
 		path := '/proc/${pid}/task/${pid}/stat'
 		defer { unsafe { path.free() } }
+		mut buffer := [proc_stat_read_limit]u8{}
+		length := read_protected_process_stat(pid, path, mut buffer)?
+		return parse_leader_scheduling(unsafe { tos(&buffer[0], length) }, pid)
+	} $else {
+		return none
+	}
+}
+
+// Process stat includes faults from all threads. The caller must confirm that
+// the positive accounting ID still belongs to the inspected process.
+pub fn process_page_faults(pid int) ?ProcessPageFaults {
+	$if linux {
+		if pid <= 0 { return none }
+		path := '/proc/${pid}/stat'
+		defer { unsafe { path.free() } }
+		mut buffer := [proc_stat_read_limit]u8{}
+		length := read_protected_process_stat(pid, path, mut buffer)?
+		return parse_process_page_faults(unsafe { tos(&buffer[0], length) }, pid)
+	} $else {
+		return none
+	}
+}
+
+fn read_protected_process_stat(pid int, path string, mut buffer [proc_stat_read_limit]u8) ?int {
+	$if linux {
 		fd := C.activity_proc_cpu_open(&char(path.str), C.O_RDONLY | C.O_NONBLOCK | C.O_CLOEXEC, 0)
 		if fd < 0 { return none }
 		defer { C.activity_proc_cpu_close(fd) }
-		mut buffer := [proc_scheduling_read_limit]u8{}
 		length := C.activity_proc_cpu_read(fd, &buffer[0], u64(buffer.len))
-		if length <= 0 || length >= buffer.len { return none }
-		snapshot := parse_leader_scheduling(unsafe { tos(&buffer[0], int(length)) }, pid)?
-		if !protected_inspection_allowed(pid) { return none }
-		return snapshot
+		if length <= 0 || length >= buffer.len || !protected_inspection_allowed(pid) { return none }
+		return int(length)
 	} $else {
 		return none
 	}

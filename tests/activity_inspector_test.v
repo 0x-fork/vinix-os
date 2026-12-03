@@ -379,6 +379,44 @@ fn test_activity_inspector_requires_a_readable_matching_second_identity() {
 	assert !activity_inspector_identity_verified(0, 0, 0, true)
 }
 
+fn test_activity_inspector_parses_process_fault_counts_without_child_counts() ! {
+	stat := '42 (worker) R \n name)) S 1 42 42 0 -1 0 18446744073709551615 789 17 91 0 0\n'
+	faults := activityproc.parse_process_page_faults(stat, 42) or { return error('valid process stat sample') }
+	assert faults == activityproc.ProcessPageFaults{minor: max_u64, major: 17}
+	zero := stat.replace('18446744073709551615 789 17 91', '0 789 0 91')
+	assert activityproc.parse_process_page_faults(zero, 42)? == activityproc.ProcessPageFaults{}
+	assert activityproc.parse_process_page_faults(stat, 43) == none
+	assert activityproc.parse_process_page_faults(stat.replace('name)) S', 'name)) Z'), 42) == none
+	assert activityproc.parse_process_page_faults(stat.replace('name', 'x'.repeat(1024)), 42) == none
+	assert activityproc.parse_process_page_faults(stat.trim_space(), 42) == none
+	assert activityproc.parse_process_page_faults(stat.replace(' 91 0 0', ''), 42) == none
+	assert activityproc.parse_process_page_faults(stat.replace(' 17 ', ' -17 '), 42) == none
+	assert activityproc.parse_process_page_faults(stat.replace(' 17 ', '  17 '), 42) == none
+	assert activityproc.parse_process_page_faults(stat.replace('18446744073709551615', '18446744073709551616'), 42) == none
+	assert activityproc.process_page_faults(0) == none
+}
+
+fn test_activity_inspector_shows_live_fault_counts_and_clears_them_when_pid_is_reused() {
+	mut app := ActivityApp{}
+	defer { app.close_app() }
+	app.inspector.pid = 42
+	app.inspector.accounting_id = 25
+	app.inspector.width = 700
+	app.inspector.rebuild_lines()
+	assert 'Minor page faults: Unavailable' in app.inspector.memory_lines
+	assert 'Major page faults: Unavailable' in app.inspector.memory_lines
+	app.inspector.page_faults = activityproc.ProcessPageFaults{minor: 18446744073709551615}
+	app.inspector.rebuild_lines()
+	assert 'Minor page faults: 18446744073709551615' in app.inspector.memory_lines
+	assert 'Major page faults: 0' in app.inspector.memory_lines
+	app.monitor.rows << ActivityRow{pid: 42, accounting_id: 26}
+	app.refresh_inspector()
+	assert app.inspector.exited
+	assert app.inspector.page_faults == none
+	assert !app.inspector.memory_lines.any(it.starts_with('Minor page faults:'))
+	assert !app.inspector.memory_lines.any(it.starts_with('Major page faults:'))
+}
+
 fn test_activity_inspector_export_contains_selected_process_data() {
 	mut inspector := ActivityInspector{
 		pid:        42
@@ -393,6 +431,7 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 		limits:     activityproc.process_limits('Max open files 12345 23456 files\n' +
 			'Max locked memory 34567 45678 bytes\nMax address space 56789 67890 bytes\n')
 		locked_bytes: 98304
+		page_faults: activityproc.ProcessPageFaults{minor: 13579024, major: 24680135}
 		cpu_affinity: 3
 		leader_scheduling: activityproc.LeaderScheduling{policy: .round_robin, nice: -7, realtime_priority: 91}
 		security: activityproc.ProcessSecurity{no_new_privileges: true, seccomp_mode: .filter, filter_count: 654321}
@@ -423,5 +462,6 @@ fn test_activity_inspector_export_contains_selected_process_data() {
 	assert !report.contains('SCHED_RR') && !report.contains('Leader scheduling policy:')
 	assert !report.contains('654321')
 	assert !report.contains('Effective capabilities:') && !report.contains('9ee999')
+	assert !report.contains('13579024') && !report.contains('24680135')
 	assert inspector.export_status != ''
 }

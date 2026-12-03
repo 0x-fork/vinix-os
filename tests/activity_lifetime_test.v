@@ -72,6 +72,11 @@ fn test_activity_inspector_releases_cached_line_rebuilds_and_frames() {
 			activityproc.ProcessLimits{}
 		}
 		inspector.locked_bytes = activityproc.locked_memory_bytes('VmLck:\t4 kB\n')
+		inspector.page_faults = if iteration % 2 == 0 {
+			activityproc.parse_process_page_faults('900001 (worker) S 1 42 42 0 -1 0 123456 1 987 2 0\n', 900001)
+		} else {
+			none
+		}
 		inspector.security = if iteration % 2 == 0 {
 			activityproc.process_status('VinixAccountingId: 19\nNoNewPrivs: 1\nSeccomp: 2\nSeccomp_filters: 2\n').security
 		} else {

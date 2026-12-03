@@ -2156,6 +2156,12 @@ Soft address-space limit: {0}
 activity.inspector.memory.address_hard
 Hard address-space limit: {0}
 -----
+activity.inspector.memory.minor_faults
+Minor page faults: {0}
+-----
+activity.inspector.memory.major_faults
+Major page faults: {0}
+-----
 activity.inspector.memory_unavailable
 Memory maps unavailable (process exited or access denied).
 -----

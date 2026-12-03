@@ -2155,6 +2155,12 @@ Limite souple d'espace d'adressage : {0}
 activity.inspector.memory.address_hard
 Limite stricte d'espace d'adressage : {0}
 -----
+activity.inspector.memory.minor_faults
+Défauts de page mineurs : {0}
+-----
+activity.inspector.memory.major_faults
+Défauts de page majeurs : {0}
+-----
 activity.inspector.memory_unavailable
 Mappages mémoire indisponibles (processus terminé ou accès refusé).
 -----

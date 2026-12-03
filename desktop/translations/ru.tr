@@ -2156,6 +2156,12 @@ activity.inspector.memory.address_soft
 activity.inspector.memory.address_hard
 Жёсткий лимит адресного пространства: {0}
 -----
+activity.inspector.memory.minor_faults
+Малые страничные ошибки: {0}
+-----
+activity.inspector.memory.major_faults
+Большие страничные ошибки: {0}
+-----
 activity.inspector.memory_unavailable
 Карта памяти недоступна (процесс завершён или нет доступа).
 -----

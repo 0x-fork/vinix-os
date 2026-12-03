@@ -267,6 +267,18 @@ installation workspace are in
 The archive matched the complete retained inventory and has SHA-256
 `f47b628249153a9eb65621dd1368cc51b7f7590910d85c7930ed0ddc0819fd6a`.
 
+## Inspector process page faults
+
+The process inspector's **Memory** tab shows cumulative minor and major
+page-fault counts for the live process. It reads `minflt` and `majflt` from
+`/proc/PID/stat`. The totals include every thread in the process, including
+threads that already exited. Reaped child processes have separate counters.
+
+The rows distinguish a kernel-reported zero from **Unavailable**. They
+require protected process access and a matching positive accounting ID on
+both sides of the read. The rows disappear when the process exits or the
+PID is reused.
+
 ## Inspector capability masks
 
 The **Overview** tab shows the live process leader's inheritable, permitted,
