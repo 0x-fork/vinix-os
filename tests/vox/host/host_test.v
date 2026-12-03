@@ -92,12 +92,14 @@ fn test_ui2_window_decoration_setting_is_sent_in_the_initial_handshake() {
 		// The server owns and closes these pipe ends.
 		request.read_fd = -1
 		response.write_fd = -1
-		mut bytes := []u8{len: 300} // 144 + 12-byte hello + 144 close reply
+		mut bytes := []u8{len: 308} // 144 + 20-byte hello + 144 close reply
 		assert response.read(mut bytes) or { panic(err) } == bytes.len
-		assert bytes[140..144] == [u8(12), 0, 0, 0]
+		assert bytes[140..144] == [u8(20), 0, 0, 0]
 		assert bytes[144..148] == 'VEXT'.bytes()
-		assert bytes[148..152] == [u8(4), 0, 0, 0]
+		assert bytes[148..152] == [u8(4), 2, 0, 0] // Decorations and window title.
 		assert bytes[152..156] == [u8(if decorated { 0 } else { 1 }), 0, 0, 0]
+		assert bytes[156..160] == [u8(4), 0, 0, 0]
+		assert bytes[160..164] == 'Test'.bytes()
 	}
 }
 
@@ -292,6 +294,26 @@ fn test_native_text_survives_the_document_frame_arena() {
 	ui2.native_release_resources()
 	$if prealloc {
 		unsafe { prealloc_scope_free_after(context.host_scope) }
+	}
+}
+
+fn test_memory_samples_update_the_cached_status_bar() {
+	ui2.native_release_resources()
+	defer { ui2.native_release_resources() }
+	mut context := gg.new_context(width: 320, height: 200)
+	ui2.draw_embedded_elements(context, [
+		ui2.view('status-bar', ui2.rect(0, 0, 320, 24), ui2.BoxStyle{}, [
+			ui2.label('footer', 'Hacker News', ui2.rect(0, 0, 192, 24), ui2.TextStyle{}),
+			ui2.label('memory', 'RAM: 80 MB', ui2.rect(192, 0, 128, 24), ui2.TextStyle{}),
+		]),
+	], map[string]int{}, fn (_ string) {})
+	before := ui2.native_embedded_elements()[0].children
+	for label in ['RAM: 81 MB', 'RAM: 82 MB', 'RAM: unavailable'] {
+		ui2.update_native_memory_label(label)
+		after := ui2.native_embedded_elements()[0].children
+		assert after.data == before.data
+		assert after[0].text == 'Hacker News'
+		assert after[1].text == label
 	}
 }
 

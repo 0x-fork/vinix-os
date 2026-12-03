@@ -34,6 +34,21 @@ pub fn native_embedded_action(id string) {
 
 pub fn native_chrome_ready() bool { return vox_native_elements.len > 0 }
 
+// The sampler's label changes even on a page that has settled. Update it in
+// the cached tree so a sample does not allocate a whole new toolbar and tabs.
+pub fn update_native_memory_label(text string) {
+	for status in vox_native_elements {
+		if status.id != 'status-bar' { continue }
+		mut children := unsafe { status.children }
+		for index, child in children {
+			if child.id == 'memory' {
+				children[index] = Element{ ...child, text: text }
+				return
+			}
+		}
+	}
+}
+
 pub fn native_reset_targets() {
 	vinix_targets = map[string]VinixTarget{}
 	vinix_hit_targets = []VinixTarget{}

@@ -394,9 +394,14 @@ fn stage_browser_source(vox string, work string) !string {
 	marker := '\t\t\tapp.browser_chrome = chrome'
 	if source.count(marker) != 1 { return error('unsupported portable browser chrome') }
 	patched := source.replace(marker,
-		'\t\t\tchanged := browser_chrome_requires_update(app.browser_chrome, chrome)\n' + marker)
+		'\t\t\tprevious_memory := app.browser_chrome.memory\n' +
+		'\t\t\tchanged := browser_chrome_requires_update(app.browser_chrome, BrowserChromeState{ ...chrome, memory: previous_memory })\n' +
+		marker)
 		.replace('\t\t\tapp.sync_browser_tab_loading_animation(chrome)',
-			'\t\t\tapp.sync_browser_tab_loading_animation(chrome)\n\t\t\tif !changed && ui2.native_chrome_ready() { return }')
+			'\t\t\tapp.sync_browser_tab_loading_animation(chrome)\n' +
+			'\t\t\tif !changed && ui2.native_chrome_ready() {\n' +
+			'\t\t\t\tif chrome.memory != previous_memory { ui2.update_native_memory_label(chrome.memory) }\n' +
+			'\t\t\t\treturn\n\t\t\t}')
 	os.write_file(entry + '/browserapp/browser_chrome_portable.v', patched)!
 	stage_paint(vox, entry)!
 	return entry
