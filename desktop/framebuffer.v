@@ -211,6 +211,16 @@ fn (mut fb Framebuffer) present_frame_damage(canvas &Canvas, damage &FrameDamage
 	}
 }
 
+// Copy cursor footprints separately. The gaps between damage rectangles were
+// never filled in the temporary canvas.
+fn (mut fb Framebuffer) present_staged_damage(canvas &Canvas, damage &FrameDamage, old_cursor DamageRect, new_cursor DamageRect) {
+	fb.present_frame_damage(canvas, damage)
+	fb.copy_damage(canvas, old_cursor)
+	if old_cursor != new_cursor {
+		fb.copy_damage(canvas, new_cursor)
+	}
+}
+
 fn (mut fb Framebuffer) copy_damage(canvas &Canvas, damage DamageRect) {
 	if fb.fd < 0 || fb.base == unsafe { nil } || !damage.valid || damage.w <= 0 || damage.h <= 0 {
 		return

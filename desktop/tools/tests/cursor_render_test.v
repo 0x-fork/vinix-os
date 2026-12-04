@@ -57,10 +57,18 @@ fn test_idle_scanout_keeps_partial_frames_and_cursor_pixels() {
 
 	d.on_pointer_move(52, 34)
 	d.move_cursor()
+	d.on_pointer_move(149, 90)
+	front := d.canvas
+	before := screen.clone()
+	defer { unsafe { before.free() } }
+	assert d.stage_scanout_frame(false)
 	mut damage := FrameDamage{}
 	damage.add(DamageRect{x: 50, y: 30, w: 32, h: 24, valid: true})
-	d.render_partial_frame(updated, mut damage, false)
-	fb.present_frame_damage(&d.canvas, &damage)
+	old_cursor, new_cursor := d.compose_partial_frame(updated, mut damage, false)
+	assert screen == before
+	fb.present_staged_damage(&d.canvas, &damage, old_cursor, new_cursor)
+	d.canvas.release()
+	d.canvas = front
 
 	d.restore_buffered_canvas()
 	assert !d.canvas.borrowed_scanout && d.canvas.gpu_address != 0

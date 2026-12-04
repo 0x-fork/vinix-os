@@ -324,21 +324,52 @@ fn (mut d Desktop) render_clipped(root ui2.Element, clip Clip, desktop_overlays 
 // needs its two footprints copied to the display; it must not enlarge the area
 // in which wallpaper, windows, text and glass are rendered again.
 fn (mut d Desktop) render_partial_frame(root ui2.Element, mut damage FrameDamage, desktop_overlays bool) {
+	old_cursor, new_cursor := d.compose_partial_frame(root, mut damage, desktop_overlays)
+	// These are presentation damage only. Adding them after composition also
+	// keeps cursor pixels out of glass backdrop sampling and cached thumbnails.
+	damage.add(old_cursor)
+	damage.add(new_cursor)
+}
+
+fn (mut d Desktop) compose_partial_frame(root ui2.Element, mut damage FrameDamage, desktop_overlays bool) (DamageRect, DamageRect) {
 	if !d.cursor_backing.box.valid {
 		damage = FrameDamage{}
 		damage.add(d.canvas_damage())
 		d.render_clipped(root, d.damage_clip(d.canvas_damage()), desktop_overlays)
-		return
+		return DamageRect{}, DamageRect{}
 	}
 	old_cursor := d.remove_cursor()
 	for i in 0 .. damage.count {
 		d.render_scene_clipped(root, d.damage_clip(damage.rects[i]), desktop_overlays)
 	}
 	new_cursor := d.paint_cursor()
-	// These are presentation damage only. Adding them after composition also
-// keeps cursor pixels out of glass backdrop sampling and cached thumbnails.
-	damage.add(old_cursor)
-	damage.add(new_cursor)
+	return old_cursor, new_cursor
+}
+
+// Keep the displayed frame intact while its replacement is being built. The
+// temporary canvas keeps screen coordinates, but only the repainted pixels
+// and cursor footprints are touched during a partial frame.
+fn (mut d Desktop) stage_scanout_frame(full_frame bool) bool {
+	front := d.canvas
+	buffer := new_scaled_canvas(front.width, front.height, front.physical_width,
+		front.physical_height, front.scale)
+	if buffer.pixels == unsafe { nil } {
+		return false
+	}
+	d.canvas = buffer
+	if !full_frame && d.cursor_backing.box.valid {
+		// The new cursor can reach outside the repainted area. Remove the old
+		// cursor after seeding this footprint so their overlap has clean pixels.
+		box := d.cursor_box(d.pointer_x, d.pointer_y)
+		right := int_min((box.x + box.w) * front.scale, front.physical_width)
+		bottom := int_min((box.y + box.h) * front.scale, front.physical_height)
+		for y in box.y * front.scale .. bottom {
+			for x in box.x * front.scale .. right {
+				unsafe { d.canvas.pixels[y * buffer.stride + x] = front.pixel_at(y * front.stride + x) }
+			}
+		}
+	}
+	return true
 }
 
 fn (mut d Desktop) render_scene_clipped(root ui2.Element, clip Clip, desktop_overlays bool) {

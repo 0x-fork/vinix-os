@@ -594,6 +594,15 @@ fn main() {
 				full_frame = true
 			}
 		}
+		mut scanout := Canvas{}
+		if desktop.canvas.borrowed_scanout {
+			scanout = desktop.canvas
+			if !desktop.stage_scanout_frame(full_frame) {
+				scanout = Canvas{}
+				desktop.restore_buffered_canvas()
+				full_frame = true
+			}
+		}
 		desktop.paint_full = full_frame
 
 		if desktop.frames == 0 {
@@ -606,8 +615,12 @@ fn main() {
 		}
 		after_build := if options.stats { desktop_monotonic_us() } else { i64(0) }
 
+		mut old_cursor := DamageRect{}
+		mut new_cursor := DamageRect{}
 		if full_frame {
 			desktop.render_desktop_frame(tree, desktop.canvas_damage())
+		} else if scanout.borrowed_scanout {
+			old_cursor, new_cursor = desktop.compose_partial_frame(tree, mut damage, true)
 		} else {
 			desktop.render_partial_frame(tree, mut damage, true)
 		}
@@ -622,8 +635,14 @@ fn main() {
 		}
 		if full_frame {
 			fb.present(&desktop.canvas, desktop_current_scale())
+		} else if scanout.borrowed_scanout {
+			fb.present_staged_damage(&desktop.canvas, damage, old_cursor, new_cursor)
 		} else {
 			fb.present_frame_damage(&desktop.canvas, damage)
+		}
+		if scanout.borrowed_scanout {
+			desktop.canvas.release()
+			desktop.canvas = scanout
 		}
 		if desktop.frames == 1 {
 			gpu_present_startup_stage(c'first canvas presented')
