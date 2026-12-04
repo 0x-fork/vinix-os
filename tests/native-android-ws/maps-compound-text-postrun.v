@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reproduce the exact Maps271 postrun wrappers. Their pinned historical
 // workflows remain required by the emitted tools; no generated results live here.
 module main

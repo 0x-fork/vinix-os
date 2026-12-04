@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A/B check for the ARM translated-fork regression: one boot runs the same
 // 32-fork probe through the stock translator with W+X allowed, then through
 // the forced split RW/RX translator as root and as uid 1000.

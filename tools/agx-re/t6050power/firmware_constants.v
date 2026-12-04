@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module t6050power
 
 pub const apple_pmp_firmware_patch = '__ZN16ApplePMPFirmware13patchFirmwareEP15RTBuddyFirmware'

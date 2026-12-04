@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bundle boolean truth and unsupported CrossProfileApps lookup over Maps.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgprotocol
 
 fn test_command_words_group_quotes_preserve_empty_and_literal_shell_text() {

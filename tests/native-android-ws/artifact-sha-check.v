@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile without -prod. All generated fixtures/results belong outside Git.
 // selftest OUTDIR | benchmark OUTDIR | pin FILE SHA256 [portable] | inspect FILE
 import crypto.sha256

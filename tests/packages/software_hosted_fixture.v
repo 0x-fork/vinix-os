@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Headless Software fixtures do not qualify the hosted graphical backend.
 // Fail immediately if a test unexpectedly crosses that boundary.
 module main

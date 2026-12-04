@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve admitted parsed sources, including files outside the compiler root.
 // Original namespaces remain required by the native evidence auditor.
 module main

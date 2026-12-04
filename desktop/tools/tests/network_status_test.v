@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn network_test_no_carrier(_ &char, flags &u16) int {

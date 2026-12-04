@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded owned records. Producers never allocate, call the console or wake tasks.
 @[translated]
 module compatcore

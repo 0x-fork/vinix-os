@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the production cache update on an ARM64-sized kernel stack.
 module main
 

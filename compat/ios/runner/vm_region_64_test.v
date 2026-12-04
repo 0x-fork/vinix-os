@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 type RegionCall = fn (u32, voidptr, voidptr, i32, voidptr, voidptr, voidptr) i32

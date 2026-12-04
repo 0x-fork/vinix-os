@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // AbstractAccountAuthenticator base only, over the sealed 2094-class request
 // framework. Canonical input comes from the pinned JAR, never a parallel tree.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare a bounded replay of the retained Maps256 runtime. No APK, framework,
 // native library or production launcher is rebuilt or changed.
 module main

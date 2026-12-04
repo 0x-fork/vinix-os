@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve the failed337 preparation and record fresh generator rebuild audits.
 module main
 

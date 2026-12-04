@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic only: guest monotonic deltas within each boot, not host deadlines.
 module main
 

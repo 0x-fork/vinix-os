@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixture: HarfBuzz subset of desktop/fonts/VinixJapanese-Regular.ttf.
 // Font data remains under the SIL OFL in desktop/FONT-LICENSE.txt.
 module main

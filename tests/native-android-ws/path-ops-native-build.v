@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native296: qualified293 sources plus transactional Path boolean geometry.
 module main
 

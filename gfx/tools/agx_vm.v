@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boots gfx/tools/agxcheck.v as PID 1 of an AArch64 QEMU machine whose
 // kernel runs the fake G17 GPU driver (vinix.fake_g17=1), so gfx's Apple GPU
 // backend talks to the kernel's real Asahi DRM code: GET_PARAMS, VM_CREATE,

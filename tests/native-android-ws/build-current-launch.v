@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build current launch executables or account/browser transports from retained sources.
 // No runtime composition, guest execution or Google sign-in occurs.
 module main

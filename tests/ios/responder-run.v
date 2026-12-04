@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve the view-tag checkpoint and probe UIKit responder chains.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Source/ABI checks only. Real dispatch semantics belong to the ARM fixture.
 module main
 

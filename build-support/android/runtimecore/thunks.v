@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stable native function addresses for the original fixed 128-slot registry.
 @[translated]
 module runtimecore

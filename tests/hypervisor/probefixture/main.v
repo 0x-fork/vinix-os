@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Native child for standard-descriptor and binary/text failure qualification.
 module main
 

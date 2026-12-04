@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Apply the production provider to an actual retained AccountManager class,
 // check the complete method delta, and assemble that real transformed class.
 module main

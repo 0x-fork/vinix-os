@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module ext2host
 
 #define vinix_ext2_mtime_ns st_mtimespec.tv_nsec

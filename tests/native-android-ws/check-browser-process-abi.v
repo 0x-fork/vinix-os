@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile the production browser wait binding and calls beside real os.Process.
 // Reverting the binding must fail strict target C compilation, without patches.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Generate qualification-only small-group allocation tracing. Keep the
 // production fixture and its original semantic/storage checks unchanged.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Qualify one exact local-only TCG argument patch. Native execution is separate.
 module main
 

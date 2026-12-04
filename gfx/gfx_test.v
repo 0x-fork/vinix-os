@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Every operation is checked against a plain per-pixel reference, the same
 // loops the desktop drew with before it used gfx.
 module gfx

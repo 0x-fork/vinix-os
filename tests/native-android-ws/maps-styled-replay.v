@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare Maps271 without starting QEMU. The frozen256 classifier and identity
 // remain unchanged; only the paired270 framework/native artifacts are overlaid.
 module main

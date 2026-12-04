@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Runs gfx's Apple GPU kernel on a real G13, under macOS on an M1, and compares
 // its pixels with the CPU executor's. Everywhere else it does nothing.
 //

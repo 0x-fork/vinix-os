@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module bootcapture
 
 fn test_capture_recognizes_every_marker_split_across_reads_and_keeps_results() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native operand-domain oracle. The compiler owns the actual scalar
 // type selected by declaration flags; V owns bounded inputs and observations.
 @[translated]

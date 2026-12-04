@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Frozen paired regression preparation (264/266 use262; 268/270 use266; 272 use270). Select the
 // attempt with VINIX_COMPOUND_ATTEMPT (default258). Run each action
 // once from the repository root; run the two resulting suite/config pairs only

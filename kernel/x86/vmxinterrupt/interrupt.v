@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 module vmxinterrupt
 
 const interrupt_flag = u64(1) << 9

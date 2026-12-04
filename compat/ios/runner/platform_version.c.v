@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // The compatibility profile is iOS 17.0, as reported by UIDevice. Swift's

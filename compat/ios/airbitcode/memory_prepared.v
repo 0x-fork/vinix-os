@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 // Owns only the validated profile. All module/stream/pool/body/program indexes

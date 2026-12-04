@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Borrowed provider buffers and immutable RGB images. Native Mac libraries
 // are behavioral references; all ownership and pixel interpretation is V.
 module main

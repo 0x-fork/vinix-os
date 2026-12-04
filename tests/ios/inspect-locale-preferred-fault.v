@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Map the locale checkpoint's null branch through both veneers to its Metal import.
 module main
 

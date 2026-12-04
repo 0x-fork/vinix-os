@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build after bootstrap-fixture.v; run as org.vinix.bootstrap in the native WS
 // suite with startup_seconds >= 100. Internet and DHCP are required. The probe
 // uses the default trust manager and hostname verifier without overrides.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgcore
 
 fn check_collection_root(parent int, name string, lease CollectionLease, device u64) ! {

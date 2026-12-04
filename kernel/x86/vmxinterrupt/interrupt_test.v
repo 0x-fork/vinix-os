@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module vmxinterrupt
 
 fn test_all_vectors_are_encoded_and_consumed_once() {

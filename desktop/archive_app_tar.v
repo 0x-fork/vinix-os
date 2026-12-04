@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Strict, bounded USTAR/TAR parsing. No entry may name an unsafe filesystem object.
 module main
 

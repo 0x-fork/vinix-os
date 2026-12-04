@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read pacman sync databases and resolve a dependency closure the way pacman
 // chooses packages: something already chosen that satisfies the dependency,
 // then a package of that name, then a provider, each in repository order.

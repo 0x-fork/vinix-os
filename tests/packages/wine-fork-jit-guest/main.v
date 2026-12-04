@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Capture completion does not qualify translated execution. The unchanged
 // wine-fork-probe judges the arithmetic and fork workload independently.
 module main

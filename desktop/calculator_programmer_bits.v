@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bit actions and index labels are literals borrowed by each frame. Editing
 // changes the displayed operand only; pending and repeated operations survive.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The fixture attribute is serialized in ordinary evidence, not a host input pin.
 module winequeryprobe
 

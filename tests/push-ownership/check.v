@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Find strings appended to an array that the same function then frees.
 // V copies only a string's header (pointer and length) on `arr << s`, as Go
 // does, so freeing `s` afterwards leaves the array holding freed bytes.

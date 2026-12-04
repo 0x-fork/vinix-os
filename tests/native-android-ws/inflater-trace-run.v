@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reuse the qualified282 suite; trace mode adds one explicit launcher setter.
 module main
 

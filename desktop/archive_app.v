@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A native TAR utility. Payload work is limited to one 64 KiB chunk per poll.
 module main
 

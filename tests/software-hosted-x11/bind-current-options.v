@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Inactive fixed current-supervision phases; all execution requires qualification.
 // Reuse nativeguard for reviewed compiler invocations. Never boot a guest here.
 module main

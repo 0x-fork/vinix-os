@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve one stopped, pre-credential Maps sign-in diagnostic; no auth claim.
 // Build with -prod for streaming SHA256 over the retained disk image.
 module main

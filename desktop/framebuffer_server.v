@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Ordinary desktop windows for clients using only mmap and a Unix socket.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // QMP input/capture for the 1024x768 Maps 26.42 guest used by this suite.
 // Pixel probes only select when to interact; retain screenshots for review.
 module main

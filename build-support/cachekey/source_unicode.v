@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Unicode13 word membership reused from the qualified host metadata producer.
 module cachekey
 

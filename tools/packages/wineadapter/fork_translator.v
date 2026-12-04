@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineadapter
 
 // One locally tested QEMU 9.1.2 build. These pins admit bytes, not a complete

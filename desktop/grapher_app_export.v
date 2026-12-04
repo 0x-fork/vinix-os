@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One fixed-size print canvas, converted in place and streamed by Preview's
 // bounded PNG writer. No image or font allocation survives this operation.
 module main

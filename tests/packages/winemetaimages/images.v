@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exact metadata-only aliases of previously admitted ordinary images.
 module winemetaimages
 

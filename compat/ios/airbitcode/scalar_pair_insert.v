@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn (p IRTypedProgram) scalar_pair_insert(op IRTypedInstruction, base_id u32, pools IRConstantPools, scope int) ! {

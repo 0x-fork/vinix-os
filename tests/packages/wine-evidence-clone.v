@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Replace duplicate ordinary files in a new audit workspace with APFS clones.
 // This preserves paths, bytes and modes; never point it at a sealed bundle.
 module main

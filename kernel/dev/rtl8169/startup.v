@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Register sequences adapted from Linux v6.6 r8169_main.c and
 // r8169_phy_config.c, Realtek / Francois Romieu and contributors.
 @[has_globals]

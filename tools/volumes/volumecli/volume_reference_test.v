@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_reference_comparison_complete_validation_exact_metadata_and_transactional_outputs() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ImageView maximum bounds over the sealed platform-fragment runtime.
 module main
 

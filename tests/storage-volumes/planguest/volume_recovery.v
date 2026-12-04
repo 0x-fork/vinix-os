@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn volume_recovery_tool(input &char, a &char, b &char, output &char, backup bool, expected i32) {

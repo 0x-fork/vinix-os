@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Parallel format-2 preparation and read-only admission. No guest owner.
 module main
 

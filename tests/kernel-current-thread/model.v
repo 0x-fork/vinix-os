@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The runner appends the actual production accessor and setter to this model.
 @[has_globals]
 module main

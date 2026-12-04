@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Signed ART regression for ImageView maximum-dimension state and styled input.
 module main
 

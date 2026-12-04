@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Reference transfers follow the pinned Linux chain over original storage.
 @[translated]
 module compatcore

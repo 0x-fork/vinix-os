@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exact UserManager API repair over the sealed account pump diagnostic image.
 module main
 

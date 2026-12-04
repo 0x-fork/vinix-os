@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain the exact primary sources used by the 2026-10-26 sandbox audit.
 module main
 

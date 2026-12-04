@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 module vmxcheck
 
 fn put(mut data []u8, offset int, width int, value u64) {

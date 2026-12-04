@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read back fresh native production coupled to the default-network-active SDK.
 // The Java scheduling hint changes one consumed class, never the native ABI.
 module main

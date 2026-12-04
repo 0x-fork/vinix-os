@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Share the immutable framework archive. The C facade returns process-lived
 // const ApkAssets without a release API; resource managers already borrow it.
 @[translated]

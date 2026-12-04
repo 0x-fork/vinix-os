@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent concurrent procfs map/snapshot and retained-buffer regression.
 @[translated; has_globals]
 module mapfixture

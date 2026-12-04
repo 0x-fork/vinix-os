@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile the freestanding WebView delta over a previously sealed native tree.
 // Results stay outside Git; this does not substitute for an ART/browser run.
 module main

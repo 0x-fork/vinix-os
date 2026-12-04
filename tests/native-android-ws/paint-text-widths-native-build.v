@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native312: sealed309 runtime plus Paint per-code-unit text widths.
 module main
 

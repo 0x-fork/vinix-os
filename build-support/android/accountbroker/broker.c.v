@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Root-owned request routing. Authentication is from accepted Unix peers;
 // response authority is scoped to one service connection and random session.
 module accountbroker

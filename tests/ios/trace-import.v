@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Locate direct ARM64 calls to a Mach-O import using the installed LLVM tools.
 module main
 

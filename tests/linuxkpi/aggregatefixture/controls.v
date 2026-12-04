@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compiler controls select genuine V-generated calls, never authored C bodies.
 @[translated]
 module aggregatecontrols

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn run_additions(arguments &&char, expected i32, output &char) {

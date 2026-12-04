@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent CPU/thread/IRQ observations. No grace-period or queue model.
 @[translated]
 module rcucallfixture

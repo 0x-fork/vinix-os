@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn recovery_unlock_tool(backup &char, key &char, readonly bool, expected i32) {

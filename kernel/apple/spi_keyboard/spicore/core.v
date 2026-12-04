@@ -5,6 +5,7 @@ module spicore
 #include "apple_platform_io.h"
 
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 // Called only after the V platform layer has validated and mapped the DT
 // *resources, enabled their power domains, and configured the SPI pinmux.

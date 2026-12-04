@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bind Maps location-control XML and its owner classes to the signed APK.
 import crypto.sha256
 import json2

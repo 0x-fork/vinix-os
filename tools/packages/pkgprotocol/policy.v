@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // SDK 1 policy presentation. No configuration writes or privileged operations.
 module pkgprotocol
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compare the maintained suite's APFS provider staging with V's cp_all merge.
 module main
 

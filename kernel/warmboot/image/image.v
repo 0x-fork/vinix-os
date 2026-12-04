@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module image
 
 // The ARM64 Vinix linker places the kernel in this 1 GiB translation-table

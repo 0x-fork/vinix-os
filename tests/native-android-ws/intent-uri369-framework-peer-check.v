@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent exact Intent369 source, DEX and complete-bundle readback.
 module main
 import os

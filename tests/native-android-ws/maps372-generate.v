@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compose the pinned Maps370 generator with the independently qualified371 repair.
 module main
 

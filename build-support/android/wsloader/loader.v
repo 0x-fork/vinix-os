@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Graphics-symbol lookup for the Bionic linker. The native WS runtime loads
 // its software EGL/GLES provider before APK libraries. Missing symbols remain
 // linkage failures; lookup itself does not load another window system.

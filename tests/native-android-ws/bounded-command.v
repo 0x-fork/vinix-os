@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A sampled host build guard. No shell, unbounded capture, or per-PID RSS check.
 module main
 

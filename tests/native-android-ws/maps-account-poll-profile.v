@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Profile credential-free controller poll fixtures with a hard RSS/time guard.
 module main
 

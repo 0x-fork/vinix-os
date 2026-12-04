@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only OR MIT
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 import gpu.dcp.scanout

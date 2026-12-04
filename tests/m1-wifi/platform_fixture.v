@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module m1core
 fn C.vinix_m1_test_clock_us() u64
 fn C.vinix_m1_test_delay(u32)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (c) 2026 Alexander Medvednikov. All rights reserved.
 // GPL-2.0-only; native raw-lwIP socket, endpoint and link ownership.
 @[translated]

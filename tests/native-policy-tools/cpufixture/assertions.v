@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 fn main() {
     mut once := CPUIntervalTimer{deadline_ns: 100}

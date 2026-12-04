@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 pub const max_constant_image_bytes = 8 * 1024 * 1024

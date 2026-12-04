@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 // A virtual buffer base is aligned as declared by the caller. Offsets are byte

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run individual native operations in separate processes: abstract methods may abort.
 module main
 import os

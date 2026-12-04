@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Copied beside the unchanged CLI entrypoint for the power-cut test build only.
 module main
 

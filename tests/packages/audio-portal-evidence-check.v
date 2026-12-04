@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Mutate detached evidence copies. Every admission/refusal remains active with -prod.
 module main
 

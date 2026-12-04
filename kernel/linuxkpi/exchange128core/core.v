@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compiled separately so unused 128-bit Linux operations retain dormant linkage.
 @[translated]
 module exchange128core

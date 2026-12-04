@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 const control_wire_ids = ['n64.open', 'n64.pause', 'n64.reset', 'n64.up', 'n64.down',

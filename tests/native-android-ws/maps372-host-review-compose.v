@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compose pinned370 host auditors and the unchanged canonical-readback wrapper.
 module main
 

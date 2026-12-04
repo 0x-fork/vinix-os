@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // All native integer slots and imported resource views are consumed in V.
 @[translated]
 module compatcore

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Conditional string ownership from Linux 6.6.157 mm/util.c.
 @[translated]
 module compatcore

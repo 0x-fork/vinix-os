@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One-shot NDK frame callbacks dispatched by the native WS main Looper.
 @[translated]
 module atlframework

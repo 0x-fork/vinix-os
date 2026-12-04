@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // V owns ops/churn observation. The builder includes unchanged C probes in
 // this translation unit, with their original main renamed.
 @[has_globals]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Supplemental one-fork logging probe. The canonical 32-fork probe is unchanged.
 module main
 

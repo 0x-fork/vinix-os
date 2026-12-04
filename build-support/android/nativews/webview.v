@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real browser transport. The helper owns networking, script execution and the
 // cookie jar; this file only copies bounded frames and invokes JNI on the Looper.
 @[translated]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // v -path '@vlib|@vmodules|.|tools|tests/hardware-platform|build-support' run tests/packages/software-maintenance-check.v ...
 // Inputs are an unbooted root from native-catalog-check --software --image,
 // a production framebuffer compositor ELF, and its matching architecture kernel.

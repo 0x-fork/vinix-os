@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native APK launcher. ART uses a private libc and libraries; WS supplies the
 // inherited surface/input connection. Browser startup requires an explicit,
 // administrator-pinned deployment and remains lazy until the first request.

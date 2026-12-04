@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Repair modeled Intent parceling on the sealed authenticator response framework.
 module main
 

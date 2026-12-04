@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only macOS process write telemetry; never reads process arguments/files.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An authentic pinned inventory must not make an incomplete bundle acceptable.
 module main
 

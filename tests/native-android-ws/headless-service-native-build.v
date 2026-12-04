@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Freeze a bounded native overlay over the sealed companion native sources.
 // No framework generation, runtime composition, QEMU or account login occurs.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // JNI pixels for Maps' layered child followed by a black DST_IN oval mask.
 module main
 

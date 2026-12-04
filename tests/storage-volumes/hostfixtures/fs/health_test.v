@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The production ioctl dispatcher now includes the health read path. This
 // independent host device supplies that interface without changing Disk or
 // the existing volume assertions.

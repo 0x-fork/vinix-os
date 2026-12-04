@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bootloader protocol fixture; the module response gates the handoff marker.
 @[has_globals; translated]
 module bootfixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // 4 KiB Android DSOs can have different file/virtual offsets within a 16 KiB
 // host page. Copy their segment bytes into the reserved anonymous image; a
 // MAP_FIXED file mapping would overwrite neighbouring segments on shared pages.

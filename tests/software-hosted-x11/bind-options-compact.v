@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed source binding only; never compile, start a process owner or boot a guest.
 module main
 

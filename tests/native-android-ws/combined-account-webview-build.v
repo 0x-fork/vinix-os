@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Account client, broker response/context/interaction and real WebView delta over the sealed
 // 2098-class framework. The pinned JAR is the only canonical class input.
 module main

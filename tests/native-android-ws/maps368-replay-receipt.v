@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Receipts for Maps368 with exact Native351 and Framework367 identities.
 module main
 

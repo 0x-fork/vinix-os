@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Private Xvfb application/input/selection bridge; fixed storage and explicit
 // libc/Xlib ownership preserve the original C process and allocation policy.
 @[translated]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn vector_shift_reference(signed bool, width u32, value u64, amount u64) IntegerValue {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Freeze unrelated desktop sources so concurrent edits cannot affect setup checks.
 module main
 

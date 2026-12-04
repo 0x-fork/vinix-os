@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile this host driver with `v -backend c -o /tmp/distribution-check ...`.
 // The qualification broker also selects the target's C backend explicitly.
 module main

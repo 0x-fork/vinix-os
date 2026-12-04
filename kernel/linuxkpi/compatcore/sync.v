@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Wait queues adapted from Linux kernel/sched/wait.c:
 // (C) 2004 Nadia Yvette Chambers, Oracle. Native direct handoff and stack
 // lifetime serialization preserve the original LinuxKPI backend contracts.

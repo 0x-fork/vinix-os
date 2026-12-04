@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Conservative library-declaration projection for the retained TAPI v4 profile.
 module winesdk
 

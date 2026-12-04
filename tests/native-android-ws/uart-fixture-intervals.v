@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Select complete, untouched fixture frame intervals from a retained snapshot.
 // The independent reconstructor validates each interval; no repairs/removals.
 module main

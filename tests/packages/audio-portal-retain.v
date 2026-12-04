@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Admit complete native evidence; receipt inventories record the remaining source provenance.
 module main
 

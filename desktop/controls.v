@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The native applications' shared controls, so every window speaks the same
 // visual language as Files' toolbar: push buttons with a white face and a
 // hairline edge, one-of-several choices as a segmented control, and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only, bounded NIBArchive v1 decoding. Strings and data borrow the
 // archive's private snapshot and remain valid until Archive.free().
 module nib

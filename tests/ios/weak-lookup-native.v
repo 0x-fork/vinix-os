@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Generate Mach-O objects in V, link them with the Mac's ld, and compare native
 // dyld's weak coalescing with the loader's expected definition order.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent observations plus task/IRQ/spin/park leaf transports only.
 @[translated]
 module rwsemfixture

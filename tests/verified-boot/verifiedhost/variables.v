@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Offline EDK II authenticated variable-store editor, for private QEMU fixtures.
 // Layout authority: MdeModulePkg/Include/Guid/VariableFormat.h and
 // MdePkg/Include/Guid/ImageAuthentication.h in upstream EDK II.

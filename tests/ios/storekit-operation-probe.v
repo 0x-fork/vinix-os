@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reuse the complete sealed dictionary checkpoint with a fresh runtime.
 // Queue mode replaces init and StoreKit; data-task mode adds its fresh fixture
 // and rebuilds the VM driver so the new build target has recorded provenance.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Frozen project/UI source host checks; transitive toolchain is not frozen.
 module main
 

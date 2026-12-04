@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Polled RTL8168G/GU / RTL8111G/GU Ethernet, including the ThinkPad E470.
 // One interface, software checksums, 1500-byte MTU, no interrupt dependency.
 @[has_globals]

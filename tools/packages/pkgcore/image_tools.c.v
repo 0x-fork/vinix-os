@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgcore
 
 const image_tool_names = ['vinix-package', 'vinix-session', 'vinix-linux-runner']!

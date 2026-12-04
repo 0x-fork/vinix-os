@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module releaseversion
 
 fn test_release_tags_use_real_dates_and_numeric_suffixes() ! {

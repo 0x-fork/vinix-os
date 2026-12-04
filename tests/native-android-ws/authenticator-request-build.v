@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Account Parcelable plus request ABI only, over the sealed 2090-class Activity
 // framework. Canonical input comes from the pinned JAR, never a parallel tree.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn floating_binary_vector(left ScalarVectorValue, right ScalarVectorValue, bits u32, count int, opcode u32) !ScalarVectorValue {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Debian Bookworm glibc 2.36 thread layouts, translated Steam processes only.
 @[has_globals]
 module robustcore

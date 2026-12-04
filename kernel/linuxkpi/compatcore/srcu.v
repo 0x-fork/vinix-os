@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native SRCU keeps Linux's small-domain reader banks, encoded grace-period
 // sequence, callback FIFO and embedded work on one permanent unbound queue.
 @[translated]

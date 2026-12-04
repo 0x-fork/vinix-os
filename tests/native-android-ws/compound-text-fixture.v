@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Same-APK guest regression for CompoundButton text dispatch and Canvas gravity.
 module main
 

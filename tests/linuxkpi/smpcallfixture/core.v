@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent observable scenarios, context and IPI transport; no queue model.
 @[translated]
 module smpcallfixture

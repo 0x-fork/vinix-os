@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build gpucheck as a static program for an AArch64 Vinix machine.
 //
 //   v run tools/gpucheck/build.v OUTPUT [SOURCE]

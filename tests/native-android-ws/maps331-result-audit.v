@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain a repeat readback and the original Maps331 classifier and PNG evidence.
 module main
 

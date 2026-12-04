@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module gpu
 
 // The latest G13 firmware statistics and the GPU's memory totals, as Asahi

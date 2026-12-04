@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent terminal-job-control oracle; original C guards and sequencing retained.
 @[has_globals]
 module guestfixture

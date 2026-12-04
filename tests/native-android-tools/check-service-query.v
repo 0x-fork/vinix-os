@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host transform checks; service-query-fixture.v supplies the separate ART probe.
 module main
 

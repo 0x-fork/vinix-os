@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Uses the public ABI against a kernel built with hv_memory_fixture. Guest
 // entry is deliberately disabled; allocation, file I/O and mappings are real.
 @[has_globals]

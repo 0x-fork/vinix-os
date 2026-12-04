@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit Maps256's retained UI evidence and failed result publication.
 // Historical completed-run checkers retain their original stricter contracts.
 module main

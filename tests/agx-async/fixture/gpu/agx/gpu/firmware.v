@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module gpu
 
 // Injected firmware execution is separate from CPU callback delivery. Integer

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Shared, bit-exact native Foundation and Vinix regression vectors.
 module stringfloatcases
 

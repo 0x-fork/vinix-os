@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Times each gfx operation over a 2048x1536 frame, the QEMU desktop's size
 // at 2x, and reports milliseconds per frame and pixels per second.
 //

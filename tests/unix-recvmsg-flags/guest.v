@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real Linux-ABI syscalls, intended to run on the Vinix guest kernel.
 module main
 

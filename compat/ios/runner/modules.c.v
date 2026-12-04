@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native app-bundled Mach-O libraries; no host Apple library is loaded.
 module main
 

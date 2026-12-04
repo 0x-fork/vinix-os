@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boots gfx/tools/gpucheck.v, built with the Mesa backend, as PID 1 of an
 // AArch64 QEMU machine with Mesa's libraries and no GPU. Mesa executes the
 // compute shader on the CPU (llvmpipe), which is slow and gives the same

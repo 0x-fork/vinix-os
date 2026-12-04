@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Structured native compiler-boundary metadata, without implementation bodies.
 module hosttest
 

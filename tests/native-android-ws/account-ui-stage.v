@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Append the real desktop account UI fixture; original boot modules remain exact.
 // Build with -prod to retain the source bytes used by this host executable.
 module main

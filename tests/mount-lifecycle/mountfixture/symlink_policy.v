@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn mount_symlink_stat(dirfd int, path &char, value &C.stat) int {

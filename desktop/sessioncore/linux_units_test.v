@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module sessioncore
 
 fn test_linux_unit_import_preserves_argv_and_lifecycle() {

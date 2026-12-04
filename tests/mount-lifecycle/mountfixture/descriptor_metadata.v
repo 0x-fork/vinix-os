@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn descriptor_metadata_result(operation int, fd int, pathfd int, mode u32, uid u32, gid u32, expected int) {

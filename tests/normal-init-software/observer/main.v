@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Optional version-check helper: observes production init, never replaces it.
 // Account and package mutations are exclusively driven by graphical input.
 module main

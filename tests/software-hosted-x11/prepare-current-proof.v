@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed proof/controller source preparation only; no compiler or process owner.
 module main
 

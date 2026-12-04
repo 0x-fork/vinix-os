@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Seal an unbooted, known-profile kernel patch without changing its ancestry.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Narrow account requests on a separate connected Unix stream, never the
 // service lifetime channel. No Parcel object references cross this boundary.
 module nativeaccountauth

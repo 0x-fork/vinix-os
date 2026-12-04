@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn mount_node_device_result(dirfd int, path &char, mode u32, dev u32, expected int) {

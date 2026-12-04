@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Small host build with a retained consumed-source snapshot; no guest or full framework build.
 module main
 

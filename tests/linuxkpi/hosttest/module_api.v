@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module hosttest
 
 // Reuse the qualified default copy policy for newly owned source-tree destinations.

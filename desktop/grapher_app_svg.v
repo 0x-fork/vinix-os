@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Standalone vector output uses a fixed-size buffer and borrowed labels.
 module main
 

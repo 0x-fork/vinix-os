@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module partition
 
 fn test_gpt_last_sector_is_inclusive_and_invalid_ranges_are_rejected() {

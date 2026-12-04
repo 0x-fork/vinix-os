@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Headerless dm-verity-v1 images. Geometry and root authority come from the caller.
 module verityimage
 

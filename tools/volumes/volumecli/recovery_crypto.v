@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 // Version 1: 64-byte canonical header, 64-byte ChaCha20 ciphertext and a full

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // v run build-support/android/accountui/tools/build.v --arch=arm64 --out=STATE
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // NDK anonymous shared memory backed by Vinix's real memfd implementation.
 @[translated]
 module atlframework

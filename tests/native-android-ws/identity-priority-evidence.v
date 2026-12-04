@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain and verify the complete 18-case scheduling regression and its failed
 // strict-FIFO predecessor. Run from the repository root, without -prod.
 module main

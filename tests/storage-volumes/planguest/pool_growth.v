@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn pool_growth(path &char, command &char, pool &char, index &char, size &char, expected i32) {

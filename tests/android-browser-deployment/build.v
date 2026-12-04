@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reconstruct the protected browser deployment from sealed package/build inputs.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An inline, transactional HH:MM:SS draft for the selected timer.
 module main
 

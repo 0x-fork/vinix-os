@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Native logger storage, initializer and task/thread adapters are all V.
 @[translated]
 module compatcore

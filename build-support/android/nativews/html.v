@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only static HTML for APK help/changelog panels. Rendering uses the same
 // native text layout as Android widgets. This is not a JavaScript web engine.
 @[translated]

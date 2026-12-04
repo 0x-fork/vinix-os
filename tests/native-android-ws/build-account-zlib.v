@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain the pinned upstream zlib sources and build a PIC AArch64 musl archive.
 // Static/shared link checks are construction evidence; no guest execution occurs.
 module main

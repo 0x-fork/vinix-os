@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Conservative DEX invoke selector; filtered baksmali proves actual callers.
 // Only the admitted Maps DEX members are accepted. Results stay outside Git.
 module main

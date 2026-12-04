@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Captured serial evidence only. No guest is launched and no exit is inferred.
 module heapfull
 

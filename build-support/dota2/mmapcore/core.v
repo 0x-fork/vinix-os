@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Select bounded x86 MAP_32BIT ranges before linux-user translation drops it.
 @[translated]
 module mmapcore

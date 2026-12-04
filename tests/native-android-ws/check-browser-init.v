@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise production WebView transport initialization at instrumented native
 // boundaries. This establishes branch/ownership behavior, not Google sign-in.
 module main

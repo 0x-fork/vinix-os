@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (c) 2026 Alexander Medvednikov. All rights reserved.
 // Use of this source code is governed by a GPL v2 license in LICENSE.
 // Licensing probes remain non-fatal and report no persisted licensing policy.

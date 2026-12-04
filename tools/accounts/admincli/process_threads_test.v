@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module admincli
 
 fn test_process_thread_inventory_uses_the_callers_permissions() ! {

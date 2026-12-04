@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module g13contract
 
 fn check_timestamp_capture_local(file string, captures string, gpu string) ! {

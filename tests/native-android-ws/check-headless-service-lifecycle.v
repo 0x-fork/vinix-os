@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production run/shutdown functions with a deterministic Looper,
 // Binder and JNI model. This checks native lifecycle decisions; the maintained
 // service APK and frozen guest runner supply the separate ART/callback proof.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pointer placement and its glass preview. Keyboard tiling shares the same
 // WindowSnap states, including the four quarters of the usable desktop.
 module main

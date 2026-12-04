@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test-only startup barrier before replacing this owned child with real QEMU.
 module main
 

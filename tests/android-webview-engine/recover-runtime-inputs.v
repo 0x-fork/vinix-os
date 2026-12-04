@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Recover only the API auditor's actual deployed libraries from stopped media.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated native Catalyst observation without UIApplicationMain or badge
 // authorization. Getter results do not establish authorized badge display semantics.
 module main

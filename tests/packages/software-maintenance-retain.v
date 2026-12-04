@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Admit the frozen c035 native Software maintenance snapshot, then retain proof.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module sessioncore
 
 fn test_disabled_provider_stops_consumers_before_provider() {

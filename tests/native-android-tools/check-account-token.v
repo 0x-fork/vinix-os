@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Apply the real provider to a retained AccountManager; verify its complete
 // method delta and assemble it with the production FutureTask helpers.
 module main

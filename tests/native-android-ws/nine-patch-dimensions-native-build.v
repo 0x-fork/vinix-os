@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native309: sealed302 runtime plus two NinePatchDrawable intrinsic size getters.
 module main
 

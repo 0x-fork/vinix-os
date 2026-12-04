@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 @[has_globals]
 module memory
 __global (pub live int pub left int = -1 pub check_zero_size u64 pub check_zero_ptr voidptr pub check_zero_frees int pub check_zero_failed bool)

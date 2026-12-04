@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Captured-transcript gate only. Does not launch a VM or certify process exits.
 module main
 

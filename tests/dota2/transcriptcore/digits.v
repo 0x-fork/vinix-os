@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module transcriptcore
 
 // Decimal ranges from Python Unicode 13.0.0; each starts a ten-digit run.

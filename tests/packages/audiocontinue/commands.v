@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pure command construction shared by production and frozen-receipt review.
 // Observed JSON is compared with these specifications, never executed.
 module audiocontinue

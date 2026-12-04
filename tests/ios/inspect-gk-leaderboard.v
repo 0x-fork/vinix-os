@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Assert the local arm64 Mac Catalyst behavior used by the compatibility shim.
 module main
 

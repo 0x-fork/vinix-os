@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reuse the complete serial and packet verdict for an alternate boot medium.
 module main
 

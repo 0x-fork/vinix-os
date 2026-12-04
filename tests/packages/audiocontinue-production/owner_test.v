@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // These controls execute only the small synthetic fixture, never V, an audit,
 // real captured inputs, target preparation or QEMU.
 module audiocontinue

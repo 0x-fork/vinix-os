@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot an unchanged native linux-compat probe ELF on a supplied Linux kernel,
 // so the probe's expectations are checked against Linux itself. The probe
 // prints `LINUX <CASE> REFERENCE: PASS` when run with --reference.

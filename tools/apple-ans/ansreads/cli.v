@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module ansreads
 
 const usage = 'Usage: verify-reads record SOURCE MANIFEST --range OFFSET:LENGTH [--range ...] --label LABEL

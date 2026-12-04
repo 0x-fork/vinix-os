@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // ARM64: index x0, signed UTF-8 byte distance x1, borrowed view x2/x3,

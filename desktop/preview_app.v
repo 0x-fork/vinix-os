@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preview retains image pixels at their edited resolution. Only the visible
 // viewport becomes a compositor surface, so zooming does not allocate an
 // enlarged copy of the image or render pixels outside the window.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent ownership/failure fixture for the unchanged V sampler.
 @[has_globals]
 module samplerfixture

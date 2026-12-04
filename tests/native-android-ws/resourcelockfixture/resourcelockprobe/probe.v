@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test-only JNI bridge. All concurrent manager operations use the production
 // adapter; only the pre-worker directory open calls the raw C API directly.
 @[translated]

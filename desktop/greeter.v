@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An exclusive, unprivileged client of the root session manager. Account lookup,
 // password checking and session selection remain entirely with the manager.
 module main

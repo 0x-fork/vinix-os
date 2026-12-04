@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native Foundation oracle; observations and synthetic bundles stay outside Git.
 module main
 

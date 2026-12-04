@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only288: selected sealed282 sources plus Window frame metrics APIs.
 module main
 

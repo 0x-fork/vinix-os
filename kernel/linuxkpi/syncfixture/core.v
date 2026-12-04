@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent synchronization fixture with original wake-before-park checks.
 @[translated]
 module syncfixture

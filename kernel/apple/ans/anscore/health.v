@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module anscore
 
 #define vinix_ans_stack_alloc __builtin_alloca

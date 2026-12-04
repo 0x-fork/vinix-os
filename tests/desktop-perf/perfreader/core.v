@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prime observer allocations on every allowed CPU, then restore scheduling.
 module perfreader
 

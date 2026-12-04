@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Root launcher and bounded authenticator broker. This is opt-in deployment;
 // it supplies no fake account, token, permission grant or signature trust.
 module main

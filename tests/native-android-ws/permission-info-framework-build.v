@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only rebuild from the complete qualified353 bundle; no guest work.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stage existing native server/runtime inputs; do not fetch or install packages.
 module main
 import devcore

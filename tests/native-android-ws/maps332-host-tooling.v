@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Freeze the Maps332 receipt tool and write its fresh six-key replacement pins.
 module main
 

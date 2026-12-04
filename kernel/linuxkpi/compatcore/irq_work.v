@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot-only non-RT IRQ work. Callbacks execute on an actual native maskable
 // IPI; local lazy work is promoted only by a real PIT tick.
 @[translated]

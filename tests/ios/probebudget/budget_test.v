@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module probebudget
 
 fn test_budget_config_rejects_unlimited_ambiguous_and_overflowing_values() {

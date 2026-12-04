@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Focused capture boundary only. Never stage beside software_hosted_fixture.v.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module atlframework
 
 fn context_theme(e voidptr, context voidptr) voidptr {

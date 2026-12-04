@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded snapshots and output retain explicit stack storage. Durable append
 // precedes publishing the next collector state; loss and outcome changes remain visible.
 @[translated]

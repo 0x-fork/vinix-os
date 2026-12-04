@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Owned RGB/gray colors with full CGFloat components. Rasterization alone
 // quantizes values to bytes; equality and borrowed components keep precision.
 module main

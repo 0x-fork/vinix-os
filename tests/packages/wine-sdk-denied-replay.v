@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Additive macOS replay qualification with installed CLT SDK reads denied.
 module main
 

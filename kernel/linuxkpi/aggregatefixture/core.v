@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Typed native stack borrows only; these records perform no page-table operation.
 @[translated]
 module aggregatefixture

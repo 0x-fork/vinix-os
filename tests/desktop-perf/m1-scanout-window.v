@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run inside the M1 desktop session while sampling the compositor's DRM fdinfo.
 // The changing window covers enough of the display to restore the GPU canvas.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module tlb
 
 // G13's 16 KiB UAT range encoding, matching Asahi mem::tlbi_range on a

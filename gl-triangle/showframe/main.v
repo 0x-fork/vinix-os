@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // gl-show-frame WIDTH HEIGHT TITLE shows one picture in an ordinary desktop window until
 // the window is closed. It reads the picture from its input: four bytes a pixel, red first,
 // the bottom row first, as glReadPixels returns RGBA.

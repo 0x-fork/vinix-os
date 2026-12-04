@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Extract only child.log from an explicitly pinned two-file diagnostic archive.
 module main
 

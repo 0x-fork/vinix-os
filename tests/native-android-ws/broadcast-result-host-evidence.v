@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Post-execution source/input capture; this does not reconstruct a historical build receipt.
 module main
 

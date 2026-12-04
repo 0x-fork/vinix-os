@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module g13contract
 
 fn check_signal_contract(drm string, wire string, stub string, reference string,

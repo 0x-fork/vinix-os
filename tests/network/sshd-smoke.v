@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run as init in a disposable Vinix guest with the OpenSSH layer installed.
 import os
 

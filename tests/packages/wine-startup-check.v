@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded x86 diagnostics; reused signed extras never constitute qualification.
 module main
 

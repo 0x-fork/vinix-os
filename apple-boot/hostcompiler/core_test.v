@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module hostcompiler
 
 fn test_integer_printf_guard_matches_whole_tokens() {

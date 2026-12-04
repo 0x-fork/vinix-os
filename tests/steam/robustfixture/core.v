@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native boundary checks; also link against the frozen C preload.
 @[has_globals]
 module robustfixture

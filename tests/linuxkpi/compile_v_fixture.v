@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Emit an independent native LinuxKPI fixture from its maintained V module.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // SBPL ordinary data-read projection. Directory/metadata reads stay open.
 module winereadclosure
 

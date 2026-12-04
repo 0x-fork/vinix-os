@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // SwiftCC x0=request, x1=name, x2=byte length, x3=context, x4=arguments;

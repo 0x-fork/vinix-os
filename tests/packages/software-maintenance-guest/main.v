@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PID 1 for the real compositor acceptance check. No synthetic UI controller.
 module main
 

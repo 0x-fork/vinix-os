@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Publish immutable execution artifacts without duplicating their data blocks.
 // The original area and all selected runs must have stopped before publication.
 module main

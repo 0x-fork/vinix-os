@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The SDK extension must change only its two retained stubs and add the tile ABI.
 module main
 

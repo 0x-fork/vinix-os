@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stream trusted archives into a private tree; publish only checked inputs.
 module upstreamsource
 

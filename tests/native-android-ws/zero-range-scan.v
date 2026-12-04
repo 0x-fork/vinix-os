@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only scan: report aligned zero ranges without punching or rewriting files.
 module main
 

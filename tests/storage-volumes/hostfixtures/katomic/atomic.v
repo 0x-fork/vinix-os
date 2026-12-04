@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module katomic
 pub fn load[T](v &T) T { return unsafe { *v } }
 pub fn store[T](mut v T, value T) { v = value }

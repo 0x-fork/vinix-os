@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Apple block ABI: stack promotion and compiler-generated capture lifetimes.
 module main
 

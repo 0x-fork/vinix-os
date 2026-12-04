@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn cast_expected(op u32, flags u64, source u32, dest u32, word u64) IntegerValue {

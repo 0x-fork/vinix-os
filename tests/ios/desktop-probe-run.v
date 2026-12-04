@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare and run a bounded, compositor-free desktop connection for Fortnite.
 module main
 

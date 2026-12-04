@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Inspect one retained GMS class; no APK extraction or historical-cache writes.
 module main
 

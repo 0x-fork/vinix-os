@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent descriptor/seat model for the production console-mode boundary.
 @[translated]
 module consolefixture

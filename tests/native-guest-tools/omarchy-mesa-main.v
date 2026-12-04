@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot a guest init on aarch64 with a Mesa root as a read-only ext2 disk:
 // tests/omarchy-mesa/guest.c with the root tests/omarchy-mesa/stage.v staged,
 // by default, or another guest and root, such as tests/vinix-mesa's.

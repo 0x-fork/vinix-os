@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // GMS companion provisioning and unseeded UserManager options over broker-tail media.
 module main
 

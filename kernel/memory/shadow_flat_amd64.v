@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module memory
 
 // amd64 shadows keep their 4 KiB tables; see shadow_flat_arm64.v.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 const data_sha_max_bytes = u64(-1) >> 3

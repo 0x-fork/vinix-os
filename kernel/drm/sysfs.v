@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module drm
 
 // Linux's sysfs entries for DRM minors: the directory each card and render

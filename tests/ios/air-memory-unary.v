@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Defined inputs use both native LLVM and independent raw-bit expectations.
 // Indeterminate freeze choices are checked separately, never against a native choice.
 module main

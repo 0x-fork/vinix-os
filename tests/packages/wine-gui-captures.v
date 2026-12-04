@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Render captured frame bytes for inspection, including failed runs. This
 // does not inspect outcome, producer provenance or package admission.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Genuine Linux declaration wrappers, incomplete FAM types and mirrored layout.
 module main
 

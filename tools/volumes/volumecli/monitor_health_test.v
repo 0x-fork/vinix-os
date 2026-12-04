@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_monitor_counter_arithmetic_borrows_across_every_byte_and_keeps_all_bits() {

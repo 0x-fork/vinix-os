@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pin complete direct-build/stopped-guest evidence. No login success inference.
 module main
 

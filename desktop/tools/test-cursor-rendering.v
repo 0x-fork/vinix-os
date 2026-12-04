@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native staging and regression runner: v run desktop/tools/test-cursor-rendering.v
 module main
 

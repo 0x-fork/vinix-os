@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Derive a fresh350 replay from authenticated347 tools and explicit349 pins.
 module main
 

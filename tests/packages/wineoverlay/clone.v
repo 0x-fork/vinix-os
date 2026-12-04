@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineoverlay
 
 pub fn clone_fresh(source string, target string) ! {

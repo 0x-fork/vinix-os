@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute production queue ownership against instrumented JNI and transport.
 module main
 import crypto.sha256

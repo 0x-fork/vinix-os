@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real signed Neovim, its sealed runtime and an ordinary-account terminal.
 module main
 

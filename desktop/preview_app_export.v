@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Export PNG as one streamed IDAT chunk. Stored DEFLATE blocks require only a
 // 64 KiB scratch buffer and do not flatten the original image's alpha channel.
 module main

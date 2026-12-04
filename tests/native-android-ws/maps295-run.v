@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh Maps replay with bounded PNG encoding; unchanged Framework290. Artifacts stay external.
 module main
 

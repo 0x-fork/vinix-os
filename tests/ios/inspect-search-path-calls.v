@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // List direct callers of a verified Mach-O import stub and their instructions.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineadapter
 
 // One owner; do not copy or concurrently close. These are metadata references,

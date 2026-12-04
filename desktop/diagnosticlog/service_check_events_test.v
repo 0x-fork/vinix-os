@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module diagnosticlog
 
 fn test_service_check_kinds_keep_legacy_ordinals() {

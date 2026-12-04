@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // QEMU transitional virtio-9p-pci 1af4:1009, legacy BAR0 port I/O.
 module virtio_9p
 

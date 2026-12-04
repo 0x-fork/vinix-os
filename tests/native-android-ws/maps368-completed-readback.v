@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Record the unchanged Maps368 runner's complete typed canonical readback.
 module main
 

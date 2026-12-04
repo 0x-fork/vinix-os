@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Lossless cold storage for regular-file evidence, with an explicit prior bundle.
 // Restore the complete tree and run its original auditor before removing anything.
 // Decoder packaging targets this checkpoint's macOS ARM64/Homebrew environment;

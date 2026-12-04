@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Write only the fresh Maps368 pin configuration; no replay or guest calls.
 module main
 

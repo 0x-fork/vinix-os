@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Guard the narrow Account stub repair; typed value behavior runs on ART in
 // tests/native-android-ws/authenticator-request-fixture.v.
 module main

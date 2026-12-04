@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Portable allocation workload. Compile the generated artifact with real GCC
 // for comparative timing; native volatile fields preserve every payload access.
 @[has_globals]

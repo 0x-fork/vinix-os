@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Trust owns immutable snapshots; public-key extraction never implies trust.
 // Evaluation supports only a single self-issued CA explicitly supplied as an
 // exact DER anchor, basic X.509 policy, and the bounded certificate profile

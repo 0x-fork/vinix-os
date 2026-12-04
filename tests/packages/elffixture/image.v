@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module elffixture
 
 // Structural publisher-admission fixtures only; these bytes are never executed.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // x86 staging only; the workloads, pointer driver and result policy are shared.
 @[has_globals]
 module main

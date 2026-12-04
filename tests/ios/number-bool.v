@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Probe NSNumber BOOL factory with the original cooked content and advertising skipped.
 module main
 

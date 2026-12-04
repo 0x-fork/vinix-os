@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Resealed negative controls on a complete disposable hosted-options bundle.
 module main
 

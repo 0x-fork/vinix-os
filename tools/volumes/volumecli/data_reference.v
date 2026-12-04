@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 // Compare complete canonical saved metadata, including pool order and windows.

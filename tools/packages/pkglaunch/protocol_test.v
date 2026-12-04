@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkglaunch
 
 fn refused(arguments []string) bool { validate_arguments(arguments) or { return true }; return false }

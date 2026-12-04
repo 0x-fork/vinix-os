@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineadapter
 
 pub const wine_x11_input = 'f187ce85dbec1a29def88ec5c8725568eb74d75c8512ef90b8b6d90cf104ab97'

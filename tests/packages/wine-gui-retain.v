@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independently admit GUI outcome, captures, producer inputs and signed payload.
 module main
 

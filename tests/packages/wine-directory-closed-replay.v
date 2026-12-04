@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Additive format-6 replay with ordinary non-system data reads constrained.
 module main
 

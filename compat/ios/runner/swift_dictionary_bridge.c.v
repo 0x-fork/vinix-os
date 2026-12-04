@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 struct SwiftDictionaryView { count u64 buckets u64 bitmap u64 keys u64 values u64 stride u64 }

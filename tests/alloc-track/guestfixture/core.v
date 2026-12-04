@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native frame-capture and live-site aggregation guest.
 @[has_globals]
 module guestfixture

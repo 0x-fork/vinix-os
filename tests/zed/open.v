@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Only the demo starts with a sample file; the shipped launcher has no default.
 module main
 

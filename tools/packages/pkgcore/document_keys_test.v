@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated scanner qualification: no signing/key generation is invoked.
 module pkgcore
 

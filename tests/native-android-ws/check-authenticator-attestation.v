@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the production public registry chain against changing fixture bytes.
 // Only protected file I/O is replaced: root ownership/open protection is outside
 // this host check and remains covered by the registry's metadata tests.

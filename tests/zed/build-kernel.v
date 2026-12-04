@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Freeze the kernel and build it away from the concurrently edited checkout.
 module main
 

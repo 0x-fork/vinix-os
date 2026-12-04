@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Controlled syscall/fault provider, shared by the immutable C and V fixtures.
 @[has_globals]
 module bigiomodel

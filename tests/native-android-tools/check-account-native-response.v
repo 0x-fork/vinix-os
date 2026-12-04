@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ABI/DEX guard only. Native slot authentication and real authenticator delivery
 // require the separate native account-service runtime checks.
 module main

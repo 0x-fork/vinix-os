@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native315: sealed312 runtime plus per-drawable nine-patch Paint composition.
 module main
 

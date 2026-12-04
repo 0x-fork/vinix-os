@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete Maps263 retention; the sealed classifier records its actual outcome.
 module main
 

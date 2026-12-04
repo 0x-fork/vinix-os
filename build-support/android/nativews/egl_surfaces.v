@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An EGL window uses a Mesa pbuffer and posts its pixels to the WS compositor.
 @[translated]
 module atlframework

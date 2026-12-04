@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // gpucheck draws random pictures on a GPU and on the CPU and compares every
 // pixel, then times both on frames the size of a screen. It needs a machine
 // whose GPU executes: an M1 for `agx`, anything Mesa drives for `mesa` (and

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 module policyhost
 fn test_metadata_filters_keep_unterminated_final_lines() {
 	assert remove_assembly_lines('.type a, function\nret\n.size a, .-a\n', true) == 'ret\n'

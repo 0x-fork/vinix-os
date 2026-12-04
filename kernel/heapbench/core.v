@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Shared opt-in allocator workload. The same generated V source is compiled
 // with GCC for Vinix and XNU; only the native ABI header selects the platform.
 @[translated]

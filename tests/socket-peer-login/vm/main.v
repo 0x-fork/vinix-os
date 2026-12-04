@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PID 1 of the peer-login machine. It runs the transport fixture
 // (/usr/bin/peer-login) as an ordinary child, then checks what that fixture
 // cannot: that the record names the login of the other end, across logins.

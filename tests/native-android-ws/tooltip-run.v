@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only280/282; pair one new tooltip fixture with unchanged276 native.
 // Set VINIX_TOOLTIP_ATTEMPT=282 for the API26 fixture; default280 is preserved.
 module main

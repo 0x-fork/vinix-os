@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Deliver one signed test APK to the owned QEMU via its host-loopback alias.
 module main
 

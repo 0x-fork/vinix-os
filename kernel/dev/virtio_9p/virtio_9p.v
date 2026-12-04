@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One synchronous mount session, one outstanding descriptor chain, polling.
 // No request memory is released until device reset is acknowledged. If reset
 // fails, that Channel and all its DMA mappings remain quarantined for

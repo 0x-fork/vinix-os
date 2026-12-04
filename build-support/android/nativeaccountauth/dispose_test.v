@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module nativeaccountauth
 
 fn test_decoded_feature_ownership_releases_each_string_once_on_success_and_failure() {

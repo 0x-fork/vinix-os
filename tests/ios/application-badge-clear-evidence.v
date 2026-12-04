@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Seal the minus-one badge clearing checkpoint and its observed next boundary.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module gamehost
 
 // Native diagnostic and X11 adapters share the qualified replacement decoder.

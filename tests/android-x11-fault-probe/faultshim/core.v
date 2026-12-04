@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic only: no heap, stdio, symbol lookup or unwinder in the handler.
 @[has_globals]
 module faultshim

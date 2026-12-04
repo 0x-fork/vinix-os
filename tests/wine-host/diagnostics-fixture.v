@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Staged in place of the desktop entry point for a native Vinix QEMU run.
 module main
 

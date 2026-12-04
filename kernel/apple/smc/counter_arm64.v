@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module smc
 
 // Same EL1 generic timer access and compiler barrier as the original binding.

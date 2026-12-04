@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the production start_helper argument/defer block on the host.
 // No root permissions, helper process, guest or account data are required.
 module main

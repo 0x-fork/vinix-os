@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn swift_task_switch_checked(context u64, continuation u64, identity u64, implementation u64) !u64 {

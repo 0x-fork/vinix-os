@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh diagnostic replay derived from the authenticated Maps333 runner.
 module main
 

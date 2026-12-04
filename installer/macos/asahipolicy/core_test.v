@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module asahipolicy
 
 fn test_disk_allocation_and_action_guards() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One credential-free browser archive, over a private TCP connection.
 module browsertransfer
 

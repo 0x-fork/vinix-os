@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit a native-only bounded main-queue pump regression over sealed276/282.
 module main
 

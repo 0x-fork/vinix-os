@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Seeded MT19937 fixture generator with CPython's integer seeding and draws.
 // This keeps the original specification's random operation plan unchanged.
 module heapmodel

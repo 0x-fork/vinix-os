@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountinventory
 
 fn test_mountpoint_decodes_kernel_escapes_once() ! {

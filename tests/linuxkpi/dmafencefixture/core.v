@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Production fence/task/time/RCU algorithms; native queue/page/clock transport.
 @[translated]
 module dmafencefixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn scalar_integer_bit_permutation_value(id ScalarIntrinsic, bits u32, value u64, mask_value u64) !u64 {

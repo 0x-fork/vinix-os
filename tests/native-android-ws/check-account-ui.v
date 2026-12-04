@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the production account UI transport and input state machine with
 // deterministic syscall outcomes. No Android VM or copied parser is involved.
 // VINIX_ACCOUNT_UI_EVIDENCE may name a new absolute external bundle directory.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Selected, stopped input trees; this is not a hostile-rename/openat sandbox.
 module winejitstream
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Minimal Linux AArch64 PID 1; host observes panics after the original verdict.
 module armfixture
 

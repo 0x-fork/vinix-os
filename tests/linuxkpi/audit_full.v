@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete original i915 Kbuild syntax audit with checked compiler inputs.
 // No Python façade or shared kernel build objects are used.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated ART regression and Maps retest using the qualified Maps372 runtime.
 module main
 

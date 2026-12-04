@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native ARM64 Alpine Zed launcher; its private libraries never replace the desktop's.
 module main
 

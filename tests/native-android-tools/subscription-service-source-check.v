@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Qualify the narrow subscription provider with API 28 DEX roundtrips.
 module main
 

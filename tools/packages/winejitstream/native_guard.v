@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host-only guard for the supplemental standalone ARM capture controller.
 @[has_globals]
 module winejitstream

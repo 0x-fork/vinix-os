@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only296b: selected sealed290 sources plus native Path operation integration.
 module main
 

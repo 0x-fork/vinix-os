@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // ARM64 iOS ObjCBool wraps Swift Bool, unlike the signed-byte Catalyst

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Intent extras merge/copy over Maps with the retained Dialog native producer.
 module main
 

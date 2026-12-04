@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // VAPP v10 uses the same element layout as the existing iOS/native clients.
 module main
 

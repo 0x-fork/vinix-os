@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent original Linux CSD compiler/runtime fixtures; no SMP implementation.
 module smpfixture
 

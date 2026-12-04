@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the real driver against a controlled V command, without a guest.
 // Usage: v run maps-interact-check.v DRIVER FRESH_EXTERNAL_STATE_DIRECTORY
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // C rejects non-scalar predicates at the actual generated adapter call.
 @[translated]
 module sleepcontrols

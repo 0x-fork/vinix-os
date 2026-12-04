@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // QEMU guest init. Exercise the player with a red video that libmpv must
 // decode and paint into the shared framebuffer through surfaceless EGL.
 module main

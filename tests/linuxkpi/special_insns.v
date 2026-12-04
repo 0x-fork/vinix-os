@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Genuine pinned instruction helpers, compiler opcodes and unresolved service imports.
 module main
 

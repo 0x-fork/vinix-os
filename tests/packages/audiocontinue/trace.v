@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Version 2 keeps generated outputs and captured target inputs at distinct
 // roots. Historical audioinputs.verify_trace and its evidence stay unchanged.
 module audiocontinue

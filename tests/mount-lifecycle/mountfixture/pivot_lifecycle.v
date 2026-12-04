@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn life_result(kind int, stage &char, result int, expected int) {

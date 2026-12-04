@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // CIPA Exif: APP1 begins with Exif\0\0, followed by a TIFF header. Orientation

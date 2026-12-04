@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build private Maps credential experiments from the audited Maps250 runtime.
 // Generated images and evidence stay in the ignored build directory.
 // Compile with -cflags -O2 without -prod so the integrity assertions execute.

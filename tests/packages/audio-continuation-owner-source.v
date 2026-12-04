@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Derive a namespace-compatible copy of the unchanged nativeguard algorithm.
 module main
 

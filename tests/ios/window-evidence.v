@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Seal the complete UIWindow lifecycle checkpoint and its observed application boundary.
 module main
 

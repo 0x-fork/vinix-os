@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Offline ABI audit of the pinned AArch64 runtime, without loading foreign code.
 import crypto.sha256
 import encoding.hex

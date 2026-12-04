@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Numeric account-handoff diagnostics over the sealed application-restrictions image.
 module main
 

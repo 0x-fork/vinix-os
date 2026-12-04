@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read only the two lifecycle caller definitions from sealed root-GMS DEX.
 module main
 

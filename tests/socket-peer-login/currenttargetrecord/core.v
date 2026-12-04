@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed sampler qualification recorder. Every child belongs to the supplied
 // controller callback; this module starts and owns no subprocesses.
 module currenttargetrecord

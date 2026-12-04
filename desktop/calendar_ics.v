@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Strict RFC 5545 subset matching Calendar's one-day/floating-minute model.
 module main
 

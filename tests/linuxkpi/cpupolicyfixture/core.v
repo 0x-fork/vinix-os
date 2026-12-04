@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Observable queries and native production entry points, with V-only checks.
 @[translated]
 module cpupolicyfixture

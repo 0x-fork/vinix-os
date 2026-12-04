@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_automatic_ciphertext_commands_reject_bad_arity_and_empty_paths_before_io() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit native alternate-stack modes and native ABI minimum status against Linux.
 module main
 

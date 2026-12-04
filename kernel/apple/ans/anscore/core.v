@@ -22,6 +22,7 @@ fn C.vinix_stack_alloc(size u64) voidptr
 // Length-bounded, whitespace-tokenized boot opt-in (not a substring match).
 
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 // Byte-oriented ext2 access. Callbacks transfer exactly count bytes relative
 // *to the selected partition or return nonzero. Writable mounts deliberately

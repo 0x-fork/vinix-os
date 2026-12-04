@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Source/ABI checks; the signed ARM fixture exercises both real service calls.
 module main
 

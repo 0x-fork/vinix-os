@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pinned Maps358 derivative with the separately qualified permission framework.
 module main
 

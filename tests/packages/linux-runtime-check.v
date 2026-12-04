@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real dynamically linked Linux payload through a signed, isolated musl runtime.
 module main
 

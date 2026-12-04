@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ART probe for the authenticator request wire ABI. No authenticator is registered.
 module main
 

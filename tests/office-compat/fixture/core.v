@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent licensing ABI golden checks: every output/null combination.
 @[translated]
 module fixture

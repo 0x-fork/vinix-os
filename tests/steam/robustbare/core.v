@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // No libc is needed by the translated 32-bit ABI fixture.
 module robustbare
 

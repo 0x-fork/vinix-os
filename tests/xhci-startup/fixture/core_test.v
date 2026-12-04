@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The production startup.v runs against a controller with switchable power,
 // write-one-to-clear status and optional delayed firmware handoff. QEMU's
 // permanently powered root ports cannot exercise the power-off boot case.

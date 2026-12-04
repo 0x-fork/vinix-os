@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // On-demand vendor installs. Nothing here runs while the picker is displayed.
 module main
 

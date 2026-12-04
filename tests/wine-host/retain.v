@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Admit real authenticated Xvfb/signed-launch evidence before retaining it.
 module main
 

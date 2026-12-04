@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pager
 
 // Bounded LZ block: literal tokens contain 1..128 bytes; match tokens contain

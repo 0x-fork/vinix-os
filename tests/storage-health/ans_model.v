@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent MMIO/DMA model; submission, authorization and completion are real.
 module anscore
 

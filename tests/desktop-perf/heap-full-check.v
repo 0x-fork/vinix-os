@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Captured-log gate only; process exits and input audit receipts stay separate.
 module main
 

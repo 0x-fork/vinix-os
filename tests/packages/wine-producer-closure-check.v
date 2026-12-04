@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Parsed bridge-source admission only; complete runtime retention is separate.
 module main
 

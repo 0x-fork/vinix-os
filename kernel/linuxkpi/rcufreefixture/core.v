@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Typed facade: original allocation and deferred-free macros own all actions.
 @[translated]
 module rcufreefixture

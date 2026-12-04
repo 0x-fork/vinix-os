@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded read-only device and mount inventory. Every retained string belongs
 // to the model; frame text borrows it or uses frame_owned_text_id.
 module main

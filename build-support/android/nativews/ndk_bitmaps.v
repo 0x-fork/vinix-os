@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Android NDK bitmap ABI over native WS's stable CPU pixel storage.
 @[translated]
 module atlframework

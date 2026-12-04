@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Additive format-8 replay with bounded existence and xattr query permissions.
 module main
 

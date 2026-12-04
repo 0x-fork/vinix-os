@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Default profile retains the original source-pinned 4 KiB contract.
 module perfheap
 

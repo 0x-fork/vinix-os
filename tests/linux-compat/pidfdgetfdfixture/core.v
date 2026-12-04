@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // pidfd_getfd(2): shared descriptions, close-on-exec copies, data through a
 // child's pipe, O_PATH descriptors, argument words, error order, exiting and
 // reaped processes, unprivileged access and EMFILE.

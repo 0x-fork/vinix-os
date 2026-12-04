@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Metadata-only framing audit; never an import or byte repair.
 module main
 import crypto.sha256

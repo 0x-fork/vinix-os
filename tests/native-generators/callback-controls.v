@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Explicit checks remain active in production builds. Callbacks are fake and
 // never execute a compiler or selection shell; default subprocess behavior is
 // outside these six callback admission/emission controls.

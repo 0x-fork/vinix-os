@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 struct SoftwareMetalRegion { x u64 y u64 z u64 width u64 height u64 depth u64 }

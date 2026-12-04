@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // API28 EventLog payload preparation with an unavailable binary backend; retained native code.
 module main
 

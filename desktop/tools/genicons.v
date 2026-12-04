@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // genicons draws the icons of the Vinix applications that have no supplied
 // artwork, and of Settings' categories, in the style of the supplied ones
 // (desktop/assets/SOURCES.md), Terminal's dark window and Files' folder above

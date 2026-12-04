@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn (p IRTypedProgram) vector_construction(code u64, op IRTypedInstruction) bool {

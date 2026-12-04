@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain the real V -> MinGW Win64 probe and its observed build inputs.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The original parser fixture's cases, splits, failures and output guards.
 @[translated]
 module mmapfixture

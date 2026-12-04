@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Dialogs are Android view trees composed within the application's WS surface.
 @[translated]
 module atlframework

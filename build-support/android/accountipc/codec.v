@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Typed account events and root-authorized authenticator commands. No Parcel
 // object indexes or process-local pointers are serialized.
 module accountipc

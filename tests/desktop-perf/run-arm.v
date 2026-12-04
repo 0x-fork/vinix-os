@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retained ARM staging; workloads and foreground ownership are shared.
 @[has_globals]
 module main

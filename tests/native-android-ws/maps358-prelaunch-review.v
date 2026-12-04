@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independently compare Maps358's three pinned overlays with qualified Maps350.
 module main
 import crypto.sha256

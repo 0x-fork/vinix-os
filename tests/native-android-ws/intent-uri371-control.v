@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Included verbatim by intent-uri371-run-generate.v after its module line.
 module main
 

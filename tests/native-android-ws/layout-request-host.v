@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production WS traversal with controlled JNI callbacks, not Android.
 module main
 

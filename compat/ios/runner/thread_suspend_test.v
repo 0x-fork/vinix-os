@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 $if macos { fn C.thread_info(u32, i32, voidptr, voidptr) i32 }

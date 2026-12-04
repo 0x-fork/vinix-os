@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic-only onboarding trace controller over the sealed broadcast-result image.
 module main
 

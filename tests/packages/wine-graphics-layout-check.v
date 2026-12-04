@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Synthetic bytes test layout/provenance only, not fonts or executable semantics.
 module main
 

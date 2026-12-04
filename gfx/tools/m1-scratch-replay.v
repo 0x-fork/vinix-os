@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Offscreen AArch64 replay on an Apple GPU with eight overlapping image layers.
 module main
 

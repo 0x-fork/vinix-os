@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One signed APK checks decoded nine-patch geometry on both framework versions.
 module main
 

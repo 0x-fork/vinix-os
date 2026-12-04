@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Administrator-provisioned launch identities for a separate account broker.
 // This does not verify APK signatures or grant Android permissions.
 module nativeaccountauth

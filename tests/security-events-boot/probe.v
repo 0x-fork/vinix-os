@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Replaces the graphical manager in the normal desktop startup fixture.
 // The real boot init must start the installed collector before this probe.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded broker tail diagnostics over the sealed WindowManager system UI image.
 module main
 

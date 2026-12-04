@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgprotocol
 
 fn test_metadata_key_owned_unicode_escapes_bounds_and_trailing_refusal() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module g13contract
 
 fn check_g13_device_control_wire(channels string, initdata string, grow string, recovery string,

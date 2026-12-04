@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One signed APK checks stateful nine-patch tint and actual bitmap pixels.
 module main
 

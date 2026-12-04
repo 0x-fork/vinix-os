@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Verdicts for captured guest output. This module does not launch a guest.
 module perfreport
 

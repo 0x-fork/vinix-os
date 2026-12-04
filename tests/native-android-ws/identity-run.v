@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Private ARM64 Vinix image; does not alter an active Maps image or runtime.
 module main
 

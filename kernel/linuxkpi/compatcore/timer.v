@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Promotion, dispatch and retirement share one raw lock. Timer ABI links
 // remain visible to the original lockless timer_pending inline.
 @[translated]

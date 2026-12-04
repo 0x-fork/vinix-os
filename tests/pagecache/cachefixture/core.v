@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native EXT2 read-ahead policy, data and retention workload.
 @[translated; has_globals]
 module cachefixture

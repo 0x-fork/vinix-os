@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Explicit, checksum-gated diagnostic derivation; never a strict UART import.
 module main
 

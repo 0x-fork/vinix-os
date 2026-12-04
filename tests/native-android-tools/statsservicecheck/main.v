@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Source/ABI proof for a loadable type and an explicitly unsupported service.
 module main
 

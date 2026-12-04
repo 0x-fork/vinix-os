@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise live recovery functions with native fixtures and a real ARM ELF.
 import bootstraptest as bt
 import encoding.binary

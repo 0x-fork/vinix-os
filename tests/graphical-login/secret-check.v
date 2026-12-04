@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the actual manager preparation and attendance functions with a
 // controlled launcher, retaining the real fork/socketpair secret lifetime.
 module main

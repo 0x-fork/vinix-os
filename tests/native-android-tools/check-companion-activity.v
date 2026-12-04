@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Validate the isolated three-class patch against a disassembled framework.
 // The signed companion-activity fixture exercises semantics on ART.
 module main

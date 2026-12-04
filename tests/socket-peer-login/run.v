@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot a kernel in QEMU with the peer-login fixture as an ordinary child of
 // a small init and judge what it prints. The machine-booting half is the
 // hardware tests' (hwhost). README.md says what the fixture checks.

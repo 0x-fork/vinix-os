@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module krandom
 
 // A volatile field qualifies the pointed-to byte, rather than just the pointer.

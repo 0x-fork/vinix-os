@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Offer the vacant half after a user tiles a window. Candidates keep their
 // current frames until the user explicitly chooses one.
 module main

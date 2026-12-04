@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module gem
 
 // Backing accessors. Callers must not add an offset to phys_addr or virt_addr

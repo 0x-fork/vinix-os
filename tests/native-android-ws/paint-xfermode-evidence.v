@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete fresh274 bundle retention and qualification; historical auditors stay unchanged.
 module main
 

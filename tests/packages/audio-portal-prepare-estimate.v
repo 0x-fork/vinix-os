@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only pathname budget for the pinned AArch64 audio preparation producer.
 // A forecast is not a continuous resource guard or permission to run a producer.
 module main

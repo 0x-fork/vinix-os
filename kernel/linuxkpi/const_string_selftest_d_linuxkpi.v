@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Leaf-service ownership checks: no worker construction or hardware IRQ actor.
 module linuxkpi
 

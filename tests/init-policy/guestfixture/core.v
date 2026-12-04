@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Native applications exercise the installed init's process and exec policy.
 @[translated; has_globals]
 module guestfixture

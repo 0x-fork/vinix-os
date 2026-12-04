@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ART behavior probes. Main uses a synthetic subclass and a nonexistent broker.
 // Optional cache Service/Client use the selected authenticator's real SQLite
 // cache and broker with fixture values. Neither probe uses Google credentials.

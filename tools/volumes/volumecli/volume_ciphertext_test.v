@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_ciphertext_reference_exact_geometry_crc_reserved_and_signed_ranges() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed atomic peer-login qualification. Evidence and tools are read-only inputs.
 @[has_globals]
 module main

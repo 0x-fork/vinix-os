@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module sessioncore
 
 // SBP's locked domains and deny filters, specialized for the session boundary.

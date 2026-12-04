@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module image
 
 fn test_arena_splits_original_usable_region_without_consuming_old_reservation() {

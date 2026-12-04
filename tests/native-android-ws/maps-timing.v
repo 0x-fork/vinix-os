@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Summarize retained WS-TIMING231 diagnostics, never all frames or interactions.
 module main
 

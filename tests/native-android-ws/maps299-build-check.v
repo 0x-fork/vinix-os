@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independently check Maps299 derivation and its complete recorded V build closure.
 // Run from the repository root with assertions enabled; writes no evidence.
 module main

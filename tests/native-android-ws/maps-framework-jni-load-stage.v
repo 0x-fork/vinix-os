@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native-only JNI loading correction with an inherited qualified frozen kernel.
 module main
 

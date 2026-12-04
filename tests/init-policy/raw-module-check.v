@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Run build-only policy artifacts on a frozen kernel without gzip support.
 module main
 

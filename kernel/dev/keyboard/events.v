@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module keyboard
 
 // Allocation-free physical events for the compositor's console input mode.

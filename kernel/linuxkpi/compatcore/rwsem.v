@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Linux 6.6.157 rwsem count/owner ABI and reader phases, with native sleeping
 // handoff. Stack waiters remain serialized by the original wait_lock.
 @[translated]

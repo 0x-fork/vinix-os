@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // CoreGraphics HFA geometry, measured against the Mac reference library.
 module main
 

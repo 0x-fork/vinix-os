@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic single scan, derived from tests/kernel-allocs/frame-page-seal.v.
 // This creates no seal and supplies no qualification against a saved inventory.
 module main

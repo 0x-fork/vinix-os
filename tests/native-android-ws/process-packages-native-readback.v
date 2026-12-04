@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read back a fresh, coupled process-package SDK/native pair. Historical
 // producers keep their original SDK coupling and complete inventories.
 module main

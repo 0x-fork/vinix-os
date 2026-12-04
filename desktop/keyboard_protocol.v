@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Kitty keyboard protocol, all five progressive enhancements (flags 31).
 // Physical input stays distinct from the legacy stream used by ui2 and the
 // desktop's shortcuts. Buffers and decimal/UTF-8 encoding allocate nothing.

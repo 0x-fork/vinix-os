@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Selected-input host build/control receipt; never stages an image or starts QEMU.
 module main
 

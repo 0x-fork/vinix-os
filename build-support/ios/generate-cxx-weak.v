@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run with V from the repository root; the optional argument is libc++.1.tbd.
 module main
 

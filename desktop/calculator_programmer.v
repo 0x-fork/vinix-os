@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The integer model never converts through f64. Unsigned arithmetic wraps at
 // the selected 8/16/32/64-bit width; right shifts are logical. Narrowing drops
 // high bits of live operands, while history keeps each result's original width.

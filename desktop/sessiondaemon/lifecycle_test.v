@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the real executable boundary, authenticated IPC, persistence,
 // dependency restarts and lease cleanup without a display or UI dependency.
 module sessiondaemon

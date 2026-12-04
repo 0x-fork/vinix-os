@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent final ART readback. The original complete auditor runs once;
 // the separate validator bootstrap has its own independent reviewer.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn test_runpath_exceptions_are_bound_to_exact_bytes_names_and_paths() {

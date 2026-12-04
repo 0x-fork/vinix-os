@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Capture-only fixture. No VM/build/staging is performed by this source.
 module main
 

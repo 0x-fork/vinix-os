@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 const number_vector_reduction_cache_base = sequential_vector_reduction_cache_base + 64

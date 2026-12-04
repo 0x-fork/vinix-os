@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated predecessor-preservation and API-28 DEX checks for the activity hint.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Signed native WS regression. Requires live, certificate-verified Internet TLS.
 module main
 

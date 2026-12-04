@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgprotocol
 
 pub const deployment_audit_fields = ['architecture', 'metadata_sha256', 'public_key', 'repository', 'requested', 'sequence', 'version']

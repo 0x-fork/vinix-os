@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Generic Linux exchange operations on borrowed native integer/pointer storage.
 @[translated]
 module exchangecore

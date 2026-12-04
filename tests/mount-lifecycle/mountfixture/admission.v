@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 // 0/1/3 attach tmpfs, a bind, or devpts onto a held directory. Operation 2

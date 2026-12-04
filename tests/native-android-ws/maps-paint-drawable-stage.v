@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PaintDrawable API over Maps with the retained Resources native producer.
 module main
 

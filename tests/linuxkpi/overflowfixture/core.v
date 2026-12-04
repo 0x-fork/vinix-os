@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native integer builtin oracle: exhaustive narrow/mixed operands,
 // full-width boundaries, destination truncation, native constants and lvalues.
 @[translated]

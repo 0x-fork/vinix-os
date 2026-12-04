@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read back the complete retained location322 source bundle. This proves source
 // contracts and a static SDK29 inference, not a runtime SDK observation.
 module main

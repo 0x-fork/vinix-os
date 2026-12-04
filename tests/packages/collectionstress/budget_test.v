@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module collectionstress
 
 fn test_file_reservation_counter_requires_exact_unambiguous_unsigned_fields() {

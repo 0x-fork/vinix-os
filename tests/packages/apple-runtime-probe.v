@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A signed fixture launcher: check the package boundary, then exec the actual
 // compatibility runtime in the same sandbox without creating another process.
 module main

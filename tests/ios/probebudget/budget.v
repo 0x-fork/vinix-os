@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module probebudget
 
 // An explicit cgroup limit, never a substitute for host free/physical memory.

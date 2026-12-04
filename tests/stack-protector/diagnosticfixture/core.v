@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent original byte/hex oracle; libc snprintf supplies golden bytes.
 @[has_globals]
 module diagnosticfixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Verify the isolated PaintDrawable addition and the complete retained SDK.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Freeze and build the real Maps/GMS guest controller. Does not boot or authenticate.
 module main
 

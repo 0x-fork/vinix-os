@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Original independent host driver; buffers intentionally live until exit.
 @[has_globals]
 module convertercore

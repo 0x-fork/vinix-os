@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module hwhost
 
 fn test_clean_line_removes_what_a_terminal_acts_on() {

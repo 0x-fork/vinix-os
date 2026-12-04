@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build after bootstrap-fixture.v. Verifies real APK digests in guest ART,
 // including negative cases; the primary APK uses the normal verified loader.
 module main

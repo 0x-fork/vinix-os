@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // SFNT table access is V; native CoreGraphics is only a behavioral reference.
 module main
 

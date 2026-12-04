@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Root-only real desktop helper diagnostic, invoked from a GUI terminal.
 // No Android Activity, account, credential or Google sign-in operations.
 module main

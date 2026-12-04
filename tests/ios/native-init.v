@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PID 1 for the standalone V compatibility checks; no host interpreter.
 module main
 

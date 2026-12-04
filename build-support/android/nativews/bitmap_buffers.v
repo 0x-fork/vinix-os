@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Raw bitmap storage transfer. The synchronized Java wrapper owns the bitmap
 // monitor and advances the destination in elements only after a successful copy.
 @[translated]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module winecontrols
 
 pub fn source() string { return $embed_file('cases.v').to_string() }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run with V set to the compiler executable. The memory fixture is isolated
 // from the unrelated main programs in tools/tests and needs no UI backend.
 module main

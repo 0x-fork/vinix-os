@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed host build/unit/preflight runner. Bootstrap is observed outside its own
 // guard; every subsequent child is an explicitly selected bounded tool group.
 module main

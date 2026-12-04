@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 struct TimeSpec { mut: tv_sec i64 tv_nsec i64 }
 fn (mut t TimeSpec) sub(other TimeSpec) bool {

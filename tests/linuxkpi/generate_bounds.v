@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native compiler-boundary controller; imported Python APIs are temporary façades.
 module main
 

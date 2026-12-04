@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Summarize retained, non-atomic processsnapshot smaps without opening a VM disk.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn mount_xattr_write(family int, path &char, fd int, name &char, value voidptr, size usize, flags int, removing bool) int {

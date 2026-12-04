@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module winesdk
 
 fn require(ok bool) { if !ok { panic('SDK declaration control failed') } }

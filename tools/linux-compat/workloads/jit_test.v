@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module main
 
 fn test_jit_selection_is_explicit_native_and_scoped_to_selected_workloads() {

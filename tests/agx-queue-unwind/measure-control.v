@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host-only control for malloc-zone accounting of immediately freed records.
 #include <malloc/malloc.h>
 struct C.malloc_statistics_t { blocks_in_use u32 size_in_use u64 }

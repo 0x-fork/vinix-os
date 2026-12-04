@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Verify the private credential experiment before freezing launch inputs.
 // Build with -cflags -O2, without -prod: assertions are a tested precondition.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Produce a private scheduling-window copy for isolated flock qualification.
 module main
 import os

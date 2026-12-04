@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Root Linux/Vinix integration fixture. No credentials or account operations.
 module main
 

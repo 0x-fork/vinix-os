@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local qualification controller. Support contains the retained native guest
 // modules, compiler/sysroot and launcher used by the preceding signal audits.
 // Set VINIX_COMPAT_SUPPORT to that restored tree and VINIX_V_COMPILER to V.

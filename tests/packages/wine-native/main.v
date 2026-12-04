@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A native ordinary-account execution of signed Wine and a real Win64 PE.
 module main
 

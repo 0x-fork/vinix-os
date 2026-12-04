@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn pool_add(path &char, pool &char, disk &char, start &char, end &char, alignment &char, expected i32) {

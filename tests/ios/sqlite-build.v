@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build an unmodified, hash-pinned SQLite engine with x18 reserved for Darwin.
 module main
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module limine
 pub const limine_memmap_usable = u64(0)
 pub struct LimineMemmapEntry { pub mut: base u64 length u64 @type u64 }

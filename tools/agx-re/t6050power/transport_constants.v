@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module t6050power
 
 pub const apple_ascwrap_v6_inbox = '__ZN14AppleASCWrapV66_inboxEPv'

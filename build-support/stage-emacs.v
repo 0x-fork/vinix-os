@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stage Alpine's unchanged Emacs and its libraries in a private runtime.
 module main
 

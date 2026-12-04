@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 $if macos { fn C.thread_swap_exception_ports(u32, u32, u32, i32, i32, voidptr, voidptr, voidptr, voidptr, voidptr) i32 }

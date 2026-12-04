@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Judge actual stereo output captured by QEMU's WAV backend.
 module audiotest
 

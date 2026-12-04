@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Archive, restore and audit fixed obsolete build bundles before cold cleanup.
 module main
 

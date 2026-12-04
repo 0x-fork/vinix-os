@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // tests/ext2-lazy: ext2 reads a directory in when it is first looked in.
 //
 //   build-support/run-v-tool.sh tests/ext2-lazy/run.v --kernel-dir K --state-dir S

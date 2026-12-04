@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Append an exact headless lifecycle overlay without extracting the runtime.
 // Build with -prod so the binary carries its exact source inputs.
 module main

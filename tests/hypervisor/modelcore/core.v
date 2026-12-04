@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Differential host model of the public ABI; never part of the guest kernel.
 @[has_globals]
 module modelcore

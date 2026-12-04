@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Signed ART probes for explicit companion Activity ownership and result lifetime.
 module main
 

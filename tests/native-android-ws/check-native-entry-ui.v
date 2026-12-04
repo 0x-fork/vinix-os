@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production service argv parser with deterministic trust/syscall
 // adapters. This host check covers the native ABI handoff, not ART execution.
 module main

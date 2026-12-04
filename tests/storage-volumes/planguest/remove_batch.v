@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn mapping_removals(path &char, first &char, second &char, third &char, preview bool, expected i32, output &char) {

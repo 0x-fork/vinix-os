@@ -4,6 +4,7 @@ module compatcore
 #include "linuxkpi_v_primitives.h"
 
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 
 // Kernel-string portion of Linux 6.6.157 lib/kstrtox.c. The substantive
 // *conversion algorithms below are unchanged; tagged kstrtox_user supplies

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Horizontal wheel routing through the compositor and the real Files pipe.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ART probe for an exact, origin-local authenticator Intent graph. No account,
 // credentials or network dispatch: this APK only inspects synthetic objects.
 module main

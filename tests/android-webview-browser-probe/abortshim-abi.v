@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host ABI check: only a forked child calls the separately loaded abort DSO.
 @[has_globals]
 module main

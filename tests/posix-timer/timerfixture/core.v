@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent POSIX timer fixture; original predicates and diagnostics retained.
 @[translated]
 @[has_globals]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_encrypted_growth_preserves_identity_offsets_modes_and_keys_at_native_sector_bounds() {

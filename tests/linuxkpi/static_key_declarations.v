@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pinned static-key declarations and existing boolean branch compiler/runtime fixtures.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // POSIX message queues: mq_open names, attributes, limits and errors, the
 // descriptor's flags and stat, priority order, timeouts, blocked senders and
 // receivers, interruption and restart, the status text, poll, mq_getsetattr,

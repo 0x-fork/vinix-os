@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module iostls
 
 // Bind the bundled mbedTLS directly: importing net.mbedtls also imports V's

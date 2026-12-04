@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Scalar C truth conversion and task-context observations through V calls.
 @[translated]
 module sleepfixture

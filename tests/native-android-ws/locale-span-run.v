@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Same-APK ART regression for the framework LocaleSpan ABI and parcel format.
 module main
 

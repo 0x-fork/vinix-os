@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Check the complete new formatter/sampler scope, not just the procfs wrapper.
 module main
 

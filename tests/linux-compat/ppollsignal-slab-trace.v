@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Kernel-only attribution across the exact production probe's two root slab
 // reads. No userspace probe mutation, extra warmup or changed storage oracle.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 // Canonical matching fixed vectors: llvm.ldexp.vNf16.vNi32 or vNf32.vNi32.

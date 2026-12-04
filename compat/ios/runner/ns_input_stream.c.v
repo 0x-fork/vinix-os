@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Public NSStream/NSInputStream bytes stay opaque (8/136 bytes on this Mac).

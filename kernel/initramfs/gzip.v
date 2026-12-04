@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module initramfs
 
 // Release ISOs carry their image gzip-compressed, as Ubuntu, Debian and Arch

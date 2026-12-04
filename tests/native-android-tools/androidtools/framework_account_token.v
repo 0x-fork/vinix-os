@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module androidtools
 
 // Reuse VinixAccountFuture's completion, cancellation and Handler dispatch.

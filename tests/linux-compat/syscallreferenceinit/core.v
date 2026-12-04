@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Linux init for syscall-reference.v: mount /proc, then run the unchanged
 // native probe as PID 1 with --reference.
 module syscallreferenceinit

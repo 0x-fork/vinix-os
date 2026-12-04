@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the actual pinned interpreter with independent instruction memory.
 @[translated; has_globals]
 module rspbudgetfixture

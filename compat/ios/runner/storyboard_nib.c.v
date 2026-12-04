@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Data-only launch storyboard subset. Never dispatches initWithCoder: or
 // archive-supplied class names. Unsupported properties fail explicitly.
 module main

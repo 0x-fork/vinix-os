@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare fresh host and guest runs from the sealed launch-resource checkpoint.
 module main
 

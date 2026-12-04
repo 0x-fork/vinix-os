@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native302: qualified296 PathOps runtime plus TextView and EditText hint support.
 module main
 

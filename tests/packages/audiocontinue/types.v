@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Parallel format-2 contract. Format-1 readers and receipts are unchanged.
 module audiocontinue
 

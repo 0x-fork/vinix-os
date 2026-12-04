@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent PCM implementation. Installed AudioToolbox is a behavioral
 // reference; no Apple code or framework is linked into the Vinix runner.
 module main

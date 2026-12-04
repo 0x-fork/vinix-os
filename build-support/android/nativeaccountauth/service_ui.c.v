@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module nativeaccountauth
 
 // The dedicated UI control socket carries root-authorized SCM_RIGHTS only.

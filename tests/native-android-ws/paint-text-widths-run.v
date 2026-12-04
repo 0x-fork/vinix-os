@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Same signed Paint text-widths probe and clean283 launcher; only Framework/Native change.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent pathname logging and failed child-status copy oracle.
 @[has_globals]
 module guestfixture

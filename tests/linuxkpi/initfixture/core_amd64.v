@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Linux ABI PID 1 for the disposable native LinuxKPI guest.
 module initfixture
 

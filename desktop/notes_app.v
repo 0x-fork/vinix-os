@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded, local plain-text notes. The draft is separate from the last saved
 // model, so rejected saves never discard the user's current text.
 module main

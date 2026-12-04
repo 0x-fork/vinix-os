@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Remove only completed Maps300/304 working copies authenticated by sealed evidence.
 module main
 

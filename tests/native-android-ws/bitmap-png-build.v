@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native293: qualified286 sources plus PNG encoding and one derived JNI binding.
 module main
 

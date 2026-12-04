@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stage a fresh diagnostic VM from available media and current build outputs.
 module main
 import json2

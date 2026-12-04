@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read only three classes from the sealed GMS cookie audit; no guest/private logs.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated assertions for the production provider; copied beside that provider
 // by image-bounds-source-check.v to avoid importing the complete build module.
 module main

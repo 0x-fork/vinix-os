@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineadapter
 
 // Borrowed only during start_child. The caller admits the executable and its

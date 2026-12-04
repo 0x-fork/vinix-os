@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module networkipv4
 
 fn test_trial_status_json_reports_only_live_confirmation_details() ! {

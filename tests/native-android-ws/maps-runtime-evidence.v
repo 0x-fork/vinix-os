@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve and audit the Maps250/251 runtime comparison without changing its
 // original classifier. Generated evidence must remain outside the repository.
 module main

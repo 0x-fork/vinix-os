@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Adapt only the new mutable source copy; original native06 stays unchanged.
 module main
 

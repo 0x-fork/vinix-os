@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain the actual imported V sources and neighboring native inputs before a
 // standalone bootstrap compile; check both originals and copies afterwards.
 module main

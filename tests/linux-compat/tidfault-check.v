@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile without -prod: both deliberately failing controls must execute.
 import crypto.sha256
 import encoding.base64

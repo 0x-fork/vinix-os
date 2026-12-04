@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Syntax colouring for source code in Quick Look, in Xcode's light colours.
 // A file is split into coloured tokens once, when it is loaded; the panel
 // draws each token as a label at its column in the fixed-width face, so the

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn test_recovery_growth_cli_rejects_invalid_sizes_paths_and_arity_before_io() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One broker event loop owns this bounded table. Tickets authorize a single
 // launch in the selected origin process; no Java object crosses this boundary.
 module accountinteraction

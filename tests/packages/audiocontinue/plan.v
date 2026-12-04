@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only v2 plan/original-input admission. No process or state writer lives
 // here. The engine separately claims a fresh state and performs real admission.
 module audiocontinue

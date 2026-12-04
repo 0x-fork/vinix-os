@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Copy this driver and its providers beneath a frozen V root before compiling.
 // Source and Smali proof complements the separate same-APK ART regression.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Install every app the first-run software picker offers, in QEMU, the way a
 // user does: boot an ISO onto a blank disk, create the user, choose all the
 // apps and let the setup Terminal install them. Each app's result is the

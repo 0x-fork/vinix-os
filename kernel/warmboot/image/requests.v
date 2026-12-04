@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module image
 
 const common0 = u64(0xc7b1dd30df4c8b88)

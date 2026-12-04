@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Standalone disposable guest probe, also usable as /init. No frozen harness
 // files are changed. Export two empty directories as tag-a and tag-b.
 module main

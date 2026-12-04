@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Source and DEX guard; account-interaction-fixture supplies ART behavior tests.
 module main
 

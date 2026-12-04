@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Commit a reviewed patch without including another session's edits to the
 // same file. The main checkout keeps those edits against the new commit.
 module main

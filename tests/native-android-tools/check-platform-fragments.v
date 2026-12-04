@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exact four-class source delta and focused DEX assembly; lifecycle needs ART.
 module main
 

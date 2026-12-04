@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixture kernels only. No userspace pointer is retained by this gate.
 @[has_globals]
 module parentfixture

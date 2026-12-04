@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local Win64 graphical probe; compile through wine-pe-check.v.
 module main
 

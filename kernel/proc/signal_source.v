@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module proc
 
 // Who sent a pending signal, as its siginfo_t reports it: si_code, si_pid and

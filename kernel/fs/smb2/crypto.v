@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // RFC 1320 (MD4), RFC 1321 (MD5), RFC 2104 (HMAC), MS-NLMP 3.3.2.
 // Legacy algorithms are restricted to NTLMv2 interoperability. No constant-time claim.
 module smb2

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Deterministic host hardware stand-in; the generator remains unmodified.
 @[has_globals]
 module hosthooks

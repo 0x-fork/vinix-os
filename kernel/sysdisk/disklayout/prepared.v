@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module disklayout
 
 const linux_data_type = Guid{0x477284830fc63daf, 0xe47d47d8693d798e}

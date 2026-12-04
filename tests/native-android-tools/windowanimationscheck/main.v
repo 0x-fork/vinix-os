@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Five additive attribute-dispatch methods; all preceding class bytes survive.
 module main
 

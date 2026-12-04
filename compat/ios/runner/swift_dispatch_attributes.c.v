@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // DispatchQueue.Attributes is a UInt64 OptionSet nested in Dispatch's extension

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // V-generated APK for Maps' TtsSpan descriptors and public span contracts.
 module main
 

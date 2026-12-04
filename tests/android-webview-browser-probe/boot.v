@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic PID 1: keep Maps/GMS and the native-WS process guard out of the
 // isolated browser experiment. This is never installed in production media.
 module main

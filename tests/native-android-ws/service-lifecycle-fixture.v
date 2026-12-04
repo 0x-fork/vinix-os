@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Signed ART regression for base Service callbacks under an unchanged disk policy.
 module main
 

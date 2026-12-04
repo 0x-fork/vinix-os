@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Successor audit body; combined with the unchanged369 oracle by its V generator.
 module main
 

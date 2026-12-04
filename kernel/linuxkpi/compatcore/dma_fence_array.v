@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Native algorithm over the unchanged dma_fence_array and appended callbacks.
 @[translated]
 module compatcore

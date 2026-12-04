@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A bounded, initramfs-only diagnostic; not a performance qualification run.
 module main
 

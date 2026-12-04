@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Shared by the libc-only display host and the signed package launcher. The
 // caller owns every descriptor and buffer; these routines allocate no storage.
 @[translated]

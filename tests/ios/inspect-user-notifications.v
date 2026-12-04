@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Measure the installed Apple runtime; execute inside an .app bundle for center checks.
 module main
 

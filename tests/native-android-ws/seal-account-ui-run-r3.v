@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Historical, credential-free r3 desktop UI evidence. Never starts a guest.
 module main
 

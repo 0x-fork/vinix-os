@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Authenticator descriptions come only from the authenticated broker registry.
 @[translated]
 module atlframework

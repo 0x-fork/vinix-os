@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit token-related method tables of the pinned Maps APK, then disassemble
 // only conservative candidate caller classes. Results remain outside Git.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A data-only reader: quoted strings, integer constants and bounded arithmetic.
 module kpihost
 

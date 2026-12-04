@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module gpu
 
 fn (mut mgr GpuManager) begin_g13_operation_locked() bool {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated production-provider guards and exact Service-only DEX roundtrip.
 module main
 import crypto.sha256

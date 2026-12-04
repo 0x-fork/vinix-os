@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Quick Look's formats: every fixture is made here, so none is kept in Git.
 module main
 

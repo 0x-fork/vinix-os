@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Launch services through a small dedicated guardian. Closing the broker's
 // lease still terminates the whole service group if the broker disappears.
 module serviceprocess

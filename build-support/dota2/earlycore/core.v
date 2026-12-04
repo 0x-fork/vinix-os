@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Load the process-lifetime Steam client before Source 2 publishes its symbols.
 @[translated]
 module earlycore

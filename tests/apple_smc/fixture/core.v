@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent RTKit/SMC mailbox model and original protocol golden cases.
 @[has_globals]
 module fixture

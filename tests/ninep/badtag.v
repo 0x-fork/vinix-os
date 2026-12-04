@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot the literal qualified ISO with only an unmatched QEMU mount tag.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Inflate compiled vector XML and inspect real Canvas pixels through ARM/JNI.
 module main
 

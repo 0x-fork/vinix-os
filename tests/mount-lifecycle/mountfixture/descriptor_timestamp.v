@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn descriptor_timestamp_result(operation int, fd int, pathfd int, values &C.timespec, form int, expected int) {

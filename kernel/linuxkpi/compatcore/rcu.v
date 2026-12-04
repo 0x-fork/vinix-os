@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Scoped nonpreemptible ordinary RCU: immutable boot CPUs report actual native
 // outer-IRQ returns. Private GP/callback pthreads consume no workqueue slots.
 @[translated]

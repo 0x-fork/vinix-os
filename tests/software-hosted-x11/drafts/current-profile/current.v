@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Uncompiled draft: install beside the unchanged historical admit.v to qualify.
 module compactproof
 

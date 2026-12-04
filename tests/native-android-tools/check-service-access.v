@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host validation of explicit Context service routing. The signed multi-APK
 // service-access fixture is the separate ART behavioral probe.
 module main

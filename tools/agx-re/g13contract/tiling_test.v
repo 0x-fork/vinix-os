@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module g13contract
 
 fn test_tiling_expressions_preserve_precedence_casts_and_ceil_division() {

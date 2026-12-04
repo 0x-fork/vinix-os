@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module g13failure
 
 // Independent instruction fragments from the Air's disassembly. Empty space

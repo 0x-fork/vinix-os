@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn cf_uuid_create_from_uuid_bytes_checked(allocator u64, first u64, second u64) !u64 {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module startupfixture
 
 // GlUtilsProbe calls this while its RGBA texture is attached to a complete FBO.

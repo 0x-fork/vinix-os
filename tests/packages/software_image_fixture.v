@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Runs the actual Software controller against the staged services in a guest.
 // ui2 constructs real element trees; presentation and Terminal are not exercised.
 module main

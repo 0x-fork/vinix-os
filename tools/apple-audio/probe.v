@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only J313 audio evidence collection over the deployment SSH connection.
 module main
 

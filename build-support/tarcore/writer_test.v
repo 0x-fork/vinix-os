@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 module tarcore
 
 fn test_ustar_prefix_byte_limits_and_device_fields() {

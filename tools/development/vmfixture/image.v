@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test-only qemu-img delegate: inject one failure before or after a real command.
 module main
 

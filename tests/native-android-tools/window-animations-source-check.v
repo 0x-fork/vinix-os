@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolate the actual provider, reject malformed owners, then roundtrip five classes.
 module main
 

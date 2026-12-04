@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // I/O intent scopes preserve the original acquire/release ordering. Native
 // queue transitions maintain blocked-CPU counts independently of these tokens.
 @[translated]

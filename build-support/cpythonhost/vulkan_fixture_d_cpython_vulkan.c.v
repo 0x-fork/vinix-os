@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module cpythonhost
 
 fn C.PyObject_SetAttr(voidptr, voidptr, voidptr) i32

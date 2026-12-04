@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reproduce an expected JIT kernel panic with the identical maintained probe.
 // A successful controller result records the reproduced failure, not JIT PASS.
 module main

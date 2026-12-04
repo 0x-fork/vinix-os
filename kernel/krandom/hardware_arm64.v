@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module krandom
 
 // RNDR is optional (QEMU's max CPU has it; the M1 does not).

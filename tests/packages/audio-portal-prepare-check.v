@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Production-safe controls for the exact sealed-preparation tree inventory.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Render the desktop and each native application to PNG files, headless and
 // without a VM, so a design change can be reviewed before and after. It is
 // staged as the desktop's main by desktop/tools/screenshot-gallery.sh:

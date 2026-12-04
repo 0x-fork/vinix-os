@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bootstrap the native workflow tools with a stable V compiler. The selected
 // production compiler still generates every application and test.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native guest check of the real /dev/pointer ABI and QEMU wheel delivery.
 @[translated]
 module fixture

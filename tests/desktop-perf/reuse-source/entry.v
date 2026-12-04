@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Appended to the exact qualified foreground-owner source by prepare-reuse-source.v.
+// Copyright (c) 2026 Alexander Medvednikov
 // Its original public entry is removed. No historical executable is rewritten.
 
 const reuse_host_root = '/Users/alex/Library/Caches/vinix-codex/section14/perf-runtime-host-20261105-01/reuse-adapter-host-01'

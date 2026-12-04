@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile without -prod and add tests/desktop-perf to the module path.
 import crypto.sha256
 import json2

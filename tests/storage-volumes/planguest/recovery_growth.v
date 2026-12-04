@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn recovery_growth_tool(parent &char, input &char, capacity &char, length &char, output &char, expected i32) {

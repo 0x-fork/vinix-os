@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // JNI's stable C ABI. No Java objects are retained outside GC-owned fields.
 @[translated]
 module atlframework

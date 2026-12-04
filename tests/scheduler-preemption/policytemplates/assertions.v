@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 fn main() {
     cpu_locals = [&Local{cpu_number: 0, is_idle: true},

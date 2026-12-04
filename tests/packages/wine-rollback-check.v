@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local rollback diagnostic against an immutable signed image. This does not
 // replace fresh signing/install qualification or admit another Wine version.
 module main

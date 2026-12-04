@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent mounted-device capabilities, transfers and retained-denial fixture.
 @[translated; has_globals]
 module diskfixture

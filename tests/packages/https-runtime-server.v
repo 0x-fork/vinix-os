@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local TLS repository reached through QEMU user networking by real guest curl.
 module main
 

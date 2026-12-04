@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn (b MemoryIndexBuilder) vector_index_producer(source IRTypedOperand, before int) !int {

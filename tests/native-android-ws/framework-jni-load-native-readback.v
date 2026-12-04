@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Full native-only successor audit; the original boot-path audit is unchanged.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit the complete candidate execution bundle. Historical failed kernels
 // remain in their original selectempty bundle and are not replayed here.
 module main

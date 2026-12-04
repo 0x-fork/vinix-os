@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn multi_pool_growth(path &char, first_pool &char, first_slot &char, first_length &char,

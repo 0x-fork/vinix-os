@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Selected host V/C inputs only. Mach-O linked-library closure remains open.
 module winehostbuild
 

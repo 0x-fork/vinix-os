@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Select a fresh Maps replay from the maintained complete replay template.
 // This stages launch inputs and build provenance; historical audits stay intact.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Import a prepared native OpenJDK and its runtime closure without installing it.
 module main
 

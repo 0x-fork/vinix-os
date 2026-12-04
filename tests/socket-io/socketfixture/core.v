@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent socket flags, descriptor retirement and retained-heap fixture.
 @[translated; has_globals]
 module socketfixture

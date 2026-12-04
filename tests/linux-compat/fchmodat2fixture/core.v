@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // fchmodat2(2): plain, relative and followed changes; AT_SYMLINK_NOFOLLOW's
 // EOPNOTSUPP for links; AT_EMPTY_PATH on ordinary, O_PATH and working
 // directory targets; flag, mode and descriptor words; error order; and

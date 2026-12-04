@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent large-I/O lifetime regression. Original check lines are retained.
 @[has_globals]
 module bigio

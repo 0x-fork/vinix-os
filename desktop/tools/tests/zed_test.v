@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn test_zed_is_a_hosted_desktop_application_with_keyboard_pointer_and_clipboard() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Objective-C EH typeinfo is a C++ ABI record, not an NSString pointer cell.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve a separately guest-pinned failed log from standard base64 UART text.
 // This is a diagnostic derivation, never a fixture pass or protocol import.
 module main

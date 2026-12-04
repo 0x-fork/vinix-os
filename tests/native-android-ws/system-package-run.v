@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Same signed system-resource/dialog probe and clean283 launcher; only Framework changes.
 module main
 

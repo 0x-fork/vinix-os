@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Standalone child-attach / Settings.Global ART regressions. No account IPC.
 module main
 

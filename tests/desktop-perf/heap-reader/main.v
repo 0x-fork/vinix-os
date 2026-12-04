@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native admission/refusal and forced cross-CPU cleanup for the shared warmup.
 module main
 

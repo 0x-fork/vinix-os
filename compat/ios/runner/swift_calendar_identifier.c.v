@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Calendar.Identifier is an inline one-byte enum. Its 27 cases occupy 0...26;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent TAS/I2C/ADMAC machine and double-precision thermal oracle.
 @[has_globals; translated]
 module model

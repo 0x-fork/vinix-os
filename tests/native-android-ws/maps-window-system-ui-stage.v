@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // WindowManager.LayoutParams system UI field over the ImageView runtime.
 module main
 

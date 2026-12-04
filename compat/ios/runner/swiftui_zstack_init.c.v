@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Frozen ZStack stores Tree<_ZStackLayout, Content>. Construction evaluates

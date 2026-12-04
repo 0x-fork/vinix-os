@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bind the already-qualified executable to retained historical input bytes.
 // The C closure is derived from the sealed predecessor; no compiler is run.
 module main

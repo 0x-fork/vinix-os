@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn planning_capacity(path &char, disk &char, device &char, expected_bytes &char, expected i32) {

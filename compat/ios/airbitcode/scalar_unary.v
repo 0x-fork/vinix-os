@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 fn (p IRTypedProgram) scalar_unary_profile(op IRTypedInstruction, freeze bool, mixed bool) ! {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module params
 
 // Match Asahi GET_TIME's reduced rational conversion, including u64 wrapping.

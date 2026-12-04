@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Historical Maps350 generation, plus pinned native/framework replays of Maps350.
 module main
 

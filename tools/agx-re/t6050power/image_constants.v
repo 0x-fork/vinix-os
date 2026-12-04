@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module t6050power
 
 pub const apple_a7iop_dart_map_iboot_firmware = '__ZN10AppleA7IOP21_dartMapiBootFirmwareEP8IOMapper'

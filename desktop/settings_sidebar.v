@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Settings' sidebar: the search field over a scrolling list of categories,
 // each with its icon.
 //

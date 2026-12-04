@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Source-only qualification of the class-based framework JNI bootstrap load.
 module main
 

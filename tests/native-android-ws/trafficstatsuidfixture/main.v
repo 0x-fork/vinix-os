@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build the signed ARM TrafficStats UID reflection and thread-state fixture.
 module main
 

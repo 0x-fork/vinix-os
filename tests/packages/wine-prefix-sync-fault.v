@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile with -cflags -Dfsync=vinix_wine_probe_fsync. Fixture interception only.
 module main
 

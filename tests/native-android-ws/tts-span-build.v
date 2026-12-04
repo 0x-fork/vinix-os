@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework318: exact sealed315-v2 generators plus TtsSpan and its builders.
 module main
 

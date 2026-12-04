@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Console reads only bounded snapshots of ordinary files. It never reads a
 // console device, FIFO, socket, or a synthetic kernel/crash stream.
 module main

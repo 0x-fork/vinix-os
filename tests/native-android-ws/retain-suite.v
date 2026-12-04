@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain actual observations and manually reviewed root causes. No proprietary
 // APKs are copied into the repository and no startup observation becomes a pass.
 module main

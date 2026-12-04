@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // agxcheck exercises gfx's Apple GPU backend on a running Vinix: it opens
 // the Asahi render node, names the GPU, allocates textures as GPU buffer
 // objects, draws into them and compares every pixel with the CPU backend,

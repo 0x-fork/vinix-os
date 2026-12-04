@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host transformation/DEX check only. This does not execute Android or verify APK crypto.
 module main
 

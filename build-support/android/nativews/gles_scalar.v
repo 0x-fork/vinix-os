@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Scalar GLES20 JNI calls: signatures follow the pinned Khronos GLES2 header.
 @[translated]
 module atlframework

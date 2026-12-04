@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgadmin
 
 fn test_reviewed_admin_requests_and_bound_completion() {

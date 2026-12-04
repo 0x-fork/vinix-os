@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Senders in siginfo: si_code/si_pid/si_uid for kill, tgkill and other
 // processes and users, through sigtimedwait, signalfd and an SA_SIGINFO
 // handler; rt_sigqueueinfo, rt_tgsigqueueinfo and pidfd_send_signal payloads

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The supported CoreText subset uses open fonts and FreeType, with native ARM64
 // entry points. It does not load Apple's font or framework implementations.
 module main

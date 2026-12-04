@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production diagnostic helpers and their input/traversal callers
 // with deterministic time, native output and JNI adapters. No ART or guest.
 module main

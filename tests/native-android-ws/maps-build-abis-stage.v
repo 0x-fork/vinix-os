@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ARM64 Build ABI arrays with empty-aware property parsing and retained native code.
 module main
 

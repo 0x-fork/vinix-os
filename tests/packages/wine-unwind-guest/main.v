@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An instrumented private copy tests GCC's real unwinder, not Wine exceptions.
 module main
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local unsigned translator discriminator: fork, distinct new code in both
 // branches, wait, no exec. This is not a Wine or graphical execution proof.
 module main

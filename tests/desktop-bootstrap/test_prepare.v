@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Run the real desktop preparation script with native offline builders.
 import bootstraptest as bt
 import hosttest

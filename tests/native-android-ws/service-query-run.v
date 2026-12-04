@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Guest-only generic ART fixture. No Google/account/browser credentials or IPC.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed-size raw RFB viewer. Native Xlib owns its layouts and image lifetime.
 @[translated]
 module vnccore

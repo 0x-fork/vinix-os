@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build the complete current JNI provider with sealed r5 cross/runtime inputs.
 // Preserve exact sources and receipts outside Git; do not rebuild other DSOs.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real Vinix boots, real ART, unchanged APKs. A live window is observation,
 // never an automatic functional pass. Requires an already prepared private VM.
 module main

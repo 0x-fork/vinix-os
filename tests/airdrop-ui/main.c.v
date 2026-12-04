@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot as /sbin/init with the built client at /usr/bin/vinix-airdrop.
 module main
 

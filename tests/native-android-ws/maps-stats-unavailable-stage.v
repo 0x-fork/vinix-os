@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // An unsupported StatsManager type and null typed service lookup with retained locale native code.
 module main
 

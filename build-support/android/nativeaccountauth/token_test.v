@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module nativeaccountauth
 
 fn token_bad_frame(frame []u8) bool {

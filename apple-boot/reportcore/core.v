@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The small Apple boot image's PID1 reports the machine and stays available.
 @[translated]
 module reportcore

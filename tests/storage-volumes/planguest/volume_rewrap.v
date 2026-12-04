@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 
 fn volume_rewrap_tool(input &char, old &char, next &char, output &char, expected i32) {

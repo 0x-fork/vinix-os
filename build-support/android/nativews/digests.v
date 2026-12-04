@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Streaming JCA SHA-2 over the private runtime's OpenSSL EVP implementation.
 // Java stores registry IDs, never native pointers. The lock also protects an
 // in-flight operation from a concurrent finalizer or a forged/stale handle.

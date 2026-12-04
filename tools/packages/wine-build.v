@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare the existing pinned Wine Win64 distribution and a native SDK bridge.
 // This does not infer redistribution rights or enroll a publisher key.
 module main

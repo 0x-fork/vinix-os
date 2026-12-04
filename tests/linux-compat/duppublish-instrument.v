@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Produce an explicitly instrumented copy for isolated race qualification.
 // The ordinary kernel never includes this scheduling window.
 module main

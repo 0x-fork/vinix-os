@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module ansfixture
 fn rw_gpt(f &Fake) { unsafe {
  mut kind:=[16]u8{}; C.assert(C.a_guid_parse(c'0fc63daf-8483-4772-8e79-3d69d8477de4',36,&kind[0])!=0); table:=f.disk+2*f.sector; C.memcpy(table,&kind[0],16); C.memcpy(table+256,&kind[0],16); bytes:=u32(128*128); backup:=f.blocks-1-bytes/f.sector; C.memcpy(f.disk+usize(backup)*f.sector,table,bytes)

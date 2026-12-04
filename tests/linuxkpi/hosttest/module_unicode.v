@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Unicode 13.0 L/N word membership and full uppercase data, matching the
 // original CPython3.9 host metadata producer. Every scalar is oracle checked.
 module hosttest

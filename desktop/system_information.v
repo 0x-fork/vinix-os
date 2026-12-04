@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded snapshots of the machine's published reports. Strings in each
 // section belong to that section; frame elements only borrow them.
 module main

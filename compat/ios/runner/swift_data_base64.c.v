@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn swift_data_base64_checked(options u64, first u64, second u64) !SwiftStringWords {

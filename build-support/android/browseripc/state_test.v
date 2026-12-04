@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module browseripc
 
 fn packet(op Op, request u64, view u64, generation u64, navigation u64, payload []u8) Header {

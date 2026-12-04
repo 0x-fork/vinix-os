@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent memory primitive oracle. Original domains and check names remain.
 @[has_globals]
 module runtimefixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Full Framework332 qualification. Never writes to an earlier sealed bundle.
 module main
 

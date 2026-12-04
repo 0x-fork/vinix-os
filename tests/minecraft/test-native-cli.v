@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run against separately cold-built binaries: FETCH LOGIN [STAGER].
 import bundlehost as bh
 import json2

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Hashed queues and keyed stack waiters preserve the native LinuxKPI lifetime
 // contract: finish_wait serializes with every callback before a frame returns.
 @[translated]

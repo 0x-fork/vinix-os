@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Extract the browser package payload and flatten its links before deployment.
 module browserclosure
 

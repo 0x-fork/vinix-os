@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pinned Kbuild/header controls; no mapping, MMIO or IRQ-frame runtime is supplied.
 module main
 

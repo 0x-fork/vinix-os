@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module nvimcompat
 
 fn test_libuv_no_io_uring_changes_only_the_expected_branch() {

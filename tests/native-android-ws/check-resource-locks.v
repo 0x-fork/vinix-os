@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Production-extracted scopes with real pthread mutexes and instrumented C API
 // ownership. This host check makes no ART or Maps crash-causation claim.
 module main

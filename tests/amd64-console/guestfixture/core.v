@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (c) 2026 Alexander Medvednikov. All rights reserved.
 // Independent Linux/musl console guest; preserve original failure line tags.
 @[has_globals]

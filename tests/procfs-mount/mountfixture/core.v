@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent cached-procfs mount-cycle and namespace lifetime regression.
 @[translated; has_globals]
 module mountfixture

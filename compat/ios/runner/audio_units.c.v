@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pull-based GenericOutput and MultiChannelMixer units. Hardware I/O and
 // voice processing components are absent until there is a working backend.
 module main

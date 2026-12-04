@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pin the AOSP LocaleSpan ABI and legacy LocaleList parcel representation.
 module main
 

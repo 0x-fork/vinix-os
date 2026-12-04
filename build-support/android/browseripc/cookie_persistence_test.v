@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module browseripc
 
 fn test_cookie_flush_and_clear_session_identity_payload_and_exact_completion() {

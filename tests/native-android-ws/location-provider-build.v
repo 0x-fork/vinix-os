@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework322: exact sealed318-v2 generators with truthful no-provider LocationManager behavior.
 module main
 

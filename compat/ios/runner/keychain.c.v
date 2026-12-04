@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Local generic-password storage. This is a per-user, app-namespaced store,
 // not Apple's data-protection service or a sandbox between same-uid apps.
 module main

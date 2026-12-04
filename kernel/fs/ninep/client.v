@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module ninep
 
 // The owner serializes an entire operation (including walking/opening/clunking)

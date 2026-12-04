@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real GTK4/WebKitGTK 2.48.1 diagnostic. Run in a separate, authenticated X11
 // session; no Android WsView is passed to GTK. All browser APIs are resolved at
 // runtime so this tool requires neither GTK headers nor generated C wrappers.

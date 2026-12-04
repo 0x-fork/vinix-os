@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Public SDK consumer: submit authored policy to the real read-only CLI.
 module main
 

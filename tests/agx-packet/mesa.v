@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compile against the pinned Mesa include/drm-uapi directory with -cflags -I.
 import drm.asahi
 import gpu.agx.packet

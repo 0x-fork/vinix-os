@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Validate a complete signed fixture bundle. This does not execute it on ART.
 module main
 

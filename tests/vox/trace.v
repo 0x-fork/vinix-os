@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Optional guest-only fault trace, loaded before the browser through LD_PRELOAD.
 module main
 

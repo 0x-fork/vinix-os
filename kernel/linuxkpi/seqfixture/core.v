@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent upstream sequence-counter observations with native workers.
 @[translated]
 module seqfixture

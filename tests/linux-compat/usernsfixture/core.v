@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Unprivileged user namespaces as bubblewrap uses them for WebKit's sandbox:
 // one clone into new user, mount, pid, IPC, UTS and network namespaces, its
 // id mapped to root, a private tmpfs root reached by pivot_root, /proc, the

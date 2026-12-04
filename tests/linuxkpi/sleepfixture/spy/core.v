@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent task-context observations; this is not the production leaf.
 @[translated]
 @[has_globals]

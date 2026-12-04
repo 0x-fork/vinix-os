@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module g13contract
 
 fn check_private_bo_local(file string, bo string, mmu string, gem string, drm string, identity string) ! {

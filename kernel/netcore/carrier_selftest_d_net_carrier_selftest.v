@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Opt-in boot regression using the production adapter and the real lwIP
 // DHCP state machine. No physical Realtek controller is required.
 @[translated]

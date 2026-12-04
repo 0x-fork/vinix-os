@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test-only compiler delegate: real compilation with controlled output/failures.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Resume Maps331 generation/preparation, or read back a complete receipt bundle.
 module main
 

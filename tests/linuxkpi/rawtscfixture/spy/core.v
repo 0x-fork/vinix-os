@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent raw instruction and CPU feature observations; no TSC algorithm.
 @[has_globals]
 module rawtscspy

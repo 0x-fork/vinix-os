@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preparation only. Borrowed format-1 inputs never become mutable state.
 module audiocontinue
 

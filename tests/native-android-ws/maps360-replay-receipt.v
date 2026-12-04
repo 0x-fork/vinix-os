@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Receipts for Maps360 with exact Native351 and Framework359 identities.
 module main
 

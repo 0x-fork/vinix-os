@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only deferred Bundle decode rebuild from qualified361; no guest work.
 module main
 

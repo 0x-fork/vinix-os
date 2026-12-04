@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Original Linux const-qualified ownership calls, with explicit pointer views.
 @[translated]
 module conststringfixture

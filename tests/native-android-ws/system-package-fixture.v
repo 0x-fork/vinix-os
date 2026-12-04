@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Resource-only system application and AlertDialog construction in guest ART.
 // Both old and fixed frameworks complete this probe; the paired runner must
 // separately check the old caught certificate error and its absence after the fix.

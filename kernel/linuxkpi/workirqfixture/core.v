@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A real IPI interrupts a held bound callback during an observed drain.
 @[translated]
 module workirqfixture

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native kmod metadata; no benchmark algorithms are implemented here.
 @[has_globals]
 module kmodmeta

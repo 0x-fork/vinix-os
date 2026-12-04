@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The formats Quick Look shows, as macOS's does: pictures (with icon files and
 // EXIF orientation), plain and marked-up text, tables, sounds and fonts. Every
 // decoder is bounded; fonts, whose rasteriser does not check its input, are

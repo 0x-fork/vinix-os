@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independently ordered AIDL surface and DEX assembly guard. ART semantics are
 // exercised by tests/native-android-ws/authenticator-request-fixture.v.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Mission16-A: bounded, synchronous 9P2000.L VFS facade.
 // Data/attributes are fetched remotely; namespace conflicts fail closed.
 // Namespace nodes follow the VFS's permanent mount-cache lifetime. One bounded

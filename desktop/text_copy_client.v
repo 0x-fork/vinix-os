@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Small read-only clients snapshot text until the existing clipboard IPC owns it.
 module main
 

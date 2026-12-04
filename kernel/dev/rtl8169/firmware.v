@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Realtek PHY bytecode semantics from Linux v6.6 r8169_firmware.c.
 module rtl8169
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh diagnostic launch; the preceding complete checkpoint remains unchanged.
 module main
 

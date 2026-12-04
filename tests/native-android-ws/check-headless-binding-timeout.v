@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production timeout diagnostic and binding loop with deterministic
 // time/control/JNI state. No ART, guest, account data or long-running process.
 module main

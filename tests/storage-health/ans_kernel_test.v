@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Copied only into an opt-in isolated kernel, never an ordinary build.
 module ans
 

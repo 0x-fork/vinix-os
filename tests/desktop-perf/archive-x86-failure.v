@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Preserve/reclaim only the explicitly reviewed interrupted first x86 attempt.
 module main
 

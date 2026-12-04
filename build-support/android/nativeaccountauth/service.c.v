@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One administrator-selected service launch; never an account request channel.
 module nativeaccountauth
 

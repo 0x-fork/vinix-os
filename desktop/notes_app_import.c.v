@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One bounded UTF-8 text file becomes one new note. Source descriptors never
 // follow links; publication includes the current draft atomically.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // V orchestration of unmodified, pinned upstream SQLite and the V SDK runner.
 module main
 

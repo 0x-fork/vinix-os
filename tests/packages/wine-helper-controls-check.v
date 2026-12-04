@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Keep refusal checks live under -prod; mutations touch only private fixtures.
 module main
 

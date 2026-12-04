@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Production-active captured-log fixtures. All counters here are small, so
 // fixture arithmetic is independent of the observer's checked comparison.
 module heapfull

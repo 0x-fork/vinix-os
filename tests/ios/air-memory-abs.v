@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Only defined inputs execute natively. Poison/undef and metadata controls use
 // the interpreter alone, with unchanged destination sentinels on rejection.
 module main

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent address-set model of the single-lock, non-SMR port protocol.
 // This package does not import or execute the production allocator.
 module zonemodel

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production lifetime/channel helpers with deterministic syscall
 // responses. This is a host contract check; the APK fixture supplies ART proof.
 module main

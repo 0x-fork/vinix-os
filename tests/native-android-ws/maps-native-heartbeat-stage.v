@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native heartbeat and input-read diagnostics over the repaired onboarding image.
 module main
 

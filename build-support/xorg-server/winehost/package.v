@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module winehost
 
 // Inspect borrowed execve strings without allocating or accepting another CLI

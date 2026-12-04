@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent checks shared by frozen native C headers and production V bodies.
 @[has_globals]
 module uart

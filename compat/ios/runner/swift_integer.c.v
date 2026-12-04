@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // ARM64 Optional<OpaquePointer> uses null for nil and otherwise preserves the

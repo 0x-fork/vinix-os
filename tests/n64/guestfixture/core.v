@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent N64 guest regression; real VAPP subprocesses and shared pixels.
 @[translated; has_globals]
 module guestfixture

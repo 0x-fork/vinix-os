@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wifihost
 
 pub const required_symbols = ['wifi__initialise', 'wifi__poll', 'wifi__WifiDevice__read',

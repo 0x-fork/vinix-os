@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Rerun a retained fixed six-scenario profile with only a new kernel selection.
 module main
 

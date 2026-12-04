@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Qualify View tooltip state/inflation with baseline278 and unchanged276 native.
 module main
 

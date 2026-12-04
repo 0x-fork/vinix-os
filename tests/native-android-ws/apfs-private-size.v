@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only APFS analysis: PRIVATESIZE counts bytes freed immediately on deletion.
 // A set may additionally own extents shared only within that set; this is a lower
 // bound at query time, not permission to remove an evidence bundle.

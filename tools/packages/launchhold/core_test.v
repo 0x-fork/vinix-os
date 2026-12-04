@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module launchhold
 
 fn test_unsupported_host_refuses_without_starting_a_holder() {

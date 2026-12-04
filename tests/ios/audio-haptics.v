@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Probe the inactive audio-session recording policy with original cooked content and advertising skipped.
 module main
 

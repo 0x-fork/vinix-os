@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete bounded review schemas (formats 1/2); no generic decoder allocations.
 module pkgprotocol
 

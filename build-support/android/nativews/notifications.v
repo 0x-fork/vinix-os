@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Android notification IDs map to keyed notices owned by the kernel peer PID
 // in Vinix's native session broker. No display toolkit or DBus is involved.
 @[translated]

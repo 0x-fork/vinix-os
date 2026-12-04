@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // QEMU virt legacy MMIO v1 only. Modern MMIO v2 is explicitly rejected.
 module virtio_9p
 

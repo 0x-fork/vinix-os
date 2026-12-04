@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Genuine compiler va_list origins; all cursor arithmetic remains V.
 @[translated]
 module kasprintffixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ARM64 host startup diagnostics; generated files and command logs stay external.
 module main
 

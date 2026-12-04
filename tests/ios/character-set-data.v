@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native Apple Foundation measurement. Regenerate on the recorded macOS build:
 // v -gc none -cc clang -o build/ios/fortnite/character-set-native/data-generator tests/ios/character-set-data.v
 // build/ios/fortnite/character-set-native/data-generator compat/ios/runner/ns_character_set_data.c.v

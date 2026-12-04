@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // UIKit views cross the same VAPP v10 boundary as standalone Vinix apps.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent time fixture retaining every original wait and retirement check.
 @[translated]
 module timefixture

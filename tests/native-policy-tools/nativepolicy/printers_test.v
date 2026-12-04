@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 module nativepolicy
 
 fn test_unused_stdio_pruning_preserves_live_and_unfamiliar_compiler_code() {

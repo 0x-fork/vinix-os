@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent native mandatory-domain oracle; original conditions stay intact.
 @[has_globals]
 module guestfixture

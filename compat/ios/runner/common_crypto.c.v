@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // CommonCrypto ABI over V's cryptographic primitives. No host Apple library
 // supplies guest cryptography. Unsupported algorithms fail explicitly.
 module main

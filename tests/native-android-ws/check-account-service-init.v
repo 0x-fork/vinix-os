@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute production account initialization and diagnostics at native boundaries.
 // This is host branch/ownership evidence, not ART or Google sign-in proof.
 module main

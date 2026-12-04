@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module winereplay
 
 fn test_success_requires_each_complete_line_once_before_deadline() {

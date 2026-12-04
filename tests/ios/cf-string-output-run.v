@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Capture the guest build and launch commands for the CFString output checkpoint.
 module main
 

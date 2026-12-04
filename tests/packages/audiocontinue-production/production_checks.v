@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test-only companion for a private production overlay. The pinned compiler
 // removes assert statements under -prod, so these reviewed checks use ordinary
 // control flow. Never copy this file into the production implementation module.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Authenticator worker dispatch over the sealed private-exception diagnostic image.
 module main
 

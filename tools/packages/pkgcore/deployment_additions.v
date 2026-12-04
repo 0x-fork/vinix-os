@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgcore
 
 fn resolve_deployment_additions(config Config, catalog Catalog, current State, document DeploymentLock) !Plan {

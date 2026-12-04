@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent source and API-28 DEX oracle for the unmonitored activity hint.
 module main
 

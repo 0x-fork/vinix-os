@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgcore
 
 fn inventory_refused(recipe RootRecipe, files []Payload, notices []string, diagnostic string) {

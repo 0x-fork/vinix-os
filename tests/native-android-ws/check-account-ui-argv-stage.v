@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Historical, read-only macOS checker; compile with V -new-compiler and run without arguments.
 // Requires the original complete external bundles at the fixed paths below.
 // Verifies host/stage evidence and retained module hash receipts; never launches a guest.

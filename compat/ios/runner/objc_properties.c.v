@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn objc_property_get(object u64, selector u64, offset i64, is_atomic bool) u64 {

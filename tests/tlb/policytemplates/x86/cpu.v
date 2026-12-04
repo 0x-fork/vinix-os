@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 @[has_globals]
 module cpu
 __global (pub feature_bits u8 = 3 pub hardware_root u64 pub control u64)

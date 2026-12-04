@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent original live-count, call-chain and bounded-output fixture.
 @[has_globals]
 module fixture

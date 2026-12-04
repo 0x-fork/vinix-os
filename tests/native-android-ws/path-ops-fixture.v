@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Android/ARM JNI regression: Path Boolean geometry, ownership and contracts.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Darwin ARM64 zlib takes an unsigned-long seed, a borrowed byte buffer and a

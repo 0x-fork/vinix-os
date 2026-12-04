@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Diagnostic only. Observe the existing wait, never consume another status.
 @[has_globals]
 module waitshim

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module memory
 
 // Limine enters with 4 KiB tables. Keep this as one asm block: there must

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Generate the actual View binding, then execute it against a recording JNI ABI.
 module main
 

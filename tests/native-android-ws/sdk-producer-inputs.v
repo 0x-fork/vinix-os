@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Discover the emitted producer's actual C inputs and recheck captured copies.
 module main
 

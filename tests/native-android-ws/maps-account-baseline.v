@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only, streaming inspection of a maintained headless stage. No module or
 // APK is extracted; only selected archive metadata and public authority records
 // are retained. This reports provisioning, never successful authentication.

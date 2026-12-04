@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module ext2
 
 fn test_readonly_attribute_failure_preserves_policy_and_releases_locks() {

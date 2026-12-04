@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent source-derived truth matrix and explicit native transports.
 @[has_globals; translated]
 module cpubugfixture

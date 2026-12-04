@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only OR MIT
+// Copyright (c) 2026 Alexander Medvednikov
 module dcp
 
 const iomfb_packet_header_size = u32(12)

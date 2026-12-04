@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A failing real disk must not poison an unrelated tmpfs descriptor's sync.
 @[translated]
 @[has_globals]

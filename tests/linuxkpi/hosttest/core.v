@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native host orchestration for the independent LinuxKPI compiler fixtures.
 module hosttest
 

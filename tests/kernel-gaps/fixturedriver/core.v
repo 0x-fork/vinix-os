@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run a standalone independent fixture as PID1 in a disposable native guest.
 module fixturedriver
 

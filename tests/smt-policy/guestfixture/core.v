@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent x86 SMT topology/policy fixture; native SDK macros stay upstream.
 @[has_globals]
 module guestfixture

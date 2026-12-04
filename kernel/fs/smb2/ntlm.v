@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // MS-NLMP 2.2.1, 2.2.2.7, 3.3.2; RFC 4178 (SPNEGO).
 module smb2
 

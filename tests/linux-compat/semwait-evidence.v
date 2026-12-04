@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Portable semaphore evidence checker and publisher. QUALIFIED publication
 // requires native/reference, build, lifetime, storage and performance gates.
 module main

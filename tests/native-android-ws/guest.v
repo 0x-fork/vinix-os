@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated native-WS application investigation. APK functionality is checked
 // through real desktop input and retained framebuffer captures.
 module main

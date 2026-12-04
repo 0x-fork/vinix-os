@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // v -path '@vlib|@vmodules|.|desktop/tools' run tests/packages/software-graphical-build.v --arch=aarch64 --out=DIR
 // Freeze the production compositor sources before compiling a graphical check.
 module main

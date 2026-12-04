@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module hwhost
 
 fn test_workload_memory_is_explicit_for_both_architectures() {

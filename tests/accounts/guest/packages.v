@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The sandbox substitute observes credentials at the service's exec boundary.
 // The real pledge/unveil enforcer has its own application-sandbox guest suite.
 module main

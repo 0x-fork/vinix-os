@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Authenticate Maps' switch tint calls, the exact312 provider and AOSP contract.
 module main
 

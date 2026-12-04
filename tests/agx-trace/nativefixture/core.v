@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Check Mach output ownership and dyld's actual C wrapper pointers natively.
 @[translated]
 module nativefixture

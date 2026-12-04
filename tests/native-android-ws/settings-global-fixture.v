@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Guest linkage and write-contract regression; does not claim SettingsProvider persistence.
 module main
 

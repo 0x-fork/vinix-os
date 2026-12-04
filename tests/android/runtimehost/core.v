@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host adapters use real Darwin pthread/stdio APIs. Darwin's mutex initializer
 // has a signature word; initialize the production musl zero storage before its
 // first host lock. The immutable fork fixture initializes every slot before its

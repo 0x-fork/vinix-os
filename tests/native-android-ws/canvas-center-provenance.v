@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bind the already-built276 native snapshot to the immutable274 reference.
 module main
 import crypto.sha256

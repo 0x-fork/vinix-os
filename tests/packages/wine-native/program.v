@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A real Win64 executable. Only Wine can execute these Windows API calls.
 module main
 

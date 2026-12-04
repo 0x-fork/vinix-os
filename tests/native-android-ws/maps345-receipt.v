@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh receipts for pinned Maps replays after331; no implicit stage chaining.
 module main
 

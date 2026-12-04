@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain the complete JNI producer and its original SDK coupling. The two
 // admitted raw-source pairs are exact historical DEX formatting changes.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Opt-in real Maps/GMS deployment controller, invoked as root from a GUI terminal.
 // Readiness is transport evidence only; this never claims Google authentication.
 module main

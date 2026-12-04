@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Public diagnostics contain only this finite schema. Request IDs, peer
 // identities, tickets, component names and option values never enter records.
 module accountbroker

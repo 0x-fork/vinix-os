@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Normalize only the selected console's terminal CR sequence, never payload CR.
 module perfprotocol
 

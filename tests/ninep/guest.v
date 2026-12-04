@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Mission16-A: real libc operations against the virtio-9p share. Also usable as PID 1.
 module main
 

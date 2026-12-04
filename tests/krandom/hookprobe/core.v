@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ABI oracle linked separately to the immutable C and production V models.
 @[has_globals]
 module hookprobe

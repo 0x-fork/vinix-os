@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent host ordered-work engine assertions and worker task model.
 @[translated]
 @[has_globals]

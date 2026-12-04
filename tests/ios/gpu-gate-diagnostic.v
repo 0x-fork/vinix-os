@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Read-only analysis of the controlled unsupported-GPU capture. This is not
 // media integrity, rendering or launch qualification. Keep historical rejections.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Standalone session startup diagnostic; deliberately imports no desktop app.
 module main
 

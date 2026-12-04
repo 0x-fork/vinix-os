@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mapsaccountstage
 
 // Every job owns its selector strings; workers only read their own inputs and

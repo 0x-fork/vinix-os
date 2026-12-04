@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Exercise the real instructions, with a synchronous FPU ownership model.
 @[translated]
 module fpufixture

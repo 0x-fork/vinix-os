@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Observe driver-encoded memory read-only, then forward the original typed ABI.
 // Records are borrowed identities; temporary Mach snapshots explicitly free.
 @[translated]

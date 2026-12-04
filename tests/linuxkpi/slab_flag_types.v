@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Original slab flag type ownership, ABI and direct-header include ordering.
 module main
 

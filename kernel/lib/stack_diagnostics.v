@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module lib
 
 // Fatal/test markers bypass console locks and remain visible in PROD builds.

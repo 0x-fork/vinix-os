@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The SSD controller of an M5 Pro or Max (T6050) as iBoot leaves it, from what
 // Linux's driver ("apple,t6050-nvme-ans2", SART version 4) and m1n1's src/nvme.c do to
 // it: its firmware running and not yet spoken to, NVMe not set up, SART entries of the

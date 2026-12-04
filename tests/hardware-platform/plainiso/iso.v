@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // UEFI fixture media for frozen kernels which predate gzip initramfs support.
 module plainiso
 

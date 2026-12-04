@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Write a page that shows two screenshot-gallery runs side by side:
 //   gallery_compare.v BEFORE-DIR AFTER-DIR
 // The page is AFTER-DIR/../compare.html and links the images where they are.

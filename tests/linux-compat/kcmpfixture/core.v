@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // kcmp(2): shared-object identity, ordering, argument words and error order,
 // for the calling process, a thread, a fork child and an unprivileged child.
 // The same ELF runs as Vinix's init and, given --reference, under Linux.

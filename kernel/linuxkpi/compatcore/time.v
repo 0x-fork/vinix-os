@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed-HZ conversions retain Linux integer widths and truncation.
 @[translated]
 module compatcore

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // AArch64 musl compile adapter for the retained compatibility SDK.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module guesthost
 
 fn test_powercut_completion_requires_entire_phase_number_and_line() {

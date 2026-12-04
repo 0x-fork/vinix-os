@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot the unchanged native pipesize probe ELF against a supplied Linux kernel.
 module main
 

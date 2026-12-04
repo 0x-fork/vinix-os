@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Mesa surfaceless EGL, with native WS window presentation in egl_surfaces.v.
 @[translated]
 module atlframework

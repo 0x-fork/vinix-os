@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Explicit administrator-selected Unix credentials for a native APK process.
 // This is not an account allocator or a per-package isolation service.
 module nativeidentity

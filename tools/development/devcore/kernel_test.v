@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module devcore
 
 fn test_kernel_arch_preserves_positional_path_names() {

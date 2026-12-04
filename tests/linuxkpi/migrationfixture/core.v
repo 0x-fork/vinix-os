@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real generated migration/policy/queue bodies; explicit host observations.
 @[has_globals; translated]
 module migrationfixture

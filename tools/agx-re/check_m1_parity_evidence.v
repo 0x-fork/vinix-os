@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Retain/check this continuation's source and validation evidence. This does
 // not certify full driver parity or substitute for native GPU acceptance.
 import crypto.sha256

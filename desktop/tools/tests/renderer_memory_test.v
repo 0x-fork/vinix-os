@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // What the choice of renderer keeps: nothing for a frame recorded for a GPU,
 // and nothing for a look at Settings' Graphics page.
 @[has_globals]

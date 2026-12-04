@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn json_fold(byte u8) u8 { return if byte >= `A` && byte <= `Z` { byte + 32 } else { byte } }

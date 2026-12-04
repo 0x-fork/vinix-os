@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh retry of authenticated Maps334; its launcher, payloads and gates stay pinned.
 module main
 

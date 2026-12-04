@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module atlframework
 
 fn array_item(e voidptr, list voidptr, index i32) voidptr {

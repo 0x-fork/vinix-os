@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Android thread priorities use the kernel's nice values and permission checks.
 @[translated]
 module atlframework

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Assemble and boot only this demonstration's files, with a private QMP socket.
 module main
 

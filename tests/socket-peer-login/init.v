@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PID 1 keeps the fixture's SIGALRM effective by running it as an ordinary child.
 module main
 

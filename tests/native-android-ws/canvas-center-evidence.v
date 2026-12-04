@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Qualify native-only276 against the explicitly retained274 layered-mask failure.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn unmount_exec_signal(fd int) { check(C.write(fd, c'X', 1) == 1, 3112) }

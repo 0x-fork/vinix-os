@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run the actual narrow helper, preservation controls and API-28 DEX roundtrips.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The login screen and compositor borrow only the manager's inherited channel.
 module loginchannel
 

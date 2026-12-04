@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // readahead(2): readable regular files at any offset and count up to the
 // signed range, descriptor words, and EBADF before EINVAL for unreadable,
 // O_PATH, directory, pipe, socket and character-device descriptors.

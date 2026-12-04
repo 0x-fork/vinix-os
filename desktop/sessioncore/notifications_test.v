@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module sessioncore
 
 fn test_application_withdrawal_is_owned_keyed_and_idempotent() {

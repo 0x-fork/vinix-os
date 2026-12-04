@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run production geometry/JNI bodies against deterministic syscall and JNI
 // tables. Generated programs and receipts belong in a fresh external bundle.
 module main

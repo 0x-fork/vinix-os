@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Extract unchanged Maps callers and retain the pinned ART verifier mechanism.
 module main
 

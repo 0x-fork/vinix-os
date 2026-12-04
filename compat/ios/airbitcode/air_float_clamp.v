@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module airbitcode
 
 // MSL clamp(x, low, high) is fmin(fmax(x, low), high), undefined for low > high.

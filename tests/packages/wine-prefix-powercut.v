@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Guest PID1; test-only -Dfsync=vinix_wine_cut_fsync pauses after a real sync.
 module main
 

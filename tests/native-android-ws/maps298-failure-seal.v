@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Reuse the frozen Maps298 runner's typed inventory and checker to seal its aborted preparation.
 module main
 

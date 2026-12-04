@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module katomic
 
 pub fn inc[T](mut value T) T { old := value; value++; return old }

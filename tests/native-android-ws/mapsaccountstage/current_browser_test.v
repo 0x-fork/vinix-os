@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mapsaccountstage
 
 fn test_browser_engine_manifest_changes_only_the_selected_file_digest() {

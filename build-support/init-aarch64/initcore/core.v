@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Freestanding ARM init policies. Syscalls own no retained V allocations;
 // argument/status/signal/time records are fixed globals or stack storage.
 @[translated]

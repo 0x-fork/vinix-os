@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete Maps267 raw retention for an incomplete UI replay. No full-route pass is claimed.
 module main
 

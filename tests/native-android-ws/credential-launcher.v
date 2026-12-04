@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolated Maps credential experiment. The root compositor retains its input
 // pipe and surface connection; only the Android launcher becomes Unix UID 10000.
 // This fixture does not establish the production app or notification contract.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Public CLI fixture. The job payload is this same V executable, dispatched
 // only by an explicitly selected environment variable.
 @[has_globals]

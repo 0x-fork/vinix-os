@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Differential syscall/allocation fixture; never used by a timing runner.
 @[has_globals]
 module benchfixture

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Intentional text/file fixtures only. The caller supplies an ordinary fixture
 // parent already covered by its charged roots; there is no uncharged fallback.
 module audiocontinue

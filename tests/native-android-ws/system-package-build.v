@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework329: exact sealed325 generators plus the resource-only system application identity fix.
 module main
 

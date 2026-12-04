@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Genuine generated V algorithms; only native thread/page/clock transport here.
 @[translated]
 module resvfixture

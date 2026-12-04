@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Account compatibility: typed persistent-data absence and guarded native window lookup.
 module main
 

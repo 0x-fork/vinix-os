@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Foreground owner for the maintained prepared performance adapters.
 @[has_globals]
 module main

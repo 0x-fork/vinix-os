@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build a minimal native BusyBox HTTP/CGI server from a caller-pinned archive.
 module main
 

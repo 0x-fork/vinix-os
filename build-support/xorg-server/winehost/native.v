@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native callback identities and exact 32-bit lock-free signal/damage accesses.
 @[translated]
 module winehost

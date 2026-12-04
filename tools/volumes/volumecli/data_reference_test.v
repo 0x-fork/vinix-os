@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module volumecli
 
 fn data_reference_fixture(mut manifest DataManifest, sector u64, kind u32, flags u64) {

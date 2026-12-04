@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module accounthandoff
 
 fn test_handoff_finite_schema_and_canonical_parser() {

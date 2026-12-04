@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Genuine raw/cycle accessors; no ordering or cross-CPU equality assertion.
 @[translated]
 module tscfixture

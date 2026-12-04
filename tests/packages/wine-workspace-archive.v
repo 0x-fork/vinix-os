@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete libarchive/source comparison avoids a second expanded extraction
 // on storage-constrained hosts. Originals remain required and retained.
 module main

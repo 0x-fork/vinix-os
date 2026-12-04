@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 //
 // The G13 InitData float helpers against Asahi's own software F32.
 //

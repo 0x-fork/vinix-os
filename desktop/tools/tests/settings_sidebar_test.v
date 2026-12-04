@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Settings' sidebar: every category's icon, the rows that show them, and what a
 // compositor without the icons is sent.
 module main

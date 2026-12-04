@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Original independent assertions and double-precision oracle, in V.
 @[has_globals; translated]
 module model

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Audit the bounded SEM_UNDO refusal. Undo semantics remain unsupported.
 module main
 

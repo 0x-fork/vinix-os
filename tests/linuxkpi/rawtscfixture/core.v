@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Observable value, type and get_cycles routing checks; all control is V.
 @[translated]
 module rawtscfixture

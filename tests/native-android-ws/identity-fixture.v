@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run as root on Linux/Vinix. Each real credential change stays in a child.
 module main
 

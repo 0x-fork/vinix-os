@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Vinix has no SystemConfiguration proxy service. An explicit inherited
 // VINIX_IOS_HTTP_PROXY=http://host[:port] supplies the HTTP configuration;
 // absent configuration returns NULL, as CFNetwork's API contract permits.

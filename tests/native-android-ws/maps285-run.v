@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Record one Maps285 launch and retain its new evidence. Historical bundles stay referenced.
 module main
 

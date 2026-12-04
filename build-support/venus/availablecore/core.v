@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Query native virtio GPU capabilities without Vulkan or Linux sysfs.
 @[translated]
 module availablecore

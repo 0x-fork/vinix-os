@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot a prepared private ISO containing multitag/guest.v as /init.
 // Stop only this controller's QEMU process and check both host exports.
 module main

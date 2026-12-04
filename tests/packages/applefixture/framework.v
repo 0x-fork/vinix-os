@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module applefixture
 
 // This small test assembler emits a real ARM64 Mach-O with chained imports.

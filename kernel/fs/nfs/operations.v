@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module nfs
 
 fn (mut c Client) nfs_request(proc u32, h &FileHandle) Xdr {

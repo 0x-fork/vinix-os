@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // UTF-8 document selections and acknowledged guest clipboard operations.
 module main
 

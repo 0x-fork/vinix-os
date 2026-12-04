@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // setfsuid(2)/setfsgid(2): queries and results, permitted ids, argument
 // words, /proc status columns, filesystem capabilities leaving and returning
 // with uid 0, file access and new files' owners, dumpability, and ids

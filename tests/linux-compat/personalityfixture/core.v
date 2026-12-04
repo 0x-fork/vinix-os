@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // personality(2): query/set words and results, the 32-bit domain, UNAME26,
 // per-thread values, fork and exec inheritance (READ_IMPLIES_EXEC cleared),
 // ADDR_NO_RANDOMIZE layouts after exec and READ_IMPLIES_EXEC protections.

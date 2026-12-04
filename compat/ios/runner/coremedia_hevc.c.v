@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Main/Main10, single-layer 4:2:0 descriptions. The RBSP reader is shared with

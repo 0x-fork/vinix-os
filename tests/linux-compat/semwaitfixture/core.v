@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Private UNBUILT allocation-cohort draft. Original fixed fixture preserved separately.
 module semwaitfixture
 

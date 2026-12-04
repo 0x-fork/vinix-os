@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Direct ordinary-account diagnostic using an unchanged retained Wine closure.
 // No new package-signature, sandbox or production-launcher qualification.
 module main

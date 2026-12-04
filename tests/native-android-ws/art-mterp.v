@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Checked interpreter source generator; see maps-art-mterp-20261114.md.
 // Native compilation and runtime validation remain pending.
 module main

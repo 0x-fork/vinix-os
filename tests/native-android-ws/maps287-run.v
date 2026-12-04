@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fresh Maps replay with input scheduling and FrameMetrics compatibility. Artifacts stay external.
 module main
 

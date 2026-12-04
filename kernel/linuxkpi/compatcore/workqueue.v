@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Ordered, unbound and per-CPU queues retain the original pool/worker engine.
 // Atomic queue/timer paths allocate nothing. Run/wait/cancel/flush records are
 // stack values and all publication/removal is serialized by one raw lock.

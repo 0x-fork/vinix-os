@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Test observations and low-level CPU/IPI transport only; no IRQ queue model.
 @[translated]
 module irqworkfixture

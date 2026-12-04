@@ -4,6 +4,7 @@ module compatcore
 #include "linuxkpi_v_primitives.h"
 
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 
 // Linux 6.6 bitmap semantics: unused tail bits are unspecified except where
 // *they affect a scalar result, or the API explicitly clears them. The native

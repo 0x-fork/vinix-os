@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent bit and token-ownership observations through original Linux APIs.
 @[translated]
 module aggregatefixture

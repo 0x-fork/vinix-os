@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Certificate/key data APIs. Parsing a certificate does not establish trust.
 module main
 

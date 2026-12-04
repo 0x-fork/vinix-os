@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // One signed APK exercises the missing Maps descriptor and all public overloads.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module pkgcore
 
 const stored_configuration_keys = ['format', 'architecture', 'repositories', 'policy', 'launch_user']

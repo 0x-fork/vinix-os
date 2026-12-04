@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Compiler-derived bounds with repeated input checks and atomic publication.
 module hosttest
 

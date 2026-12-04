@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Allocation-free 9P2000.L framing. All offsets are checked by subtraction
 // before indexing, copying, or narrowing to int. Shared by kernel and host tests.
 module ninep

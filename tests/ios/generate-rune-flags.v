@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Observe character-classification facts from the installed Mac library.
 // No native library code or file is copied to the guest or repository.
 module main

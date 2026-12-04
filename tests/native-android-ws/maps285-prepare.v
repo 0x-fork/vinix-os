@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Prepare an isolated 600-second Maps replay; this tool never launches QEMU.
 module main
 

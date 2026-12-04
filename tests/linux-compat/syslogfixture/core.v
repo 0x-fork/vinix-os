@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // syslog(2) and restart_syscall(2): buffer size, whole `<level>` records for
 // READ_ALL, one consumed record (or part) per READ, unread counts, CLEAR,
 // console levels, argument errors, dmesg_restrict refusals for UID 1000, and

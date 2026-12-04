@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent deterministic network randomness oracle; original checks remain.
 @[has_globals]
 module fixture

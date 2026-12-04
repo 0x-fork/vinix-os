@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed-storage observer for an explicitly selected Vinix slab schema.
 module perfheap
 

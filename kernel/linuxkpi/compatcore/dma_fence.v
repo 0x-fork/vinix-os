@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 Alexander Medvednikov
 // Original fence storage is shared directly with unchanged Linux consumers.
 @[translated]
 module compatcore

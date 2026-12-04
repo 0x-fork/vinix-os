@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Ordinary explicit Service access only, over the sealed 2098-class framework.
 // Canonical input comes from the pinned JAR, never a parallel smali tree.
 module main

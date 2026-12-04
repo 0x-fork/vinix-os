@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module wineadapter
 
 pub const wine_boot_input = 'b52d86ca9b5b6dc15954bc78dc63d02a75b4e1917c75b5d6eaa8296ccd7d23c3'

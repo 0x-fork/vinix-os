@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the real account generators in an isolated module. This bounds the
 // check independently of unrelated Android build and tar tooling imports.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Bounded requests use ordinary operation replies; the existing state headers
 // and protocol version remain compatible with installed standalone clients.
 module main

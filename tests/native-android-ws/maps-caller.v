@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Inspect one class across an APK's DEX files without whole-APK disassembly.
 module main
 import os

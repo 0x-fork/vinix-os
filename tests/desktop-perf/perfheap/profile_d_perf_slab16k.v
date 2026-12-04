@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Explicit current ARM profile; older medium-class layouts are not admitted.
 module perfheap
 

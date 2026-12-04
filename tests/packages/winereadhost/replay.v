@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Required host replay with exact ordinary file-read-data capabilities.
 module winereadhost
 

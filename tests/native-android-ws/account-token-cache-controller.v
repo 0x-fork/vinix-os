@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Opt-in root fixture: real ART/JNI/SQLite and production accountbroker routing.
 // Account names and token values belong to the signed synthetic fixture APK.
 module main

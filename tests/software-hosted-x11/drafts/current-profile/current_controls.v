@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Uncompiled draft; this file is not part of the active qualified package.
 module compactproof
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module hwhost
 
 fn test_boot_fat_volume_accounts_for_all_inputs_and_filesystem_headroom() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stage Omarchy's prebuilt Mesa and everything it needs from Arch Linux ARM
 // into a root directory, checking every package against its sync database.
 //

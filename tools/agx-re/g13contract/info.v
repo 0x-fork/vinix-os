@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module g13contract
 
 fn check_sync_file_info_contract(drm string, uapi string, implementation string, snapshot string, stub string) ! {

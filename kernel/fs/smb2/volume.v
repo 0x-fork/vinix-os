@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // MS-FSCC 2.5.1 FILE_FS_ATTRIBUTE_INFORMATION.
 module smb2
 

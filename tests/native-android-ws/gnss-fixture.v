@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Run on ART/native WS: callback linkage, dispatch and GNSS value/Parcel contracts.
 module main
 

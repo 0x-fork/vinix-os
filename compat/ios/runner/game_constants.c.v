@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Typed GCKeyCode values measured from the installed Mac GameController.
 module main
 

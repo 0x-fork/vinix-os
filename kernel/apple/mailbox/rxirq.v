@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mailbox
 
 fn irq_cell(data voidptr, offset u32) u32 {

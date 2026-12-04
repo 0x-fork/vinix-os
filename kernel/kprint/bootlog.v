@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A bounded, allocation-free history of kernel output. Desktop graphics mode
 // suppresses the console, but must not make driver diagnostics disappear.
 @[has_globals]

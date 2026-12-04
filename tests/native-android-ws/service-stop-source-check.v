@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Minimal host proof. Copy this source and the two providers beneath a frozen
 // V root before compiling; full framework and ART qualification are separate.
 module main

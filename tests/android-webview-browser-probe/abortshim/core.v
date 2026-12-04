@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Separate credential-free diagnostic. Forward the exported abort call once.
 @[has_globals]
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed consumer profile. Ownership stays in the qualified nativeguard module.
 @[has_globals]
 module main

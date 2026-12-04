@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent original canary/epilogue oracle; compiler emits protected frames.
 @[has_globals]
 module protectorfixture

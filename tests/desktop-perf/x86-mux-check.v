@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Host-only QEMU monitor control: no kernel, disk, firmware or guest workload.
 module main
 

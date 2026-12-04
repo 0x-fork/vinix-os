@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // NDK SurfaceTexture handles retain and delegate to the Java producer. A
 // texture is never invented when the framework has no SurfaceTexture class.
 @[translated]

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production authenticator-description JNI bridge with checked JNI
 // local references and authenticated transport edges. No guest or Google login.
 module main

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only OR MIT
+// Copyright (c) 2026 Alexander Medvednikov
 module dcp
 
 fn test_startup_accepts_an_ack_without_a_mailbox_payload() {

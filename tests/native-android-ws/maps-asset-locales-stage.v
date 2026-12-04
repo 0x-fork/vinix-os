@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // AssetManager locale enumeration and device-secure API with an exact coupled native provider.
 module main
 

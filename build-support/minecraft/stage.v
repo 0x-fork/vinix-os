@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Install a static native guest fetcher; the host bootstrap is never packaged.
 import bundlehost as bh
 import hosttest

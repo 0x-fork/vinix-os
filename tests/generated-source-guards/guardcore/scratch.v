@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module guardcore
 
 pub const procfs_scratch_functions = ['fs__ProcFSResource__contents', 'fs__machine_stat_text',

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Pure string/map controls. Synthetic paths remain below the caller's charged
 // fixture parent. No executable, fixture file or serialized command is run.
 module audiocontinue

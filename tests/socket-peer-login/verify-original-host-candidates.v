@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Fixed read-only coverage of retained candidate bytes against the original H
 // map. The sole write is a fresh receipt; no candidate or original is restored.
 module main

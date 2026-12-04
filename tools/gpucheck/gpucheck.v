@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 //
 // gpucheck: the evidence of the M1 GPU's acceptance sequence
 // (docs/m1-agx-bringup.md) from one boot of Vinix, as a report to keep.

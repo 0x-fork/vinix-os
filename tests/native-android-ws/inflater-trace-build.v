@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework-only290: selected sealed288 sources plus opt-in LayoutInflater diagnostic formatting.
 module main
 

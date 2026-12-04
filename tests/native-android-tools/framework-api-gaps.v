@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Report framework methods that selected app classes call but the Vinix
 // framework does not define, following superclasses and interfaces.
 module main

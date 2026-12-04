@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Typed public Linux ABI; the native sleeping algorithm uses private views.
 @[translated]
 module headercore

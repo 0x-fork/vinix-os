@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Execute the production locale adapter against recording C API/JNI boundaries.
 // This checks ownership and dispatch, not ART or actual APK resource enumeration.
 // The provider's internal new[]/strdup failure behavior is outside this probe.

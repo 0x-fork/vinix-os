@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Same signed optical-insets probe, Native302 and clean283 launcher; only Framework changes.
 module main
 

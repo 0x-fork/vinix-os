@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module accountcore
 
 pub const ssh_directory_review_header = 'vinix-ssh-reconciliation\t1'

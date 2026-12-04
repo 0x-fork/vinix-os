@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native-only276 follow-up; retained274 fixed execution is the explicit red baseline.
 module main
 

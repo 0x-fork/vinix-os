@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ioprio_get(2)/ioprio_set(2): validation, 16-bit storage, argument words and
 // error order; inheritance by fork, threads and exec; process-group and user
 // aggregation in fresh groups and uids; unprivileged limits; kcmp(KCMP_IO).

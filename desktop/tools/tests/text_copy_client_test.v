@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn test_text_copy_client_snapshots_raw_bytes_and_requires_matching_acknowledgement() {

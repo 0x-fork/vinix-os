@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module virtio_9p
 
 fn test_two_actual_channels_close_and_quarantine_isolation() {

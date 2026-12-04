@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Meaningful evidence refusals use private copies and resealed JSON digests.
 module main
 

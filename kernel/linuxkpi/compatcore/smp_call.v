@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native boot-only Linux CSD queues. Original record access lives in headercore;
 // transport is a real native maskable IPI. Callbacks are fast and nonblocking.
 @[translated]

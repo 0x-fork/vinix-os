@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // A bounded VAPP v10 peer for diagnostics, without a compositor or input device.
 module probedesktop
 

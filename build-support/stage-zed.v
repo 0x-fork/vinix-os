@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Stage Alpine's native ARM64 Zed in a private musl/Vulkan runtime.
 module main
 

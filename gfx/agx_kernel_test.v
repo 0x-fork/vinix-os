@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Runs gfx's Apple GPU kernel without one: an interpreter of the instructions
 // the assembler emits, decoded from their bits, executes the kernel for every
 // pixel of random batches, and the result must be the CPU executor's to the

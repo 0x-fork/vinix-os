@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The Linux-PAM sshd stack invokes vinix-auth with a fixed operation. PAM
 // passes the password on a pipe, with no line ending.
 module sshauth

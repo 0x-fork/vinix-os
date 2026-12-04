@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // ART contract probe for the authenticator callback Binder and Parcelable surface.
 module main
 

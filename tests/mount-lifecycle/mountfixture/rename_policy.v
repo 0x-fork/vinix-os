@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module mountfixture
 
 fn mount_rename_result(odir int, old &char, ndir int, name &char, operation int, expected int) {

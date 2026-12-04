@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Cross-build a frozen desktop and the native Emacs launcher without sharing app caches.
 module main
 

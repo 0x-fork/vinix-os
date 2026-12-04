@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Real upstream FFmpeg lifecycle through signed app/runtime packages.
 module main
 

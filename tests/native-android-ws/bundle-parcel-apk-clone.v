@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Consolidate exactly two identical extracted APKs; original sealing follows.
 module main
 

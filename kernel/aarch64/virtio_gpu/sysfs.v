@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module virtio_gpu
 
 // Linux's sysfs entries for a GPU on the VirtIO-MMIO transport: the platform

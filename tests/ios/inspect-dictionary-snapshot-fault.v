@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independently map the dictionary checkpoint's null read to the Mach-O image.
 module main
 

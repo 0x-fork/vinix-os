@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Existence and xattr queries use exact admitted metadata paths.
 module winequeryclosure
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Resume only host controls from the interrupted, reviewed six-build attempt.
 module main
 

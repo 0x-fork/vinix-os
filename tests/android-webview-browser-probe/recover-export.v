@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Recover a repeated raw archive only when it matches the original UART header.
 // The ordinary strict collector must still validate the reconstructed transfer.
 module main

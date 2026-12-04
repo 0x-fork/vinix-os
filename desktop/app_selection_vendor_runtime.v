@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Vendor glibc libraries stay private and never replace the Alpine desktop.
 module main
 

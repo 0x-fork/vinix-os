@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
+
 module t6050power
 
 pub const apple_pmgr_uuid = '42F1AD20-5320-3803-8A70-05104BD5FBA7'

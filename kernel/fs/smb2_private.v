@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module fs
 
 // Raw options include a password. Neither initial mounts nor remounts may

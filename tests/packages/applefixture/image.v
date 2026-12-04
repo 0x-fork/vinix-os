@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module applefixture
 
 fn put(mut bytes []u8, offset int, value u64, width int) {

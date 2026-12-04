@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Keep the target harness's GCC ABI while consuming its frozen sysroot.
 module main
 

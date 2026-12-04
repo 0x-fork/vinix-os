@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Mission17B qualification only. NFS server provisioning belongs to the parent.
 module main
 

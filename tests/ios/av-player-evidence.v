@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Complete, external evidence for the AVFoundation playback metadata checkpoint.
 module main
 

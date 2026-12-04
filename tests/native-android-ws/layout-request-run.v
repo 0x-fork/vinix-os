@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Three ART variants: Framework329/Native315, Framework332/Native315, and332/332.
 module main
 

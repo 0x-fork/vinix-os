@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Immediate native entry names only; child objects are never opened or followed.
 module winedircontent
 

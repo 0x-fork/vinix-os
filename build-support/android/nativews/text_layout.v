@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Text metrics use the same TrueType advances as the WS Canvas. Android text
 // offsets are UTF-16 indices; native rendering keeps UTF-8 byte ranges separate.
 @[translated]

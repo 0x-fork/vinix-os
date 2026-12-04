@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Privacy-safe account pump diagnostics over the exact browser polling image.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module compathost
 
 fn test_sparse_disk_capacity_and_blockcount_limits() {

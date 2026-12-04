@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Build the pinned Neovim distribution without executing target generators.
 import crypto.sha256
 import json2

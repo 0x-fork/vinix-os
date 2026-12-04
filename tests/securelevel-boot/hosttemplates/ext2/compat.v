@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The original fault fixture models the non-journaled filesystem branch.
 // Keep current production signatures without substituting production bodies.
 module ext2

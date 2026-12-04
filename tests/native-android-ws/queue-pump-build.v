@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native-only284: qualified276 native83 plus queue/runtime fairness; framework282.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // Run: v -path '@vlib|compat/ios|@vmodules' run this_file LLVM_AS FRESH_EXTERNAL_DIR

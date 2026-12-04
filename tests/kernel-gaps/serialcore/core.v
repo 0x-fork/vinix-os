@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Route PID 1's native verdicts to QEMU's serial console on x86.
 module serialcore
 

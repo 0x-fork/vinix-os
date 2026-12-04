@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module planguest
 #include <time.h>
 struct C.timespec { mut: tv_sec i64; tv_nsec i64 }

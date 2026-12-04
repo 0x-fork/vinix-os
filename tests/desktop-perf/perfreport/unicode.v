@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Unicode 13.0 decimal and printable properties preserve the original host
 // parser and diagnostic spelling, including unassigned characters.
 module perfreport

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Integer readouts borrow model-owned strings. Only formatted history labels
 // belong to the current frame; the frame pool owns the bounded element list.
 module main

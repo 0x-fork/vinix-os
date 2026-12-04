@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Original independent static-key and page-type C fixtures; no runtime implementation.
 module typefixture
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 import os
 
 fn require(value bool, message string) ! { if !value { return error(message) } }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 // A 16-byte integer aggregate has the native CFUUIDBytes return ABI on ARM64:

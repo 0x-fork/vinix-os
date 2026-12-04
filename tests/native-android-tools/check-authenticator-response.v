@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Response wire surface and DEX build guard. Runtime semantics are exercised by
 // tests/native-android-ws/authenticator-response-fixture.v on ART.
 module main

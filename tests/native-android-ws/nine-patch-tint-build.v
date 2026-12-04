@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework315: exact sealed312 generators plus stateful NinePatchDrawable tint.
 module main
 

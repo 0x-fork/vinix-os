@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module main
 
 fn swift_enum_store_single_checked(value u64, which u32, cases u32, metadata u64, callback u64) ! {

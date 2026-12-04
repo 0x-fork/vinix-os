@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Native V calls the unchanged upstream work/SRCU header primitives directly.
 // The separate object keeps those headers out of the main generated kernel.
 @[translated]

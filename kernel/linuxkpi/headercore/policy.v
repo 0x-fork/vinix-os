@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Runtime pointer and scheduler policy; compiler primitives and constant native
 // expressions are generated separately from structured ABI metadata.
 @[translated]

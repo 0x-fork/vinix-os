@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Isolate 4 KiB guest / 16 KiB host shared-file mapping semantics. No Wine
 // or package qualification and no pledge/unveil coverage is claimed.
 module main

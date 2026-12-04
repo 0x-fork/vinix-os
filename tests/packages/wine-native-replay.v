@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Replay a retained x86 rollback image without copying its runtime or ISO.
 module main
 

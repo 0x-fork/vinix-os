@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Metadata-only audit; checksum-attested deletion plans remain diagnostic.
 module main
 

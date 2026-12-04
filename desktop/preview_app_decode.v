@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // stb's ordinary PNG loader can grow the inflated IDAT buffer beyond the image
 // header's dimensions. Preflight the exact compressed bytes with its fixed
 // output-buffer inflater before handing them to the ordinary image decoder.

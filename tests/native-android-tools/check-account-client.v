@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Surface/assembly checks, not an ART completion or real Google login claim.
 module main
 

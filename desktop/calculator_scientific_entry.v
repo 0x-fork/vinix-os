@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // EE edits the displayed operand. Root uses the existing pending binary state.
 module main
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent Linux clock-control fixture; original predicates and tags retained.
 @[translated]
 module clockfixture

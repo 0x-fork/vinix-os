@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Signed guest regression for lookup identity/order and opt-in diagnostic work.
 module main
 

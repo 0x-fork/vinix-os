@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Framework325: exact sealed322 generators plus Activity permission callbacks and the default child drawing order.
 module main
 

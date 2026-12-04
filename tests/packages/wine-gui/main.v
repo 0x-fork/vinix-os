@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Private authenticated X11, real USER32 painting/input and natural GUI close.
 module main
 

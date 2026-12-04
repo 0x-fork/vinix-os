@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module nvimcompat
 
 pub const libuv_define = 'VINIX_LIBUV_NO_IO_URING'

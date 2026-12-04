@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module winecutfixture
 
 fn test_names_are_unique_sorted_and_keep_small_fixture() {

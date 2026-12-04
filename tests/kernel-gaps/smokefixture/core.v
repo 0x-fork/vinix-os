@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Independent Linux ABI smoke fixture; expectations match the frozen C test.
 @[has_globals]
 module smokefixture

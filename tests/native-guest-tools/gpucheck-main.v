@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // Boot tests/gpucheck/guest.c on aarch64 with tools/gpucheck in /sbin and the
 // root that tests/omarchy-mesa/stage.v staged as a read-only ext2 disk.
 module main

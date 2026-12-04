@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // The unchanged security fixture and verdicts, using the hardware harness's
 // FAT boot medium on ARM instead of the legacy El Torito ISO.
 module main

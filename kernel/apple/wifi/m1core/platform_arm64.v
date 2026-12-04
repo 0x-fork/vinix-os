@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 module m1core
 fn m1_clock_us() u64 {
  mut c := u64(0); mut f := u64(0)

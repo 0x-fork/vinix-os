@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2026 Alexander Medvednikov
 // PID 1 observes real processes; all credentials and session actions enter
 // through the compositor's graphical input, driven by the host's QMP client.
 module main
