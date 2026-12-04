@@ -53,8 +53,11 @@ Implausibly slow estimates above 48 hours remain in `Calculating…` state.
 
 ## Reading, caching and parsing
 
-Both views use the same five-second, monotonic-clock cache, which holds the
-whole reading. Refresh or selecting Battery requests a new sample immediately.
+The compositor polls the battery for the taskbar with a five-second,
+monotonic-clock cache that holds the whole reading. It supplies its latest
+reading and session history when the separate Settings process builds a frame.
+Settings keeps device polling as a fallback and requests a new sample
+immediately on Refresh or when selecting Battery.
 A failed poll replaces the previous reading whole, so no status or estimate is
 left beside a percentage that is gone. A monotonic-clock failure also
 invalidates the cache. No read is performed on every repaint within the cache
@@ -90,10 +93,11 @@ each call, and the files are read through one `DeviceIO` made once rather than
 one boxed per call. `power_memory_test.v` measures this. A poll is about ten
 small reads every five seconds.
 
-The session history retains the most recent 64 percentage changes in a fixed
-allocation-free ring. The graph places those samples on a real 24-hour time
-axis and does not invent data before the desktop began sampling. History is not
-persisted across reboots.
+The compositor's session history retains the most recent 64 percentage
+changes in a fixed allocation-free ring. Settings shows that history when
+opened or reopened. The graph spans the last 24 hours and draws from the
+earliest available sample. Starting a new compositor session starts a new
+history.
 
 Absent devices, access denial, malformed text and I/O/stale-sample errors have
 separate Settings messages. Static percentage and remaining-hour labels avoid

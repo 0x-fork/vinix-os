@@ -86,6 +86,12 @@ fn main() {
 		desktop.clipboard.close_request()
 		return
 	}
+	if arguments().contains('--battery-history-integration') {
+		desktop_ignore_broken_pipe()
+		mut desktop := Desktop{}
+		check_settings_battery_history_client(mut desktop)
+		return
+	}
 	if arguments().contains('--prepare-precision-gui') {
 		image := integration_resize_source()
 		defer { unsafe { image.free() } }
@@ -612,6 +618,7 @@ fn check_current_utility_workflow_clients(mut desktop Desktop) {
 	check_programmer_calculator_client(mut desktop)
 	check_editor_selection_client(home)
 	check_settings_search_client(mut desktop)
+	check_settings_battery_history_client(mut desktop)
 	check_activity_view_client(home, mut desktop)
 	check_terminal_copy_client(mut desktop)
 	check_preview_orientation_client(home, mut desktop)
@@ -2799,6 +2806,36 @@ fn check_settings_search_client(mut desktop Desktop) {
 	assert tree_has_id(keyboard, 'settings.keyboard.enable.3')
 	free_tree(keyboard)
 	println('IPC Settings sidebar scrolling, search and keyboard pane navigation passed')
+}
+
+fn check_settings_battery_history_client(mut desktop Desktop) {
+	factory := app_factory_named('vinix-settings') or { panic('Settings is not registered') }
+	previous_cache := desktop_battery_cache
+	defer { desktop_battery_cache = previous_cache }
+	start := desktop_monotonic_ms() / 2
+	desktop_battery_cache = BatteryCache{}
+	desktop_battery_cache.store(start, BatteryReading{ percent: 80, source: .device })
+	for _ in 0 .. 2 {
+		mut app := start_remote_app_at_with_timeout(arguments()[0], factory, mut desktop,
+			app_response_timeout_ms) or { panic(err) }
+		defer { close_remote(mut app) }
+		app.handle(settings_category_actions[settings_categories.index(.battery)]) or { panic(err) }
+		desktop_battery_cache.store(desktop_monotonic_ms(), BatteryReading{
+			percent: 68
+			source: .supply
+			status: .discharging
+			to_empty_s: 7200
+		})
+		tree := app.build(ui2.rect(0, 0, 760, 576)) or { panic(err) }
+		defer { free_tree(tree) }
+		assert integration_tree_text(tree, 'settings.battery.percent') or { '' } == '68%'
+		assert integration_tree_text(tree, 'settings.battery.estimate') or { '' } == 'About 2 hours'
+		assert tree_has_id(tree, 'settings.battery.graph.current')
+		graph := integration_tree_element(tree, 'settings.battery.graph') or { panic('missing graph') }
+		assert graph.children.any(it.box.bg == battery_level && it.frame.height == 2
+			&& it.frame.y == battery_graph_y(80, int(graph.frame.height)))
+	}
+	println('IPC Settings renders session battery history on open and reopen')
 }
 
 fn integration_tree_has_image(element ui2.Element, path string) bool {

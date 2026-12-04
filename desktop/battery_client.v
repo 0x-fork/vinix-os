@@ -759,7 +759,17 @@ fn (mut cache BatteryCache) store(now_ms u64, next BatteryReading) {
 	cache.history.observe(now_ms, cache.value)
 }
 
-// Settings and the taskbar run on one compositor thread and share this state.
+// An in-process consumer uses the same cache as the taskbar. Remote Settings
+// starts from the compositor's snapshot and can take a newer local reading.
+fn (mut cache BatteryCache) use_snapshot(snapshot BatteryCache) {
+	if cache.initialized && cache.polled_ms > snapshot.polled_ms {
+		cache.history = snapshot.history
+		cache.history.observe(cache.polled_ms, cache.value)
+	} else {
+		unsafe { *cache = snapshot }
+	}
+}
+
 fn (mut cache BatteryCache) poll(now_ms u64, force bool, reader fn () int) int {
 	if now_ms == ~u64(0) {
 		cache.fail_clock()

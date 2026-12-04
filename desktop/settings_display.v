@@ -289,6 +289,13 @@ fn (a &SettingsApp) display_pane(width int) []ui2.Element {
 	return out
 }
 
+fn (a &SettingsApp) poll_battery() bool {
+	reading := a.battery_reading()
+	observed_ms := a.battery_history().observed_ms
+	percent := a.battery_read(false)
+	return percent != reading.percent || a.battery_history().observed_ms != observed_ms
+}
+
 fn (a &SettingsApp) battery_pane(width int, height int) []ui2.Element {
 	inner := width - 2 * settings_padding
 	// Nothing offscreen is built, so nothing offscreen can become a hit target.

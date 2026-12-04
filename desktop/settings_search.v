@@ -598,6 +598,9 @@ fn (mut a SettingsApp) poll() bool {
 	if a.wifi_job != unsafe { nil } || (a.category == .wifi && !a.searching()) {
 		if a.poll_wifi(desktop_monotonic_ms()) { return true }
 	}
+	if a.category == .battery && !a.searching() {
+		if a.poll_battery() { return true }
+	}
 	if a.category.service_name().len > 0 { return a.refresh_session_settings(false) }
 	return a.expire_search_escape(desktop_monotonic_ms())
 }

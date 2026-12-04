@@ -78,7 +78,8 @@ const app_extended_renderer = u32(256)
 const app_extended_window_title = u32(512)
 // The hosted client accepts a Kitty key record and its legacy text fallback.
 const app_extended_physical_keys = u32(1024)
-const app_extended = app_extended_luna | app_extended_taskbar_visibility | app_extended_client_frame | app_extended_toolbar_glyphs | app_extended_pointer_speed | app_extended_controls | app_extended_wallpapers | app_extended_settings_icons | app_extended_renderer | app_extended_window_title
+const app_extended_battery_history = u32(2048)
+const app_extended = app_extended_luna | app_extended_taskbar_visibility | app_extended_client_frame | app_extended_toolbar_glyphs | app_extended_pointer_speed | app_extended_controls | app_extended_wallpapers | app_extended_settings_icons | app_extended_renderer | app_extended_window_title | app_extended_battery_history
 const app_extended_option = '--app-extended='
 const app_extended_mark = [u8(`V`), `E`, `X`, `T`]!
 
@@ -1336,6 +1337,12 @@ fn run_app_process(options AppProcessOptions) {
 		desktop_request_scale(state.requested_scale)
 		match command {
 			.build {
+				if options.name == 'vinix-settings' && options.extended & app_extended_battery_history != 0
+					&& payload.len > 0 {
+					if snapshot := decode_battery_snapshot(unsafe { payload.str.vbytes(payload.len) }) {
+						desktop_battery_cache.use_snapshot(snapshot)
+					}
+				}
 				// Each application process owns its own frame-array pool. Make the
 				// preceding response's slots reusable before constructing this one;
 				// only the compositor's copy was reset previously, so every click
@@ -1712,7 +1719,18 @@ fn (mut a RemoteApp) build(size ui2.Rect) !ui2.Element {
 		return decode_app_tree(a.tree)
 	}
 	a.drop_tree()
-	reply := a.transact(.build, width, height, '')!
+	mut snapshot := []u8{}
+	if a.process_name == 'vinix-settings' && a.peer_extended & app_extended_battery_history != 0
+		&& desktop_battery_cache.history.initialized {
+		snapshot = encode_battery_snapshot(&desktop_battery_cache)
+	}
+	defer {
+		if snapshot.cap > 0 {
+			unsafe { snapshot.free() }
+		}
+	}
+	payload := if snapshot.len > 0 { unsafe { tos(snapshot.data, snapshot.len) } } else { '' }
+	reply := a.transact(.build, width, height, payload)!
 	if !reply.ok {
 		return app_reply_error(reply)
 	}

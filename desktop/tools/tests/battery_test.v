@@ -132,6 +132,55 @@ fn test_battery_history_graph_and_estimate_are_rendered() {
 	assert marker.frame.x == 450
 }
 
+fn test_battery_snapshot_keeps_wrapped_samples_gaps_and_newer_refresh() {
+	mut desktop_cache := BatteryCache{}
+	for index in 0 .. battery_history_capacity + 1 {
+		desktop_cache.store(u64(index) * 1000, BatteryReading{
+			percent: 70 + index % 2
+			source: .device
+		})
+	}
+	desktop_cache.store(65_000, BatteryReading{ percent: battery_io, source: .supply })
+	failed_wire := encode_battery_snapshot(&desktop_cache)
+	failed := decode_battery_snapshot(failed_wire) or { panic(err) }
+	assert failed.reading == desktop_cache.reading
+	assert failed.history.count == battery_history_capacity && !failed.history.contiguous
+	assert failed.history.observed_ms == 65_000 && failed.history.last_valid_ms == 64_000
+	for index in 0 .. failed.history.count {
+		assert failed.history.sample(index) == desktop_cache.history.sample(index)
+	}
+	unsafe { failed_wire.free() }
+
+	desktop_cache.store(66_000, BatteryReading{
+		percent: 60
+		source: .supply
+		status: .charging
+		mains: true
+		mains_online: true
+		to_full_s: 7200
+	})
+	wire := encode_battery_snapshot(&desktop_cache)
+	defer { unsafe { wire.free() } }
+	snapshot := decode_battery_snapshot(wire) or { panic(err) }
+	assert snapshot.reading == desktop_cache.reading
+	assert snapshot.history.contiguous
+	assert !snapshot.history.sample(snapshot.history.count - 1).connected
+	if _ := decode_battery_snapshot(wire[..wire.len - 1]) {
+		assert false, 'accepted a truncated battery snapshot'
+	}
+	mut settings_cache := BatteryCache{}
+	settings_cache.use_snapshot(snapshot)
+	assert settings_cache.reading == snapshot.reading && settings_cache.history.count == snapshot.history.count
+	settings_cache.store(67_000, BatteryReading{ percent: 61, source: .device })
+	settings_cache.use_snapshot(snapshot)
+	assert settings_cache.value == 61 && settings_cache.polled_ms == 67_000
+	assert settings_cache.history.sample(settings_cache.history.count - 1) == BatterySample{
+		at_ms: 67_000
+		percent: 61
+		connected: true
+	}
+}
+
 __global (
 	battery_fixture_reading BatteryReading
 )
@@ -147,6 +196,19 @@ fn battery_supply_fixture(percent int, status BatteryStatus) {
 		source:  .supply
 		status:  status
 	}
+}
+
+fn test_settings_poll_extends_a_flat_battery_graph() {
+	mut app := battery_fixture_app()
+	app.battery_reading = battery_fixture_reading_read
+	battery_supply_fixture(73, .full)
+	app.handle(battery_category_action) or { panic(err) }
+	assert !app.poll()
+	battery_fixture_now_ms = 3_600_000
+	assert app.poll()
+	root := app.build(ui2.rect(0, 0, 696, 376)) or { panic(err) }
+	graph := element_named(root, 'settings.battery.graph') or { panic('missing battery graph') }
+	assert graph.children.any(it.box.bg == battery_level && it.frame.width >= 19)
 }
 
 fn battery_pane_text(mut app SettingsApp, id string) string {
