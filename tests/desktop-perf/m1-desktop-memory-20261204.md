@@ -67,3 +67,31 @@ The deployment used the running M1's RAM-backed root.
 Evidence is archived at
 `~/.local/state/vinix/m1-desktop-50mb.9RL5i2/m1-desktop-50mb-evidence.tar.gz`.
 Its SHA-256 is `8d097cd79646912d5e826ff2f68306d381fefd7b58d6c269208c63174f275782`.
+
+## Reusing the scanout during quiet frames
+
+Before this reload, the physical M1 compositor had 53,520 KiB (52.3 MiB)
+resident in `smaps`. With Witty, Settings and Activity Monitor open at
+2560×1600, the final build's 13 `/proc/PID/stat` samples over 60 seconds
+ranged from 35,040 to 35,216 KiB. The median was 35,104 KiB (34.3 MiB), and
+the following `smaps` snapshot showed 34,816 KiB (34.0 MiB).
+
+The compositor can draw into the existing scanout after five quiet seconds
+on a compatible single display. It preserves the existing pixel packing on
+the M1's 10-bit scanout. Window drags, sustained large redraws, Aero glass
+and screen sharing use the buffered path. DRM reported 1,232 KiB
+resident while idle, down from 17,232 KiB before the change. The
+[test window](m1-scanout-window.v) submitted 20 large frames. DRM residency
+returned to 17,232 KiB during the redraws and fell back to 1,232 KiB after
+they stopped.
+
+All 32 gfx tests and the desktop cursor, glass and screen sharing clipboard
+suites passed. The live ARM64 build used source revision `ffc31a21e047`.
+The installed and running executable matched SHA-256
+`8d9d96e698f8a645dcc2a1f1446b769e7560f58e0aa5ac689d9bd89952be26b2`
+after the temporary deployment files were removed. The deployment used the
+running M1's RAM-backed root.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-desktop-40mb.F6fPdW/m1-desktop-40mb-evidence.tar.gz`.
+Its SHA-256 is `10a4d48e363264e82738a9febbeb7765a5e824f701000e401606e05d563486d6`.
