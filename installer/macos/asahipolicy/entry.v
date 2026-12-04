@@ -97,6 +97,11 @@ fn install(mut a py.Arena, context &Context) ! {
 pub fn execute(arguments []string) !int {
 	if arguments == ['--help'] {
 		println('Usage: vinix-auto\nRun the V installer policy with the verified prepared Asahi SDK. VINIX_TARGET_DISK and VINIX_SPACE_BYTES come from the confirmed GUI selection. Authentication stays in the upstream terminal UI.')
+		println('       vinix-auto --prepare-branding STAGE1 STAGE2 NEW_OUTPUT_DIRECTORY')
+		return 0
+	}
+	if arguments.len == 4 && arguments[0] == '--prepare-branding' {
+		prepare_branding(arguments[1], arguments[2], arguments[3])!
 		return 0
 	}
 	if arguments.len == 4 && arguments[0] == '--prepare-boot' {

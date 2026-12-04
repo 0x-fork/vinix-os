@@ -105,6 +105,34 @@ are read by the upstream terminal UI and are never passed through the V app.
 The first-party policy is implemented in [V](asahipolicy/README.md). The verified
 upstream archive retains its own third-party CPython framework and modules.
 
+## Startup branding
+
+New installs appear as **Vinix** with the Vinix V icon in Startup Options.
+Both m1n1 stages use a black splash. The installer generates the icon and
+blanks the recognized splash pixels in the verified upstream images before
+starting disk preparation.
+
+For a Vinix installation that reuses a Fedora or Asahi boot entry, macOS owns
+the existing name and icon. In macOS, use `diskutil apfs listVolumeGroups` to
+identify its APFS stub System volume. Match the ESP against the `chainload=`
+PARTUUID in that stub's `Finish Installation.app/Contents/Resources/boot.bin`.
+Copy that stage 1 boot object and the matching ESP's `m1n1/boot.bin` to a backup
+directory, then prepare replacements from those copies:
+
+```sh
+v -gc none -o /tmp/vinix-auto installer/macos/native-auto
+/tmp/vinix-auto --prepare-branding /path/to/stage1.bin /path/to/stage2.bin /path/to/new-candidate
+```
+
+The command produces `logo.icns`, `m1n1-stage1.bin`, and `m1n1-stage2.bin`.
+It accepts the installer images and the Fedora v1.4.21 splash layout read
+back from the M1. It stops on unknown image layouts. From macOS, back up and
+replace `.VolumeIcon.icns` on the mounted stub, then rename that System volume
+to `Vinix` with `diskutil rename <stub-system-device> Vinix`. Save the stage 2
+candidate as `m1n1/boot.bin` on the matching ESP. Install the stage 1 candidate
+using `kmutil configure-boot` in the stub's paired Recovery as described in
+the [m1n1 installation guide](https://asahilinux.org/docs/sw/m1n1-user-guide/#stage-1-as-fuos).
+
 ## First boot
 
 The normal macOS flow must end in a full shutdown, not a warm restart. The

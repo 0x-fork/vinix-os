@@ -11,8 +11,10 @@ struct BootProfiles {
 }
 
 struct BootProfile {
-	external_boot bool
-	partitions    []BootPartition
+	name            string
+	default_os_name string
+	external_boot   bool
+	partitions      []BootPartition
 }
 
 struct BootPartition {
@@ -37,6 +39,7 @@ fn test_ssd_profile_only_seeds_the_new_system_partition() {
 	assert !os.exists(profile)
 	prepare_boot(work, kernel, false)!
 	live := json2.decode[BootProfiles](os.read_file(profile)!)!.os_list[0]
+	assert live.name == 'Vinix' && live.default_os_name == 'Vinix'
 	assert live.external_boot && live.partitions.len == 1 && live.partitions[0].expand
 	assert !os.exists(seed_path)
 
@@ -52,6 +55,7 @@ fn test_ssd_profile_only_seeds_the_new_system_partition() {
 	os.write_file_array(kernel, elf)!
 	prepare_boot(work, kernel, true)!
 	ssd := json2.decode[BootProfiles](os.read_file(profile)!)!.os_list[0]
+	assert ssd.name == 'Vinix' && ssd.default_os_name == 'Vinix'
 	assert !ssd.external_boot && ssd.partitions.len == 2
 	assert ssd.partitions[0].type_ == 'EFI' && !ssd.partitions[0].expand
 	assert ssd.partitions[1].type_ == 'Linux' && ssd.partitions[1].expand

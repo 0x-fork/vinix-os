@@ -172,6 +172,11 @@ echo "Preparing Vinix boot package..."
 /bin/mkdir -p "$WORK/os" "$WORK/package/esp/EFI/BOOT" \
     "$WORK/package/esp/boot" "$WORK/package/esp/m1n1"
 /usr/bin/unzip -p "$UEFI_ARCHIVE" esp/m1n1/boot.bin > "$WORK/package/esp/m1n1/boot.bin"
+"$WORK/vinix-auto" --prepare-branding "$WORK/boot/m1n1.bin" \
+    "$WORK/package/esp/m1n1/boot.bin" "$WORK/branding"
+/bin/mv "$WORK/branding/logo.icns" "$WORK/logo.icns"
+/bin/mv "$WORK/branding/m1n1-stage1.bin" "$WORK/boot/m1n1.bin"
+/bin/mv "$WORK/branding/m1n1-stage2.bin" "$WORK/package/esp/m1n1/boot.bin"
 /bin/cp "$LOADER" "$WORK/package/esp/EFI/BOOT/BOOTAA64.EFI"
 /bin/cp "$KERNEL" "$WORK/package/esp/boot/vinix"
 /bin/cp "$INITRAMFS" "$WORK/package/esp/boot/initramfs.tar"
