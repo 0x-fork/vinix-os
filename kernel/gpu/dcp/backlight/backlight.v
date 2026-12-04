@@ -62,7 +62,7 @@ fn set_error(code int) {
 // Called by the opt-in t8103 IOMFB transport only after its firmware handshake
 // has found the real internal-panel backlight service and scale.
 pub fn register_panel(layout Layout, maximum u32, write_limit u32, scale u32, initial_raw u32,
-	initial_known bool, context voidptr, notify fn (voidptr)) ?&Backlight {
+	initial_known bool, boost_at_boot bool, context voidptr, notify fn (voidptr)) ?&Backlight {
 	if panel_registered || notify == unsafe { nil } {
 		errno.set(errno.ebusy)
 		return none
@@ -81,6 +81,9 @@ pub fn register_panel(layout Layout, maximum u32, write_limit u32, scale u32, in
 	if state.set_online(true) != .ok {
 		errno.set(errno.eio)
 		return none
+	}
+	if boost_at_boot {
+		state.enable_boot_boost()
 	}
 	mut res := &Backlight{
 		state: state

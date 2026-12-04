@@ -53,6 +53,7 @@ mut:
 	actual_valid      bool
 	pending           bool
 	inflight          bool
+	boot_boost        bool
 }
 
 const interpolation_scale = u32(1024)
@@ -405,6 +406,29 @@ pub fn (mut s State) request(nits u32) Status {
 	return .ok
 }
 
+// Apply two desktop brightness steps to the first measured boot level.
+pub fn (mut s State) enable_boot_boost() {
+	s.boot_boost = true
+	s.apply_boot_boost()
+}
+
+fn (mut s State) apply_boot_boost() {
+	if !s.boot_boost || !s.actual_valid {
+		return
+	}
+	s.boot_boost = false
+	if s.have_request || s.actual >= s.maximum || s.maximum == min_nits {
+		return
+	}
+	span := s.maximum - min_nits
+	base := if s.actual > min_nits { s.actual - min_nits } else { u32(0) }
+	percent := (base * 100 + span / 2) / span + 10
+	target := if percent < 100 { min_nits + (span * percent + 50) / 100 } else { s.maximum }
+	if target > s.actual {
+		s.request(target)
+	}
+}
+
 pub fn (mut s State) write(text []u8) Status {
 	nits := parse_nits(text) or { return .invalid }
 	return s.request(nits)
@@ -478,6 +502,7 @@ pub fn (mut s State) publish(raw_nits u32) Status {
 	}
 	s.actual = raw_nits / s.scale
 	s.actual_valid = true
+	s.apply_boot_boost()
 	return .ok
 }
 

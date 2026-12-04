@@ -184,6 +184,45 @@ fn prepare_token(mut state State, mut swap []u8) u64 {
 	return token
 }
 
+fn test_boot_boost_uses_two_steps_once() {
+	mut state := new_test_state(.v13_3, 394, 1000, true)
+	assert state.set_online(true) == .ok
+	state.enable_boot_boost()
+	assert state.requested == 88
+	assert state.actual == 50
+	mut swap := []u8{len: 0x468}
+	token := prepare_token(mut state, mut swap)
+	assert state.complete(token, true) == .ok
+	assert state.publish(88_000) == .ok
+	assert !state.pending
+	assert state.requested == 88
+}
+
+fn test_boot_boost_waits_for_readback_and_respects_the_write_limit() {
+	mut state := State{}
+	assert state.initialise_limited(.v13_3, 420, 394, 1000, 0, false) == .ok
+	assert state.set_online(true) == .ok
+	state.enable_boot_boost()
+	assert !state.pending
+	assert state.publish(360_000) == .ok
+	assert state.requested == 394
+	assert state.pending
+
+	assert state.initialise_limited(.v13_3, 420, 394, 1000, 420_000, true) == .ok
+	assert state.set_online(true) == .ok
+	state.enable_boot_boost()
+	assert !state.pending
+	assert state.publish(360_000) == .ok
+	assert !state.pending
+
+	assert state.initialise_limited(.v13_3, 420, 394, 1000, 0, false) == .ok
+	assert state.set_online(true) == .ok
+	state.enable_boot_boost()
+	assert state.request(120) == .ok
+	assert state.publish(50_000) == .ok
+	assert state.requested == 120
+}
+
 fn test_j313_write_limit_keeps_the_firmware_readback() {
 	mut state := State{}
 	assert state.initialise_limited(.v13_3, 420, 394, 1000, 420000, true) == .ok

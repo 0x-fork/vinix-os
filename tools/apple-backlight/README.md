@@ -22,6 +22,12 @@ start DCP when using the built-in panel. The `desktop-basic`, `desktop-sound`
 and `studio` profiles skip the DCP probe. Shell deployments can request it
 with `--apple-dcp`.
 
+Add `vinix.apple_backlight_boost=1` to a Limine entry to raise brightness by
+two desktop steps (10 percentage points) on that boot. The internal-panel DCP
+driver must come online and report a brightness level. The increase is capped
+at the panel's writable maximum. Use Limine's temporary entry editor for a
+single boot.
+
 To try the built-in panel path for one boot on an existing automatic install,
 edit the **Vinix** entry in Limine and remove `vinix.display=auto`. Keep
 `vinix.apple_dcp=1` on the command line.
@@ -97,7 +103,7 @@ MMIO, firmware messaging, or floating point. It provides:
 - Strict whole-write decimal parsing, bounded inputs and range checking.
 - Coalesced requests, at most one active brightness transaction, unique retry
   tokens, rejection of stale/duplicate completions, retained requests after
-  failure and suspend, and no change to the inherited brightness on attachment.
+  failure and suspend, and an optional brightness increase at boot.
 - Separate requested and firmware-reported brightness. A successful submission
   never invents an actual measurement. Property 15 is divided by the nonzero
   `Brightness_Scale` supplied by the transport.
@@ -215,7 +221,7 @@ matching the backlight service, and obtaining the panel maximum and
 `Brightness_Scale`, the transport calls:
 
 ```v
-register_panel(layout, maximum, write_limit, scale, initial_raw, initial_known,
+register_panel(layout, maximum, write_limit, scale, initial_raw, initial_known, boost_at_boot,
     context, notify) ?&Backlight
 ```
 

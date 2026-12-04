@@ -1450,7 +1450,8 @@ fn register_real_backlight(mut transport RealTransport) {
 	} else {
 		backlight.Layout.v13_3
 	}
-	device := backlight.register_panel(layout, transport.panel.maximum_nits, transport.panel.write_limit_nits, transport.brightness_scale, transport.actual_raw_nits, transport.have_actual, voidptr(transport), real_backlight_notify) or {
+	boost_at_boot := devcore.boot_flag('vinix.apple_backlight_boost=', false)
+	device := backlight.register_panel(layout, transport.panel.maximum_nits, transport.panel.write_limit_nits, transport.brightness_scale, transport.actual_raw_nits, transport.have_actual, boost_at_boot, voidptr(transport), real_backlight_notify) or {
 		println('dcp-backlight: failed to register /dev/apple-panel-bl')
 		return
 	}
