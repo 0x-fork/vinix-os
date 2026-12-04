@@ -499,10 +499,10 @@ fn (mut d Desktop) capture_window_thumbnail(index int) {
 			if right > limit_x {
 				right = limit_x
 			}
-			a := unsafe { d.canvas.pixels[top * stride + left] }
-			b := unsafe { d.canvas.pixels[top * stride + right] }
-			c := unsafe { d.canvas.pixels[bottom * stride + left] }
-			e := unsafe { d.canvas.pixels[bottom * stride + right] }
+			a := d.canvas.pixel_at(top * stride + left)
+			b := d.canvas.pixel_at(top * stride + right)
+			c := d.canvas.pixel_at(bottom * stride + left)
+			e := d.canvas.pixel_at(bottom * stride + right)
 			rb := ((a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (e & 0xff00ff)) >> 2
 			g := ((a & 0x00ff00) + (b & 0x00ff00) + (c & 0x00ff00) + (e & 0x00ff00)) >> 2
 			d.windows[index].thumbnail[row * width + column] = (rb & 0xff00ff) | (g & 0x00ff00)

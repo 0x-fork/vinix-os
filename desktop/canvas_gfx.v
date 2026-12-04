@@ -104,10 +104,12 @@ fn (mut c Canvas) release() {
 		desktop_gfx_device.free_texture(mut texture)
 		c.gpu_texture = unsafe { nil }
 		c.gpu_address = 0
-	} else if c.pixels != unsafe { nil } {
+	} else if c.pixels != unsafe { nil } && !c.borrowed_scanout {
 		unsafe { free(voidptr(c.pixels)) }
 	}
 	c.pixels = unsafe { nil }
+	c.borrowed_scanout = false
+	c.scanout_10bit = false
 }
 
 // begin_scene starts recording a scene when a GPU draws this canvas.
@@ -196,9 +198,7 @@ fn (c &Canvas) record_pixel(x int, y int, color u32, a u32) {
 			// No scratch memory left: this pixel is drawn by the CPU, after
 			// everything before it.
 			c.sync()
-			unsafe {
-				c.pixels[y * c.stride + x] = blend(c.pixels[y * c.stride + x], color, a)
-			}
+			c.blend_at(y * c.stride + x, color, a)
 			return
 		}
 		patch.open = true
@@ -283,7 +283,15 @@ fn desktop_close_patches() {
 // texture describes the canvas's backing pixels to gfx.
 @[inline]
 fn (c &Canvas) texture() gfx.Texture {
-	return gfx.view(c.pixels, c.gpu_address, c.physical_width, c.physical_height, c.stride, .xrgb8888)
+	return c.texture_for_width(c.physical_width)
+}
+
+@[inline]
+fn (c &Canvas) texture_for_width(width int) gfx.Texture {
+	if c.scanout_10bit {
+		return gfx.wrap_10bit_scanout(c.pixels, width, c.physical_height, c.stride)
+	}
+	return gfx.view(c.pixels, c.gpu_address, width, c.physical_height, c.stride, .xrgb8888)
 }
 
 // physical_clip is the clip rectangle on the backing pixel grid.

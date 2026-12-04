@@ -31,6 +31,8 @@ mut:
 	r_shift u32
 	g_shift u32
 	b_shift u32
+	scanout_compatible bool
+	scanout_10bit bool
 	graphics_claimed bool
 	identity sessioncore.Text
 	origin_x int
@@ -84,6 +86,10 @@ fn open_framebuffer(path string) !Framebuffer {
 	}
 	gpu_present_startup_stage(c'framebuffer memory mapped')
 
+	direct := var.red.offset == 16 && var.green.offset == 8 && var.blue.offset == 0
+	xrgb8888 := direct && var.red.length == 8 && var.green.length == 8 && var.blue.length == 8
+	xrgb2101010 := var.red.offset == 20 && var.green.offset == 10 && var.blue.offset == 0
+		&& var.red.length == 10 && var.green.length == 10 && var.blue.length == 10
 	return Framebuffer{
 		identity: sessioncore.text(path) or { desktop_close(fd); return error('invalid framebuffer path') }
 		fd:      fd
@@ -92,11 +98,30 @@ fn open_framebuffer(path string) !Framebuffer {
 		height:  height
 		stride:  stride
 		size:    size
-		direct:  var.red.offset == 16 && var.green.offset == 8 && var.blue.offset == 0
+		direct:  direct
 		r_shift: var.red.offset
 		g_shift: var.green.offset
 		b_shift: var.blue.offset
+		scanout_compatible: (xrgb8888 || xrgb2101010) && var.xoffset == 0 && var.yoffset == 0
+			&& var.transp.length == 0 && var.red.msb_right == 0 && var.green.msb_right == 0
+			&& var.blue.msb_right == 0
+		scanout_10bit: xrgb2101010
 	}
+}
+
+// Borrow the already presented image. The framebuffer keeps ownership of the
+// mapping, and only a single output can back the entire desktop this way.
+fn (fb &Framebuffer) borrow_canvas(mut canvas Canvas) {
+	if !fb.graphics_claimed || !fb.scanout_compatible || fb.extra_count != 0
+		|| fb.base == unsafe { nil } || canvas.gpu_texture == unsafe { nil }
+		|| canvas.physical_width != fb.width || canvas.physical_height != fb.height {
+		return
+	}
+	canvas.release()
+	canvas.pixels = fb.base
+	canvas.stride = fb.stride
+	canvas.borrowed_scanout = true
+	canvas.scanout_10bit = fb.scanout_10bit
 }
 
 @[inline]
@@ -136,6 +161,7 @@ fn (mut fb Framebuffer) claim_graphics() {
 fn (mut fb Framebuffer) present(canvas &Canvas, _ int) {
 	if fb.fd<0 { return }
 	fb.claim_graphics()
+	if canvas.borrowed_scanout { return }
 	if fb.extra_count>0 { fb.present_viewport(canvas); for i in 0 .. fb.extra_count { fb.extra[i].present_viewport(canvas) }; return }
 	// One gfx copy into the scanout memory, converting the layout if the
 	// display wants red first.
@@ -172,7 +198,7 @@ fn (mut fb Framebuffer) present_damages(canvas &Canvas, first DamageRect, second
 }
 
 fn (mut fb Framebuffer) present_frame_damage(canvas &Canvas, damage &FrameDamage) {
-	if fb.fd<0 { return }
+	if fb.fd < 0 || canvas.borrowed_scanout { return }
 	if !damage.valid() {
 		return
 	}

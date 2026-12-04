@@ -3,6 +3,47 @@
 // loops the desktop drew with before it used gfx.
 module gfx
 
+fn test_10bit_scanout_packs_composited_pixels_across_rows_and_chunks() {
+	mut device := open_backend(.cpu) or { panic(err) }
+	defer { device.close() }
+	mut commands := device.new_command_buffer()
+	defer { commands.free() }
+	width, height, stride := 555, 17, 560
+	mut xrgb_pixels := []u32{len: stride * height}
+	mut scanout_pixels := []u32{len: stride * height}
+	mut source_pixels := []u32{len: width * height}
+	mut mask_pixels := []u8{len: width * height, init: 94}
+	defer {
+		unsafe {
+			xrgb_pixels.free()
+			scanout_pixels.free()
+			source_pixels.free()
+			mask_pixels.free()
+		}
+	}
+	for i in 0 .. source_pixels.len {
+		source_pixels[i] = 0x8f000000 | (u32(i) * u32(2654435761) & 0xffffff)
+	}
+	source := wrap(source_pixels.data, width, height, width, .xrgb8888)
+	mask := wrap(mask_pixels.data, width, height, width, .a8)
+	target := wrap(xrgb_pixels.data, width, height, stride, .xrgb8888)
+	scanout := wrap_10bit_scanout(scanout_pixels.data, width, height, stride)
+	for destination in [&target, &scanout]! {
+		commands.fill(destination, destination.bounds(), 0x734521)
+		commands.set_scissor(Rect{17, 2, 530, 13})
+		commands.copy(&source, Rect{0, 0, width, 3}, destination, 0, 1)
+		commands.scale(&source, Rect{0, 0, 280, 7}, destination, Rect{8, 3, 544, 10}, .bilinear)
+		commands.blend_fill(destination, Rect{0, 6, width, 4}, 0x628cb5, 142)
+		commands.mask(&mask, Rect{0, 0, width, 3}, destination, 4, 11, 0x804422, 220)
+		commands.image(&source, Rect{0, 4, width, 5}, destination, 0, 6)
+		commands.clear_scissor()
+		commands.commit() or { panic(err) }
+	}
+	for i in 0 .. scanout_pixels.len {
+		assert scanout_pixels[i] == pack_10bit_scanout(xrgb_pixels[i])
+	}
+}
+
 struct Rng {
 mut:
 	state u64 = 0x9e3779b97f4a7c15

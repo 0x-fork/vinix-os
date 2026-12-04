@@ -28,6 +28,8 @@ const default_frame_interval_ms = i64(16)
 const default_idle_interval_ms = i64(1000)
 const heap_trim_idle_ms = u64(5000)
 const heap_trim_interval_ms = u64(30000)
+const scanout_idle_ms = u64(5000)
+const scanout_busy_frame_ms = u64(250)
 
 struct Options {
 	framebuffer     string = '/dev/fb0'
@@ -356,6 +358,8 @@ fn main() {
 
 	mut stats := FrameStats{}
 	mut next_heap_trim := desktop.idle.now() + heap_trim_idle_ms
+	mut next_idle_scanout := desktop.idle.now() + scanout_idle_ms
+	mut last_large_frame := u64(0)
 	mut damage := &FrameDamage{}
 	defer { unsafe { free(damage) } }
 	// Registration and the app picker drew into the same canvas; the desktop
@@ -460,6 +464,10 @@ fn main() {
 		// After this pass's input: how long nobody has touched the machine, and
 		// whether that turns the display off or asks for sleep.
 		desktop.idle_tick()
+		if desktop.canvas.borrowed_scanout && (desktop.theme().glass || desktop.screen_share.phase() != .off) {
+			desktop.restore_buffered_canvas()
+			desktop.dirty = true
+		}
 		other_dirty := desktop.dirty
 		// While the display is off nothing is composed or presented. Whatever
 		// changes in the meantime is repainted, whole, when it comes back on.
@@ -526,6 +534,12 @@ fn main() {
 			desktop.tick_screen_share(false)
 			if desktop.dirty { continue }
 			idle_now := desktop.idle.now()
+			if desktop_renderer.active == .gfx && !desktop.theme().glass
+				&& desktop.screen_share.phase() == .off && idle_now != ~u64(0)
+				&& idle_now >= next_idle_scanout && idle_now >= desktop.idle.timer.last_input_ms
+				&& idle_now - desktop.idle.timer.last_input_ms >= scanout_idle_ms {
+				fb.borrow_canvas(mut desktop.canvas)
+			}
 			if idle_now >= next_heap_trim && idle_now >= desktop.idle.timer.last_input_ms
 				&& idle_now - desktop.idle.timer.last_input_ms >= heap_trim_idle_ms {
 				desktop_trim_heap()
@@ -548,7 +562,7 @@ fn main() {
 		// (keyboard input, a window opening, etc.), which need the whole frame.
 		partial_drag_frame := desktop.drag.kind == .move && desktop.drag_damage.valid
 			&& pointer_dirty && !background_dirty && !keyboard_dirty && !capture_dirty && !other_dirty
-		full_frame := desktop.dirty && !partial_drag_frame
+		mut full_frame := desktop.dirty && !partial_drag_frame
 		desktop.dirty = false
 		if !full_frame {
 			if partial_drag_frame {
@@ -558,6 +572,26 @@ fn main() {
 			if desktop.theme().glass {
 				// Glass keeps what is behind it in cells. See glass.v.
 				damage.align_to_glass()
+			}
+		}
+		draw_now := desktop.idle.now()
+		recent_input := draw_now != ~u64(0) && draw_now >= desktop.idle.timer.last_input_ms
+			&& draw_now - desktop.idle.timer.last_input_ms < scanout_idle_ms
+		// A periodic app refresh can cover most of the screen even when idle.
+		// Keep the GPU canvas for interactive drawing or sustained large updates.
+		large_frame := full_frame || damage.area() > damage_area(desktop.canvas_damage()) / 4
+		busy := large_frame && last_large_frame != 0 && draw_now >= last_large_frame
+			&& draw_now - last_large_frame <= scanout_busy_frame_ms
+		if large_frame && draw_now != ~u64(0) {
+			last_large_frame = draw_now
+		}
+		if recent_input || desktop.drag.kind != .none_ || busy {
+			if draw_now != ~u64(0) {
+				next_idle_scanout = draw_now + scanout_idle_ms
+			}
+			if desktop.canvas.borrowed_scanout {
+				desktop.restore_buffered_canvas()
+				full_frame = true
 			}
 		}
 		desktop.paint_full = full_frame

@@ -122,7 +122,7 @@ fn (d &Desktop) screen_share_frame() remoteshare.Frame {
 		width:    d.canvas.physical_width
 		height:   d.canvas.physical_height
 		stride:   d.canvas.stride
-		withheld: d.screen_share_private_frame
+		withheld: d.screen_share_private_frame || d.canvas.scanout_10bit
 	}
 }
 

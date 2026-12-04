@@ -68,6 +68,14 @@ fn row8(s Surface, x int, y int) &u8 {
 }
 
 fn execute(c &Command) {
+	if c.dst.scanout_10bit && c.op != .fill {
+		execute_10bit_scanout(c)
+		return
+	}
+	execute_texture(c)
+}
+
+fn execute_texture(c &Command) {
 	match c.op {
 		.fill { execute_fill(c) }
 		.blend { execute_blend(c) }
@@ -75,6 +83,49 @@ fn execute(c &Command) {
 		.scale { execute_scale(c) }
 		.mask { execute_mask(c) }
 		.image { execute_image(c) }
+	}
+}
+
+@[inline]
+pub fn pack_10bit_scanout(pixel u32) u32 {
+	return (pixel & 0xff0000) << 4 | (pixel & 0xff00) << 2 | (pixel & 0xff)
+}
+
+@[inline]
+pub fn unpack_10bit_scanout(pixel u32) u32 {
+	return (pixel >> 4) & 0xff0000 | (pixel >> 2) & 0xff00 | (pixel & 0xff)
+}
+
+// Compose in XRGB using a stack row, then pack the result into the scanout.
+// Translating the full scale mapping along with the clip keeps its sample
+// phase identical across row boundaries.
+fn execute_10bit_scanout(c &Command) {
+	mut pixels := [256]u32{}
+	reads_destination := c.op == .blend || c.op == .mask || c.op == .image
+	for y in c.clip.y .. c.clip.y + c.clip.h {
+		for x := c.clip.x; x < c.clip.x + c.clip.w; x += pixels.len {
+			width := int_min(pixels.len, c.clip.x + c.clip.w - x)
+			row := row32(c.dst, x, y)
+			if reads_destination {
+				for i in 0 .. width {
+					unsafe { pixels[i] = unpack_10bit_scanout(row[i]) }
+				}
+			}
+			mut piece := *c
+			piece.dst = Surface{ data: unsafe { &pixels[0] }, stride: width, format: .xrgb8888 }
+			piece.clip = Rect{0, 0, width, 1}
+			if c.op == .scale {
+				piece.target.x -= x
+				piece.target.y -= y
+			} else {
+				piece.source.x += x - c.clip.x
+				piece.source.y += y - c.clip.y
+			}
+			execute_texture(&piece)
+			for i in 0 .. width {
+				unsafe { row[i] = pack_10bit_scanout(pixels[i]) }
+			}
+		}
 	}
 }
 
@@ -86,7 +137,7 @@ fn execute_fill(c &Command) {
 		}
 		return
 	}
-	color := color_for(c.dst.format, c.color)
+	color := if c.dst.scanout_10bit { pack_10bit_scanout(c.color) } else { color_for(c.dst.format, c.color) }
 	for y in c.clip.y .. c.clip.y + c.clip.h {
 		row := row32(c.dst, c.clip.x, y)
 		for i := 0; i < w; i++ {

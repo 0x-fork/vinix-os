@@ -48,6 +48,9 @@ mut:
 	stride          int
 	pixels          &u32 = unsafe { nil }
 	clip            Clip
+	// When idle, an output can lend its scanout in place of owned pixels.
+	borrowed_scanout bool
+	scanout_10bit bool
 	// Where the GPU sees the pixels, when one draws this canvas; see
 	// canvas_gfx.v. An application's own canvas has none.
 	gpu_address u64
@@ -228,10 +231,7 @@ fn (mut c Canvas) blend_pixel(x int, y int, color u32, coverage u32) {
 	for offset_y := 0; offset_y < c.scale && physical_y + offset_y < c.physical_height; offset_y++ {
 		row := (physical_y + offset_y) * c.stride
 		for offset_x := 0; offset_x < c.scale && physical_x + offset_x < c.physical_width; offset_x++ {
-			unsafe {
-				idx := row + physical_x + offset_x
-				c.pixels[idx] = blend(c.pixels[idx], color, a)
-			}
+			c.blend_at(row + physical_x + offset_x, color, a)
 		}
 	}
 }
@@ -249,10 +249,7 @@ fn (mut c Canvas) blend_pixel_now(x int, y int, color u32, coverage u32) {
 			physical_x := x * c.scale + offset_x
 			physical_y := y * c.scale + offset_y
 			if physical_x < c.physical_width && physical_y < c.physical_height {
-				unsafe {
-					index := physical_y * c.stride + physical_x
-					c.pixels[index] = blend(c.pixels[index], color, a)
-				}
+				c.blend_at(physical_y * c.stride + physical_x, color, a)
 			}
 		}
 	}
@@ -310,22 +307,31 @@ fn (mut c Canvas) blend_physical_pixel(x int, y int, color u32, coverage u32) {
 		c.record_pixel(x, y, color, a)
 		return
 	}
-	unsafe {
-		index := y * c.stride + x
-		c.pixels[index] = blend(c.pixels[index], color, a)
-	}
+	c.blend_at(y * c.stride + x, color, a)
+}
+
+@[inline]
+fn (c &Canvas) pixel_at(index int) u32 {
+	pixel := unsafe { c.pixels[index] }
+	return if c.scanout_10bit { gfx.unpack_10bit_scanout(pixel) } else { pixel }
+}
+
+@[inline]
+fn (mut c Canvas) blend_at(index int, color u32, coverage u32) {
+	pixel := blend(c.pixel_at(index), color, coverage)
+	unsafe { c.pixels[index] = if c.scanout_10bit { gfx.pack_10bit_scanout(pixel) } else { pixel } }
 }
 
 @[inline]
 fn (c &Canvas) logical_pixel(x int, y int) u32 {
 	c.sync()
-	return unsafe { c.pixels[y * c.scale * c.stride + x * c.scale] }
+	return c.pixel_at(y * c.scale * c.stride + x * c.scale)
 }
 
 fn (mut c Canvas) clear(color u32) {
 	mut commands := desktop_gfx()
 	// The whole backing store, the padding at the end of each row included.
-	whole := gfx.view(c.pixels, c.gpu_address, c.stride, c.physical_height, c.stride, .xrgb8888)
+	whole := c.texture_for_width(c.stride)
 	commands.fill(&whole, whole.bounds(), color)
 	desktop_gfx_run(mut commands)
 }

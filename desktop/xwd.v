@@ -225,7 +225,8 @@ fn obs_capture_presented(canvas &Canvas) {
 		|| surface.height != obs_capture_height {
 		return
 	}
-	if surface.width == canvas.physical_width && surface.height == canvas.physical_height {
+	if surface.width == canvas.physical_width && surface.height == canvas.physical_height
+		&& !canvas.scanout_10bit {
 		for y := 0; y < surface.height; y++ {
 			unsafe {
 				vmemcpy(&surface.pixels[y * surface.bytes_per_line],
@@ -239,7 +240,7 @@ fn obs_capture_presented(canvas &Canvas) {
 		row := unsafe { &u32(&surface.pixels[y * surface.bytes_per_line]) }
 		for x := 0; x < surface.width; x++ {
 			source_x := x * canvas.physical_width / surface.width
-			unsafe { row[x] = canvas.pixels[source_y * canvas.stride + source_x] }
+			unsafe { row[x] = canvas.pixel_at(source_y * canvas.stride + source_x) }
 		}
 	}
 }

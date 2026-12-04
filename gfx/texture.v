@@ -33,6 +33,7 @@ pub:
 mut:
 	handle u32
 	bytes  u64
+	scanout_10bit bool
 }
 
 // wrap describes memory the program owns as a texture, without copying it.
@@ -46,6 +47,14 @@ pub fn wrap(data voidptr, width int, height int, stride int, format Format) Text
 		storage: .external
 		data:    data
 	}
+}
+
+// wrap_10bit_scanout describes a CPU render target using fbdev's RGB channel
+// offsets 20, 10 and 0. The compositor stores eight bits per channel there.
+pub fn wrap_10bit_scanout(data voidptr, width int, height int, stride int) Texture {
+	mut target := wrap(data, width, height, stride, .xrgb8888)
+	target.scanout_10bit = true
+	return target
 }
 
 // view describes a rectangle of device memory the program keeps itself, such

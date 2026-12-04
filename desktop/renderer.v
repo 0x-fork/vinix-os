@@ -253,6 +253,15 @@ fn desktop_gfx_use_cpu() {
 	desktop_write_renderer_status()
 }
 
+// A full repaint after switching gives the new buffer its complete contents
+// and saves cursor backing from those pixels.
+fn (mut d Desktop) restore_buffered_canvas() {
+	d.canvas.release()
+	d.canvas = new_screen_canvas(d.canvas.width, d.canvas.height, d.canvas.physical_width,
+		d.canvas.physical_height, d.canvas.scale)
+	d.cursor_backing.box = DamageRect{}
+}
+
 fn desktop_gfx_close() {
 	desktop_gfx_recording = false
 	if desktop_gfx_commands != unsafe { nil } {

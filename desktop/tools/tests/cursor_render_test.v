@@ -17,6 +17,61 @@ fn cursor_test_pixels(d &Desktop) []u32 {
 	return pixels
 }
 
+fn test_idle_scanout_keeps_partial_frames_and_cursor_pixels() {
+	desktop_gfx_close()
+	desktop_gfx_use(gfx.recording_device())
+	mut screen := []u32{len: 176 * 100}
+	mut fb := Framebuffer{
+		fd: 0
+		base: unsafe { &u32(screen.data) }
+		width: 160
+		height: 100
+		stride: 176
+		r_shift: 20
+		g_shift: 10
+		scanout_compatible: true
+		scanout_10bit: true
+		graphics_claimed: true
+	}
+	mut d := Desktop{ canvas: new_screen_canvas(160, 100, 160, 100, 1), pointer_x: 15, pointer_y: 15 }
+	defer {
+		d.canvas.release()
+		d.free_wallpaper()
+		desktop_gfx_close()
+		unsafe {
+			d.cursor_backing.pixels.free()
+			screen.free()
+		}
+	}
+	tree := cursor_test_tree(0x113355)
+	updated := cursor_test_tree(0x8ca1b9)
+	defer {
+		free_tree(tree)
+		free_tree(updated)
+	}
+	d.render_clipped(tree, d.damage_clip(d.canvas_damage()), false)
+	fb.present(&d.canvas, 1)
+	fb.borrow_canvas(mut d.canvas)
+	assert d.canvas.borrowed_scanout && d.canvas.gpu_address == 0
+	assert d.canvas.stride == 176
+
+	d.on_pointer_move(52, 34)
+	d.move_cursor()
+	mut damage := FrameDamage{}
+	damage.add(DamageRect{x: 50, y: 30, w: 32, h: 24, valid: true})
+	d.render_partial_frame(updated, mut damage, false)
+	fb.present_frame_damage(&d.canvas, &damage)
+
+	d.restore_buffered_canvas()
+	assert !d.canvas.borrowed_scanout && d.canvas.gpu_address != 0
+	d.render_clipped(updated, d.damage_clip(d.canvas_damage()), false)
+	for y in 0 .. 100 {
+		for x in 0 .. 160 {
+			assert screen[y * fb.stride + x] == gfx.pack_10bit_scanout(d.canvas.pixel_at(y * d.canvas.stride + x))
+		}
+	}
+}
+
 fn test_canvas_records_open_patches_before_reusing_scratch() {
 	desktop_gfx_close()
 	desktop_gfx_use(gfx.recording_device())

@@ -207,7 +207,7 @@ fn capture_pixel(canvas &Canvas, backing &CursorBacking, x int, y int) u32 {
 			return backing.pixels[(y - top) * width + x - left]
 		}
 	}
-	return unsafe { canvas.pixels[y * canvas.stride + x] }
+	return canvas.pixel_at(y * canvas.stride + x)
 }
 
 fn capture_png_bytes(canvas &Canvas) ![]u8 {

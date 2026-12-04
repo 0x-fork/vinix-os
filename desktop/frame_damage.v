@@ -17,6 +17,8 @@
 // recomposing anything at all.
 module main
 
+import gfx
+
 // damage_union is the smallest rectangle covering both. An invalid side is
 // ignored.
 fn damage_union(a DamageRect, b DamageRect) DamageRect {
@@ -92,6 +94,14 @@ mut:
 
 fn (f &FrameDamage) valid() bool {
 	return f.count > 0
+}
+
+fn (f &FrameDamage) area() i64 {
+	mut total := i64(0)
+	for i in 0 .. f.count {
+		total += damage_area(f.rects[i])
+	}
+	return total
 }
 
 // add records a rectangle, folding it into one already there when they
@@ -276,7 +286,15 @@ fn (mut d Desktop) copy_cursor_backing(box DamageRect, area DamageRect, to_backi
 		unsafe {
 			canvas_pixel := &d.canvas.pixels[y * d.canvas.stride + x0]
 			backing_pixel := &d.cursor_backing.pixels[(y - box.y * scale) * stride + x0 - box.x * scale]
-			if to_backing {
+			if d.canvas.scanout_10bit {
+				for x in 0 .. x1 - x0 {
+					if to_backing {
+						backing_pixel[x] = gfx.unpack_10bit_scanout(canvas_pixel[x])
+					} else {
+						canvas_pixel[x] = gfx.pack_10bit_scanout(backing_pixel[x])
+					}
+				}
+			} else if to_backing {
 				vmemcpy(backing_pixel, canvas_pixel, bytes)
 			} else {
 				vmemcpy(canvas_pixel, backing_pixel, bytes)

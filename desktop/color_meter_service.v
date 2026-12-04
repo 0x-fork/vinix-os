@@ -207,7 +207,7 @@ fn color_meter_pixel(desktop &Desktop, x int, y int) u32 {
 			}
 		}
 	}
-	return unsafe { canvas.pixels[y * canvas.stride + x] } & 0xffffff
+	return canvas.pixel_at(y * canvas.stride + x) & 0xffffff
 }
 
 fn color_meter_sample(desktop &Desktop, request ColorMeterRequest) ColorMeterReport {

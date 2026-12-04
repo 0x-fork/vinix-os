@@ -25,6 +25,7 @@ struct Surface {
 	format Format
 	// The same memory as the GPU sees it, or zero where it does not.
 	gpu_address u64
+	scanout_10bit bool
 }
 
 fn surface_of(t &Texture) Surface {
@@ -33,6 +34,7 @@ fn surface_of(t &Texture) Surface {
 		stride:      t.stride
 		format:      t.format
 		gpu_address: t.gpu_address
+		scanout_10bit: t.scanout_10bit
 	}
 }
 
@@ -234,7 +236,7 @@ fn (cb &CommandBuffer) aligned(src &Texture, from Rect, dst &Texture, x int, y i
 }
 
 fn (mut cb CommandBuffer) copy_with(src &Texture, from Rect, dst &Texture, x int, y int, flags u8) {
-	if !src.is_valid() || !dst.is_valid() || !formats_copy(src.format, dst.format) {
+	if !src.is_valid() || !dst.is_valid() || src.scanout_10bit || !formats_copy(src.format, dst.format) {
 		cb.reject('copy between incompatible textures')
 		return
 	}
@@ -268,7 +270,7 @@ pub fn (mut cb CommandBuffer) copy_opaque(src &Texture, from Rect, dst &Texture,
 
 fn (mut cb CommandBuffer) scale_with(src &Texture, from Rect, dst &Texture, to Rect, filter Filter,
 	flags u8) {
-	if !src.is_valid() || !dst.is_valid() || src.format == .a8 || dst.format == .a8 {
+	if !src.is_valid() || !dst.is_valid() || src.scanout_10bit || src.format == .a8 || dst.format == .a8 {
 		cb.reject('scale needs 32-bit textures')
 		return
 	}
@@ -335,7 +337,7 @@ pub fn (mut cb CommandBuffer) mask(mask &Texture, from Rect, dst &Texture, x int
 // source pixel is 0xAARRGGBB in the source's format: its alpha is the coverage
 // its color is mixed in at. 255 replaces the pixel and 0 leaves it alone.
 pub fn (mut cb CommandBuffer) image(src &Texture, from Rect, dst &Texture, x int, y int) {
-	if !src.is_valid() || !dst.is_valid() || src.format == .a8 || dst.format == .a8 {
+	if !src.is_valid() || !dst.is_valid() || src.scanout_10bit || src.format == .a8 || dst.format == .a8 {
 		cb.reject('image needs 32-bit textures')
 		return
 	}
