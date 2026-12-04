@@ -538,13 +538,9 @@ fn (a &SettingsApp) language_pane(width int) []ui2.Element {
 	columns := 3
 	choice_width := (inner - (columns - 1) * settings_row_gap) / columns
 
-	mut out := frame_elements(desktop_languages.len + 3)
-	mut y := settings_padding
-
-	out << settings_heading(tr('settings.language.heading'), y, width)
-	y += 22
-	out << settings_note(tr('settings.language.note'), y, width)
-	y += 22
+	mut out := frame_elements(desktop_languages.len + 1)
+	out << settings_heading(tr('settings.language.heading'), settings_padding, width)
+	y := settings_padding + 22
 	for index, language in desktop_languages {
 		column := index % columns
 		row := index / columns
@@ -552,10 +548,6 @@ fn (a &SettingsApp) language_pane(width int) []ui2.Element {
 			settings_padding + column * (choice_width + settings_row_gap), y + row * (28 +
 			settings_row_gap), choice_width, settings.language == language)
 	}
-	rows := (desktop_languages.len + columns - 1) / columns
-	y += rows * (28 + settings_row_gap) + 6
-	out << settings_note(tr('settings.language.apps_note'), y, width)
-
 	return out
 }
 
