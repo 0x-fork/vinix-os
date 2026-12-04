@@ -29,6 +29,20 @@ source `dd52d6868`. The desktop ISOs reuse the November 28 desktop archives.
 Checksums and serial logs are retained under
 `/Users/alex/.local/state/vinix/iso-partition.S9LOCa/`.
 
+## Installed Zsh history
+
+Use a desktop ISO that includes Witty. Build
+`tests/iso-partition-install/historyguest/main.c.v` as a static guest executable
+with `tests/kernel-gaps` on the V module path. In the fixture initramfs, install
+it as `/sbin/init` and install the static executable built from
+`tests/witty-terminal/redraw_memory.c.v` as
+`/usr/libexec/witty-history-test`. Preserve the ISO's Zsh startup files.
+
+Run the partition installer test with `--zsh-history`. After installation, the
+runner boots with the ISO detached. The guest starts Witty as an unprivileged
+account on the installed disk, verifies that history is saved while Zsh is
+still open, and uses Up and Ctrl+R to recall commands in a fresh Witty process.
+
 ## Btrfs fixture
 
 On Linux with Btrfs tools, prepare a disposable filesystem image. These

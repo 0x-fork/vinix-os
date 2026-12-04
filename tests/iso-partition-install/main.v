@@ -15,13 +15,15 @@ const wrote = 'VINIX REBOOT PERSISTENCE: WROTE MARKER, REBOOTING'
 const passed = 'VINIX REBOOT PERSISTENCE: PASS'
 const dev_marker = 'VINIX INSTALLED DEVELOPMENT:'
 const desktop_painted = dev_marker + ' DESKTOP PAINTED'
+const history_marker = 'VINIX INSTALLED ZSH:'
 
-enum Development {
+enum FixtureMode {
 	none
 	ordinary
 	kernel
 	desktop
 	desktop_seat
+	zsh_history
 }
 
 fn main() {
@@ -35,15 +37,16 @@ fn main() {
 	}
 	mode := if os.args.len == 6 {
 		match os.args[5] {
-			'--development' { Development.ordinary }
-			'--kernel-development' { Development.kernel }
-			'--desktop-development' { if os.args[1] == 'arm64' { Development.desktop } else { Development.none } }
-			'--desktop-seat' { if os.args[1] == 'arm64' { Development.desktop_seat } else { Development.none } }
-			else { Development.none }
+			'--development' { FixtureMode.ordinary }
+			'--kernel-development' { FixtureMode.kernel }
+			'--desktop-development' { if os.args[1] == 'arm64' { FixtureMode.desktop } else { FixtureMode.none } }
+			'--desktop-seat' { if os.args[1] == 'arm64' { FixtureMode.desktop_seat } else { FixtureMode.none } }
+			'--zsh-history' { FixtureMode.zsh_history }
+			else { FixtureMode.none }
 		}
-	} else { Development.none }
+	} else { FixtureMode.none }
 	if (os.args.len !in [5, 7] && mode == .none) || os.args[1] !in ['amd64', 'arm64'] {
-		eprintln('usage: run amd64|arm64 FIXTURE_ISO QMP_CLIENT NEW_STATE_DIR [--development | --kernel-development | --desktop-development | --desktop-seat | BTRFS_VOLUME SHARED_BTRFS_VOLUME]')
+		eprintln('usage: run amd64|arm64 FIXTURE_ISO QMP_CLIENT NEW_STATE_DIR [--development | --kernel-development | --desktop-development | --desktop-seat | --zsh-history | BTRFS_VOLUME SHARED_BTRFS_VOLUME]')
 		eprintln('       run --verify-development-disk amd64|arm64 DISPOSABLE_DISK QMP_CLIENT NEW_STATE_DIR')
 		exit(2)
 	}
@@ -89,7 +92,7 @@ fn write_at(path string, at i64, value string) ! {
 	file.write_string(value)!
 }
 
-fn check(arch string, iso string, qmp string, state string, volumes []string, mode Development) ! {
+fn check(arch string, iso string, qmp string, state string, volumes []string, mode FixtureMode) ! {
 	os.mkdir(state)!
 	disk := os.join_path(state, 'target.img')
 	use_btrfs := volumes.len != 0
@@ -106,20 +109,23 @@ fn check(arch string, iso string, qmp string, state string, volumes []string, mo
 	if use_btrfs {
 		check_btrfs_install(arch, iso, qmp, state, disk, volumes)!
 	} else {
-		development := mode != .none
+		history := mode == .zsh_history
+		development := mode != .none && !history
+		refused_marker := if history { history_marker + ' LIVE ROOT' }
+			else if development { dev_marker + ' REFUSED LIVE ROOT' } else { wrote }
+		installed_marker := if history { history_marker + ' INSTALLED ROOT' }
+			else if development { dev_marker + ' INSTALLED ROOT' } else { wrote }
 		occupied := system_start * sector + (128 << 20)
 		occupied_data := 'unrelated data in the proposed system partition'
 		write_at(disk, occupied, occupied_data)!
-		boot(arch, iso, qmp, state, disk, 'refused',
-			if development { dev_marker + ' REFUSED LIVE ROOT' } else { wrote }, false)!
+		boot(arch, iso, qmp, state, disk, 'refused', refused_marker, false)!
 		if read_at(disk, boot_start * sector, 64 << 20)!.any(it != 0)
 			|| read_at(disk, system_start * sector, 1024)!.any(it != 0)
 			|| read_at(disk, occupied, occupied_data.len)!.bytestr() != occupied_data {
 			return error('the installer wrote to an occupied target')
 		}
 		write_at(disk, occupied, '\x00'.repeat(occupied_data.len))!
-		boot(arch, iso, qmp, state, disk, 'installed',
-			if development { dev_marker + ' INSTALLED ROOT' } else { wrote }, false)!
+		boot(arch, iso, qmp, state, disk, 'installed', installed_marker, false)!
 		if development {
 			build := match mode {
 				.desktop, .desktop_seat { 'disk-desktop-build' }
@@ -131,7 +137,8 @@ fn check(arch string, iso string, qmp string, state string, volumes []string, mo
 			boot(arch, '', qmp, state, disk, verify, dev_marker + ' PASS', false)!
 			for name in [build, verify] { require_development_mount(state, name)! }
 		} else {
-			boot(arch, '', qmp, state, disk, 'disk-only', passed, false)!
+			boot(arch, '', qmp, state, disk, 'disk-only',
+				if history { history_marker + ' PASS' } else { passed }, false)!
 		}
 	}
 	if primary != read_at(disk, 0, primary.len)!
@@ -288,7 +295,8 @@ fn wait_for(mut vm os.Process, log string, expected string, menu bool, timeout t
 		contents := os.read_file(log) or { '' }
 		observed := if menu { serial_text(contents) } else { contents }
 		if observed.contains(expected) { return }
-		if contents.contains('VINIX BTRFS: FAIL') || contents.contains(dev_marker + ' FAIL') {
+		if contents.contains('VINIX BTRFS: FAIL') || contents.contains(dev_marker + ' FAIL')
+			|| contents.contains(history_marker + ' FAIL') {
 			return error('guest checks failed in ${log}')
 		}
 		if !vm.is_alive() { break }

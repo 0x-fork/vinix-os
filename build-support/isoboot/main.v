@@ -75,6 +75,34 @@ fn mtools_environment(stamp AssemblyTime) map[string]string {
 	return env
 }
 
+fn require_zsh_history(archive string) ! {
+	listing := os.exec_opt(['tar', '-tf', archive])!
+	if listing.exit_code != 0 {
+		return error('could not list ISO initramfs: ${listing.output.trim_space()}')
+	}
+	mut members := map[string]string{}
+	for name in listing.output.split_into_lines() {
+		members[name.trim_string_left('./')] = name
+	}
+	if 'bin/zsh' !in members && 'usr/bin/zsh' !in members {
+		return
+	}
+	// The installer copies this archive to disk. Check the payload here so
+	// a cached image cannot omit the startup configuration for new accounts.
+	for path in ['etc/zsh/zshrc', 'etc/zsh/zshrc.d/vinix-history.zsh'] {
+		name := members[path] or {
+			return error('ISO initramfs is missing /${path}. Rebuild the userland or desktop initramfs.')
+		}
+		config := os.exec_opt(['tar', '-xOf', archive, name])!
+		if config.exit_code != 0 || config.output.trim_space() == '' {
+			return error('ISO initramfs has no readable /${path}')
+		}
+		if path == 'etc/zsh/zshrc' && !config.output.contains('/etc/zsh/zshrc.d/') {
+			return error('ISO initramfs /etc/zsh/zshrc does not load the Vinix history configuration')
+		}
+	}
+}
+
 fn build(root string, efi string, limine string, bios_sys string, extra string, image_id_dir string) ! {
 	if extra.contains('\n') || extra.contains('\r') {
 		return error('the kernel command line must be a single line')
@@ -83,6 +111,7 @@ fn build(root string, efi string, limine string, bios_sys string, extra string, 
 	disk := os.join_path(stage, 'installer.raw')
 	config := os.join_path(stage, 'limine.conf')
 	boot := os.join_path(root, 'boot')
+	require_zsh_history(os.join_path(boot, 'initramfs.tar'))!
 	stamp := assembly_time()!
 	append_image_id(root, efi, image_id_dir, stamp)!
 	env := mtools_environment(stamp)
