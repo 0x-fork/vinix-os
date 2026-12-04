@@ -43,6 +43,17 @@ runner boots with the ISO detached. The guest starts Witty as an unprivileged
 account on the installed disk, verifies that history is saved while Zsh is
 still open, and uses Up and Ctrl+R to recall commands in a fresh Witty process.
 
+Both architectures passed in QEMU with ISO assembly and test source
+`f816d1d85032bd328459612d32a1c854654c7f6f`. The fixture ISOs reused the
+partition-install kernels from `dd52d6868` and retained desktop userland,
+with the current Zsh history configuration and Witty packages staged into
+the test archives. ISO assembly also rejected the cached pre-fix archive
+and passed the reproducible build checks on both architectures.
+
+The evidence archive has SHA-256
+`7aa58b80403fd98732ae39dc0f1bdd5e4040e15e3420cd13ae7a6dbf8cd2b86b`.
+[Evidence archive](/Users/alex/.local/state/vinix/iso-zsh-history.syglOe/evidence.tar.gz)
+
 ## Btrfs fixture
 
 On Linux with Btrfs tools, prepare a disposable filesystem image. These
