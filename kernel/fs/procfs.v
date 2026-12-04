@@ -621,6 +621,7 @@ fn (this &ProcFSResource) contents() string {
 			text.add('\nOwnerLimit: '); text.add_unsigned(usage.owner_limit)
 			text.add('\nCharged: '); text.add_unsigned(usage.bytes)
 			text.add('\nAccounts: '); text.add_unsigned(usage.accounts)
+			text.add('\nAccountStorage: '); text.add_unsigned(usage.account_pages * memory.page_size)
 			text.add('\nDenied: '); text.add_unsigned(usage.denials)
 			text.add('\nKind Objects Bytes\n')
 			names := ['file', 'descriptor', 'socket', 'ipc', 'mapping', 'process', 'thread', 'scratch']!

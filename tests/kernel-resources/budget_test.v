@@ -106,6 +106,7 @@ fn test_closed_creators_do_not_use_open_account_slots() {
 		close_owner(owner)
 	}
 	assert snapshot().accounts == initial.accounts + u64(charges.len)
+	assert snapshot().account_pages > initial.account_pages
 	assert cgcontrol.snapshot(unsafe { &group }).kernel == u64(charges.len) * 128
 
 	mut active := []Owner{cap: max_accounts}
@@ -116,8 +117,29 @@ fn test_closed_creators_do_not_use_open_account_slots() {
 	for owner in active { close_owner(owner) }
 	for charge in charges { release(charge) }
 	assert snapshot().accounts == initial.accounts
+	assert snapshot().account_pages == initial.account_pages
 	assert snapshot().bytes == initial.bytes && snapshot().objects == initial.objects
 	assert cgcontrol.snapshot(unsafe { &group }).kernel == 0
+}
+
+fn test_empty_account_page_is_released_while_other_owners_live() {
+	configure(64 * 1024 * 1024)
+	initial := snapshot()
+	mut owners := []Owner{cap: accounts_per_page}
+	for _ in 0 .. accounts_per_page { owners << open_owner() or { panic('first page') } }
+	extra := open_owner() or { panic('second page') }
+	assert snapshot().account_pages == initial.account_pages + 3
+	charge := reserve(extra, .file, 128) or { panic('retained file') }
+	close_owner(extra)
+	assert snapshot().account_pages == initial.account_pages + 3
+	release(charge)
+	assert snapshot().account_pages == initial.account_pages + 2
+	new_owner := open_owner() or { panic('new second page') }
+	assert new_owner.slot == extra.slot && new_owner.generation != extra.generation
+	reject_reservation(extra, .ipc, 1, .invalid)
+	close_owner(new_owner)
+	for owner in owners { close_owner(owner) }
+	assert snapshot().accounts == initial.accounts && snapshot().account_pages == initial.account_pages
 }
 
 fn assert_denial(before Snapshot, reason DenialReason, owner Owner, kind Kind, requested u64) {

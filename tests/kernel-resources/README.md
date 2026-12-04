@@ -39,6 +39,10 @@ no longer start a shell. Each retained file kept its creator's accounting
 record, and those records shared the 4,096 slots needed by live processes.
 Closed creators now retain their byte and cgroup charges in a table bounded by
 the existing object ceilings. The 4,096-account limit applies to open accounts.
+The original fix reserved 9.96 MiB for account records in the kernel image.
+Account records and their directory pages now allocate physical pages on
+demand and release them when their last entry goes away. The root directory
+pointers take 32 bytes on ARM64 and 112 bytes on x86-64.
 
 The regression leaves one tmpfs file from each of 4,608 reaped processes and
 then unlinks them. The original ARM64 kernel at `ff66b218e` refused fork at
@@ -47,6 +51,15 @@ The fixed ARM64 and x86-64 guests reached 4,609 accounts without an admission
 denial and returned to within one account of their starting counts after unlink
 and deferred cleanup.
 
+The current fixture also reads `AccountStorage` in `/proc/kernel-resources`.
+It checks that storage grows with the retained files, stays under 512 KiB for
+this workload, and returns to its starting size apart from pages still pinned
+by the bounded dead-stack cache. Host tests check complete reclamation and
+reject a stale account handle after its page and slot are recycled.
+ARM64 measured 32 KiB before the workload, 320 KiB with 4,608 files, and
+48 KiB after cleanup with one extra live account. x86-64 measured 8, 296,
+and 8 KiB respectively. Neither guest recorded an account admission denial.
+
 ```sh
 tests/kernel-gaps/run-native --arch aarch64 --kernel-dir /path/to/arm/kernel \
   --source tests/kernel-resources/filecreatorfixture/core.v --no-network \
@@ -54,8 +67,10 @@ tests/kernel-gaps/run-native --arch aarch64 --kernel-dir /path/to/arm/kernel \
   --expect 'FILE CREATORS: PASS' --fail 'FILE CREATORS: FAIL'
 ```
 
-Run the same fixture with `--arch x86_64` and a fresh state directory. The
-kernel builds and transcripts are retained outside Git in
+Run the same fixture with `--arch x86_64` and a fresh state directory.
+The demand-backed build and transcripts use base revision `caaf3771d` and
+are retained outside Git in `~/.local/state/vinix/demand-kbudget.GG4GpR/`.
+The original fixed-table experiment is retained in
 `~/.local/state/vinix/m1-minecraft-budget.teZUnq/`.
 
 ### Native resource exhaustion
