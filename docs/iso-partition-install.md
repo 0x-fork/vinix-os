@@ -3,6 +3,10 @@
 For a system image inside an existing Btrfs filesystem, see [Install in a
 Btrfs subvolume](btrfs.md#install-in-a-subvolume).
 
+To install an amd64 ISO directly from Linux over SSH, use
+[deploy-to-thinkpad.sh](thinkpad-deploy.md). It prepares the same UEFI
+partition layout and creates a Vinix entry in the firmware boot menu.
+
 Use an amd64 or arm64 Vinix ISO whose boot menu includes **Install Vinix on an
 SSD partition (UEFI)**. Boot the ISO in 64-bit UEFI mode. The destination can
 be an SSD or another disk supported by Vinix with 512-byte logical sectors

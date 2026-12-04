@@ -56,11 +56,15 @@ pub fn prepared_pair(primary Header, table &Table, backup Header, mirror &Table,
 	return prepared_pair_for_slot(primary, table, backup, mirror, sectors, .primary)
 }
 
+pub fn valid_shared_table(primary Header, table &Table, backup Header, mirror &Table, sectors u64) bool {
+	return valid_shared_header(primary, table, sectors, false) && valid_shared_header(backup, mirror, sectors, true)
+		&& primary.disk.matches(backup.disk) && primary.first == backup.first && primary.last == backup.last
+		&& unsafe { C.memcmp(table, mirror, sizeof(Table)) } == 0
+}
+
 pub fn prepared_pair_for_slot(primary Header, table &Table, backup Header, mirror &Table, sectors u64,
 	slot PreparedSlot) ?PreparedPair {
-	if !valid_shared_header(primary, table, sectors, false) || !valid_shared_header(backup, mirror, sectors, true)
-		|| !primary.disk.matches(backup.disk) || primary.first != backup.first || primary.last != backup.last
-		|| unsafe { C.memcmp(table, mirror, sizeof(Table)) } != 0 {
+	if !valid_shared_table(primary, table, backup, mirror, sectors) {
 		return none
 	}
 	mut esp := Extent{}
