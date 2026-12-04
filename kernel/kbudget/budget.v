@@ -22,6 +22,15 @@ pub enum Kind {
 pub const kinds = 8
 pub const max_accounts = 4096
 
+const large_kind_limit = 65536
+const common_kind_limit = 4096
+const scratch_limit = 512
+// A closed creator with outstanding charges needs its original identity and
+// cgroup until the last charged object goes away. Every such account owns at
+// least one object, so the object ceilings bound this table independently of
+// the limit on open accounts.
+const account_slots = max_accounts + 3 * large_kind_limit + 4 * common_kind_limit + scratch_limit
+
 pub struct Owner {
 pub:
 	slot       u32
@@ -41,6 +50,7 @@ mut:
 	group      &cgcontrol.Group = unsafe { nil }
 	generation u64
 	open       bool
+	next_free  u32
 	bytes      u64
 	group_bytes u64
 	refs       u64
@@ -77,9 +87,12 @@ pub mut:
 
 __global (
 	resource_budget_lock       klock.Lock
-	resource_budget_accounts   [max_accounts]Account
+	resource_budget_accounts   [account_slots]Account
 	resource_budget_stats      Snapshot
 	resource_budget_generation u64
+	resource_budget_open       int
+	resource_budget_used_slots u32
+	resource_budget_free_slot  u32
 )
 
 fn budget_limit(total u64) u64 {
@@ -108,22 +121,38 @@ pub fn configure(total u64) {
 pub fn open_owner() ?Owner {
 	resource_budget_lock.acquire()
 	defer { resource_budget_lock.release() }
-	for i in 0 .. max_accounts {
-		if resource_budget_accounts[i].open || resource_budget_accounts[i].refs != 0 { continue }
-		resource_budget_generation++
-		if resource_budget_generation == 0 { resource_budget_generation++ }
-		resource_budget_accounts[i] = Account{ generation: resource_budget_generation, open: true }
-		resource_budget_stats.accounts++
-		return Owner{ slot: u32(i + 1), generation: resource_budget_generation }
+	if resource_budget_open == max_accounts
+		|| (resource_budget_free_slot == 0 && resource_budget_used_slots == account_slots) {
+		note_denial(.accounts, Owner{}, .process, 0)
+		return none
 	}
-	note_denial(.accounts, Owner{}, .process, 0)
-	return none
+	mut slot := resource_budget_free_slot
+	if slot != 0 {
+		resource_budget_free_slot = resource_budget_accounts[slot - 1].next_free
+	} else {
+		resource_budget_used_slots++
+		slot = resource_budget_used_slots
+	}
+	resource_budget_generation++
+	if resource_budget_generation == 0 { resource_budget_generation++ }
+	resource_budget_accounts[slot - 1] = Account{ generation: resource_budget_generation, open: true }
+	resource_budget_open++
+	resource_budget_stats.accounts++
+	return Owner{ slot: slot, generation: resource_budget_generation }
 }
 
 fn valid(owner Owner) bool {
-	return owner.slot > 0 && owner.slot <= max_accounts
+	return owner.slot > 0 && owner.slot <= resource_budget_used_slots
 		&& resource_budget_accounts[owner.slot - 1].generation == owner.generation
 		&& (resource_budget_accounts[owner.slot - 1].open || resource_budget_accounts[owner.slot - 1].refs != 0)
+}
+
+// Caller holds resource_budget_lock. Only a closed account with no charges
+// can be recycled. The next owner receives a new generation.
+fn recycle_account(slot u32) {
+	resource_budget_accounts[slot - 1].next_free = resource_budget_free_slot
+	resource_budget_free_slot = slot
+	resource_budget_stats.accounts--
 }
 
 pub fn close_owner(owner Owner) {
@@ -132,7 +161,8 @@ pub fn close_owner(owner Owner) {
 	defer { resource_budget_lock.release() }
 	if !valid(owner) || !resource_budget_accounts[owner.slot - 1].open { return }
 	resource_budget_accounts[owner.slot - 1].open = false
-	if resource_budget_accounts[owner.slot - 1].refs == 0 { resource_budget_stats.accounts-- }
+	resource_budget_open--
+	if resource_budget_accounts[owner.slot - 1].refs == 0 { recycle_account(owner.slot) }
 }
 
 // Caller serializes process membership and task publication with pid_lock.
@@ -261,7 +291,7 @@ pub fn release(charge Charge) {
 	resource_budget_stats.bytes -= charge.bytes
 	resource_budget_stats.objects[int(charge.kind)]--
 	resource_budget_stats.charged[int(charge.kind)] -= charge.bytes
-	if !account.open && account.refs == 0 { resource_budget_stats.accounts-- }
+	if !account.open && account.refs == 0 { recycle_account(charge.owner.slot) }
 }
 
 // One dead stack per CPU may wait for a later scheduler death before being
@@ -299,10 +329,8 @@ pub fn snapshot() Snapshot {
 
 fn object_limit(kind Kind) u64 {
 	return match kind {
-		.descriptor { u64(65536) }
-		.file, .mapping { u64(65536) }
-		.socket, .ipc, .process { u64(4096) }
-		.thread { u64(4096) }
-		.scratch { u64(512) }
+		.file, .descriptor, .mapping { u64(large_kind_limit) }
+		.socket, .ipc, .process, .thread { u64(common_kind_limit) }
+		.scratch { u64(scratch_limit) }
 	}
 }

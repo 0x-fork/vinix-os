@@ -31,6 +31,35 @@ owner-limit evidence with fixed buffers after releasing one mapping to allow
 the kernel's read scratch reservation, then unmaps everything and verifies
 allocation recovers. Its isolated guest runs on both native architectures.
 
+### Files that outlive their creators
+
+Installing Minecraft on the physical M1 stopped with `EAGAIN` while the
+installer was spawning curl for the assets. SSH could still connect but could
+no longer start a shell. Each retained file kept its creator's accounting
+record, and those records shared the 4,096 slots needed by live processes.
+Closed creators now retain their byte and cgroup charges in a table bounded by
+the existing object ceilings. The 4,096-account limit applies to open accounts.
+
+The regression leaves one tmpfs file from each of 4,608 reaped processes and
+then unlinks them. The original ARM64 kernel at `ff66b218e` refused fork at
+4,095 files and reported 4,096 accounts and one `Denied.accounts` event.
+The fixed ARM64 and x86-64 guests reached 4,609 accounts without an admission
+denial and returned to within one account of their starting counts after unlink
+and deferred cleanup.
+
+```sh
+tests/kernel-gaps/run-native --arch aarch64 --kernel-dir /path/to/arm/kernel \
+  --source tests/kernel-resources/filecreatorfixture/core.v --no-network \
+  --state-dir /tmp/file-creators-arm --timeout 900 \
+  --expect 'FILE CREATORS: PASS' --fail 'FILE CREATORS: FAIL'
+```
+
+Run the same fixture with `--arch x86_64` and a fresh state directory. The
+kernel builds and transcripts are retained outside Git in
+`~/.local/state/vinix/m1-minecraft-budget.teZUnq/`.
+
+### Native resource exhaustion
+
 Boot the native-page guest on each architecture:
 
 ```sh

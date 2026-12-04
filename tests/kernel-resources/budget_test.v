@@ -91,6 +91,32 @@ fn test_parallel_charges_and_account_bound() {
 	assert snapshot().accounts == initial.accounts
 }
 
+fn test_closed_creators_do_not_use_open_account_slots() {
+	configure(64 * 1024 * 1024)
+	initial := snapshot()
+	mut group := cgcontrol.Group{}
+	mut charges := []Charge{cap: max_accounts + 512}
+	for _ in 0 .. max_accounts + 512 {
+		owner := open_owner() or { panic('file creator') }
+		assert bind_group(owner, unsafe { &group }, 0)
+		charges << reserve(owner, .file, 128) or { panic('retained file') }
+		close_owner(owner)
+	}
+	assert snapshot().accounts == initial.accounts + u64(charges.len)
+	assert cgcontrol.snapshot(unsafe { &group }).kernel == u64(charges.len) * 128
+
+	mut active := []Owner{cap: max_accounts}
+	for _ in 0 .. max_accounts { active << open_owner() or { panic('open account limit') } }
+	before := snapshot()
+	open_owner() or { assert_denial(before, .accounts, Owner{}, .process, 0) }
+	assert snapshot().accounts == before.accounts
+	for owner in active { close_owner(owner) }
+	for charge in charges { release(charge) }
+	assert snapshot().accounts == initial.accounts
+	assert snapshot().bytes == initial.bytes && snapshot().objects == initial.objects
+	assert cgcontrol.snapshot(unsafe { &group }).kernel == 0
+}
+
 fn assert_denial(before Snapshot, reason DenialReason, owner Owner, kind Kind, requested u64) {
 	after := snapshot()
 	assert after.denials == before.denials + 1
