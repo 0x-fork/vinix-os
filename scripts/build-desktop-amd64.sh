@@ -310,7 +310,7 @@ if [ "$WITH_OH_MY_ZSH" -eq 0 ]; then
     install -m644 "$SCRIPT_DIR/build-support/zshrc" "$STAGING/root/.zshrc"
 fi
 mkdir -p "$STAGING/etc/zsh/zshrc.d"
-install -m644 "$SCRIPT_DIR/build-support/zshrc.d/vinix-process-monitors.zsh" "$STAGING/etc/zsh/zshrc.d/"
+install -m644 "$SCRIPT_DIR"/build-support/zshrc.d/*.zsh "$STAGING/etc/zsh/zshrc.d/"
 mkdir -p "$STAGING/usr/bin" "$STAGING/usr/share/vinix/wallpapers" \
     "$STAGING/usr/share/vinix/icons" "$STAGING/run"
 install -m755 "$BUILD_DIR/vinix-desktop" "$STAGING/usr/bin/vinix-desktop"

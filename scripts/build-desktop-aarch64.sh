@@ -1399,7 +1399,7 @@ fi
 # These files are owned by this checkout, not by a compiled staging layer, so
 # refresh them even when the expensive tree above is reused.
 mkdir -p "$STAGING/etc/zsh/zshrc.d"
-install -m644 "$SCRIPT_DIR/build-support/zshrc.d/vinix-process-monitors.zsh" "$STAGING/etc/zsh/zshrc.d/"
+install -m644 "$SCRIPT_DIR"/build-support/zshrc.d/*.zsh "$STAGING/etc/zsh/zshrc.d/"
 if [ "$COMPACT_INITRAMFS" -eq 0 ] && [ -x "$HYPRLAND_STAGING/usr/bin/start-hyprland-vinix" ]; then
     install -m755 "$SCRIPT_DIR/build-support/hyprland/start-hyprland-vinix" \
         "$STAGING/usr/bin/start-hyprland-vinix"
@@ -2114,7 +2114,7 @@ CONTENT_KEY_INPUTS=(
     "$SCRIPT_DIR/build-support/vinix-pkg"
     "$SCRIPT_DIR/build-support/v-command"
     "$SCRIPT_DIR/build-support/zshrc"
-    "$STAGING/etc/zsh/zshrc.d/vinix-process-monitors.zsh"
+    "$STAGING/etc/zsh/zshrc.d"
     "$SCRIPT_DIR/build-support/vinix-desktop-build"
     "$SCRIPT_DIR/build-support/vinix-desktop-reload"
     "$SCRIPT_DIR/build-support/vinix-host-sync"

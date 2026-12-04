@@ -39,6 +39,7 @@ const desktop_source_paths = [
 	'build-support/v-command',
 	'build-support/witty',
 	'build-support/zshrc',
+	'build-support/zshrc.d',
 	'build-support/java-cacerts',
 	'build-support/java-cacerts.v',
 	'build-support/java-cacerts-stage.v',

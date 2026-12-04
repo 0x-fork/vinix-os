@@ -42,7 +42,7 @@ fn response(fd int) ![]u8 {
 	return payload
 }
 
-fn request(send int, receive int, command u8, width u32, height u32) ![]u8 {
+fn request(send int, receive int, command u8, width u32, height u32, payload string) ![]u8 {
 	mut header := []u8{len: 152}
 	binary.little_endian_put_u32(mut header, 0x56415050)
 	header[4] = 11
@@ -51,6 +51,8 @@ fn request(send int, receive int, command u8, width u32, height u32) ![]u8 {
 	binary.little_endian_put_u32(mut header[12..], height)
 	header[16 + 36] = 1 // English keyboard layout.
 	header[16 + 64] = 1 // Scale.
+	binary.little_endian_put_u32(mut header[148..], u32(payload.len))
+	header << payload.bytes()
 	if C.write(send, header.data, u64(header.len)) != header.len {
 		return error('could not send Witty request')
 	}
@@ -93,7 +95,8 @@ struct WittyConnection {
 	send    int
 	receive int
 mut:
-	child &os.Process
+	physical_keys bool
+	child         &os.Process
 }
 
 fn connect_witty(executable string, args []string, mut env map[string]string) !WittyConnection {
@@ -132,6 +135,7 @@ fn connect_witty(executable string, args []string, mut env map[string]string) !W
 		connection.close()
 		return error('missing Witty handshake')
 	}
+	connection.physical_keys = hello.len >= 8 && binary.little_endian_u32(hello[4..]) & 1024 != 0
 	return connection
 }
 
@@ -167,12 +171,12 @@ fn check_redraws(executable string, btop bool) ! {
 		dimensions := if i < 80 { 0 } else { 1 }
 		width := widths[dimensions]
 		height := heights[dimensions]
-		poll := request(connection.send, connection.receive, 4, width, height)!
+		poll := request(connection.send, connection.receive, 4, width, height, '')!
 		if poll.len != 1 {
 			return error('invalid Witty poll response')
 		}
 		// The compositor can ask for a tree on its own redraw cadence.
-		tree := request(connection.send, connection.receive, 1, width, height)!
+		tree := request(connection.send, connection.receive, 1, width, height, '')!
 		next_path := surface_path(tree)!
 		if next_path != '' {
 			state := surface_state(next_path)!
@@ -193,14 +197,14 @@ fn check_redraws(executable string, btop bool) ! {
 			rss := rss_kib(child.pid)!
 			println('builds=${i + 1} frames=${frames} rss_kib=${rss}')
 			if rss > warm_rss + 24 * 1024 {
-				_ = request(connection.send, connection.receive, 6, 0, 0)!
+				_ = request(connection.send, connection.receive, 6, 0, 0, '')!
 				child.wait()
 				return error('Witty RSS grew from ${warm_rss} to ${rss} KiB')
 			}
 		}
 		time.sleep(8 * time.millisecond)
 	}
-	_ = request(connection.send, connection.receive, 6, 0, 0)!
+	_ = request(connection.send, connection.receive, 6, 0, 0, '')!
 	child.wait()
 	if child.code != 0 || frames < minimum_frames || warm_rss == 0 {
 		return error('Witty did not render and close successfully')
@@ -231,12 +235,12 @@ fn check_prompt_cursor(executable string, directory string, config string, expec
 	env['VINIX_CURSOR_REPLY'] = reply_path
 	mut connection := connect_witty(executable, ['--command=/bin/zsh'], mut env)!
 	defer { connection.close() }
-	_ = request(connection.send, connection.receive, 1, 640, 360)!
+	_ = request(connection.send, connection.receive, 1, 640, 360, '')!
 	stopwatch := time.new_stopwatch()
 	for stopwatch.elapsed() < 5 * time.second {
 		reply := os.read_file(reply_path) or { '' }
 		if reply.ends_with('\n') {
-			_ = request(connection.send, connection.receive, 6, 0, 0)!
+			_ = request(connection.send, connection.receive, 6, 0, 0, '')!
 			connection.child.wait()
 			if reply != '\x1bP1\$r${expected} q\x1b\\\n' {
 				return error('expected prompt cursor ${expected}, got bytes ${reply.bytes()}')
@@ -263,6 +267,82 @@ fn check_cursors(executable string) ! {
 	check_prompt_cursor(executable, directory, 'shell-integration-features = cursor\n', 5)!
 }
 
+fn wait_for_file(path string, expected string) ! {
+	stopwatch := time.new_stopwatch()
+	for stopwatch.elapsed() < 5 * time.second {
+		contents := os.read_file(path) or { '' }
+		if contents == expected {
+			return
+		}
+		time.sleep(20 * time.millisecond)
+	}
+	return error('timed out waiting for ${os.file_name(path)} to contain ${expected.trim_space()}')
+}
+
+fn (connection &WittyConnection) key(text string, physical string) ! {
+	if connection.physical_keys && physical != '' {
+		_ = request(connection.send, connection.receive, 11, 0, 0, physical + '\x00' + text)!
+	} else {
+		_ = request(connection.send, connection.receive, 3, 0, 0, text)!
+	}
+}
+
+fn check_history(executable string) ! {
+	temp := os.exec(['/bin/mktemp', '-d'])
+	if temp.exit_code != 0 {
+		return error(temp.output)
+	}
+	home := temp.output.trim_space()
+	defer { os.rmdir_all(home) or {} }
+	// Use the image's global Zsh history configuration. The one personal
+	// startup command signals when ZLE is ready for input.
+	os.write_file(os.join_path(home, '.zshrc'), 'zle-line-init() { print -r -- ready > "$HOME/ready"; }\n'
+		+ 'zle -N zle-line-init\n')!
+	mut env := os.environ()
+	env.delete('HISTFILE')
+	env.delete('ZDOTDIR')
+	env['HOME'] = home
+	env['XDG_CONFIG_HOME'] = home
+	env['LANG'] = 'C.UTF-8'
+	// The fixture home can be on disk. Witty's shared surface needs tmpfs.
+	env['TMPDIR'] = '/tmp'
+	ready := os.join_path(home, 'ready')
+	recalled := os.join_path(home, 'recalled')
+	{
+		mut connection := connect_witty(executable, ['--command=/bin/zsh'], mut env)!
+		defer { connection.close() }
+		_ = request(connection.send, connection.receive, 1, 640, 360, '')!
+		wait_for_file(ready, 'ready\n')!
+		connection.key('print -r -- reverse-history >> "$HOME/recalled"', '')!
+		connection.key('\r', '')!
+		wait_for_file(recalled, 'reverse-history\n')!
+		connection.key('print -r -- up-history >> "$HOME/recalled"', '')!
+		connection.key('\r', '')!
+		wait_for_file(recalled, 'reverse-history\nup-history\n')!
+		history := os.read_file(os.join_path(home, '.zsh_history')) or {
+			return error('Zsh did not save history while the first Witty shell was still open')
+		}
+		if !history.contains('reverse-history') || !history.contains('up-history') {
+			return error('Zsh history is missing commands from the open shell')
+		}
+	}
+	os.rm(ready)!
+	os.rm(recalled)!
+	mut connection := connect_witty(executable, ['--command=/bin/zsh'], mut env)!
+	defer { connection.close() }
+	_ = request(connection.send, connection.receive, 1, 640, 360, '')!
+	wait_for_file(ready, 'ready\n')!
+	connection.key('\x1b[A', '\x1b[1;1:1A')!
+	connection.key('\r', '')!
+	wait_for_file(recalled, 'up-history\n')!
+	connection.key('\x12', '\x1b[114:82;5:1u')!
+	connection.key('reverse-history', '')!
+	connection.key('\r', '')!
+	wait_for_file(recalled, 'up-history\nreverse-history\n')!
+	_ = request(connection.send, connection.receive, 6, 0, 0, '')!
+	println('Witty persistent history with Up and Ctrl+R: PASS')
+}
+
 fn main() {
 	if os.args.len == 2 && os.args[1] == '--output' {
 		for i in 0 .. 2000 {
@@ -276,12 +356,20 @@ fn main() {
 	}
 	btop := os.args.len == 3 && os.args[2] == '--btop'
 	cursor := os.args.len == 3 && os.args[2] == '--cursor'
-	if os.args.len != 2 && !btop && !cursor {
-		eprintln('usage: redraw-memory /path/to/witty [--btop | --cursor]')
+	history := os.args.len == 3 && os.args[2] == '--history'
+	if os.args.len != 2 && !btop && !cursor && !history {
+		eprintln('usage: redraw-memory /path/to/witty [--btop | --cursor | --history]')
 		exit(2)
 	}
 	if cursor {
 		check_cursors(os.args[1]) or {
+			eprintln(err)
+			exit(1)
+		}
+		return
+	}
+	if history {
+		check_history(os.args[1]) or {
 			eprintln(err)
 			exit(1)
 		}

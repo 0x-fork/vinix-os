@@ -145,7 +145,7 @@ echo "==> Staging Zsh, Vim, btop, and Oh My Zsh..."
 # userland gets it from its fuller package set.
 stage_alpine_packages utilities zsh vim btop libuuid
 "$SCRIPT_DIR/build-support/stage-oh-my-zsh.sh" "$STAGING" "$DOWNLOADS"
-install -m644 "$SCRIPT_DIR/build-support/zshrc.d/vinix-process-monitors.zsh" "$STAGING/etc/zsh/zshrc.d/"
+install -m644 "$SCRIPT_DIR"/build-support/zshrc.d/*.zsh "$STAGING/etc/zsh/zshrc.d/"
 
 # Vinix starts /sbin/init itself. Use Alpine's unmodified /bin/busybox through
 # its normal /bin/sh applet and leave an interactive shell after the smoke
