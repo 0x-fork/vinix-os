@@ -3,6 +3,7 @@
 module smc
 
 import apple.smc.core as smccore
+import memory
 import time
 
 // The t8103 Sera PMU stores a six-byte offset for the SMC's CLKM counter.
@@ -13,14 +14,14 @@ const key_clkm = u32(0x434c4b4d)
 const rtc_ticks_per_second = u64(32768)
 const earliest_m1_epoch = i64(1577836800) // 2020-01-01 UTC
 
-// A loader without EFI GetTime can leave Vinix at the Unix epoch. Read the
-// hardware clock before starting the SMC worker or any userspace process.
+// Use the hardware clock on firmware boots. EFI GetTime can be absent or
+// report a stale date. A warm reload carries over the running clock.
 fn seed_realtime(state voidptr, mut pmu Pmu) {
 	if !pmu.present() {
 		return
 	}
 	wall := time.clock_now(time.clock_type_realtime) or { return }
-	if wall.tv_sec >= earliest_m1_epoch {
+	if memory.arrived_from_warmboot() && wall.tv_sec >= earliest_m1_epoch {
 		return
 	}
 
@@ -47,7 +48,7 @@ fn seed_realtime(state voidptr, mut pmu Pmu) {
 		return
 	}
 	nanoseconds := i64(ticks % rtc_ticks_per_second * 1_000_000_000 / rtc_ticks_per_second)
-	if time.set_realtime(time.TimeSpec{seconds, nanoseconds}, true) {
+	if time.set_realtime(time.TimeSpec{seconds, nanoseconds}, false) {
 		C.kprintf(c'apple-smc: hardware clock set realtime to %lld\n', seconds)
 	}
 }

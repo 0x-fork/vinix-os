@@ -40,6 +40,7 @@ here runs any.
 | `apple-smc-selftest` | aarch64 | Needs a kernel built with `-d applesmc_selftest`, in which a simulated Apple SMC answers in place of the mailbox; see [below](#the-apple-smc-self-test). |
 | `apple-smc-selftest-bare`, `-options`, `-legacy` | aarch64 | The same kernel: an SMC with no fan and no charge limit; `vinix.apple_smc=nosensors,nolimit`; `vinix.apple_smc=legacy`. |
 | `apple-smc-rtc` | aarch64 | With an outdated firmware clock, `CLOCK_REALTIME` at userspace startup comes from the simulated SMC counter and Sera PMU offset. |
+| `apple-smc-rtc-stale-firmware` | aarch64 | A plausible but incorrect firmware clock ahead of the hardware clock is corrected before userspace starts. |
 | `apple-smc-lid-power` | aarch64 | A simulated M1 Air enables lid polling on a default boot. The scenario checks ignore mode, repeated suspend and lid wake, wake masking, telemetry after resume, and recovery from a failed lid read. The simulated SPMI controller checks the clean boot stage, stay-off bit and both SMC shutdown commands before QEMU powers off through PSCI. |
 | `apple-smc-lid-off` | aarch64 | The simulated M1 Air presents a working lid key. With `vinix.apple_lid=0`, closing it leaves the reported state `unknown` and the suspend and close counters at zero. |
 | `qmp-powerdown` | aarch64, x86_64 | The guest waits, with no handler for the power-off request; the controller sends `system_powerdown`; the kernel powers the machine off within 30 s. |
@@ -551,7 +552,8 @@ make -C build-aarch64-selftest ARCH=aarch64 CC=clang LIMINE_MP=1 V="$V" "VFLAGS=
 tests/hardware-platform/run --arch aarch64 --kernel build-aarch64-selftest/bin/vinix \
     --scenario apple-smc-selftest --scenario apple-smc-selftest-bare \
     --scenario apple-smc-selftest-options --scenario apple-smc-selftest-legacy \
-    --scenario apple-smc-rtc --scenario apple-smc-lid-power --scenario apple-smc-lid-off
+    --scenario apple-smc-rtc --scenario apple-smc-rtc-stale-firmware \
+    --scenario apple-smc-lid-power --scenario apple-smc-lid-off
 ```
 
 ```
