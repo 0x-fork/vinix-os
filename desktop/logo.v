@@ -139,36 +139,30 @@ fn draw_logo(mut pixels []u32, logo LogoBox, color u32) {
 	unsafe { coverage.free() }
 }
 
-// draw_vinix_v paints the V polygon from vinix-logo.svg into an icon-sized
-// rectangle. The Start button is small enough that drawing it as two thick
-// lines changes its taper and central notch noticeably, so sample the source
-// polygon directly instead. This is only a few dozen pixels and is drawn at
-// most twice per frame (the taskbar and an open Start menu).
+// draw_vinix_v fits the V polygon from vinix-logo.svg to a logical icon box.
+// Sampling on the physical pixel grid keeps the taper and notch sharp at 2x.
 fn (mut c Canvas) draw_vinix_v(x int, y int, width int, height int, color u32) {
-	if width <= 0 || height <= 0 {
+	if width <= 0 || height <= 0 || c.scale <= 0 {
 		return
 	}
-	inset := if width < height { width / 8 } else { height / 8 }
-	available_width := width - 2 * inset
-	available_height := height - 2 * inset
-	if available_width <= 0 || available_height <= 0 {
-		return
-	}
-	mut scale := f64(available_width) / (logo_v_right - logo_v_left)
-	height_scale := f64(available_height) / (logo_v_bottom - logo_v_top)
+	logical_inset := if width < height { width / 8 } else { height / 8 }
+	inset := logical_inset * c.scale
+	physical_x := x * c.scale
+	physical_y := y * c.scale
+	physical_width := width * c.scale
+	physical_height := height * c.scale
+	mut scale := f64(physical_width - 2 * inset) / (logo_v_right - logo_v_left)
+	height_scale := f64(physical_height - 2 * inset) / (logo_v_bottom - logo_v_top)
 	if scale > height_scale {
 		scale = height_scale
 	}
-	if scale <= 0 {
-		return
-	}
 	glyph_width := (logo_v_right - logo_v_left) * scale
 	glyph_height := (logo_v_bottom - logo_v_top) * scale
-	origin_x := f64(x) + (f64(width) - glyph_width) / 2 - logo_v_left * scale
-	origin_y := f64(y) + (f64(height) - glyph_height) / 2 - logo_v_top * scale
+	origin_x := f64(physical_x) + (f64(physical_width) - glyph_width) / 2 - logo_v_left * scale
+	origin_y := f64(physical_y) + (f64(physical_height) - glyph_height) / 2 - logo_v_top * scale
 
-	for py in y .. y + height {
-		for px in x .. x + width {
+	for py in physical_y .. physical_y + physical_height {
+		for px in physical_x .. physical_x + physical_width {
 			mut covered := 0
 			for sample_y in 0 .. logo_v_subsamples {
 				for sample_x in 0 .. logo_v_subsamples {
@@ -180,7 +174,7 @@ fn (mut c Canvas) draw_vinix_v(x int, y int, width int, height int, color u32) {
 				}
 			}
 			if covered > 0 {
-				c.blend_pixel(px, py, color, u32(covered * 255 / (logo_v_subsamples * logo_v_subsamples)))
+				c.blend_physical_pixel(px, py, color, u32(covered * 255 / (logo_v_subsamples * logo_v_subsamples)))
 			}
 		}
 	}

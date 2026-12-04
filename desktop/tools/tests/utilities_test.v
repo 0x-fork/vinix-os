@@ -97,6 +97,21 @@ fn test_vinix_start_glyph_uses_the_wordmark_v_polygon() {
 	assert unsafe { canvas.pixels[24 * canvas.stride + 24] } == 0xffffff
 }
 
+fn test_vinix_start_glyph_rasterizes_at_hidpi_scale() {
+	mut canvas := new_scaled_canvas(24, 24, 48, 48, 2)
+	defer {
+		unsafe { free(canvas.pixels) }
+	}
+	canvas.clear(0x000000)
+	canvas.draw_vinix_v(4, 4, 16, 16, 0xffffff)
+
+	// The outer edge of the left arm crosses these two pixels in the same
+	// logical cell. Only the right one has antialiased coverage.
+	assert unsafe { canvas.pixels[12 * canvas.stride + 12] } == 0x000000
+	edge := unsafe { canvas.pixels[12 * canvas.stride + 13] }
+	assert edge > 0x000000 && edge < 0xffffff
+}
+
 fn test_controller_glyphs_keep_controller_shapes_colour_and_clear_surroundings() {
 	background := u32(0x141b28)
 	colour := u32(0x54b1ff)
