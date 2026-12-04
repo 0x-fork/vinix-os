@@ -98,7 +98,7 @@ logout)
 	exit 0
 	;;
 check)
-	if ! runtime_output=$("$java_bin" -version 2>&1); then
+	if ! runtime_output=$(VINIX_ALLOW_WX=1 "$java_bin" -version 2>&1); then
 		echo "minecraft: Java failed to start: $runtime_output" >&2
 		exit 1
 	fi
@@ -262,8 +262,11 @@ fi
 # Alpine's jspawnhelper uses a private pipe handshake that Vinix does not yet
 # implement. Force Java's direct fork path so Minecraft's host probes and
 # integrated-server helpers can start reliably.
-export VINIX_ALLOW_WX=1
-exec "$java_bin" \
+# Expand the arguments before requesting executable memory. The sed processes
+# used for expansion run outside the approved JVM mount.
+jvm_args=$(expand "$MC_JVM_ARGS")
+game_args=$(expand "$game_args_template")
+VINIX_ALLOW_WX=1 exec "$java_bin" \
 	-Xint \
 	-XX:ActiveProcessorCount=1 \
 	"-Xmx$memory" \
@@ -275,8 +278,8 @@ exec "$java_bin" \
 	-Dorg.lwjgl.freetype.libname=/usr/lib/libfreetype.so.6 \
 	-Dorg.lwjgl.harfbuzz.libname=/usr/lib/libharfbuzz.so.0 \
 	${glfw_override:+"$glfw_override"} \
-	$(expand "$MC_JVM_ARGS") \
+	$jvm_args \
 	-cp "$MC_CLASSPATH" \
 	"$MC_MAIN_CLASS" \
-	$(expand "$game_args_template") \
+	$game_args \
 	$host_resolution_args
