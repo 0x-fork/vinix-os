@@ -255,6 +255,7 @@ mut:
 	wallpaper_texture    &gfx.Texture = unsafe { nil }
 	wallpaper_generation int
 	wallpaper_valid       bool
+	staged_scanout       StagedScanout
 
 	tz_offset_seconds i64
 }

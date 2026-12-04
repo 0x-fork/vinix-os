@@ -339,11 +339,34 @@ fn (mut d Desktop) compose_partial_frame(root ui2.Element, mut damage FrameDamag
 		return DamageRect{}, DamageRect{}
 	}
 	old_cursor := d.remove_cursor()
+	if d.staged_scanout.front.borrowed_scanout {
+		d.staged_scanout.old_cursor = old_cursor
+	}
 	for i in 0 .. damage.count {
 		d.render_scene_clipped(root, d.damage_clip(damage.rects[i]), desktop_overlays)
 	}
 	new_cursor := d.paint_cursor()
 	return old_cursor, new_cursor
+}
+
+struct StagedScanout {
+mut:
+	front Canvas
+	painted FrameDamage
+	old_cursor DamageRect
+}
+
+fn (stage &StagedScanout) covers(x int, y int) bool {
+	point := DamageRect{x: x, y: y, w: 1, h: 1, valid: true}
+	if damage_contains(stage.old_cursor, point) {
+		return true
+	}
+	for i in 0 .. stage.painted.count {
+		if damage_contains(stage.painted.rects[i], point) {
+			return true
+		}
+	}
+	return false
 }
 
 // Keep the displayed frame intact while its replacement is being built. The
@@ -356,6 +379,7 @@ fn (mut d Desktop) stage_scanout_frame(full_frame bool) bool {
 	if buffer.pixels == unsafe { nil } {
 		return false
 	}
+	d.staged_scanout.front = front
 	d.canvas = buffer
 	if !full_frame && d.cursor_backing.box.valid {
 		// The new cursor can reach outside the repainted area. Remove the old
@@ -372,11 +396,23 @@ fn (mut d Desktop) stage_scanout_frame(full_frame bool) bool {
 	return true
 }
 
+fn (mut d Desktop) finish_scanout_frame() {
+	d.canvas.release()
+	d.canvas = d.staged_scanout.front
+	d.staged_scanout = StagedScanout{}
+}
+
 fn (mut d Desktop) render_scene_clipped(root ui2.Element, clip Clip, desktop_overlays bool) {
 	// Keep the target array's buffer, but release action ids retained from the
 	// preceding remote tree before collecting this frame's targets.
 	d.clear_hit_targets()
 	d.canvas.clip = clip
+	if d.staged_scanout.front.borrowed_scanout {
+		// Keep the original rectangles. Merging them can include gaps that
+		// were never drawn in the staging canvas.
+		d.staged_scanout.painted.rects[d.staged_scanout.painted.count] = damage_of_clip(clip)
+		d.staged_scanout.painted.count++
+	}
 	d.glass_begin_pass(clip)
 	d.walk = ChromeWalk{
 		kind: d.theme().chrome
@@ -2136,6 +2172,9 @@ fn (d &Desktop) surface_under(x int, y int) u32 {
 	}
 	if x < 0 || y < 0 || x >= d.canvas.width || y >= d.canvas.height {
 		return d.theme().title_active_bg
+	}
+	if d.staged_scanout.front.borrowed_scanout && !d.staged_scanout.covers(x, y) {
+		return d.staged_scanout.front.logical_pixel(x, y)
 	}
 	return d.canvas.logical_pixel(x, y)
 }

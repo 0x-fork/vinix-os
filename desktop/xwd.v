@@ -98,19 +98,32 @@ fn mapped_surface(path string) ?XwdSurface {
 		}
 	}
 	surface := open_xwd_surface(path)?
-	// One live application per hosted window, and a window that closes leaves
-	// its path behind; a handful of entries covers every desktop, and the
-	// oldest is dropped rather than grown into.
+	// Limit the mappings kept while hosted windows are drawing.
 	if mapped_surfaces.len >= 4 {
-		mapped_surfaces[0].surface.close()
-		unsafe { mapped_surfaces[0].path.free() }
-		mapped_surfaces.delete(0)
+		drop_mapped_surface(0)
 	}
 	mapped_surfaces << MappedSurface{
 		path:    path.clone()
 		surface: surface
 	}
 	return surface
+}
+
+fn drop_mapped_surface(index int) {
+	mapped_surfaces[index].surface.close()
+	unsafe { mapped_surfaces[index].path.free() }
+	mapped_surfaces.delete(index)
+}
+
+// A stopped X server removes its framebuffer from the runtime directory.
+// Nothing can draw it again, so let go of the mapping and its file pages.
+fn prune_mapped_surfaces() {
+	for i := mapped_surfaces.len - 1; i >= 0; i-- {
+		if _ := desktop_stat(mapped_surfaces[i].path) {
+			continue
+		}
+		drop_mapped_surface(i)
+	}
 }
 
 fn open_xwd_surface(path string) ?XwdSurface {

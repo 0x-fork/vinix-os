@@ -464,7 +464,7 @@ fn main() {
 		// After this pass's input: how long nobody has touched the machine, and
 		// whether that turns the display off or asks for sleep.
 		desktop.idle_tick()
-		if desktop.canvas.borrowed_scanout && (desktop.theme().glass || desktop.screen_share.phase() != .off) {
+		if desktop.canvas.borrowed_scanout && desktop.screen_share.phase() != .off {
 			desktop.restore_buffered_canvas()
 			desktop.dirty = true
 		}
@@ -534,7 +534,7 @@ fn main() {
 			desktop.tick_screen_share(false)
 			if desktop.dirty { continue }
 			idle_now := desktop.idle.now()
-			if desktop_renderer.active == .gfx && !desktop.theme().glass
+			if desktop_renderer.active == .gfx
 				&& desktop.screen_share.phase() == .off && idle_now != ~u64(0)
 				&& idle_now >= next_idle_scanout && idle_now >= desktop.idle.timer.last_input_ms
 				&& idle_now - desktop.idle.timer.last_input_ms >= scanout_idle_ms {
@@ -542,6 +542,7 @@ fn main() {
 			}
 			if idle_now >= next_heap_trim && idle_now >= desktop.idle.timer.last_input_ms
 				&& idle_now - desktop.idle.timer.last_input_ms >= heap_trim_idle_ms {
+				prune_mapped_surfaces()
 				desktop_trim_heap()
 				next_heap_trim = idle_now + heap_trim_interval_ms
 			}
@@ -594,15 +595,13 @@ fn main() {
 				full_frame = true
 			}
 		}
-		mut scanout := Canvas{}
 		if desktop.canvas.borrowed_scanout {
-			scanout = desktop.canvas
 			if !desktop.stage_scanout_frame(full_frame) {
-				scanout = Canvas{}
 				desktop.restore_buffered_canvas()
 				full_frame = true
 			}
 		}
+		staged := desktop.staged_scanout.front.borrowed_scanout
 		desktop.paint_full = full_frame
 
 		if desktop.frames == 0 {
@@ -619,7 +618,7 @@ fn main() {
 		mut new_cursor := DamageRect{}
 		if full_frame {
 			desktop.render_desktop_frame(tree, desktop.canvas_damage())
-		} else if scanout.borrowed_scanout {
+		} else if staged {
 			old_cursor, new_cursor = desktop.compose_partial_frame(tree, mut damage, true)
 		} else {
 			desktop.render_partial_frame(tree, mut damage, true)
@@ -635,14 +634,13 @@ fn main() {
 		}
 		if full_frame {
 			fb.present(&desktop.canvas, desktop_current_scale())
-		} else if scanout.borrowed_scanout {
+		} else if staged {
 			fb.present_staged_damage(&desktop.canvas, damage, old_cursor, new_cursor)
 		} else {
 			fb.present_frame_damage(&desktop.canvas, damage)
 		}
-		if scanout.borrowed_scanout {
-			desktop.canvas.release()
-			desktop.canvas = scanout
+		if staged {
+			desktop.finish_scanout_frame()
 		}
 		if desktop.frames == 1 {
 			gpu_present_startup_stage(c'first canvas presented')

@@ -5,6 +5,7 @@ module main
 import ui2
 import time
 import gfx
+import os
 
 fn cursor_test_tree(color u32) ui2.Element {
 	return ui2.view('cursor.scene', ui2.rect(0, 0, 160, 100), ui2.BoxStyle{ bg: 0x254769 }, [
@@ -59,17 +60,16 @@ fn test_idle_scanout_keeps_partial_frames_and_cursor_pixels() {
 	d.on_pointer_move(52, 34)
 	d.move_cursor()
 	d.on_pointer_move(149, 90)
-	front := d.canvas
 	before := screen.clone()
 	defer { unsafe { before.free() } }
 	assert d.stage_scanout_frame(false)
+	assert d.surface_under(0, 0) == gfx.unpack_10bit_scanout(before[0])
 	mut damage := FrameDamage{}
 	damage.add(DamageRect{x: 50, y: 30, w: 32, h: 24, valid: true})
 	old_cursor, new_cursor := d.compose_partial_frame(updated, mut damage, false)
 	assert screen == before
 	fb.present_staged_damage(&d.canvas, &damage, old_cursor, new_cursor)
-	d.canvas.release()
-	d.canvas = front
+	d.finish_scanout_frame()
 
 	d.restore_buffered_canvas()
 	assert !d.canvas.borrowed_scanout && d.canvas.gpu_address != 0
@@ -79,6 +79,29 @@ fn test_idle_scanout_keeps_partial_frames_and_cursor_pixels() {
 			assert screen[y * fb.stride + x] == gfx.pack_10bit_scanout(d.canvas.pixel_at(y * d.canvas.stride + x))
 		}
 	}
+}
+
+fn test_idle_releases_unlinked_xwd_mappings() {
+	directory := os.join_path(os.temp_dir(), 'vinix-xwd-cache-${os.getpid()}')
+	os.mkdir(directory) or { panic(err) }
+	defer { os.rmdir_all(directory) or {} }
+	path := os.join_path(directory, 'Xvfb_screen0')
+	os.write_file(path, 'framebuffer') or { panic(err) }
+	fd := desktop_open_ro_nonblock(path)
+	assert fd >= 0
+	mapping := desktop_mmap_readonly(fd, 11)
+	desktop_close(fd)
+	assert mapping != unsafe { nil }
+	previous := mapped_surfaces.len
+	mapped_surfaces << MappedSurface{
+		path: path.clone()
+		surface: XwdSurface{ mapping: mapping, size: 11 }
+	}
+	prune_mapped_surfaces()
+	assert mapped_surfaces.len == previous + 1
+	os.rm(path) or { panic(err) }
+	prune_mapped_surfaces()
+	assert mapped_surfaces.len == previous
 }
 
 fn test_canvas_records_open_patches_before_reusing_scratch() {

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Medvednikov
 module main
 
+import gfx
 import ui2
 
 fn glass_test_desktop(scale int) Desktop {
@@ -184,6 +185,69 @@ fn test_glass_follows_a_change_behind_it_past_the_damaged_area() {
 		glass_test_full_frame(mut desktop)
 		full := glass_test_pixels(&desktop)
 		glass_test_same(&desktop, partial, full)
+	}
+}
+
+fn test_glass_repaints_offscreen_with_the_idle_scanout_borrowed() {
+	desktop_gfx_close()
+	desktop_gfx_use(gfx.recording_device())
+	mut desktop := glass_test_desktop(2)
+	desktop.canvas.release()
+	desktop.canvas = new_screen_canvas(640, 480, 1280, 960, 2)
+	mut screen := []u32{len: 1280 * 960}
+	mut fb := Framebuffer{
+		fd: 0
+		base: unsafe { &u32(screen.data) }
+		width: 1280
+		height: 960
+		stride: 1280
+		r_shift: 20
+		g_shift: 10
+		scanout_compatible: true
+		scanout_10bit: true
+		graphics_claimed: true
+	}
+	defer {
+		desktop.canvas.release()
+		desktop.glass_release()
+		desktop.free_wallpaper()
+		desktop_gfx_close()
+		unsafe { screen.free() }
+	}
+	desktop.spawn('Welcome', .welcome, 60, 40, 300, 220)
+	glass_test_full_frame(mut desktop)
+	fb.present(&desktop.canvas, 2)
+	fb.borrow_canvas(mut desktop.canvas)
+	assert desktop.canvas.borrowed_scanout
+	shortcut := desktop.hit_action(30, 30)
+	assert shortcut.starts_with('shortcut.')
+	desktop.set_hover(shortcut)
+	assert desktop.damage_hover_change('', shortcut)
+	mut frames := 0
+	for desktop.frame_damage.valid() {
+		mut damage := desktop.frame_damage
+		desktop.frame_damage = FrameDamage{}
+		damage.align_to_glass()
+		tree := desktop.build_tree()
+		before := screen.clone()
+		assert desktop.stage_scanout_frame(false)
+		old_cursor, new_cursor := desktop.compose_partial_frame(tree, mut damage, false)
+		assert screen == before
+		fb.present_staged_damage(&desktop.canvas, &damage, old_cursor, new_cursor)
+		desktop.finish_scanout_frame()
+		free_tree(tree)
+		unsafe { before.free() }
+		frames++
+		assert frames <= 2
+	}
+	assert frames == 2
+	assert !desktop.dirty
+	desktop.restore_buffered_canvas()
+	glass_test_full_frame(mut desktop)
+	for y in 0 .. fb.height {
+		for x in 0 .. fb.width {
+			assert screen[y * fb.stride + x] == gfx.pack_10bit_scanout(desktop.canvas.pixel_at(y * desktop.canvas.stride + x))
+		}
 	}
 }
 
