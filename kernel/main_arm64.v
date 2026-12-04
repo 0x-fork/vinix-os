@@ -25,6 +25,7 @@ import aarch64.virtio_snd
 import dev.xhci
 import apple.smc
 import apple.ans
+import apple.bootvolume
 import apple.power
 import apple.typec
 import apple.typec.displaypolicy
@@ -288,6 +289,12 @@ fn kmain_thread(qemu_platform bool, acpi_platform bool) {
 	fs.mount(vfs_root, '', '/sys', 'sysfs') or {}
 	// Devices and drivers so far, and every change from here on.
 	devcore.publish()
+	if cpu.on_apple_hardware() && kernel_file != unsafe { nil }
+		&& kernel_file.cmdline != unsafe { nil } {
+		cmdline := unsafe { cstring_to_vstring(kernel_file.cmdline) } @[freed]
+		bootvolume.initialise(cmdline)
+		unsafe { cmdline.free() }
+	}
 	syspower.publish()
 	fwload.publish()
 	// The idle states of this machine's CPUs, which they use from here on.

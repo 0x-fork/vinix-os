@@ -586,6 +586,19 @@ fn test_other_themes_keep_their_original_start_destinations() {
 	}
 }
 
+fn test_xp_power_popup_uses_both_apple_startup_disks() {
+	mut desktop := luna_menu_test_desktop(1)
+	desktop.idle.mac_restart = true
+	desktop.toggle_start_menu()
+	desktop.handle_start_action(action_start_power)
+	luna_test_full_frame(mut desktop)
+	assert desktop.hit_target_named(action_start_restart) == none
+	assert desktop.hit_target_named(action_start_restart_macos) != none
+	assert desktop.hit_target_named(action_start_restart_vinix) != none
+	assert desktop.hit_target_named(action_start_shutdown) != none
+	desktop.close_start_menu()
+}
+
 fn test_xp_destinations_are_translated_with_complete_glyphs_and_footer_bounds() {
 	mut desktop := luna_menu_test_desktop(1)
 	defer { set_desktop_language(.en) }

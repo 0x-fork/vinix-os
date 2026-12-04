@@ -91,3 +91,11 @@ fn test_actual_wire_frame_preserves_literal_identity_and_contains_no_extra_field
 	assert frame.code == op_login && frame.fields.len == 2
 	assert frame.fields[0] == name && frame.fields[1] == password
 }
+
+fn test_power_commands_preserve_the_requested_startup_disk() {
+	for command in ['off', 'restart', 'restart-macos', 'restart-vinix'] {
+		assert authproto.power_command(command) == command
+	}
+	assert authproto.power_command('restart-macos\n') == ''
+	assert authproto.power_command('restart-recovery') == ''
+}

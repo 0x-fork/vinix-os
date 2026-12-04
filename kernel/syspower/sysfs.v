@@ -57,6 +57,9 @@ __global (
 // Publish the files and start the alarm. Called once /sys is mounted.
 pub fn publish() {
 	fs.sysfs_attribute('power/state', 0o644, show_state, store_state, unsafe { nil })
+	$if arm64 {
+		publish_restart_targets()
+	}
 	fs.sysfs_attribute('power/mem_sleep', 0o644, show_mem_sleep, store_mem_sleep, unsafe { nil })
 	fs.sysfs_attribute('power/pm_test', 0o644, show_pm_test, store_pm_test, unsafe { nil })
 	fs.sysfs_attribute('power/pm_test_delay_ms', 0o644, show_test_delay, store_test_delay,

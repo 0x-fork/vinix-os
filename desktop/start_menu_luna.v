@@ -315,9 +315,26 @@ fn (d &Desktop) luna_menu_session(mut children []ui2.Element, id string, title s
 
 // Keep restart and suspend available behind Turn Off Computer, as in XP.
 fn (d &Desktop) luna_menu_power_choices(mut children []ui2.Element, width int, bottom int) {
-	count := 2 + (if d.idle.sleep_available { 1 } else { 0 }) + (if desktop_managed_session { 2 } else { 0 })
+	mut actions := [6]string{}
+	actions[0] = action_start_shutdown
+	actions[1] = if d.idle.mac_restart { action_start_restart_macos } else { action_start_restart }
+	mut count := 2
+	if d.idle.mac_restart {
+		actions[count] = action_start_restart_vinix
+		count++
+	}
+	if desktop_managed_session {
+		actions[count] = action_start_switch_user
+		actions[count + 1] = action_start_logoff
+		count += 2
+	}
+	if d.idle.sleep_available {
+		actions[count] = action_start_sleep
+		count++
+	}
 	height := count * luna_menu_place_height + 8
-	x := if width > 188 { width - 188 } else { 1 }
+	desired_width := if d.idle.mac_restart { 224 } else { 188 }
+	x := if width > desired_width { width - desired_width } else { 1 }
 	popup_width := width - x - 2
 	y := bottom - height
 	children << ui2.clickable_view(action_start_power_panel, ui2.rect(f64(x), f64(y), f64(popup_width), f64(height)),
@@ -330,26 +347,18 @@ fn (d &Desktop) luna_menu_power_choices(mut children []ui2.Element, width int, b
 			border_bottom: 1
 		}, [])
 	for slot in 0 .. count {
-		action := match slot {
-			0 { action_start_shutdown }
-			1 { action_start_restart }
-			2 { if desktop_managed_session { action_start_switch_user } else { action_start_sleep } }
-			3 { action_start_logoff }
-			else { action_start_sleep }
+		action := actions[slot]
+		title := match action {
+			action_start_shutdown { tr('start.shut_down') }
+			action_start_switch_user { 'Switch user' }
+			action_start_logoff { tr('start.xp.log_off') }
+			else { tr(action) }
 		}
-		title := match slot {
-			0 { tr('start.shut_down') }
-			1 { tr('start.restart') }
-			2 { if desktop_managed_session { 'Switch user' } else { tr('start.sleep') } }
-			3 { tr('start.xp.log_off') }
-			else { tr('start.sleep') }
-		}
-		icon := match slot {
-			0 { 'builtin:luna_power' }
-			1 { 'builtin:luna_restart' }
-			2 { if desktop_managed_session { 'builtin:luna_logoff' } else { 'builtin:luna_sleep' } }
-			3 { 'builtin:luna_logoff' }
-			else { 'builtin:luna_sleep' }
+		icon := match action {
+			action_start_shutdown { 'builtin:luna_power' }
+			action_start_sleep { 'builtin:luna_sleep' }
+			action_start_switch_user, action_start_logoff { 'builtin:luna_logoff' }
+			else { 'builtin:luna_restart' }
 		}
 		d.luna_menu_row(mut children, action, title, icon, x + 4, y + 4 + slot * luna_menu_place_height,
 			popup_width - 8, luna_menu_place_height, luna_menu_session_icon, false, luna_menu_places_text)

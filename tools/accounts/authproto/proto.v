@@ -16,6 +16,17 @@
 // this is refused whole.
 module authproto
 
+// A fixed command from the wire, with no strings borrowed from the frame.
+pub fn power_command(action string) string {
+	return match action {
+		'off' { 'off' }
+		'restart' { 'restart' }
+		'restart-macos' { 'restart-macos' }
+		'restart-vinix' { 'restart-vinix' }
+		else { '' }
+	}
+}
+
 pub const magic = u32(0x54554156)
 pub const version = u16(1)
 pub const max_fields = 12

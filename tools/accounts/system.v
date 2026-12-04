@@ -7,7 +7,7 @@
 // (tools/accounts/actions); the desktop itself does not need to be root to
 // turn the machine off or put it to sleep.
 //
-//	vinix-system power off|restart|suspend
+//	vinix-system power off|restart|restart-macos|restart-vinix|suspend
 //	vinix-system hostname NAME
 //	vinix-system dns status|status-json|review-static|review-static-json|review-dhcp|review-dhcp-json|apply-static|apply-dhcp
 //	vinix-system interfaces
@@ -38,6 +38,7 @@ import networkipv4
 import os
 import sshservice
 
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/reboot.h>
 
@@ -45,6 +46,7 @@ fn C.sync()
 fn C.reboot(command int) int
 fn C.geteuid() u32
 fn C.sethostname(name &char, length usize) int
+fn C.write(i32, voidptr, usize) isize
 
 fn fail(message string) {
 	eprintln('vinix-system: ${message}')
@@ -302,6 +304,17 @@ fn main() {
 				C.reboot(0x01234567)
 				fail('the kernel refused to restart')
 			}
+			'restart-macos', 'restart-vinix' {
+				target := if args[1] == 'restart-macos' { 'macos\n' } else { 'vinix\n' }
+				fd := C.open(c'/sys/power/restart_targets', C.O_WRONLY | C.O_CLOEXEC)
+				if fd < 0 {
+					fail('startup disk selection is unavailable')
+				}
+				written := C.write(fd, target.str, usize(target.len))
+				C.close(fd)
+				if written != target.len { fail('the kernel refused the selected startup disk') }
+				fail('the kernel returned from the restart request')
+			}
 			'suspend' {
 				offered := os.read_file('/sys/power/state') or {
 					fail('this machine cannot sleep')
@@ -336,6 +349,6 @@ fn main() {
 		C.sync()
 		return
 	}
-	eprintln('usage: vinix-system power off|restart|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-interface-traffic-delta-json NAME SECONDS | network-snapshot-json | network-interface-snapshot-json NAME | network-export-summary | network-tcp-listeners-json | network-export-tcp-listeners | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | filesystem-capacity-interval-json PATH SECONDS | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
+	eprintln('usage: vinix-system power off|restart|restart-macos|restart-vinix|suspend | hostname NAME | hosts COMMAND | dns COMMAND | ipv4 COMMAND | interfaces | routes | network-status-json | network-traffic-delta-json SECONDS | network-interface-traffic-delta-json NAME SECONDS | network-snapshot-json | network-interface-snapshot-json NAME | network-export-summary | network-tcp-listeners-json | network-export-tcp-listeners | mounts-json | mounts-capacity-json | filesystem-capacity-json PATH | filesystem-capacity-interval-json PATH SECONDS | ssh status|status-json|check|start|stop|reload|enable|disable|boot')
 	exit(2)
 }

@@ -5230,6 +5230,15 @@ Sleep
 start.restart
 Restart
 -----
+start.restart_macos
+Restart into macOS
+-----
+start.restart_vinix
+Restart into Vinix
+-----
+power.restart_targets_unavailable
+Startup disk selection is unavailable.
+-----
 power.sleep_failed
 This computer could not go to sleep.
 -----

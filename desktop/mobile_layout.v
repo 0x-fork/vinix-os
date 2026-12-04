@@ -146,6 +146,9 @@ fn (mut d Desktop) mobile_start_menu_element() ui2.Element {
 		children << d.start_menu_power_button(action, title, 12 + i * (button_width + 8),
 			pane_height + 12, button_width)
 	}
+	if d.start_menu_restart_open {
+		d.start_menu_restart_choices(mut children, width, pane_height + 12)
+	}
 	return ui2.clickable_view(action_start_panel, frame, ui2.BoxStyle{
 		bg:     start_menu_shell
 		radius: 14

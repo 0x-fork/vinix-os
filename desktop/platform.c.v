@@ -872,6 +872,8 @@ enum PowerAction {
 	keep_running
 	reload_desktop
 	restart
+	restart_macos
+	restart_vinix
 	power_off
 	halt
 }
@@ -880,6 +882,16 @@ enum PowerAction {
 const reboot_restart = u32(0x01234567)
 const reboot_power_off = u32(0x4321fedc)
 const reboot_halt = u32(0xcdef0123)
+
+fn (action PowerAction) session_power_command() string {
+	return match action {
+		.restart { 'restart' }
+		.restart_macos { 'restart-macos' }
+		.restart_vinix { 'restart-vinix' }
+		.power_off, .halt { 'off' }
+		.keep_running, .reload_desktop { '' }
+	}
+}
 
 // The signal number a power signal arrived as, written by the handler and read
 // by the compositor loop. A handler runs between two instructions of whatever
@@ -995,6 +1007,13 @@ fn desktop_power_apply(action PowerAction) {
 	match action {
 		.keep_running, .reload_desktop { return }
 		.restart { command = reboot_restart }
+		.restart_macos, .restart_vinix {
+			target := if action == .restart_macos { 'macos\n' } else { 'vinix\n' }
+			if desktop_power_write(desktop_restart_path, target) != 0 {
+				eprintln('vinix-desktop: the kernel refused the selected startup disk')
+			}
+			return
+		}
 		.power_off { command = reboot_power_off }
 		.halt { command = reboot_halt }
 	}
@@ -1018,6 +1037,10 @@ fn desktop_system_sleep() int {
 // then the machine may have slept and woken, and a second `mem` would put it
 // back to sleep under whoever had just woken it.
 fn desktop_sleep_through(path string) int {
+	return desktop_power_write(path, 'mem\n')
+}
+
+fn desktop_power_write(path string, word string) int {
 	mut fd := -1
 	for _ in 0 .. 4 {
 		fd = C.open(&char(path.str), C.O_WRONLY | C.O_CLOEXEC)
@@ -1028,7 +1051,6 @@ fn desktop_sleep_through(path string) int {
 	if fd < 0 {
 		return if C.errno != 0 { C.errno } else { C.EIO }
 	}
-	word := 'mem\n'
 	written := desktop_write(fd, word.str, u64(word.len))
 	mut failure := 0
 	if written < 0 {

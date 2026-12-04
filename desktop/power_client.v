@@ -10,6 +10,7 @@
 module main
 
 const power_state_path = '/sys/power/state'
+const desktop_restart_path = '/sys/power/restart_targets'
 const power_suspend_success_path = '/sys/power/suspend_stats/success'
 const power_lid_state_path = '/sys/power/lid/state'
 const power_lid_action_path = '/sys/power/lid/action'
@@ -18,6 +19,13 @@ const power_profile_path = '/sys/devices/system/cpu/cpufreq/profile'
 // More than any of these files says, so a file that fills it said too much.
 const power_text_capacity = 64
 const power_retries = 4
+
+fn desktop_restart_targets() (bool, bool) {
+	mut text := [power_text_capacity]u8{}
+	mut buffer := unsafe { (&text[0]).vbytes(text.len) }
+	length := read_supply_text(mut posix_device_io, desktop_restart_path, mut buffer)
+	return length > 0, length > 0 && bytes_equal_text(buffer[..length], 'macos vinix\n')
+}
 
 enum PowerResult {
 	ok

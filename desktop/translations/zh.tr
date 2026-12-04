@@ -5229,6 +5229,15 @@ start.sleep
 start.restart
 重新启动
 -----
+start.restart_macos
+重启进入 macOS
+-----
+start.restart_vinix
+重启进入 Vinix
+-----
+power.restart_targets_unavailable
+无法选择启动磁盘。
+-----
 power.sleep_failed
 计算机无法进入待机状态。
 -----

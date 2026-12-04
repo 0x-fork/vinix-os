@@ -28,6 +28,7 @@
 //	from a session
 //	  switch                -> the session is stopped; the login screen shows
 //	  logout                -> the session's processes are ended
+//	  power ACTION          -> shut down or restart into a selected OS
 module sessioncore
 
 import accountcore
@@ -116,6 +117,7 @@ struct Manager {
 	config ManagerConfig
 mut:
 	sessions []Session
+	power_command string
 }
 
 fn load_accounts() !accountcore.Database {
@@ -477,14 +479,15 @@ fn (mut m Manager) attend(user accountcore.User, typed []u8) {
 				''.clone()
 			}
 			request.close()
-			if what == 'off' || what == 'restart' {
+			m.power_command = authproto.power_command(what)
+			if m.power_command != '' {
 				reply(session.control, authproto.status_ok, '')
 				manager_signal = if what == 'off' { C.SIGUSR2 } else { C.SIGTERM }
 				unsafe { what.free() }
 				break
 			}
 			unsafe { what.free() }
-			reply(session.control, authproto.status_invalid, 'power off or restart')
+			reply(session.control, authproto.status_invalid, 'unknown power action')
 			continue
 		}
 		valid := request.fields.len == 0
@@ -567,7 +570,13 @@ fn run_manager_with_registration(registration_fd int, config ManagerConfig) {
 	}
 	unsafe { manager.sessions.free() }
 	if manager_signal == C.SIGTERM || manager_signal == C.SIGUSR1 || manager_signal == C.SIGUSR2 {
-		what := if manager_signal == C.SIGTERM { 'restart' } else { 'off' }
+		what := if manager_signal != C.SIGTERM {
+			'off'
+		} else if manager.power_command != '' {
+			manager.power_command
+		} else {
+			'restart'
+		}
 		os.execvp(config.system, ['power', what]) or {
 			discard_manager_error(err)
 			eprintln('vinix-session: power request failed')

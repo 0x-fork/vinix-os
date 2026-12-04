@@ -5229,6 +5229,15 @@ start.sleep
 start.restart
 再起動
 -----
+start.restart_macos
+macOSで再起動
+-----
+start.restart_vinix
+Vinixで再起動
+-----
+power.restart_targets_unavailable
+起動ディスクを選択できません。
+-----
 power.sleep_failed
 スリープに移行できませんでした。
 -----

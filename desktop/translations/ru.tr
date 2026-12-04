@@ -5230,6 +5230,15 @@ start.sleep
 start.restart
 Перезагрузка
 -----
+start.restart_macos
+Перезагрузиться в macOS
+-----
+start.restart_vinix
+Перезагрузиться в Vinix
+-----
+power.restart_targets_unavailable
+Выбор загрузочного диска недоступен.
+-----
 power.sleep_failed
 Компьютер не смог перейти в режим сна.
 -----

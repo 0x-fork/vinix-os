@@ -5230,6 +5230,15 @@ Suspender
 start.restart
 Reiniciar
 -----
+start.restart_macos
+Reiniciar en macOS
+-----
+start.restart_vinix
+Reiniciar en Vinix
+-----
+power.restart_targets_unavailable
+No se puede seleccionar el disco de arranque.
+-----
 power.sleep_failed
 El equipo no pudo entrar en reposo.
 -----

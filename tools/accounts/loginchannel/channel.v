@@ -140,7 +140,7 @@ pub fn command(code u16) ! {
 }
 
 pub fn power(action string) ! {
-	if action != 'off' && action != 'restart' { return error('invalid power action') }
+	if authproto.power_command(action) == '' { return error('invalid power action') }
 	inherited()!
 	mut request := authproto.text_frame(op_power, action)
 	defer { request.close() }

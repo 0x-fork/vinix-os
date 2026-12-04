@@ -1561,6 +1561,28 @@ and the restart command. Started from a shell instead of from
 init, the desktop is an ordinary process: both then only end the session and
 give the console back to that shell, as they always have.
 
+On Apple Silicon, **Restart** opens **Restart into macOS** and **Restart into
+Vinix**. In the Windows XP theme both choices are listed under **Turn Off
+Computer**. The choice applies to the next boot only.
+
+Startup disk selection currently uses the M1 m1n1/U-Boot handoff with a
+firmware-provided SPI NVRAM partition and an NVRAM v3 store. In macOS,
+use `diskutil apfs listVolumeGroups` to identify each installation's APFS
+physical store and volume group UUID. Use `diskutil info <physical-store>`
+to find the store's **Disk / Partition UUID**. In the Vinix Limine entry,
+append both options to its `cmdline:`, substituting the matching UUIDs
+from each installation:
+
+```text
+vinix.boot_macos=MACOS-PARTITION-UUID:MACOS-VOLUME-GROUP-UUID vinix.boot_vinix=VINIX-PARTITION-UUID:VINIX-VOLUME-GROUP-UUID
+```
+
+Use the APFS store and group for the Vinix boot entry that launches m1n1,
+even when Vinix's root filesystem lives on a separate partition. The kernel
+reports availability in `/sys/power/restart_targets`. If either target is
+unconfigured or the firmware store lacks room for a one-time selection, a
+notice appears and the session remains open.
+
 **Sleep**, the third button, does not end the session. It is shown only when
 `/sys/power/state` offers `mem`. Between two frames the compositor presents
 a black frame and writes `mem` there; the write returns when the machine

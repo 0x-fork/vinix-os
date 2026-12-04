@@ -701,8 +701,9 @@ fn main() {
 	// the kernel refuses, and it is keep_running for a session that was only
 	// closed rather than asked to take the machine with it.
 	if desktop_managed_session {
-		if desktop.power in [.power_off, .halt, .restart] {
-			loginchannel.power(if desktop.power == .restart { 'restart' } else { 'off' }) or {
+		command := desktop.power.session_power_command()
+		if command != '' {
+			loginchannel.power(command) or {
 				eprintln('vinix-desktop: ${err}')
 			}
 		} else {

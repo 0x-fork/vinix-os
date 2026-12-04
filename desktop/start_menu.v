@@ -25,6 +25,8 @@ const action_start_system = 'start.system'
 const action_start_welcome = 'start.welcome'
 const action_start_shutdown = 'start.shutdown'
 const action_start_restart = 'start.restart'
+const action_start_restart_macos = 'start.restart_macos'
+const action_start_restart_vinix = 'start.restart_vinix'
 const action_start_sleep = 'start.sleep'
 const action_start_launch_prefix = 'start.launch.'
 const action_start_documents = 'start.documents'
@@ -158,6 +160,7 @@ fn (mut d Desktop) toggle_start_menu() {
 	d.start_menu_page = 0
 	d.start_menu_searching = false
 	d.start_menu_power_open = false
+	d.start_menu_restart_open = false
 	d.set_start_menu_recent(start_recent_none)
 	d.free_start_menu_query()
 	d.start_menu_query = []u8{cap: start_menu_max_query}
@@ -176,6 +179,7 @@ fn (mut d Desktop) close_start_menu() {
 	d.start_menu_page = 0
 	d.start_menu_searching = false
 	d.start_menu_power_open = false
+	d.start_menu_restart_open = false
 	d.set_start_menu_recent(start_recent_none)
 	d.free_start_menu_query()
 	d.set_hover('')
@@ -286,6 +290,9 @@ fn (mut d Desktop) start_menu_element() ui2.Element {
 	if desktop_managed_session && d.start_menu_power_open {
 		d.luna_menu_power_choices(mut children, width, height - 49)
 	}
+	if d.start_menu_restart_open {
+		d.start_menu_restart_choices(mut children, width, height - 49 - start_menu_power_pitch)
+	}
 
 	// Clickable rather than a plain view so empty space in the menu consumes a
 	// click instead of activating the window visible underneath it.
@@ -300,7 +307,7 @@ fn (mut d Desktop) start_menu_element() ui2.Element {
 fn (d &Desktop) start_menu_power_button(action string, title string, x int, y int, width int) ui2.Element {
 	icon := match action {
 		action_start_shutdown { 'builtin:toolbar_power' }
-		action_start_restart { 'builtin:toolbar_restart' }
+		action_start_restart, action_start_restart_macos, action_start_restart_vinix { 'builtin:toolbar_restart' }
 		action_start_sleep { 'builtin:toolbar_moon' }
 		else { '' }
 	}
@@ -314,6 +321,22 @@ fn (d &Desktop) start_menu_power_button(action string, title string, x int, y in
 		size:  12
 		align: .left
 	})
+}
+
+fn (d &Desktop) start_menu_restart_choices(mut children []ui2.Element, width int, bottom int) {
+	panel_width := if width > 240 { 224 } else { width - 16 }
+	row_height := if d.mobile_layout() { 44 } else { 34 }
+	x := width - panel_width - 8
+	y := bottom - (2 * row_height + 12)
+	children << ui2.clickable_view(action_start_power_panel, ui2.rect(f64(x), f64(y),
+		f64(panel_width), f64(bottom - y - 4)), ui2.BoxStyle{
+		bg: start_menu_shell
+		radius: 6
+	}, [])
+	children << d.start_menu_power_button(action_start_restart_macos, tr('start.restart_macos'),
+		x + 4, y + 4, panel_width - 8)
+	children << d.start_menu_power_button(action_start_restart_vinix, tr('start.restart_vinix'),
+		x + 4, y + 4 + row_height, panel_width - 8)
 }
 
 // start_menu_plain_back is the Back label without the arrow the translations
@@ -882,7 +905,10 @@ fn start_menu_fold(r u32) u32 {
 // query, PageUp/PageDown browse results, Return launches the first visible
 // result and Escape dismisses the menu.
 fn (mut d Desktop) start_menu_key_input(keys string) {
-	if keys.len > 0 { d.start_menu_power_open = false }
+	if keys.len > 0 {
+		d.start_menu_power_open = false
+		d.start_menu_restart_open = false
+	}
 	for i := 0; i < keys.len; i++ {
 		if keys[i] == 0x1b && i + 3 < keys.len && keys[i + 1] == `[` && keys[i + 3] == `~`
 			&& (keys[i + 2] == `5` || keys[i + 2] == `6`) {
@@ -936,6 +962,7 @@ fn (mut d Desktop) start_menu_key_input(keys string) {
 
 fn (mut d Desktop) handle_start_action(action string) {
 	if action != action_start_power { d.start_menu_power_open = false }
+	if action != action_start_restart { d.start_menu_restart_open = false }
 	match action {
 		action_start_switch_user { d.switch_login_user() }
 		action_start_panel, action_start_search, action_start_power_panel {
@@ -999,8 +1026,24 @@ fn (mut d Desktop) handle_start_action(action string) {
 			d.request_power_off()
 		}
 		action_start_restart {
+			if d.idle.mac_restart {
+				d.start_menu_restart_open = !d.start_menu_restart_open
+				d.dirty = true
+			} else {
+				d.close_start_menu()
+				d.request_restart()
+			}
+		}
+		action_start_restart_macos, action_start_restart_vinix {
+			if !d.idle.mac_restart { return }
 			d.close_start_menu()
-			d.request_restart()
+			if !d.idle.restart_targets_available {
+				d.idle.notice_key = 'power.restart_targets_unavailable'
+				d.idle.notice_until = monotonic_millis() + idle_notice_ms
+				d.dirty = true
+				return
+			}
+			d.end_session(if action == action_start_restart_macos { .restart_macos } else { .restart_vinix })
 		}
 		action_start_sleep {
 			// The machine sleeps after the frame that takes the menu down, so

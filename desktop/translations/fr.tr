@@ -5229,6 +5229,15 @@ Veille
 start.restart
 Redémarrer
 -----
+start.restart_macos
+Redémarrer sous macOS
+-----
+start.restart_vinix
+Redémarrer sous Vinix
+-----
+power.restart_targets_unavailable
+La sélection du disque de démarrage est indisponible.
+-----
 power.sleep_failed
 L'ordinateur n'a pas pu se mettre en veille.
 -----

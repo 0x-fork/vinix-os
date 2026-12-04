@@ -1179,21 +1179,44 @@ pub fn set_enable(k &Spi_keyboard, enabled i32) {
 @[export: 'vinix_spi_core_start_keyboard']
 pub fn start_keyboard(k &Spi_keyboard, input_hz u32, maximum_hz u32) i32 {
 	unsafe {
-		if !input_hz || !maximum_hz || maximum_hz > 8000000 {
+		if !configure_spi(k, input_hz, maximum_hz) {
 			return 0
 		}
 		k.input_hz = input_hz
 		k.maximum_hz = maximum_hz
+		k.active = 0
+		set_enable(k, 1)
+		k.io.delay_us(voidptr(k.cookie), u32(5000))
+		set_enable(k, 0)
+		k.io.delay_us(voidptr(k.cookie), u32(5000))
+		set_enable(k, 1)
+		// Let the controller boot without a 50-ms busy wait in kernel init.
+
+		k.next_poll = k.io.now_us(voidptr(k.cookie)) + u64(50000)
+		k.next_transfer = k.next_poll
+		k.errors = u32(0)
+		reset_input(&k.decoder)
+		tp_init(&k.touchpad, k.next_poll)
+		k.active = 1
+		return 1
+	}
+}
+
+// Configure the PIO controller without touching any of the peripheral's GPIOs.
+pub fn configure_spi(k &Spi_keyboard, input_hz u32, maximum_hz u32) bool {
+	unsafe {
+		if !input_hz || !maximum_hz || maximum_hz > 8000000 {
+			return false
+		}
 		divider := (u64(input_hz) + u64(maximum_hz) - u64(1)) / u64(maximum_hz)
 		if divider < u64(2) {
 			divider = u64(2)
 		}
 		if divider > u64(2047) {
-			return 0
+			return false
 		}
 		// Do not silently exceed the DT maximum.
 
-		k.active = 0
 		reg_write(k, u32(0), u32(0))
 		reg_write(k, u32(12), 2)
 		reg_write(k, u32(304), u32(0))
@@ -1211,20 +1234,7 @@ pub fn start_keyboard(k &Spi_keyboard, input_hz u32, maximum_hz u32) i32 {
 		reg_write(k, u32(308), u32(3))
 		reg_write(k, u32(316), u32(197424))
 		reg_write(k, u32(0), u32(0))
-		set_enable(k, 1)
-		k.io.delay_us(voidptr(k.cookie), u32(5000))
-		set_enable(k, 0)
-		k.io.delay_us(voidptr(k.cookie), u32(5000))
-		set_enable(k, 1)
-		// Let the controller boot without a 50-ms busy wait in kernel init.
-
-		k.next_poll = k.io.now_us(voidptr(k.cookie)) + u64(50000)
-		k.next_transfer = k.next_poll
-		k.errors = u32(0)
-		reset_input(&k.decoder)
-		tp_init(&k.touchpad, k.next_poll)
-		k.active = 1
-		return 1
+		return true
 	}
 }
 
