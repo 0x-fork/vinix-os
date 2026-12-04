@@ -1089,6 +1089,70 @@ fn test_selecting_windows_xp_theme_puts_controls_on_right() {
 	assert desktop.settings.theme == .default_
 }
 
+fn test_theme_previews_render_and_select_their_theme() {
+	mut desktop := Desktop{
+		canvas: new_canvas(480, 386)
+		fonts: load_fonts()
+		settings: Settings{ theme: .macos }
+	}
+	mut app := &SettingsApp{ category: .theme, desktop: &desktop }
+	begin_frame_elements()
+	root := ui2.screen(app_surface, app.theme_pane(480))
+	mut encoded := []u8{}
+	encode_app_element(root, mut encoded) or { panic(err) }
+	free_tree(root)
+	decoded := decode_app_tree(encoded) or { panic(err) }
+	defer {
+		desktop.clear_hit_targets()
+		free_tree(decoded)
+		unsafe {
+			encoded.free()
+			free(desktop.canvas.pixels)
+		}
+	}
+	desktop.render_element(&decoded, 0, 0, 0)
+	mut captions := [4]u32{}
+	for index, option in settings_theme_options {
+		card := decoded.children[index + 2]
+		assert card.id == option.id && card.accessibility_role == 'radio'
+		assert card.checked == (option.kind == .macos)
+		assert card.box.bg == if card.checked { app_accent } else { control_edge }
+		preview := card.children[1]
+		assert preview.frame.width > 0 && preview.frame.height > 0
+		x := int(card.frame.x + preview.frame.x)
+		y := int(card.frame.y + preview.frame.y)
+		assert desktop.hit_action(x + 12, y + 12) == option.id
+		assert desktop.hit_action(x + 12, int(card.frame.y + card.frame.height) - 7) == option.id
+		captions[index] = desktop.canvas.pixel_at((y + 10) * desktop.canvas.stride + x + 22)
+		for previous in 0 .. index {
+			assert captions[previous] != captions[index]
+		}
+	}
+	app.handle(desktop.hit_action(450, 80)) or { panic(err) }
+	assert desktop.settings.theme == .windows_xp
+	begin_frame_elements()
+	narrow := app.theme_pane(226)
+	assert narrow[2].frame.y == narrow[3].frame.y
+	assert narrow[4].frame.y == narrow[5].frame.y
+	assert narrow[4].frame.y > narrow[2].frame.y + narrow[2].frame.height
+	assert narrow[5].checked
+	free_tree(ui2.screen(app_surface, narrow))
+
+	app.handle('settings.theme.2') or { panic(err) }
+	app.handle('settings.glass.7') or { panic(err) }
+	begin_frame_elements()
+	tinted := ui2.screen(app_surface, app.theme_pane(480))
+	desktop.clear_hit_targets()
+	desktop.render_element(&tinted, 0, 0, 0)
+	card := tinted.children[4]
+	preview := card.children[1]
+	x := int(card.frame.x + preview.frame.x) + 22
+	y := int(card.frame.y + preview.frame.y) + 10
+	assert card.checked
+	assert desktop.canvas.pixel_at(y * desktop.canvas.stride + x) != captions[2]
+	free_tree(tinted)
+}
+
 fn test_windows_xp_theme_is_kept_from_programs_built_before_it() {
 	luna := AppWireState{
 		settings:        Settings{

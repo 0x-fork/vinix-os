@@ -32,7 +32,7 @@ const gallery_apps = ['Files', 'Calculator', 'Terminal', 'Settings', 'Activity M
 fn main() {
 	if os.args.len < 2 || os.args[1] in ['-h', '--help'] {
 		eprintln('Usage: gallery OUTPUT-DIR [NAME...]')
-		eprintln('Names: desktop, start-menu, ' + gallery_apps.map(gallery_slug(it)).join(', '))
+		eprintln('Names: desktop, start-menu, settings-theme, settings-graphics, ' + gallery_apps.map(gallery_slug(it)).join(', '))
 		exit(2)
 	}
 	output := os.args[1]
@@ -63,9 +63,12 @@ fn main() {
 			failed++
 		}
 	}
-	if wanted.len == 0 || gallery_graphics in wanted {
-		gallery_app_shot(output, 'Settings', gallery_graphics) or {
-			eprintln('gallery: ${gallery_graphics}: ${err}')
+	for name in [gallery_theme, gallery_graphics] {
+		if wanted.len > 0 && name !in wanted {
+			continue
+		}
+		gallery_app_shot(output, 'Settings', name) or {
+			eprintln('gallery: ${name}: ${err}')
 			failed++
 		}
 	}
@@ -76,6 +79,7 @@ fn main() {
 
 // Settings again, at its Graphics page and as an M1 would show it.
 const gallery_graphics = 'settings-graphics'
+const gallery_theme = 'settings-theme'
 
 fn gallery_renderer_status() RendererStatus {
 	return RendererStatus{
@@ -149,13 +153,17 @@ fn gallery_app_shot(output string, title string, name string) ! {
 	} else {
 		factory.open(mut d)!
 	}
-	if name == gallery_graphics {
+	if name == gallery_graphics || name == gallery_theme {
 		mut settings := unsafe { &SettingsApp(nil) }
 		if app is SettingsApp {
 			settings = unsafe { &SettingsApp(app) }
 		}
-		settings.category = .graphics
-		settings.graphics_read = gallery_renderer_status
+		if name == gallery_graphics {
+			settings.category = .graphics
+			settings.graphics_read = gallery_renderer_status
+		} else {
+			settings.category = .theme
+		}
 	}
 	d.apps << app
 	bar := d.taskbar_height()

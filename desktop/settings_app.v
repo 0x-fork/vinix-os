@@ -466,13 +466,6 @@ fn settings_luna_offered() bool {
 fn (a &SettingsApp) theme_pane(width int) []ui2.Element {
 	settings := a.desktop.settings
 	inner := width - 2 * settings_padding
-	// Settings published to a running desktop on its own offers only the
-	// themes that desktop can draw.
-	glass_offered := settings_glass_offered()
-	luna_offered := settings_luna_offered()
-	columns := 2 + if glass_offered { 1 } else { 0 } + if luna_offered { 1 } else { 0 }
-	choice := (inner - (columns - 1) * settings_row_gap) / columns
-
 	mut out := frame_elements(9 + glass_colors.len)
 	mut y := settings_padding
 
@@ -480,17 +473,7 @@ fn (a &SettingsApp) theme_pane(width int) []ui2.Element {
 	y += 22
 	out << settings_note(tr('settings.theme.note'), y, width)
 	y += 22
-	out << settings_choice('settings.theme.0', tr('settings.theme.default'), settings_padding, y, choice, settings.theme == .default_)
-	out << settings_choice('settings.theme.1', tr('settings.theme.macos'), settings_padding + choice + settings_row_gap, y, choice, settings.theme == .macos)
-	mut slot := 2
-	if glass_offered {
-		out << settings_choice('settings.theme.2', tr('settings.theme.windows7'), settings_padding + slot * (choice + settings_row_gap), y, choice, settings.theme == .windows7)
-		slot++
-	}
-	if luna_offered {
-		out << settings_choice('settings.theme.3', tr('settings.theme.windowsxp'), settings_padding + slot * (choice + settings_row_gap), y, choice, settings.theme == .windows_xp)
-	}
-	y += 28 + 10
+	y = a.theme_choices(mut out, inner, y) + 10
 
 	// Each description is two lines, broken where the translation breaks it.
 	match settings.theme {
@@ -525,7 +508,7 @@ fn (a &SettingsApp) theme_pane(width int) []ui2.Element {
 	y += 22
 	out << settings_note(tr('settings.theme.glass_color_note'), y, width)
 	y += 24
-	swatch := (inner - (settings_glass_columns - 1) * settings_row_gap) / settings_glass_columns
+	swatch := int_min(48, (inner - (settings_glass_columns - 1) * settings_row_gap) / settings_glass_columns)
 	for index, color in glass_colors {
 		column := index % settings_glass_columns
 		row := index / settings_glass_columns

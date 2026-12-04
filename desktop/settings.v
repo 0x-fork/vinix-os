@@ -372,13 +372,17 @@ const theme_windows_xp = Theme{
 	shortcut_panel: 0x000000
 }
 
-fn (d &Desktop) theme() Theme {
-	theme := match d.settings.theme {
+fn theme_for_kind(kind ThemeKind) Theme {
+	return match kind {
 		.default_ { theme_default }
 		.macos { theme_macos }
 		.windows7 { theme_windows7 }
 		.windows_xp { theme_windows_xp }
 	}
+}
+
+fn (d &Desktop) theme() Theme {
+	theme := theme_for_kind(d.settings.theme)
 	if d.mobile_layout() && theme.button_look == .flat {
 		return Theme{
 			...theme
