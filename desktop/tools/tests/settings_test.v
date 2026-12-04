@@ -1112,8 +1112,9 @@ fn test_theme_previews_render_and_select_their_theme() {
 	}
 	desktop.render_element(&decoded, 0, 0, 0)
 	mut captions := [4]u32{}
+	assert decoded.children.len == 1 + settings_theme_options.len
 	for index, option in settings_theme_options {
-		card := decoded.children[index + 2]
+		card := decoded.children[index + 1]
 		assert card.id == option.id && card.accessibility_role == 'radio'
 		assert card.checked == (option.kind == .macos)
 		assert card.box.bg == if card.checked { app_accent } else { control_edge }
@@ -1132,10 +1133,10 @@ fn test_theme_previews_render_and_select_their_theme() {
 	assert desktop.settings.theme == .windows_xp
 	begin_frame_elements()
 	narrow := app.theme_pane(226)
-	assert narrow[2].frame.y == narrow[3].frame.y
-	assert narrow[4].frame.y == narrow[5].frame.y
-	assert narrow[4].frame.y > narrow[2].frame.y + narrow[2].frame.height
-	assert narrow[5].checked
+	assert narrow[1].frame.y == narrow[2].frame.y
+	assert narrow[3].frame.y == narrow[4].frame.y
+	assert narrow[3].frame.y > narrow[1].frame.y + narrow[1].frame.height
+	assert narrow[4].checked
 	free_tree(ui2.screen(app_surface, narrow))
 
 	app.handle('settings.theme.2') or { panic(err) }
@@ -1144,7 +1145,8 @@ fn test_theme_previews_render_and_select_their_theme() {
 	tinted := ui2.screen(app_surface, app.theme_pane(480))
 	desktop.clear_hit_targets()
 	desktop.render_element(&tinted, 0, 0, 0)
-	card := tinted.children[4]
+	assert tinted.children.len == 2 + settings_theme_options.len + glass_colors.len
+	card := tinted.children[3]
 	preview := card.children[1]
 	x := int(card.frame.x + preview.frame.x) + 22
 	y := int(card.frame.y + preview.frame.y) + 10

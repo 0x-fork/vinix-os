@@ -468,48 +468,16 @@ fn settings_luna_offered() bool {
 fn (a &SettingsApp) theme_pane(width int) []ui2.Element {
 	settings := a.desktop.settings
 	inner := width - 2 * settings_padding
-	mut out := frame_elements(9 + glass_colors.len)
-	mut y := settings_padding
-
-	out << settings_heading(tr('settings.theme.heading'), y, width)
-	y += 22
-	out << settings_note(tr('settings.theme.note'), y, width)
-	y += 22
-	y = a.theme_choices(mut out, inner, y) + 10
-
-	// Each description is two lines, broken where the translation breaks it.
-	match settings.theme {
-		.default_ {
-			out << settings_note(tr('settings.theme.default_note_1'), y, width)
-			y += 16
-			out << settings_note(tr('settings.theme.default_note_2'), y, width)
-		}
-		.macos {
-			out << settings_note(tr('settings.theme.macos_note_1'), y, width)
-			y += 16
-			out << settings_note(tr('settings.theme.macos_note_2'), y, width)
-		}
-		.windows7 {
-			out << settings_note(tr('settings.theme.windows7_note_1'), y, width)
-			y += 16
-			out << settings_note(tr('settings.theme.windows7_note_2'), y, width)
-		}
-		.windows_xp {
-			out << settings_note(tr('settings.theme.windowsxp_note_1'), y, width)
-			y += 16
-			out << settings_note(tr('settings.theme.windowsxp_note_2'), y, width)
-		}
-	}
+	mut out := frame_elements(2 + settings_theme_options.len + glass_colors.len)
+	out << settings_heading(tr('settings.theme.heading'), settings_padding, width)
+	mut y := a.theme_choices(mut out, inner, settings_padding + 22) + 10
 	if settings.theme != .windows7 {
 		return out
 	}
-	y += 16 + 22
 
 	// The colour of the glass: Windows 7's own sixteen, in its two rows.
 	out << settings_heading(tr('settings.theme.glass_color'), y, width)
 	y += 22
-	out << settings_note(tr('settings.theme.glass_color_note'), y, width)
-	y += 24
 	swatch := int_min(48, (inner - (settings_glass_columns - 1) * settings_row_gap) / settings_glass_columns)
 	for index, color in glass_colors {
 		column := index % settings_glass_columns
