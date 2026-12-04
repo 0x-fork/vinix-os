@@ -96,3 +96,22 @@ tests/minecraft/test-native-cli /path/to/fetch-minecraft /path/to/minecraft-logi
 # Include a separately built host stager for both static cross-build checks:
 tests/minecraft/test-native-cli /path/to/fetch-minecraft /path/to/minecraft-login /path/to/stage
 ```
+
+## Physical M1 install
+
+On December 4, 2026, Minecraft 1.21.11 was installed on the physical M1
+with Alpine OpenJDK 21.0.10 and 4,593 verified assets. The machine still
+ran its earlier RAM-root kernel, so the assets were copied in one archive
+to avoid exhausting the old process-account table. The launcher from
+`2b377530d` passed `minecraft --check` with an executable-memory exception
+on the read-only JVM mount.
+
+The installed client crashed in LWJGL's bundled libffi before patching. The
+fetcher from `549b67e7f` regenerated the same patched JAR on the M1 in an
+isolated staging run. The patched client rendered the demo menu using
+llvmpipe in the hosted X11 window and exited after selecting Quit Game.
+OpenAL found no audio device during the test. The package frontend's host
+suite stopped at the same earlier apk-log assertion on the baseline.
+
+The crash excerpt, package checks, screenshots and SHA-256 checksums are in
+`/Users/alex/.local/state/vinix/m1-minecraft-install.yX1Dh8/`.
