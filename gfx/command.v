@@ -103,7 +103,15 @@ pub fn (mut d Device) new_command_buffer() &CommandBuffer {
 // whose sources still cannot fit in the reusable pool execute on the CPU.
 // Enable before recording on a device used by one command buffer.
 pub fn (mut cb CommandBuffer) use_retained_scratch() {
+	cb.use_retained_scratch_budget(scratch_keep_bytes)
+}
+
+// use_retained_scratch_budget selects how much the device can keep for staging.
+// Enable before recording on a device used by one command buffer.
+pub fn (mut cb CommandBuffer) use_retained_scratch_budget(bytes u64) {
+	assert bytes >= 4096 && bytes <= scratch_keep_bytes
 	cb.retained_scratch_only = true
+	cb.device.gpu.scratch_budget = bytes
 }
 
 // free releases the buffer itself. Commit it first: recorded work is dropped.

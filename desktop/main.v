@@ -26,6 +26,8 @@ const default_frame_interval_ms = i64(16)
 // input does not inherit this latency. A terminal keystroke also makes its next
 // refresh immediate; only genuinely background output waits for the cadence.
 const default_idle_interval_ms = i64(1000)
+const heap_trim_idle_ms = u64(5000)
+const heap_trim_interval_ms = u64(30000)
 
 struct Options {
 	framebuffer     string = '/dev/fb0'
@@ -353,6 +355,7 @@ fn main() {
 	gpu_present_startup_stage(c'power settings taken up')
 
 	mut stats := FrameStats{}
+	mut next_heap_trim := desktop.idle.now() + heap_trim_idle_ms
 	mut damage := &FrameDamage{}
 	defer { unsafe { free(damage) } }
 	// Registration and the app picker drew into the same canvas; the desktop
@@ -522,6 +525,12 @@ fn main() {
 		if !desktop.dirty && !damage.valid() {
 			desktop.tick_screen_share(false)
 			if desktop.dirty { continue }
+			idle_now := desktop.idle.now()
+			if idle_now >= next_heap_trim && idle_now >= desktop.idle.timer.last_input_ms
+				&& idle_now - desktop.idle.timer.last_input_ms >= heap_trim_idle_ms {
+				desktop_trim_heap()
+				next_heap_trim = idle_now + heap_trim_interval_ms
+			}
 			now := monotonic_millis()
 			elapsed := now - frame_started
 			app_interval := desktop.idle_wait_interval(options.idle_interval, options.frame_interval)

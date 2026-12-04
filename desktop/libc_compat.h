@@ -4,7 +4,14 @@
 #define VINIX_DESKTOP_LIBC_COMPAT_H
 
 #include <pthread.h>
+#include <stddef.h>
 #include <stdint.h>
+
+#if defined(__linux__)
+/* Vinix musl and glibc supply this extension. A stock musl can omit it. */
+extern int malloc_trim(size_t) __attribute__((weak));
+#define VINIX_DESKTOP_HAS_MALLOC_TRIM (malloc_trim != 0)
+#endif
 
 /* musl and mlibc implement POSIX rwlocks but omit glibc's non-portable
  * writer-preference attribute used by V3's closure runtime. Ignoring that

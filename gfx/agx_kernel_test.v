@@ -662,6 +662,31 @@ fn test_retained_scratch_limits_patch_and_image_staging() {
 	assert unsafe { (&u32(target.row(20)))[0] } == 0x334455
 }
 
+fn test_small_retained_budget_reuses_staging_and_draws_large_blits() {
+	mut device := recording_device()
+	defer { device.close() }
+	mut cb := device.new_command_buffer()
+	defer { cb.free() }
+	budget := u64(1) << 20
+	cb.use_retained_scratch_budget(budget)
+	mut target := device.new_texture(512, 513, .xrgb8888)!
+	defer { device.free_texture(mut target) }
+	mut pixels := []u32{len: 512 * 513, init: 0xff557799}
+	defer { unsafe { pixels.free() } }
+	source := wrap(pixels.data, 512, 513, 512, .xrgb8888)
+
+	for y in [0, 1]! {
+		cb.copy_opaque(&source, Rect{0, y, 512, 512}, target, 0, y)
+	}
+	assert cb.pending() == 1
+	assert device.statistics().scratch_bytes == budget
+	cb.copy_opaque(&source, source.bounds(), target, 0, 0)
+	assert cb.pending() == 0
+	assert unsafe { (&u32(target.row(512)))[511] } == 0x557799
+	cb.commit()!
+	assert device.statistics().scratch_bytes == budget
+}
+
 // Sources in the program's own memory are copied while they are recorded, and
 // changing them afterwards must not matter. Both executors of a recorded batch
 // -- the kernel, and the CPU for a small one -- give the pixels drawing at once

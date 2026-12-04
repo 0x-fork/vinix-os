@@ -51,6 +51,16 @@ import loginchannel
 
 #include "libc_compat.h"
 
+fn C.malloc_trim(padding uint) i32
+
+fn desktop_trim_heap() {
+	$if linux {
+		if C.VINIX_DESKTOP_HAS_MALLOC_TRIM != 0 {
+			C.malloc_trim(0)
+		}
+	}
+}
+
 fn C.fstat(fd int, buf &C.stat) int
 
 fn C.lstat(path &char, buf &C.stat) int

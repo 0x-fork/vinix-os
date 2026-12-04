@@ -31,6 +31,9 @@ const desktop_mesa_variable = 'VINIX_DESKTOP_MESA'
 // follows one that did not get that far with it, and does not try it again.
 const renderer_attempt_name = '.vinix-renderer-starting'
 const renderer_proven_scenes = 3
+// Glyph masks and raster patches fit in this pool. Large window copies into
+// the shared canvas already have a CPU blit path.
+const desktop_agx_scratch_bytes = u64(1) << 20
 
 __global desktop_renderer = RendererState{}
 
@@ -230,7 +233,7 @@ fn desktop_gfx_use(device &gfx.Device) {
 	desktop_gfx_device = unsafe { device }
 	desktop_gfx_commands = desktop_gfx_device.new_command_buffer()
 	if device.info.backend == .agx {
-		desktop_gfx_commands.use_retained_scratch()
+		desktop_gfx_commands.use_retained_scratch_budget(desktop_agx_scratch_bytes)
 	}
 }
 

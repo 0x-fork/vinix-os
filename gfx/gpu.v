@@ -46,6 +46,7 @@ mut:
 	plan    GpuPlan
 	program GpuMemory
 	scratch []ScratchChunk
+	scratch_budget u64 = scratch_keep_bytes
 	// The chunk being filled; those before it are full.
 	chunk int
 	// A batch failed or did not finish. Nothing more is sent to the GPU.
@@ -124,11 +125,13 @@ fn (mut d Device) scratch_memory(bytes u64, allow_transient bool) ?(voidptr, u64
 			return unsafe { voidptr(&u8(chunk.memory.cpu) + at) }, chunk.memory.address + at
 		}
 	}
-	if !allow_transient && (need > scratch_chunk_bytes
-		|| u64(d.gpu.scratch.len) * scratch_chunk_bytes >= scratch_keep_bytes) {
+	budget := d.gpu.scratch_budget
+	chunk_size := if budget < scratch_chunk_bytes { budget } else { scratch_chunk_bytes }
+	if !allow_transient && (need > chunk_size
+		|| u64(d.gpu.scratch.len) >= budget / chunk_size) {
 		return none
 	}
-	size := if need > scratch_chunk_bytes { need } else { scratch_chunk_bytes }
+	size := if need > chunk_size { need } else { chunk_size }
 	memory := d.allocate(size) or {
 		unsafe { err.free() }
 		return none
@@ -146,7 +149,7 @@ fn (mut d Device) reset_scratch() {
 	mut i := 0
 	for i < d.gpu.scratch.len {
 		memory := d.gpu.scratch[i].memory
-		if memory.bytes > scratch_keep_bytes - kept {
+		if memory.bytes > d.gpu.scratch_budget - kept {
 			d.release(memory)
 			d.gpu.scratch.delete(i)
 			continue

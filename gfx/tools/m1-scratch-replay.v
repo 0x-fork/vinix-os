@@ -3,9 +3,10 @@
 module main
 
 import gfx
+import os
 import time
 
-fn exercise(bounded bool) !(u64, u64, u64) {
+fn exercise(budget u64, opaque bool) !(u64, u64, u64) {
 	mut gpu := gfx.open_backend(.agx)!
 	defer { gpu.close() }
 	mut cpu := gfx.open_backend(.cpu)!
@@ -21,14 +22,25 @@ fn exercise(bounded bool) !(u64, u64, u64) {
 	}
 	mut commands := gpu.new_command_buffer()
 	defer { commands.free() }
-	if bounded { commands.use_retained_scratch() }
+	if budget > 0 { commands.use_retained_scratch_budget(budget) }
+	mut glyph := [32 * 32]u8{init: 128}
+	mask := gfx.wrap(&glyph[0], 32, 32, 32, .a8)
 	mut times := []u64{}
 	mut peak := u64(0)
 	for frame in 0 .. 20 {
 		start := time.sys_mono_now()
 		commands.fill(canvas, gfx.Rect{0, 0, 2560, 1600}, 0x182f44)
 		for layer in 0 .. 8 {
-			commands.image(source, source.bounds(), canvas, layer * 130, frame + layer * 49)
+			x := layer * 130
+			y := frame + layer * 49
+			if opaque {
+				commands.copy_opaque(source, source.bounds(), canvas, x, y)
+				for i in 0 .. 48 {
+					commands.mask(&mask, mask.bounds(), canvas, x + i * 16, y + 20, 0xffffff, 255)
+				}
+			} else {
+				commands.image(source, source.bounds(), canvas, x, y)
+			}
 		}
 		scratch := gpu.statistics().scratch_bytes
 		if scratch > peak { peak = scratch }
@@ -47,8 +59,18 @@ fn exercise(bounded bool) !(u64, u64, u64) {
 }
 
 fn main() {
-	old_pixels, old_peak, old_us := exercise(false) or { panic(err) }
-	new_pixels, new_peak, new_us := exercise(true) or { panic(err) }
+	if '--desktop-budget' in os.args {
+		for opaque in [true, false]! {
+			old_pixels, old_peak, old_us := exercise(8 * 1024 * 1024, opaque) or { panic(err) }
+			new_pixels, new_peak, new_us := exercise(1024 * 1024, opaque) or { panic(err) }
+			assert old_pixels == new_pixels
+			assert new_peak <= 1024 * 1024 && old_peak > new_peak
+			println('opaque=${opaque} pixels=${new_pixels:x} original_peak=${old_peak} bounded_peak=${new_peak} original_median_us=${old_us} bounded_median_us=${new_us}')
+		}
+		return
+	}
+	old_pixels, old_peak, old_us := exercise(0, false) or { panic(err) }
+	new_pixels, new_peak, new_us := exercise(8 * 1024 * 1024, false) or { panic(err) }
 	assert old_pixels == new_pixels
 	assert new_peak <= 8 * 1024 * 1024 && old_peak > new_peak
 	println('pixels=${new_pixels:x} original_peak=${old_peak} bounded_peak=${new_peak} original_median_us=${old_us} bounded_median_us=${new_us}')
