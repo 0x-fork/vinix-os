@@ -95,3 +95,25 @@ running M1's RAM-backed root.
 Evidence is archived at
 `~/.local/state/vinix/m1-desktop-40mb.F6fPdW/m1-desktop-40mb-evidence.tar.gz`.
 Its SHA-256 is `10a4d48e363264e82738a9febbeb7765a5e824f701000e401606e05d563486d6`.
+
+## Idle fullscreen flicker
+
+The physical M1 was still running the scanout-reuse build from `ffc31a21e047`.
+With the terminal maximized and idle, a read-only scanout probe compared
+384 pixel positions away from the taskbar. Across 13,392 samples in 14 seconds
+it found 98 changes affecting more than 48 positions, in bursts about a
+second apart. The largest changes affected 304 positions. The probe recorded
+only counts and timings.
+
+The idle renderer composited wallpaper and background windows directly into
+the displayed image before painting the terminal. Revision `ff66b218e598`
+composes idle redraws in a temporary CPU canvas, then copies the completed
+damage to the display. The regression test checks that the scanout stays
+unchanged during composition and that presentation matches a full render
+after cursor movement. The cursor, glass and screen sharing clipboard suites
+passed. The ARM64 build succeeded. The M1 subsequently rejected SSH shell
+and command requests, blocking deployment and the live comparison.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-idle-blink.ykXQHv/m1-idle-blink-evidence.tar.gz`.
+Its SHA-256 is `e760e13b52744c60ff5750f17052fcaf6544e73eb88c80e02f48ace85b559772`.
