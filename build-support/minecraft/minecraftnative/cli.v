@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Medvednikov
 module minecraftnative
 
+import lwjglpatch
 import os
 import strconv
 
@@ -30,7 +31,7 @@ fn (o Options) integer(name string, fallback int) !int {
 fn parse(args []string) !Options {
 	mut values := map[string]string{}
 	names := ['--version', '--max-java', '--staging', '--game-root', '--jobs', '--no-assets',
-		'--manifest', '--maven', '--assets', '--help']
+		'--manifest', '--maven', '--assets', '--patch-lwjgl', '--help']
 	mut index := 0
 	for index < args.len {
 		arg := args[index]
@@ -42,8 +43,8 @@ fn parse(args []string) !Options {
 		}
 		if matches.len != 1 { return ArgumentError{'unknown or ambiguous option: ' + arg} }
 		key := matches[0]
-		if key == '--no-assets' {
-			if arg.contains('=') { return ArgumentError{'--no-assets does not take a value'} }
+		if key in ['--no-assets', '--patch-lwjgl'] {
+			if arg.contains('=') { return ArgumentError{key + ' does not take a value'} }
 			values[key] = 'true'
 		} else if arg.contains('=') {
 			values[key] = arg.all_after('=')
@@ -63,7 +64,7 @@ fn parse(args []string) !Options {
 fn stage(args []string) ! {
 	options := parse(args)!
 	if options.help {
-		println('Usage: fetch-minecraft --staging DIRECTORY [--version release|snapshot|ID] [--max-java N] [--game-root /usr/share/minecraft] [--jobs 16] [--no-assets] [--manifest URL] [--maven URL] [--assets URL]')
+		println('Usage: fetch-minecraft --staging DIRECTORY [--version release|snapshot|ID] [--max-java N] [--game-root /usr/share/minecraft] [--jobs 16] [--no-assets] [--patch-lwjgl] [--manifest URL] [--maven URL] [--assets URL]')
 		return
 	}
 	jobs := options.integer('--jobs', 16)!
@@ -97,6 +98,14 @@ fn stage(args []string) ! {
 		} else {
 			'LWJGL natives-linux-arm64'
 		}, jobs)!
+	}
+	if options.has('--patch-lwjgl') {
+		core := natives.filter(it.path.starts_with('org/lwjgl/lwjgl/'))
+		if core.len != 1 { return error('Expected one LWJGL ARM64 core native') }
+		jar := core[0].path
+		if lwjglpatch.patch_jar(os.join_path(root, 'libraries', jar))! {
+			println('  patched ' + jar)
+		}
 	}
 	index := source.download_assets(version, root, jobs, options.has('--no-assets'))!
 	mut classpath := []string{}

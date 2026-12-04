@@ -964,7 +964,8 @@ install_minecraft() {
 		--max-java "$MINECRAFT_JAVA_MAJOR" \
 		--staging "${ROOT:-/}" \
 		--game-root /usr/share/minecraft \
-		--jobs "$MINECRAFT_DOWNLOAD_JOBS"
+		--jobs "$MINECRAFT_DOWNLOAD_JOBS" \
+		--patch-lwjgl
 	if [ "${VINIX_MINECRAFT_ASSETS:-full}" = none ]; then
 		set -- "$@" --no-assets
 	fi

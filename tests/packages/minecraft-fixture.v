@@ -21,7 +21,8 @@ fn fetch(arguments []string) ! {
 	mut options := map[string]string{}
 	mut index := 0
 	for index < arguments.len {
-		if arguments[index] == '--no-assets' {
+		if arguments[index] in ['--no-assets', '--patch-lwjgl'] {
+			options[arguments[index]] = 'true'
 			index++
 			continue
 		}
@@ -29,7 +30,7 @@ fn fetch(arguments []string) ! {
 		options[arguments[index]] = arguments[index + 1]
 		index += 2
 	}
-	for name in ['--staging', '--game-root', '--max-java'] {
+	for name in ['--staging', '--game-root', '--max-java', '--patch-lwjgl'] {
 		if name !in options { return error('missing fixture option ${name}') }
 	}
 	root := os.join_path(options['--staging'], options['--game-root'].trim_left('/'))

@@ -2,17 +2,19 @@
 // Copyright (c) 2026 Alexander Medvednikov
 module lwjglpatch
 
-import bundlehost as bh
 import compress.deflate
 import encoding.binary
 import hash.crc32
 import os
 
-// Use the system zlib with an output buffer bounded by the declared ZIP size.
-#flag -lz
-#include <zlib.h>
+// Keep the inflater available in the static guest tool and bound its output
+// by the declared ZIP size.
+#define MINIZ_NO_ARCHIVE_APIS
+#define MINIZ_NO_DEFLATE_APIS
+#define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
+#include "@VEXEROOT/thirdparty/zip/miniz.h"
 @[typedef]
-struct C.z_stream {
+struct C.mz_stream {
 mut:
 	next_in   &u8
 	avail_in  u32
@@ -21,23 +23,24 @@ mut:
 	total_out u64
 }
 
-fn C.zlibVersion() &char
-fn C.inflateInit2_(&C.z_stream, i32, &char, i32) i32
-fn C.inflate(&C.z_stream, i32) i32
-fn C.inflateEnd(&C.z_stream) i32
+fn C.mz_inflateInit2(&C.mz_stream, i32) i32
+fn C.mz_inflate(&C.mz_stream, i32) i32
+fn C.mz_inflateEnd(&C.mz_stream) i32
+fn C.mkdtemp(&char) &char
 
 fn inflate(packed []u8, size u64) ![]u8 {
-	mut stream := C.z_stream{}
-	if C.inflateInit2_(&stream, -15, C.zlibVersion(), i32(sizeof(C.z_stream))) != 0 {
+	mut stream := C.mz_stream{}
+	if C.mz_inflateInit2(&stream, -15) != 0 {
 		return error('Cannot initialize ZIP inflater')
 	}
-	defer { C.inflateEnd(&stream) }
+	defer { C.mz_inflateEnd(&stream) }
 	mut output := []u8{len: int(size) + 1}
 	stream.next_in = packed.data
 	stream.avail_in = u32(packed.len)
 	stream.next_out = output.data
 	stream.avail_out = u32(output.len)
-	if C.inflate(&stream, 4) != 1 || stream.total_out != size || stream.avail_in != 0 {
+	if C.mz_inflate(&stream, C.MZ_FINISH) != C.MZ_STREAM_END || stream.total_out != size
+		|| stream.avail_in != 0 {
 		return error('Invalid compressed ZIP payload')
 	}
 	return output[..int(size)].clone()
@@ -201,7 +204,8 @@ fn parse_jar(data []u8) !([]JarEntry, []u8) {
 }
 
 pub fn patch_jar(path string) !bool {
-	if os.file_size(path) > 256 * 1024 * 1024 { return error('LWJGL JAR is too large') }
+	info := os.stat(path)!
+	if info.size > 256 * 1024 * 1024 { return error('LWJGL JAR is too large') }
 	entries, comment := parse_jar(os.read_bytes(path)!)!
 	mut bodies := [][]u8{}
 	mut changes := []bool{}
@@ -263,40 +267,13 @@ pub fn patch_jar(path string) !bool {
 	output << end
 	output << comment
 	parse_jar(output)!
-	work := bh.temporary(os.dir(path), '.minecraft-patch-')!
-	defer { bh.retire(work) }
-	os.write_file_array(work + '/patched.jar', output)!
-	os.chmod(work + '/patched.jar', 0o600)!
-	os.mv(work + '/patched.jar', path)!
+	mut template := (os.join_path(os.dir(path), '.minecraft-patch-XXXXXX') + '\x00').bytes()
+	if isnil(C.mkdtemp(&char(template.data))) { return os.error_posix() }
+	work := template[..template.len - 1].bytestr()
+	defer { os.rmdir_all(work) or {} }
+	replacement := os.join_path(work, 'patched.jar')
+	os.write_file_array(replacement, output)!
+	os.chmod(replacement, int(info.mode & 0o777))!
+	os.rename(replacement, path)!
 	return true
-}
-
-pub fn patch_cli(args []string) int {
-	options := bh.parse(args, [], [], 1, 'Usage: patch-lwjgl-aarch64 GAME_ROOT') or {
-		eprintln(err)
-		return 2
-	}
-	root := options.positional[0]
-	mut jars := os.glob(root + '/libraries/org/lwjgl/lwjgl/*/lwjgl-*-natives-linux-arm64.jar') or {
-		eprintln(err)
-		return 1
-	}
-	jars.sort()
-	if jars.len == 0 {
-		eprintln('no LWJGL ARM64 core native was staged')
-		return 2
-	}
-	mut count := 0
-	for jar in jars {
-		updated := patch_jar(jar) or {
-			eprintln(err)
-			return 1
-		}
-		if updated {
-			count++
-			println('  patched ' + jar[root.len + 1..])
-		}
-	}
-	if count == 0 { println('  LWJGL ARM64 core native already patched') }
-	return 0
 }

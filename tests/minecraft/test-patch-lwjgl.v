@@ -73,7 +73,9 @@ fn jars(work string) ! {
 	name := 'linux/arm64/org/lwjgl/liblwjgl.so'
 	path := work + '/native.jar'
 	archive(path, name, original)!
+	os.chmod(path, 0o644)!
 	assert lwjglpatch.patch_jar(path)!
+	assert os.stat(path)!.mode & 0o777 == 0o644
 	assert payload(path, name)! == words([u32(0xd2820001), 0xaa0403e2, 0x2a0503e3, 0xaa1503e0,
 		0x97ff4a79])
 	assert payload(path, 'META-INF/fixture.txt')!.bytestr() == 'unchanged metadata fixture'
