@@ -115,3 +115,18 @@ suite stopped at the same earlier apk-log assertion on the baseline.
 
 The crash excerpt, package checks, screenshots and SHA-256 checksums are in
 `/Users/alex/.local/state/vinix/m1-minecraft-install.yX1Dh8/`.
+
+### World generation
+
+With the interpreter, a fresh demo remained at global spawn selection after
+11 minutes on the M1. OpenJDK 21.0.10 with HotSpot's C1 compiler and one active
+processor prepared the spawn in 51 seconds on the hosted X11 path and 41
+seconds on the separate accelerated Xorg display. Both fresh 1.21.11 runs
+joined the integrated server and accepted movement. The second run used the
+updated launcher directly and reported the Apple M1 renderer in the game.
+Walking near spawn averaged 58 FPS over 19 samples at 1280×720 with VSync.
+The launcher test covers both the Java 21 C1 and Java 25 interpreted arguments.
+
+The tested launcher is Git blob `574ec2e6bebff65a2a0c767d61a61b8a32826724`.
+The launcher checks, game logs, screenshots and checksums are in
+`/Users/alex/.local/state/vinix/m1-minecraft-spawn.AjQxbW/`.

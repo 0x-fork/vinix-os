@@ -825,9 +825,9 @@ one virtual CPU while running Minecraft:
 VINIX_QEMU_MEM=10240 VINIX_QEMU_SMP=1 ./scripts/run-desktop-aarch64.sh
 ```
 
-The launcher uses HotSpot's interpreter and reports one active processor. This
-avoids the generated-code and SMP races that Vinix still needs to resolve; the
-tradeoff is a slow first client startup.
+The launcher reports one active processor. The package-installed OpenJDK 21
+client uses HotSpot's C1 compiler for terrain generation. The preinstalled
+OpenJDK 25 client uses the interpreter.
 
 Microsoft requires every launcher to use its own registered application, so set
 `VINIX_MINECRAFT_MSA_CLIENT_ID` to the application id of an Azure registration

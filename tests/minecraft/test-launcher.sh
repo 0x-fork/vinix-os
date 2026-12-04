@@ -110,14 +110,21 @@ printf '%s' "$output" | grep -q 'org.lwjgl.openal.libname=/usr/lib/libopenal.so.
 printf '%s' "$output" | grep -q 'org.lwjgl.system.allocator=system'
 # LWJGL aborts with "Unknown platform: Vinix" unless it is told the ABI name.
 printf '%s' "$output" | grep -q '\-Dos.name=Linux'
-# HotSpot must use its stable interpreter and explicitly request Vinix's
-# process-scoped compatibility exception for the JVM's RWX startup probe.
+# The preinstalled Java 25 client keeps its interpreter settings.
 printf '%s' "$output" | grep -q '\-Xint'
 printf '%s' "$output" | grep -q '\-XX:ActiveProcessorCount=1'
 # Alpine's jspawnhelper pipe protocol is not implemented on Vinix. Java must
 # use its direct fork path for Minecraft's system probes and helper commands.
 printf '%s' "$output" | grep -q '\-Djdk.lang.Process.launchMechanism=FORK'
 printf '%s\n' "$output" | grep -q '^allow_wx=1$'
+
+# The package-installed Java 21 client uses C1 for world generation.
+cp "$work/game/launch.env" "$work/launch-java25.env"
+sed "s/^MC_JAVA_MAJOR='25'$/MC_JAVA_MAJOR='21'/" "$work/launch-java25.env" >"$work/game/launch.env"
+output=$(env $common_env DISPLAY=:7 "$launcher" --demo)
+printf '%s\n' "$output" | grep -q -- '-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=1'
+printf '%s\n' "$output" | grep -q '^allow_wx=1$'
+mv "$work/launch-java25.env" "$work/game/launch.env"
 
 # The full game requires a real session; refuse rather than fabricate one.
 if env $common_env DISPLAY=:7 "$launcher" --play >/dev/null 2>&1; then

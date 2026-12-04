@@ -253,11 +253,10 @@ fi
 # being loaded are Linux builds running on Vinix's Linux-compatible ABI, so
 # name that ABI for the libraries that ask.
 #
-# HotSpot's Linux port probes an RWX page during startup. Vinix keeps W^X as
-# the default for every other process; this exec-scoped opt-in enables only
-# this JVM and the children it deliberately starts. Generated HotSpot code is
-# not reliable on Vinix yet, so use the interpreter; Minecraft is slower to
-# start, but the official client and renderer run correctly.
+# HotSpot's Linux port probes an RWX page during startup. Request the JVM's
+# executable-memory exception when entering Java. OpenJDK 21 uses the C1
+# compiler so the integrated server can generate terrain in a reasonable
+# time. Other Java releases keep the existing interpreter mode.
 #
 # Alpine's jspawnhelper uses a private pipe handshake that Vinix does not yet
 # implement. Force Java's direct fork path so Minecraft's host probes and
@@ -266,8 +265,12 @@ fi
 # used for expansion run outside the approved JVM mount.
 jvm_args=$(expand "$MC_JVM_ARGS")
 game_args=$(expand "$game_args_template")
+jvm_mode=-Xint
+if [ "${MC_JAVA_MAJOR:-21}" = 21 ]; then
+	jvm_mode=-XX:TieredStopAtLevel=1
+fi
 VINIX_ALLOW_WX=1 exec "$java_bin" \
-	-Xint \
+	"$jvm_mode" \
 	-XX:ActiveProcessorCount=1 \
 	"-Xmx$memory" \
 	-XX:+UseSerialGC \
