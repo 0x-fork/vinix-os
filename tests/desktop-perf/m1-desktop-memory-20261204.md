@@ -134,3 +134,29 @@ changes in 13,561 samples. The earlier idle session had 98 such changes.
 Evidence is archived at
 `~/.local/state/vinix/m1-idle-blink.ykXQHv/m1-ssh-recovery-evidence.tar.gz`.
 Its SHA-256 is `b4c171ad44b65c843c716a3f9cad4fd93c9847d2565ccda23f3f78da9e54bc2e`.
+
+### Reapplying the optimized desktop after a firmware boot
+
+The M1 booted the original `e6873cb99` desktop from its initramfs. Before
+reload, `smaps` showed 91,968 KiB (89.8 MiB) resident, including 28,464 KiB
+of DRM mappings. The running and installed binaries matched the original
+EFI bundle's compositor.
+
+Reinstalling the verified `ff66b218e598` build brought the median RSS to
+39,040 KiB (38.1 MiB) across 25 samples over 120 seconds. The range was
+38,912 to 39,088 KiB, and a separate `smaps` snapshot matched the upper
+sample. DRM mappings fell to 5,184 KiB in `smaps`. The M1 kept its
+2560×1600 display and photo wallpaper. Witty and Settings reopened after
+the reload. The existing btop process ended. A 14-second scanout check
+recorded zero broad image changes.
+
+The replacement boot payload is
+`~/.local/state/vinix/m1-desktop-rss-90.zZZDdI/optimized-initramfs.tar.gz`.
+Its SHA-256 is `f10a8c3bfaf9234a5add098230413319b928c4b819f8932cc4682d443bf1745a`.
+The member comparison verified all 4,277 entries against the original boot
+archive, with only `/usr/bin/vinix-desktop` replaced. The M1 desktop payload
+preflight passed. The physical EFI partition was unavailable for installation.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-desktop-rss-90.zZZDdI/m1-desktop-rss-recovery-evidence.tar.gz`.
+Its SHA-256 is `ec04e8c29747fccbe69e8cf9ba46a6f0b29df1e76f72f213a411f372b82d1809`.
