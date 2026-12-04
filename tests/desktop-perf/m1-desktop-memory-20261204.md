@@ -36,3 +36,34 @@ The deployment used the running M1's RAM-backed root.
 Evidence is archived at
 `~/.local/state/vinix/m1-desktop-rss-dec04.10mQDV/m1-desktop-memory-20261204.tar.gz`.
 Its SHA-256 is `cf6cfd4745c4d5bdab4095df1e7e81759ce2f171dcf4bcfa4e755535fc28b0aa`.
+
+## Smaller AGX staging pool and heap reclamation
+
+The same machine later measured 63,536 KiB (62.0 MiB) in `smaps`. After the
+reload, 13 `/proc/PID/stat` samples over 60 seconds measured 50,384 to
+51,136 KiB, with a median of 50,864 KiB (49.7 MiB). The next `smaps`
+snapshot also showed 50,864 KiB. Witty, Settings and Activity Monitor
+reopened with the Apple GPU active at 2560×1600.
+
+The desktop now uses 1 MiB of reusable AGX staging space. Larger borrowed
+sources use the renderer's CPU path. With no pending frame and five seconds
+without input, the main loop can return unused pages through musl's
+`malloc_trim`. It calls the allocator at most once every 30 seconds. DRM
+resident mappings fell from 24,432 to 17,184 KiB in the process snapshots.
+
+All 31 gfx tests and the cursor suite passed. The physical M1 replay
+produced identical pixel checksums at both staging budgets. For eight
+opaque client-sized windows with glyph masks, median frame time went from
+12.35 to 8.34 ms. Eight overlapping 1024×1024 alpha layers exceeded the
+smaller budget and exercised the CPU fallback, taking 53.60 ms per frame
+with the smaller budget and 10.26 ms with the original. The compositor
+uses that alpha operation for its 32×32 raster patches.
+
+The live ARM64 build used source revision `d10b8342d34a`. The installed and
+running executable matched SHA-256
+`539f492a6226796d1f85816f7d773d13fd5a2cc85396adaecb5801beef7c7fc7`.
+The deployment used the running M1's RAM-backed root.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-desktop-50mb.9RL5i2/m1-desktop-50mb-evidence.tar.gz`.
+Its SHA-256 is `8d097cd79646912d5e826ff2f68306d381fefd7b58d6c269208c63174f275782`.
