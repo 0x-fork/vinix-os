@@ -7,7 +7,8 @@
 // trusted native applications can also load their bundled PNG resources.
 module main
 
-import compress.zlib
+import compress.deflate
+import hash.adler32
 import os
 
 #flag -I @VMODROOT
@@ -24,6 +25,15 @@ struct AppIcon {
 	// Pixels are 0xAARRGGBB, so the transparent edges of the source artwork
 	// compose correctly over every wallpaper and menu colour.
 	pixels []u32
+}
+
+const native_icon_sizes = 4
+
+struct NativeAssetIcon {
+mut:
+	width  int
+	height int
+	sizes  []AppIcon
 }
 
 fn qoi_u32_be(bytes []u8, at int) ?u32 {
@@ -178,6 +188,7 @@ fn decode_png(bytes []u8) ?AppIcon {
 	mut saw_header := false
 	mut saw_end := false
 	mut compressed := []u8{}
+	unsafe { compressed.flags |= .noslices }
 	defer {
 		unsafe { compressed.free() }
 	}
@@ -186,13 +197,13 @@ fn decode_png(bytes []u8) ?AppIcon {
 		if length < 0 || at + 12 + length > bytes.len {
 			return none
 		}
-		kind := bytes[at + 4..at + 8].bytestr()
-		data := bytes[at + 8..at + 8 + length]
+		kind := png_u32_be(bytes, at + 4)?
 		match kind {
-			'IHDR' {
+			0x49484452 { // IHDR
 				if saw_header || length != 13 {
 					return none
 				}
+				data := bytes[at + 8..at + 8 + length]
 				width = int(png_u32_be(data, 0)?)
 				height = int(png_u32_be(data, 4)?)
 				channels = if data[9] == 2 {
@@ -205,13 +216,13 @@ fn decode_png(bytes []u8) ?AppIcon {
 				}
 				saw_header = true
 			}
-			'IDAT' {
+			0x49444154 { // IDAT
 				if !saw_header {
 					return none
 				}
-				compressed << data
+				compressed << bytes[at + 8..at + 8 + length]
 			}
-			'IEND' {
+			0x49454e44 { // IEND
 				saw_end = true
 			}
 			else {}
@@ -221,32 +232,39 @@ fn decode_png(bytes []u8) ?AppIcon {
 			break
 		}
 	}
-	if !saw_header || !saw_end || compressed.len == 0 {
+	if !saw_header || !saw_end || compressed.len < 6 || compressed.len > 0x7fffffff {
 		return none
 	}
-	raw := zlib.decompress(compressed) or { return none }
+	deflate.validate_zlib_header(compressed) or {
+		unsafe { err.free() }
+		return none
+	}
+	row_bytes := width * channels
+	row_stride := row_bytes + 1
+	mut raw := []u8{len: row_stride * height}
 	defer {
 		unsafe { raw.free() }
 	}
-	row_bytes := width * channels
-	if raw.len != (row_bytes + 1) * height {
+	// Inflate into the exact scanline length. Growing an output array retains
+	// its earlier buffers in the manual-free desktop.
+	expected := png_u32_be(compressed, compressed.len - 4)?
+	got := C.stbi_zlib_decode_buffer(&char(raw.data), raw.len, &char(compressed.data),
+		compressed.len)
+	if got != raw.len || adler32.sum(raw) != expected {
 		return none
 	}
-	mut decoded := []u8{len: row_bytes * height}
-	defer {
-		unsafe { decoded.free() }
-	}
 	for y in 0 .. height {
-		filter := raw[y * (row_bytes + 1)]
+		row := y * row_stride + 1
+		filter := raw[row - 1]
 		if filter > 4 {
 			return none
 		}
 		for x in 0 .. row_bytes {
-			source := int(raw[y * (row_bytes + 1) + 1 + x])
-			left := if x >= channels { int(decoded[y * row_bytes + x - channels]) } else { 0 }
-			above := if y > 0 { int(decoded[(y - 1) * row_bytes + x]) } else { 0 }
+			at_pixel := row + x
+			left := if x >= channels { int(raw[at_pixel - channels]) } else { 0 }
+			above := if y > 0 { int(raw[at_pixel - row_stride]) } else { 0 }
 			upper_left := if y > 0 && x >= channels {
-				int(decoded[(y - 1) * row_bytes + x - channels])
+				int(raw[at_pixel - row_stride - channels])
 			} else {
 				0
 			}
@@ -257,15 +275,17 @@ fn decode_png(bytes []u8) ?AppIcon {
 				4 { png_paeth(left, above, upper_left) }
 				else { 0 }
 			}
-			decoded[y * row_bytes + x] = u8(source + predictor)
+			raw[at_pixel] = u8(int(raw[at_pixel]) + predictor)
 		}
 	}
 	mut pixels := []u32{len: width * height}
-	for pixel in 0 .. pixels.len {
-		offset := pixel * channels
-		alpha := if channels == 4 { u32(decoded[offset + 3]) } else { u32(255) }
-		pixels[pixel] = alpha << 24 | u32(decoded[offset]) << 16 |
-			u32(decoded[offset + 1]) << 8 | u32(decoded[offset + 2])
+	for y in 0 .. height {
+		for x in 0 .. width {
+			offset := y * row_stride + 1 + x * channels
+			alpha := if channels == 4 { u32(raw[offset + 3]) } else { u32(255) }
+			pixels[y * width + x] = alpha << 24 | u32(raw[offset]) << 16 |
+				u32(raw[offset + 1]) << 8 | u32(raw[offset + 2])
+		}
 	}
 	return AppIcon{
 		width:  width
@@ -442,7 +462,7 @@ fn scale_app_icon(source AppIcon, width int, height int) AppIcon {
 	}
 }
 
-fn (mut d Desktop) app_icon(path string) &AppIcon {
+fn (mut d Desktop) app_icon(path string, width int, height int) &AppIcon {
 	// Native UI2 apps may only ask the compositor to open installed, immutable
 	// application assets. Do not turn arbitrary document paths into reads by
 	// the privileged desktop process.
@@ -450,35 +470,75 @@ fn (mut d Desktop) app_icon(path string) &AppIcon {
 		|| path.contains('/../') || path.contains('/./') || path.contains('//') {
 		return unsafe { nil }
 	}
-	if cached := d.native_asset_icons[path] {
-		return cached
+	mut cached := d.native_asset_icons[path] or {
+		mut created := &NativeAssetIcon{ sizes: []AppIcon{cap: native_icon_sizes} }
+		unsafe { created.sizes.flags |= .noslices }
+		d.native_asset_icons[path] = created
+		created
 	}
+	// An existing entry with no variants is a failed load. It's retried
+	// when the application that owns the resource is installed.
+	if cached.width < 0 {
+		return unsafe { nil }
+	}
+	for index in 0 .. cached.sizes.len {
+		icon := &cached.sizes[index]
+		if icon.width == int_min(width, cached.width) && icon.height == int_min(height, cached.height) {
+			return icon
+		}
+	}
+	source := load_native_app_icon(path)
+	if source.width == 0 {
+		if cached.sizes.len == 0 {
+			cached.width = -1
+		}
+		return unsafe { nil }
+	}
+	defer { unsafe { source.pixels.free() } }
+	// A package can replace an asset in a running session. If its geometry
+	// changed, discard the variants made from the preceding dimensions.
+	if source.width != cached.width || source.height != cached.height {
+		for icon in cached.sizes {
+			unsafe { icon.pixels.free() }
+		}
+		cached.sizes.clear()
+		cached.width = source.width
+		cached.height = source.height
+	}
+	if cached.sizes.len == native_icon_sizes {
+		unsafe { cached.sizes[0].pixels.free() }
+		cached.sizes.delete(0)
+	}
+	icon := sized_native_app_icon(source, int_min(width, source.width), int_min(height, source.height))
+	cached.sizes << AppIcon{ ...icon }
+	return &cached.sizes[cached.sizes.len - 1]
+}
+
+fn load_native_app_icon(path string) AppIcon {
 	bytes := os.read_bytes(path) or {
-		missing := &AppIcon{}
-		d.native_asset_icons[path] = missing
-		return missing
+		unsafe { err.free() }
+		return AppIcon{}
 	}
-	defer {
-		unsafe { bytes.free() }
+	defer { unsafe { bytes.free() } }
+	return decode_png(bytes) or { AppIcon{} }
+}
+
+// Keep the samples the renderer would take from the original PNG. A size
+// larger than the bitmap on either axis can reuse all samples on that axis.
+fn sized_native_app_icon(source &AppIcon, width int, height int) AppIcon {
+	mut pixels := []u32{len: width * height}
+	for y in 0 .. height {
+		source_row := (y * source.height / height) * source.width
+		for x in 0 .. width {
+			pixels[y * width + x] = source.pixels[source_row + x * source.width / width]
+		}
 	}
-	icon := decode_png(bytes) or {
-		invalid := &AppIcon{}
-		d.native_asset_icons[path] = invalid
-		return invalid
-	}
-	loaded := &AppIcon{
-		width:  icon.width
-		height: icon.height
-		pixels: icon.pixels
-	}
-	d.native_asset_icons[path] = loaded
-	return loaded
+	return AppIcon{ width: width, height: height, pixels: pixels }
 }
 
 // draw_app_icon draws on the physical output grid, so the desktop remains
 // sharp on 2x panels instead of scaling a 30px logical bitmap into soft
-// blocks. Bundled artwork comes already scaled to the physical size; an
-// installed application's own PNG is sampled from its full size.
+// blocks. Both bundled and installed app artwork reuse their scaled samples.
 fn (mut d Desktop) draw_app_icon(path string, x int, y int, w int, h int) bool {
 	if w <= 0 || h <= 0 {
 		return false
@@ -499,8 +559,8 @@ fn (mut d Desktop) draw_app_icon(path string, x int, y int, w int, h int) bool {
 		}
 		return true
 	}
-	icon := d.app_icon(path)
-	if isnil(icon) || icon.width == 0 || icon.height == 0 {
+	icon := d.app_icon(path, physical_w, physical_h)
+	if isnil(icon) {
 		return false
 	}
 	for py in 0 .. physical_h {

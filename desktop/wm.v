@@ -84,8 +84,8 @@ mut:
 	// first time. Native app helper processes never rasterize frames, so
 	// theirs stays empty. See sized_bundled_icon.
 	sized_icons []SizedIcon
-	// PNG resources loaded lazily for installed native UI2 applications.
-	native_asset_icons map[string]&AppIcon
+	// Scaled PNG resources loaded lazily for installed native UI2 applications.
+	native_asset_icons map[string]&NativeAssetIcon
 	windows            []Window // painting order; the last entry is on top
 	next_id            int = 1
 	focus              int
@@ -993,8 +993,9 @@ fn (mut d Desktop) launch_with_timeout(factory AppFactory, timeout_ms int) int {
 	if factory.install_package != '' {
 		// The icon was looked up, and found missing, before pkg installed it.
 		if cached := d.native_asset_icons[factory.icon] {
-			if cached.width == 0 {
+			if cached.width < 0 {
 				d.native_asset_icons.delete(factory.icon)
+				unsafe { cached.sizes.free(); free(cached) }
 			}
 		}
 	}

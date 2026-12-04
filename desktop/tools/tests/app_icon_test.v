@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 module main
 
+import compress.zlib
 import os
 
 // Hash the decoded ARGB artwork, so a fallback that silently substitutes a
@@ -45,6 +46,38 @@ fn icon_test_override() []u8 {
 	stream := [u8(0xff), 0x11, 0x22, 0x33, 0xff, 0xff, 0x44, 0x55, 0x66, 0x80]
 	defer { unsafe { stream.free() } }
 	return icon_test_qoi_with_stream(stream)
+}
+
+fn test_native_png_icon_keeps_filtered_rgba_samples_at_draw_size() {
+	mut png := [u8(0x89), `P`, `N`, `G`, `\r`, `\n`, 0x1a, `\n`]
+	header := [u8(0), 0, 0, 2, 0, 0, 0, 2, 8, 6, 0, 0, 0]
+	// Sub on the first row and Paeth on the second. The second pixel in
+	// each row depends on its neighbour and preserves partial alpha.
+	raw := [u8(1), 10, 20, 30, 128, 4, 5, 6, 1, 4, 2, 3, 4, 1, 1, 2, 3, 1]
+	mut compressed := zlib.compress(raw) or { panic(err) }
+	capture_png_chunk(mut png, 'IHDR', header)
+	capture_png_chunk(mut png, 'IDAT', compressed)
+	capture_png_chunk(mut png, 'IEND', [])
+	source := decode_png(png) or { panic('filtered RGBA icon rejected') }
+	defer { unsafe { source.pixels.free() } }
+	assert source.pixels == [u32(0x800a141e), 0x810e1924, 0x810c1722, 0x820f1b27]
+	sized := sized_native_app_icon(&source, 1, 2)
+	defer { unsafe { sized.pixels.free() } }
+	assert sized.pixels == [u32(0x800a141e), 0x810c1722]
+
+	mut corrupt := [u8(0x89), `P`, `N`, `G`, `\r`, `\n`, 0x1a, `\n`]
+	compressed[compressed.len - 1] ^= 1
+	capture_png_chunk(mut corrupt, 'IHDR', header)
+	capture_png_chunk(mut corrupt, 'IDAT', compressed)
+	capture_png_chunk(mut corrupt, 'IEND', [])
+	if _ := decode_png(corrupt) { assert false, 'accepted a corrupt Adler-32 checksum' }
+	unsafe {
+		png.free()
+		header.free()
+		raw.free()
+		compressed.free()
+		corrupt.free()
+	}
 }
 
 fn test_app_icons_keep_original_artwork_without_an_installed_directory() {
