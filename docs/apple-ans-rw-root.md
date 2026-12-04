@@ -109,9 +109,8 @@ The installer adds an initramfs recovery entry to the same ESP.
 ## Preparing the persistent ext2 volume
 
 Create the filesystem from a trusted OS while the dedicated partition is
-unmounted. A 4 KiB block size gives writable files a limit of about 4 MiB (the
-desktop editor itself limits documents to 64 KiB). Disable metadata features
-that this deliberately small writer does not mutate:
+unmounted. Use the `large_file` feature for regular files of 2 GiB or more. Disable
+metadata features outside the writable driver's supported set:
 
 ```sh
 sudo mke2fs -t ext2 -b 4096 -I 256 \
@@ -124,11 +123,12 @@ Writable mounts accept clean revision-0/1 ext2 with 1/2/4 KiB blocks, FILETYPE,
 sparse-super/large-file read compatibility and optional extended attributes.
 They support regular-file create/read/write/truncate, sparse holes, directories,
 short inline symlinks, hard links, same-directory rename and unlink/rmdir.
-Permission bits, owners and times (in whole seconds) are stored, and the names of
-one file share them. Cross-directory directory rename, indexed directories, files
-beyond direct plus single-indirect addressing, unlinking an open file and replacing
-a directory by rename are not supported. Operations whose on-disk semantics are
-implemented return explicit errors instead of becoming RAM-only namespace changes.
+Permission bits, owners and times (in whole seconds) are stored, and the names
+of one file share them. Regular files support direct, single-, double- and
+triple-indirect blocks. The block tree and `large_file` feature bound logical
+size. The inode's sector count bounds allocated space. The driver rejects
+cross-directory directory rename, indexed directories, unlinking an open
+file and replacing a directory by rename.
 Reading a file does not change its access time. The last name of a file can stay
 busy for some seconds after another of its names was removed.
 

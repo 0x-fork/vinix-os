@@ -1632,7 +1632,7 @@ fn new_socket(@type i32, protocol i32, family i32) &Vinix_socket {
 		}
 		socket.send_limit = u32(if @type == vinix_net_stream { (16 * 1460) } else { 212992 })
 		socket.receive_limit = u32(if @type == vinix_net_stream {
-			(16 * 1460) + 4096
+		C.TCP_WND + 8192
 		} else {
 			212992
 		})

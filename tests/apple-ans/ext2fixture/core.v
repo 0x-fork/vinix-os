@@ -112,6 +112,9 @@ fn t_links_dirs() { unsafe {
  C.assert(C.vinix_ext2_read(&im.fs,13,&text[0],0,sizeof(text))==10 && C.memcmp(&text[0],c'/sbin/init',10)==0); C.assert(C.vinix_ext2_read(&im.fs,14,&text[0],0,sizeof(text))==100)
  for i:=u32(0); i<100; i++ { C.assert(text[i]==97) }; mut offset:=u64(0); mut number:=u32(0); expected:=[&char(c'.'),&char(c'..'),&char(c'kernel'),&char(c'fast'),&char(c'long')]!
  for i:=u32(0); i<5; i++ { C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],sizeof(name))==1); C.assert(C.strcmp(&name[0],expected[i])==0) }
+ reads := im.reads
+ C.assert(C.e2_lookup(&im.fs, 2, c'long', 4, &number, nil) == 0 && number == 14)
+ C.assert(im.reads - reads == 3) // Group descriptor, inode and directory block.
  C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],sizeof(name))==0); C.assert(C.vinix_ext2_next(&im.fs,12,&offset,&number,&name[0],sizeof(name)) == -20); destroy(&im)
 } }
 fn t_indirect() { unsafe {
@@ -130,7 +133,9 @@ fn t_corruption() { unsafe {
  C.memcpy(im.data+1024,&saved[0],1024); p32(im.data+1024+92,4); C.assert(C.vinix_ext2_open(&im.fs,sizeof(im.fs),C.ext2_fixture_read,&im,im.bytes)<0)
  C.memcpy(im.data+1024,&saved[0],1024); C.assert(C.vinix_ext2_open(&im.fs,sizeof(im.fs),C.ext2_fixture_read,&im,im.bytes)==0)
  mut offset:=u64(0); mut number:=u32(0); mut name:=[256]char{}; d:=im.data+16*1024
- p16(d+4,0); C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0 && offset==0); p16(d+4,12); d[8]=47; C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0); d[8]=46; p32(d,33); C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0); destroy(&im)
+ p16(d+4,0); C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0 && offset==0); p16(d+4,12); d[8]=47; C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0)
+ C.assert(C.e2_lookup(&im.fs, 2, c'kernel', 6, &number, nil) == -22)
+ d[8]=46; p32(d,33); C.assert(C.vinix_ext2_next(&im.fs,2,&offset,&number,&name[0],256)<0); destroy(&im)
 } }
 fn t_failures() { unsafe {
  mut im:=C.image{}; setup(&im,2048,128); mut fields:=[10]u64{}; mut bytes:=[8]u8{}
@@ -172,7 +177,85 @@ fn t_rw_persistence() { unsafe {
   mut text:=[16]char{}; C.assert(C.vinix_ext2_read(&im.fs,found,&text[0],0,sizeof(text))==12); C.assert(C.memcmp(&text[0],c'saved on ssd',12)==0); C.assert(C.vinix_ext2_begin_write(&im.fs)==0); C.assert(C.vinix_ext2_close_clean(&im.fs)==0); destroy(&im)
  }
 } }
+fn t_rw_large_sparse() {
+	unsafe {
+		for bs := u32(1024); bs <= 4096; bs *= 2 {
+			mut im := C.image{}
+			setup_rw(&im, bs)
+			mut number := u32(0)
+			mut fields := [10]u64{}
+			C.assert(C.vinix_ext2_begin_write(&im.fs) == 0)
+			C.assert(C.vinix_ext2_create(&im.fs, 2, c'large', 5, u32(C.E2_REGULAR) | 0o600, &number) == 0)
+			per := u64(bs / 4)
+			double := (12 + per) * bs
+			triple := (12 + per + per * per) * bs
+			buffer := &u8(C.malloc(2 * bs))
+			C.assert(buffer != nil)
+			C.memset(buffer, 0x4a, bs)
+			C.memset(buffer + bs, 0x5b, bs)
+			C.assert(C.vinix_ext2_write(&im.fs, number, buffer, double - bs, 2 * bs) == 2 * bs)
+			C.assert(C.vinix_ext2_write(&im.fs, number, c'triple', triple + 7, 6) == 6)
+			C.assert(C.vinix_ext2_stat(&im.fs, number, &fields[0]) == 0)
+			C.assert(fields[0] == triple + 13 && fields[5] == 9 * bs / 512)
+			C.assert(C.vinix_ext2_close_clean(&im.fs) == 0)
+			C.assert(C.vinix_ext2_open_rw(&im.fs, sizeof(im.fs), C.ext2_fixture_read, C.ext2_fixture_write, &im, im.bytes) == 0)
+			C.assert(C.vinix_ext2_begin_write(&im.fs) == 0)
+			C.memset(buffer, 0, 2 * bs)
+			C.assert(C.vinix_ext2_read(&im.fs, number, buffer, double - bs, 2 * bs) == 2 * bs)
+			for offset in 0 .. bs {
+				C.assert(buffer[offset] == 0x4a && buffer[bs + offset] == 0x5b)
+			}
+			C.memset(buffer, 0xff, 13)
+			C.assert(C.vinix_ext2_read(&im.fs, number, buffer, triple, 13) == 13)
+			for offset in 0 .. 7 { C.assert(buffer[offset] == 0) }
+			C.assert(C.memcmp(buffer + 7, c'triple', 6) == 0)
+			C.assert(C.vinix_ext2_write(&im.fs, number, c'x', double + 2 * bs, 1) == 1)
+			C.assert(C.vinix_ext2_truncate(&im.fs, number, double + 1) == 0)
+			C.assert(C.vinix_ext2_stat(&im.fs, number, &fields[0]) == 0 && fields[5] == 5 * bs / 512)
+			C.assert(C.vinix_ext2_truncate(&im.fs, number, double + 2 * bs + 1) == 0)
+			C.memset(buffer, 0xff, 2 * bs)
+			C.assert(C.vinix_ext2_read(&im.fs, number, buffer, double + 1, 2 * bs) == 2 * bs)
+			for offset in 0 .. 2 * bs { C.assert(buffer[offset] == 0) }
+			C.assert(C.vinix_ext2_unlink(&im.fs, 2, c'large', 5, 0) == 0)
+			C.assert(C.e2_u32(im.data + 1024 + 12) == 236)
+			C.assert(C.vinix_ext2_close_clean(&im.fs) == 0)
+			C.free(buffer)
+			destroy(&im)
+		}
+	}
+}
+
+fn t_rw_full_volume() {
+	unsafe {
+		mut im := C.image{}
+		setup_rw(&im, 1024)
+		mut filler := u32(0)
+		mut file := u32(0)
+		mut fields := [10]u64{}
+		C.assert(C.vinix_ext2_begin_write(&im.fs) == 0)
+		C.assert(C.vinix_ext2_create(&im.fs, 2, c'filler', 6, u32(C.E2_REGULAR) | 0o600, &filler) == 0)
+		C.assert(C.vinix_ext2_create(&im.fs, 2, c'file', 4, u32(C.E2_REGULAR) | 0o600, &file) == 0)
+		buffer := C.calloc(233, 1024)
+		C.assert(buffer != nil)
+		C.assert(C.vinix_ext2_write(&im.fs, filler, buffer, 0, 233 * 1024) == 233 * 1024)
+		C.assert(C.e2_u32(im.data + 1024 + 12) == 2)
+		C.assert(C.vinix_ext2_write(&im.fs, file, c'x', (12 + 256) * 1024, 1) == -28)
+		C.assert(C.e2_u32(im.data + 1024 + 12) == 2)
+		C.assert(C.vinix_ext2_stat(&im.fs, file, &fields[0]) == 0 && fields[0] == 0 && fields[5] == 0)
+		C.assert(C.vinix_ext2_write(&im.fs, file, buffer, 0, 3 * 1024) == 2 * 1024)
+		C.assert(C.vinix_ext2_stat(&im.fs, file, &fields[0]) == 0 && fields[0] == 2048 && fields[5] == 4)
+		C.assert(C.vinix_ext2_unlink(&im.fs, 2, c'file', 4, 0) == 0)
+		C.assert(C.vinix_ext2_unlink(&im.fs, 2, c'filler', 6, 0) == 0)
+		C.assert(C.e2_u32(im.data + 1024 + 12) == 236)
+		C.assert(C.vinix_ext2_close_clean(&im.fs) == 0)
+		C.free(buffer)
+		destroy(&im)
+	}
+}
+
 fn t_rw_sparse_truncate() { unsafe {
+ t_rw_large_sparse()
+ t_rw_full_volume()
  mut im:=C.image{}; setup_rw(&im,1024); mut number:=u32(0); mut bytes:=[1040]u8{}
  C.assert(C.vinix_ext2_begin_write(&im.fs)==0); C.assert(C.vinix_ext2_create(&im.fs,2,c'sparse',6,u32(C.E2_REGULAR)|0o600,&number)==0); C.assert(C.vinix_ext2_write(&im.fs,number,c'q',0,1)==1)
  block:=C.e2_u32(inode(&im,number)+40); C.assert(block!=0); C.memset(im.data+block*im.bs+1,0x7e,7); C.assert(C.vinix_ext2_write(&im.fs,number,c'x',5,1)==1)

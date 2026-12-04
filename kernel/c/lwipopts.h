@@ -60,7 +60,9 @@
 #define PBUF_POOL_SIZE 512
 #define PBUF_POOL_BUFSIZE 1700
 #define TCP_MSS 1460
-#define TCP_WND (16 * TCP_MSS)
+/* Use almost the full unscaled receive window to keep downloads moving
+ * across higher-latency links. The pbuf pool still bounds aggregate use. */
+#define TCP_WND (44 * TCP_MSS)
 #define TCP_SND_BUF (16 * TCP_MSS)
 #define TCP_SND_QUEUELEN 128
 

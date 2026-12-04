@@ -47,3 +47,11 @@ build-support/build-validation-guest --arch aarch64 --static \
 Use `--arch x86_64` for amd64. Boot a userland with the network-tools layer,
 selecting the test executable with `--guest-init` on aarch64 or staging it
 as `/sbin/init` on amd64. Look for `VINIX SSH SERVER: PASS` on the serial console.
+
+`window-probe.v` measures a 4 MiB TCP download from QEMU's host loopback
+gateway. Run `v run tests/network/window-probe.v` on the host. It serves two
+connections on port 55131 for a baseline and a candidate. Build the same
+source with `-d window_receiver_init` as the guest's PID 1. Use QEMU user
+networking with netdev ID `net0` and add
+`-object filter-buffer,id=latency,netdev=net0,queue=rx,interval=55000`
+to both boots. The serial log prints the byte count and elapsed time.

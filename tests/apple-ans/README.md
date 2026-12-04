@@ -42,3 +42,31 @@ Both test volumes passed `e2fsck -fn`.
 
 Evidence archive `~/code/vinix-artifacts/ans-git-mmap-20261201/evidence.tar.gz`
 has SHA-256 `bcd9b56e8891b08231ed574a57a8ca93186faf0eef1e0ef3eb62f1f1cf8d9f5d`.
+
+`git-clone.v` is a PID 1 test for a shallow clone of V onto the ANS
+filesystem. Include Git and a bare copy of the pinned shallow V repository at
+`/v-source` in the initramfs, and mount a fresh, writable ANS ext2 volume at
+`/root`. The test checks the Git revision, shallow history, object integrity
+and working tree status before it powers off.
+
+On 2026-12-04, Git 2.47.3 failed with `File too large` in the M1's
+SSD-backed home over SSH. The ext2 writer had a 4,243,456-byte limit with
+4 KiB blocks. Cloning to the same machine's RAM-backed `/tmp` took 93 seconds
+and passed `git fsck --full`. It received a 40,010,757-byte pack at about
+440 KiB/s, consistent with the 23,360-byte TCP receive window and a 55 ms
+connection time to GitHub.
+
+With the fixes applied to `1f4b7b08a`, ARM64 and x86-64 builds and the
+sanitized ANS fixtures passed. On ARM64 QEMU, the ANS filesystem backed by a
+VirtIO disk completed the shallow clone and checkout in 80 seconds. Git
+integrity and working tree checks and `e2fsck -fn` passed. A separate QEMU
+TCP transfer with a 55 ms receive buffer interval took 13.244 seconds before
+the window change and 4.417 seconds after it. Packet captures show the
+advertised window increased from 23,360 to 64,240 bytes.
+
+The physical M1 accepted the replacement ELF for staging. DCP RTKit
+refused to quiesce during the warm handoff, so the M1 retained its original
+boot and the updated SSD path was exercised in QEMU.
+
+Evidence archive `~/.local/state/vinix/m1-git-clone.l50Nhc/evidence.tar.gz`
+has SHA-256 `3f317c8026cb04d355e843f2f5a6e5bed42957087b5f3ba30d8e13aa4d345ac8`.
