@@ -72,6 +72,7 @@ fn load_raw_image(path string) ?RawImage {
 		return none
 	}
 	mut buffer := []u8{len: int(size)}
+	defer { unsafe { buffer.free() } }
 	got := desktop_read_file(path, buffer.data, size)
 	if got < i64(vwp_header_size) {
 		return none
@@ -91,7 +92,6 @@ fn load_raw_image(path string) ?RawImage {
 		return none
 	}
 	pixels := buffer[vwp_header_size..needed].clone()
-	unsafe { buffer.free() }
 	return RawImage{
 		width: width
 		height: height

@@ -127,6 +127,7 @@ mut:
 	category SettingsCategory = .appearance
 	about SettingsAbout
 	images   []WallpaperImage
+	wallpaper_previews []string
 	// Display, Battery and Wi-Fi read devices rather than the desktop's own
 	// preferences, so they carry the last readback and the labels made from
 	// it. The reads are injectable so host tests can drive them.
@@ -278,6 +279,7 @@ fn (mut a SettingsApp) build(size ui2.Rect) !ui2.Element {
 		}
 	}
 	if !a.searching() && a.category == .about && !a.about.initialized { a.about.refresh() }
+	if !a.searching() && a.category == .wallpaper { a.prepare_wallpaper_previews() }
 	content := if a.searching() { a.search_pane(pane_width, height) } else { a.pane(pane_width, height) }
 
 	children << ui2.view('', ui2.rect(f64(pane_x), 0, f64(pane_width), f64(height)), ui2.BoxStyle{
@@ -559,6 +561,8 @@ fn (a &SettingsApp) language_pane(width int) []ui2.Element {
 
 const settings_wallpaper_columns = 5
 const settings_wallpaper_strips = 24
+// Leave room for both rows of photos at the default window height.
+const settings_wallpaper_tile_max = 76
 
 // wallpaper_colors_offered is how many of the colours the desktop this runs
 // on can paint.
@@ -627,7 +631,7 @@ fn (a &SettingsApp) wallpaper_pane(width int) []ui2.Element {
 
 	// Colour swatches, each showing its gradient.
 	columns := settings_wallpaper_columns
-	swatch := (inner - (columns - 1) * settings_row_gap) / columns
+	swatch := int_min(settings_wallpaper_tile_max, (inner - (columns - 1) * settings_row_gap) / columns)
 	for index in 0 .. offered {
 		column := index % columns
 		row := index / columns
@@ -651,24 +655,40 @@ fn (a &SettingsApp) wallpaper_pane(width int) []ui2.Element {
 		return out
 	}
 
-	// Thumbnails, five to a row. They are drawn as plain tiles rather than as
-	// the pictures themselves: scaling ten wallpapers every frame to fill
-	// squares this size would cost more than the desktop it is describing.
-	photo_columns := 5
-	tile_width := (inner - (photo_columns - 1) * settings_row_gap) / photo_columns
-	tile_height := tile_width * 3 / 4
-	for index, _ in a.images {
-		column := index % photo_columns
-		row := index / photo_columns
+	inset := 3
+	preview_width := swatch - 2 * inset
+	if preview_width < 2 {
+		return out
+	}
+	preview_height := preview_width * wallpaper_preview_height / wallpaper_preview_width
+	tile_height := preview_height + 2 * inset
+	for index, image in a.images {
+		column := index % columns
+		row := index / columns
 		selected := settings.wallpaper_image == index
-		out << ui2.clickable_view('${settings_action_image}${index}', ui2.rect(f64(settings_padding + column * (tile_width + settings_row_gap)), f64(y + row * (tile_height + settings_row_gap)), f64(tile_width), f64(tile_height)), ui2.BoxStyle{
-			bg: if selected { app_accent } else { settings_choice_bg }
-			radius: 6
-		}, frame_child(ui2.label('', '${index + 1}', ui2.rect(0, 0, f64(tile_width), f64(tile_height)), ui2.TextStyle{
-			color: if selected { app_on_accent } else { body_text }
-			size: 12
-			align: .center
-		})))
+		preview := ui2.rect(inset, inset, preview_width, preview_height)
+		content := if index < a.wallpaper_previews.len && a.wallpaper_previews[index].len > 0 {
+			ui2.image('', a.wallpaper_previews[index], preview)
+		} else {
+			ui2.label('', image.name, preview, ui2.TextStyle{
+				color: if selected { app_on_accent } else { body_text }
+				size: 12
+				align: .center
+			})
+		}
+		tile := ui2.rect(settings_padding + column * (swatch + settings_row_gap),
+			y + row * (tile_height + settings_row_gap), swatch, tile_height)
+		out << ui2.Element{
+			...ui2.clickable_view('${settings_action_image}${index}', tile, ui2.BoxStyle{
+				bg: if selected { app_accent } else { settings_choice_bg }
+				radius: 6
+			}, frame_child(content))
+			key: workflow_owned_id_key
+			tooltip: image.name
+			accessibility_label: image.name
+			accessibility_role: 'radio'
+			checked: selected
+		}
 	}
 
 	return out

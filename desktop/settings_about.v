@@ -94,6 +94,9 @@ fn (mut about SettingsAbout) release() {
 
 fn (mut a SettingsApp) close_app() {
 	a.about.release()
+	a.release_wallpaper_previews()
+	free_wallpaper_list(a.images)
+	a.images = []WallpaperImage{}
 	a.clear_wifi_prompt()
 	a.free_wifi_labels()
 	unsafe { a.search.free() }

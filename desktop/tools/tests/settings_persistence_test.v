@@ -6,6 +6,91 @@
 module main
 
 import os
+import ui2
+
+fn test_wallpaper_previews_render_through_the_app_protocol_and_keep_catalogue_indices() {
+	temp := os.join_path(os.temp_dir(), 'vinix-wallpaper-picker-${os.getpid()}')
+	os.mkdir(temp)!
+	red := os.join_path(temp, 'red.vwp')
+	green := os.join_path(temp, 'green.vwp')
+	missing := os.join_path(temp, 'missing.vwp')
+	defer {
+		os.rmdir_all(temp) or {}
+		unsafe {
+			temp.free()
+			red.free()
+			green.free()
+			missing.free()
+		}
+	}
+	os.write_file(red, 'VWP1\x01\x00\x01\x00\x00\x96\x2e\x17')!
+	os.write_file(green, 'VWP1\x01\x00\x01\x00\x00\x22\x83\x49')!
+	width := 696
+	height := 376
+	mut desktop := Desktop{
+		canvas: new_canvas(width, height)
+		fonts: load_fonts()
+	}
+	defer { unsafe { free(desktop.canvas.pixels) } }
+	mut images := []WallpaperImage{cap: 10}
+	images << WallpaperImage{ name: 'Red', file: red.clone() }
+	for _ in 1 .. 9 {
+		images << WallpaperImage{ name: 'Missing', file: missing.clone() }
+	}
+	images << WallpaperImage{ name: 'Green', file: green.clone() }
+	mut app := SettingsApp{
+		desktop: &desktop
+		category: .wallpaper
+		images: images
+	}
+	begin_frame_elements()
+	tree := app.build(ui2.rect(0, 0, width, height))!
+	mut encoded := []u8{}
+	encode_app_element(tree, mut encoded)!
+	decoded := decode_app_tree(encoded)!
+	defer {
+		desktop.clear_hit_targets()
+		free_tree(decoded)
+		free_tree(tree)
+		unsafe { encoded.free() }
+	}
+	desktop.render_element(&decoded, 0, 0, 0)
+	pane := decoded.children[2]
+	photos := pane.children[pane.children.len - images.len..]
+	assert photos[0].children[0].kind == .image
+	assert photos[1].children[0].text == 'Missing'
+	assert photos[9].children[0].kind == .image
+	assert photos[9].frame.y + photos[9].frame.height < height
+	for index in [0, 9]! {
+		tile := photos[index]
+		x := int(pane.frame.x + tile.frame.x) + int(tile.frame.width) / 2
+		y := int(tile.frame.y) + int(tile.frame.height) / 2
+		assert desktop.canvas.pixel_at(y * desktop.canvas.stride + x) == if index == 0 {
+			u32(0x962e17)
+		} else {
+			u32(0x228349)
+		}
+		action := desktop.hit_action(x, y)
+		assert action == '${settings_action_image}${index}'
+		app.handle(action)!
+		assert desktop.settings.wallpaper_image == index
+	}
+
+	preview := app.wallpaper_previews[9].clone()
+	path := preview[vinix_surface_image_prefix.len..]
+	defer {
+		unsafe {
+			preview.free()
+			path.free()
+		}
+	}
+	assert os.is_file(path)
+	assert app.wallpaper_pane(int(pane.frame.width)).last().box.bg == app_accent
+	app.prepare_wallpaper_previews()
+	assert app.wallpaper_previews[9] == preview
+	app.close_app()
+	assert !os.exists(path)
+}
 
 // Exercise the actual Settings actions and compositor scale application, not
 // only the serializer. This file is staged with the full desktop/UI suite.
