@@ -117,3 +117,20 @@ and command requests, blocking deployment and the live comparison.
 Evidence is archived at
 `~/.local/state/vinix/m1-idle-blink.ykXQHv/m1-idle-blink-evidence.tar.gz`.
 Its SHA-256 is `e760e13b52744c60ff5750f17052fcaf6544e73eb88c80e02f48ace85b559772`.
+
+### Verification after SSH recovery
+
+SSH resumed after the M1 restarted. Its boot log matched the ELF segment
+layout of the older `e6873cb99` firmware-boot kernel, and the fresh boot
+reported 34 resource accounts and zero denials. The M1 accepted the
+replacement `fa9fd46e0695` ELF through the warm loader. The boot ID stayed
+the same during staging.
+
+The installed and running compositor from `ff66b218e598` matched SHA-256
+`a4fb339b5cf13f4338869b2ecd35363099c28b4e26c2789384b7f4410ca8d6c1`.
+The 14-second framebuffer check on the reopened desktop recorded zero broad
+changes in 13,561 samples. The earlier idle session had 98 such changes.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-idle-blink.ykXQHv/m1-ssh-recovery-evidence.tar.gz`.
+Its SHA-256 is `b4c171ad44b65c843c716a3f9cad4fd93c9847d2565ccda23f3f78da9e54bc2e`.
