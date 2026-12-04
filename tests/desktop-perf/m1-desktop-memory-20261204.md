@@ -160,3 +160,34 @@ preflight passed. The physical EFI partition was unavailable for installation.
 Evidence is archived at
 `~/.local/state/vinix/m1-desktop-rss-90.zZZDdI/m1-desktop-rss-recovery-evidence.tar.gz`.
 Its SHA-256 is `ec04e8c29747fccbe69e8cf9ba46a6f0b29df1e76f72f213a411f372b82d1809`.
+
+### Idle scanout reuse with Aero glass
+
+The M1 was still running the optimized build from `ff66b218e598` on the
+same boot, now with the Windows 7 theme. Seven samples over 30 seconds
+gave a median RSS of 87,008 KiB (85.0 MiB). The snapshot showed a
+16,000 KiB GPU canvas, a 3,616 KiB mapping for an Xvfb framebuffer whose
+path had been removed, and 19,984 KiB in anonymous 128 KiB mappings.
+
+Revision `ab54a74bc342` releases the GPU canvas during quiet periods
+with Aero glass. Its redraws still use a temporary offscreen canvas.
+Glyphs that sample beyond the repainted rectangles read from the
+displayed frame. The compositor also unmaps deleted Xvfb files during
+idle cleanup.
+
+After reload, 13 samples over 60 seconds ranged from 42,528 to
+42,976 KiB (41.5 to 42.0 MiB), with a median of 42,976 KiB (42.0 MiB).
+DRM residency fell from 21,232 to 5,248 KiB. Witty, Settings and
+Activity Monitor reopened with the same theme and photo wallpaper.
+The previous btop process ended. The 14-second scanout check recorded
+zero broad changes in 13,567 samples. The running and installed
+executables matched SHA-256
+`dee5b25f01cd82b3bd27f2add22c12fbc9e63f07dc17b5aefe0ebd69254bb834`.
+The installation used the running M1's RAM-backed root.
+
+The cursor, glass and screen sharing clipboard suites passed. They include
+pixel comparisons for glass redraws and a test for unlinked Xvfb mappings.
+
+Evidence is archived at
+`~/.local/state/vinix/m1-desktop-rss-86.QAe4kj/m1-desktop-aero-memory-evidence.tar.gz`.
+Its SHA-256 is `e3b1b3ed5945f5ed15b9f8d1b2260cf3485613daa8019249d94cf43ea93e0bf5`.
