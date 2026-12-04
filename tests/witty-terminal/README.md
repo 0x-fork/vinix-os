@@ -113,6 +113,24 @@ An explicit `command = /bin/sh` in the Witty configuration still opened
 cache tests verified that editing the patch invalidates the image cache.
 [Screenshots, serial logs and checksums](/Users/alex/.local/state/vinix/witty-history.26IlpJ)
 
+## Persistent Zsh history
+
+Run `redraw-memory /usr/bin/witty --history` on Vinix. The fixture checks that
+Zsh saves commands while the first Witty process is still open. It terminates
+that process, opens a fresh one, and executes saved commands using Up and Ctrl+R.
+
+On the physical M1 over SSH, the original configuration created no history file
+for the desktop account. Vinix `bec8562e09939c571040389baa56f5258557b8c8` passed
+the fixture on the persistent `/home` volume with the installed Witty
+executable. The prompt cursor and redraw checks also passed. The same history
+defaults were installed in the M1 account's persistent home for its current
+boot image. Verification covered a Witty restart. A full M1 reboot remains
+unverified.
+
+The evidence archive has SHA-256
+`adc2b33adce34b9c278d508a376acac914ff36a58de0dc9d839684dacf8927ba`.
+[Evidence archive](/Users/alex/.local/state/vinix/m1-witty-history.GzjSQR/history-evidence.tar.gz)
+
 ## Zsh prompt cursor
 
 Run `redraw-memory /usr/bin/witty --cursor` on Vinix with Witty's shell
