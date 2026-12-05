@@ -188,7 +188,7 @@ the expected release repository principal. For an Ed25519 key the entry has
 this form.
 
 ```text
-vlang/vinix namespaces="release@vinix-os.org" ssh-ed25519 <trusted-public-key-data>
+vinixorg/vinix namespaces="release@vinix-os.org" ssh-ed25519 <trusted-public-key-data>
 ```
 
 Download `SHA256SUMS` and `SHA256SUMS.sig` with the release assets. Build
@@ -203,7 +203,7 @@ v -cc cc -path "@vlib|@vmodules|$vinix_repo|$vinix_repo/tools/accounts" \
     -o /tmp/vinix-release-signature build-support/isoboot/releasesignature/main.v
 
 cd /path/to/downloads
-/tmp/vinix-release-signature verify vlang/vinix "$expected_tag" "$expected_commit" \
+/tmp/vinix-release-signature verify vinixorg/vinix "$expected_tag" "$expected_commit" \
     SHA256SUMS SHA256SUMS.sig /path/to/trusted-release-signers \
     vinix-amd64.iso vinix-image-amd64.json
 ```
@@ -211,6 +211,10 @@ cd /path/to/downloads
 List each downloaded asset after the allowed-signers file, including the
 package receipt when present. Each asset reports `OK` when its bytes match
 the authenticated checksum.
+
+For a release signed before the repository move as `vlang/vinix`, use that
+principal in both the verification command and the allowed-signers file.
+
 Production release signing still requires the project to provision a key
 and distribute its trusted public key.
 

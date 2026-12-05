@@ -25,13 +25,17 @@ architecture even when the review workstation has a different architecture.
     x86_64 "$installed_tag" "$expected_tag" "$expected_commit"
 ```
 
-The command authenticates the release checksum list as `vlang/vinix`, compares
+The command authenticates the release checksum list as `vinixorg/vinix`, compares
 the declared installation marker, architecture, and commit with the selected
 release, and hashes all bytes of the selected ISO. A referenced package
 receipt must match its authenticated digest and identify the same ISO and
 architecture. Dated stable and preview releases must advance within the
 target's existing channel. For releases on the same day, `-2`, `-3`, and
 later suffixes are compared numerically.
+
+For releases signed before the repository move, the verifier also accepts
+`vlang/vinix` when the allowed-signers file authorizes that principal and
+the signed image inventory names the same repository.
 
 The JSON review includes both tags, the release commit, the chosen asset
 lengths and hashes, and a fingerprint that binds the review to the trust

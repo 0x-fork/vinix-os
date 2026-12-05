@@ -396,7 +396,7 @@ if [ "$PUBLISH" -eq 1 ]; then
         esac
     fi
 elif [ "$PREPARE_ONLY" -eq 1 ]; then
-    REPO="${REPO:-vlang/vinix}"
+    REPO="${REPO:-vinixorg/vinix}"
 fi
 if [ "$PUBLISH" -eq 1 ] || [ "$PREPARE_ONLY" -eq 1 ]; then
     if [[ ! "$REPO" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9._-]+$ ]] ||
@@ -978,7 +978,7 @@ for image in "${IMAGES[@]}"; do
         receipt=("$ASSET_DIRECTORY/vinix-packages-$arch.json")
     fi
     "$ASSET_WORK/image-manifest" record "$ASSET_DIRECTORY/${image##*/}" "$architecture" "$TAG" \
-        "$CHANNEL" "${REPO:-vlang/vinix}" "$SRC" "$COMMIT" "$UI2_SOURCE" "$V" \
+        "$CHANNEL" "${REPO:-vinixorg/vinix}" "$SRC" "$COMMIT" "$UI2_SOURCE" "$V" \
         ${receipt[@]+"${receipt[@]}"} > "$ASSET_WORK/$name"
     mv -f "$ASSET_WORK/$name" "$ASSET_DIRECTORY/$name"
     if [ "$ASSET_DIRECTORY" != "$OUT" ]; then
@@ -1027,7 +1027,7 @@ step "Writing checksums and release notes"
 if [ -n "$RELEASE_SIGNING_KEY" ]; then
     "$V" -backend c -prod -cc cc -path "@vlib|@vmodules|$SCRIPT_DIR|$SCRIPT_DIR/tools/accounts" \
         -o "$ASSET_WORK/release-signature" "$SCRIPT_DIR/build-support/isoboot/releasesignature/main.v"
-    "$ASSET_WORK/release-signature" sign "${REPO:-vlang/vinix}" "$TAG" "$COMMIT" \
+    "$ASSET_WORK/release-signature" sign "${REPO:-vinixorg/vinix}" "$TAG" "$COMMIT" \
         "$ASSET_WORK/SHA256SUMS" "$RELEASE_SIGNING_KEY" "$ASSET_WORK/SHA256SUMS.sig"
     : > "$ASSET_WORK/signature-pins"
     "$ASSET_WORK/release-assets" record "$ASSET_WORK" "$ASSET_WORK/signature-pins" SHA256SUMS.sig \
@@ -1068,7 +1068,7 @@ describe_boot() {
     fi
     echo "Vinix built from $COMMIT ($(git log -1 --format=%cs "$COMMIT")). Each image starts the Vinix desktop."
     echo
-    echo "Release channel is **$CHANNEL**. See the [release and maintenance policy](https://github.com/${REPO:-vlang/vinix}/blob/$COMMIT/docs/release-management.md)."
+    echo "Release channel is **$CHANNEL**. See the [release and maintenance policy](https://github.com/${REPO:-vinixorg/vinix}/blob/$COMMIT/docs/release-management.md)."
     echo
     echo "| Image | Size | Runs on |"
     echo "|---|---|---|"
@@ -1076,8 +1076,8 @@ describe_boot() {
         name="$(basename "$image")"
         size="$(human_size "$(file_size "$image")")"
         case "$name" in
-            *amd64*) echo "| [$name](https://github.com/${REPO:-vlang/vinix}/releases/download/$TAG/$name) | $size | x86-64: QEMU, VirtualBox on Intel and AMD hosts, PCs (BIOS or UEFI) |" ;;
-            *arm64*) echo "| [$name](https://github.com/${REPO:-vlang/vinix}/releases/download/$TAG/$name) | $size | arm64: QEMU, VirtualBox on Apple Silicon Macs (UEFI) |" ;;
+            *amd64*) echo "| [$name](https://github.com/${REPO:-vinixorg/vinix}/releases/download/$TAG/$name) | $size | x86-64: QEMU, VirtualBox on Intel and AMD hosts, PCs (BIOS or UEFI) |" ;;
+            *arm64*) echo "| [$name](https://github.com/${REPO:-vinixorg/vinix}/releases/download/$TAG/$name) | $size | arm64: QEMU, VirtualBox on Apple Silicon Macs (UEFI) |" ;;
         esac
     done
     echo
@@ -1097,7 +1097,7 @@ describe_boot() {
     echo "a VM or live session, and keep the previous boot media and backup available."
     echo "Use the installer to replace the base system and restore from your backup"
     echo "if you need to return to the previous release."
-    echo "[Installation guide](https://github.com/${REPO:-vlang/vinix}/blob/$COMMIT/README.md#install-vinix-on-a-disk)"
+    echo "[Installation guide](https://github.com/${REPO:-vinixorg/vinix}/blob/$COMMIT/README.md#install-vinix-on-a-disk)"
     if [ -n "$MIGRATION_TEXT" ]; then
         echo
         printf '%s\n' "$MIGRATION_TEXT"
@@ -1129,7 +1129,7 @@ describe_boot() {
         echo "Each receipt records the bundled publisher keys, signed indexes and any"
         echo "release applications selected for review in Software."
         for receipt in "${PACKAGE_RECEIPTS[@]}"; do
-            echo "- [$(basename "$receipt")](https://github.com/${REPO:-vlang/vinix}/releases/download/$TAG/$(basename "$receipt"))"
+            echo "- [$(basename "$receipt")](https://github.com/${REPO:-vinixorg/vinix}/releases/download/$TAG/$(basename "$receipt"))"
         done
         echo
         if [ "${#PACKAGE_ORIGINS[@]}" -gt 0 ]; then
@@ -1169,11 +1169,11 @@ describe_boot() {
     echo "### Image inventory and provenance"
     echo
     for name in "${IMAGE_MANIFESTS[@]}"; do
-        echo "- [$name](https://github.com/${REPO:-vlang/vinix}/releases/download/$TAG/$name)"
+        echo "- [$name](https://github.com/${REPO:-vinixorg/vinix}/releases/download/$TAG/$name)"
     done
     echo
     echo "Check the tested machines, VM configurations and outstanding hardware checks."
-    echo "[Hardware qualification matrix](https://github.com/${REPO:-vlang/vinix}/blob/$COMMIT/docs/hardware-qualification.md)"
+    echo "[Hardware qualification matrix](https://github.com/${REPO:-vinixorg/vinix}/blob/$COMMIT/docs/hardware-qualification.md)"
     if [ -n "$TEST_SUMMARY" ]; then
         echo
         echo "### Tested before release"
@@ -1188,7 +1188,7 @@ describe_boot() {
     echo "SHA-256 checksums are in \`SHA256SUMS\`."
     if [ -n "$RELEASE_SIGNING_KEY" ]; then
         echo "Use \`SHA256SUMS.sig\` and a trusted release key to authenticate the checksum list."
-        echo "[Verification steps](https://github.com/${REPO:-vlang/vinix}/blob/HEAD/docs/release-management.md#verify-a-signed-release)"
+        echo "[Verification steps](https://github.com/${REPO:-vinixorg/vinix}/blob/HEAD/docs/release-management.md#verify-a-signed-release)"
     fi
 } > "$ASSET_WORK/RELEASE_NOTES.md"
 cp "$ASSET_WORK/RELEASE_NOTES.md" "$ASSET_WORK/public-notes"

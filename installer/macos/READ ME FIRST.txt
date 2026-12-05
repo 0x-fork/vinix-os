@@ -16,7 +16,7 @@ macOS saves this exception, so later launches work by double-clicking normally.
 Only approve the app if you downloaded it from the official Vinix GitHub
 release:
 
-https://github.com/vlang/vinix/releases/tag/m1-installer-latest
+https://github.com/vinixorg/vinix/releases/tag/m1-installer-latest
 
 Apple's guide to this built-in override:
 

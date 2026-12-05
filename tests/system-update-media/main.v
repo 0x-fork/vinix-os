@@ -13,7 +13,7 @@ import tools.releasesignature
 import tools.sourcecommand
 import trialboot
 
-const project = 'vlang/vinix'
+const project = 'vinixorg/vinix'
 const base_tag = 'iso-preview-2026-11-28'
 const old_tag = 'iso-preview-2026-12-01'
 const next_tag = 'iso-preview-2026-12-02'

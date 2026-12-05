@@ -12,7 +12,7 @@ Please do not open a public issue with the details of something that can
 be used against people running Vinix.
 
 The intended channel is GitHub's private vulnerability reporting on
-[vlang/vinix](https://github.com/vlang/vinix) ("Security", then "Report a
+[vinixorg/vinix](https://github.com/vinixorg/vinix) ("Security", then "Report a
 vulnerability"). **It was not switched on for the repository when this file
 was written** (checked 11 October 2026). Until it is, open an issue that
 says only that you have a security report and how you can be reached; a

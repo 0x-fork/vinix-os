@@ -401,7 +401,7 @@ fn build() ! {
 				architecture: arch
 				name:         'Wine Win64 qualification probe'
 				description:  'Local Windows API qualification with an isolated explicit Wine runtime'
-				homepage:     'https://github.com/vlang/vinix'
+				homepage:     'https://github.com/vinixorg/vinix'
 				license:      'GPL-2.0-or-later'
 				kind:         'windows'
 				runtime:      'org.vinix.wine-runtime'

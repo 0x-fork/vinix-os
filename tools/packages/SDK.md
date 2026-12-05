@@ -1036,7 +1036,7 @@ To separate building and publishing, run
 The driver runs the selected checks and saves the commit, repository, tag,
 prerelease setting, checksums and notes in
 `build-release/TAG/.prepared-release.json`. The saved destination defaults
-to `vlang/vinix` on GitHub.com. The embedded release tag must match the
+to `vinixorg/vinix` on GitHub.com. The embedded release tag must match the
 selected tag.
 
 Run `./scripts/deploy-iso.sh --verify-prepared=TAG` for a local check before

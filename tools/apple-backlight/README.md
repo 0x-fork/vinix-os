@@ -385,7 +385,7 @@ restore. [DCP driver](https://github.com/omacom/linux-aurora/blob/bed544bdf93a49
 Upstream source locations:
 
 ```text
-https://github.com/vlang/vinix/tree/cf9d952376ca96af721a182b3604a07742717050
+https://github.com/vinixorg/vinix/tree/cf9d952376ca96af721a182b3604a07742717050
 https://github.com/AsahiLinux/linux/blob/asahi/drivers/gpu/drm/apple/dcp_backlight.c
 https://github.com/AsahiLinux/linux/blob/asahi/drivers/gpu/drm/apple/iomfb_template.h
 https://github.com/AsahiLinux/linux/blob/asahi/drivers/gpu/drm/apple/iomfb_template.c

@@ -4,7 +4,7 @@ set -eu
 
 PAYLOAD_ASSET=Vinix-M1-Payload.zip
 PAYLOAD_SHA256=96d2a33924f3d77418d1ea5cd82fa78294a0d29e4ad3d4996c676a147d81687c
-PAYLOAD_URL="https://github.com/vlang/vinix/releases/download/m1-installer-latest/${PAYLOAD_ASSET}"
+PAYLOAD_URL="https://github.com/vinixorg/vinix/releases/download/m1-installer-latest/${PAYLOAD_ASSET}"
 
 fail() {
     echo "error: $*" >&2

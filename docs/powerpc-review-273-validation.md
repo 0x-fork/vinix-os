@@ -1,6 +1,6 @@
 # PowerPC PR #273 review fixes
 
-The [review](https://github.com/vlang/vinix/pull/273#issuecomment-6730031282)
+The [review](https://github.com/vinixorg/vinix/pull/273#issuecomment-6730031282)
 identified trailing-slash mutations, archive `getdents64`, and creation through
 dangling symlinks. The follow-up retains final-component directory requirements,
 returns the resolved parent/name for a missing symlink target, and supports both

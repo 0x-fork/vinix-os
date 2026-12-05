@@ -54,7 +54,7 @@ fn qualify(state string, manifest_tool string, architecture string, proof string
 	invoke('install', ['-m644', receipt_file, staging + native.receipt_path], '', '')!
 	initramfs := iso_tree + '/boot/initramfs.tar.gz'
 	manifest := work + '/manifest.json'
-	record_args := ['record', iso, architecture, 'qualification', 'preview', 'vlang/vinix', ...source]
+	record_args := ['record', iso, architecture, 'qualification', 'preview', 'vinixorg/vinix', ...source]
 	for changed in [false, true] {
 		if changed {
 			os.rm(link)!

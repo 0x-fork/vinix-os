@@ -122,7 +122,7 @@ fn check_limine_inventory(tool string, repo string, iso string, arch string) ! {
 	revision := checked(['git', '-C', repo, 'rev-parse', 'HEAD'], env, path + '/revision.log')!.trim_space()
 	architecture := if arch == 'amd64' { 'x86_64' } else { arch }
 	compiler := os.getenv_opt('VEXE') or { os.find_abs_path_of_executable('v')! }
-	inputs := [architecture, 'iso-2026-12-02', 'stable', 'vlang/vinix', repo, revision,
+	inputs := [architecture, 'iso-2026-12-02', 'stable', 'vinixorg/vinix', repo, revision,
 		path + '/no-ui2', compiler]
 	first := checked([tool, 'record', iso, ...inputs], env, path + '/image-manifest.json')!
 	second := checked([tool, 'record', iso, ...inputs], env, path + '/image-manifest-repeat.json')!

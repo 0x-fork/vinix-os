@@ -15,7 +15,7 @@ import tools.sourcecommand
 
 const original_tag = 'iso-preview-2026-12-01'
 const candidate_tag = 'iso-preview-2026-12-02'
-const fixture_project = 'vlang/vinix'
+const fixture_project = 'vinixorg/vinix'
 const ready_prefix = 'INSTALLED READY RECEIPT '
 
 struct Signing {

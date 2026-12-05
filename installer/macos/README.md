@@ -49,7 +49,7 @@ Every installer-source change on GitHub builds the small DMG on an Apple Silicon
 Commits to `master` replace `Vinix-Installer-M1.dmg` and its checksum on the
 rolling `m1-installer-latest` release. The permanent download URL is:
 
-<https://github.com/vlang/vinix/releases/download/m1-installer-latest/Vinix-Installer-M1.dmg>
+<https://github.com/vinixorg/vinix/releases/download/m1-installer-latest/Vinix-Installer-M1.dmg>
 
 The app is ad-hoc signed for local development. Public distribution still
 requires signing with a Developer ID certificate and Apple notarization.

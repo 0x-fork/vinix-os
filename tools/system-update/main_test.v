@@ -149,14 +149,14 @@ fn fixture_sign(request Request, key string, assets []string) ! {
 		digest := pkgcore.hash_file(os.join_path(request.directory, name))!
 		unsigned += '${digest}  ${name}\n'
 	}
-	fixture_seal(request, key, unsigned)!
+	fixture_seal(request, key, repository, unsigned)!
 }
 
-fn fixture_seal(request Request, key string, unsigned string) ! {
+fn fixture_seal(request Request, key string, principal string, unsigned string) ! {
 	work := sourcecommand.temporary('vinix-update-sign')!
 	defer { os.rmdir_all(work) or {} }
 	message := os.join_path(work, 'message')
-	os.write_file(message, releasesignature.signing_message(repository, request.expected_tag,
+	os.write_file(message, releasesignature.signing_message(principal, request.expected_tag,
 		request.commit, unsigned)!)!
 	run_fixture_tool(['ssh-keygen', '-q', '-Y', 'sign', '-n', releasesignature.signature_namespace,
 		'-f', key, message])!
@@ -334,7 +334,7 @@ fn exercise_update_cache_capacity(request Request, inventory Inventory, key stri
 	asset := fixture_asset(directory, manifest)!
 	oversized := Request{ ...request, directory: directory }
 	// The signed impossible length must be refused before copying or hashing it.
-	fixture_seal(oversized, key, '${image.sha256}  ${image.name}\n${asset.sha256}  ${asset.name}\n')!
+	fixture_seal(oversized, key, repository, '${image.sha256}  ${image.name}\n${asset.sha256}  ${asset.name}\n')!
 	approved := review_candidate_metadata(oversized)!
 	target := os.join_path(work, 'oversized-cache')
 	stage_refused(oversized, approved.fingerprint, target, update_stage_stopped, 'insufficient disk space')!
@@ -390,6 +390,19 @@ fn test_real_ssh_signature_is_bound_to_the_target_and_complete_assets() ! {
 		exercise_update_cache(request, plan, work, none)!
 		exercise_trial_media(request, plan, inventory, key, work)!
 		if architecture == 'x86_64' {
+			current_assets := '${image.sha256}  ${iso_name}\n${pkgcore.hash_file(manifest_path)!}  ${manifest_name}\n'
+			fixture_seal(request, key, previous_repository, current_assets)!
+			refused(request, 'trusted signers')!
+			os.write_file(signers, trust.replace(repository, previous_repository))!
+			refused(request, 'target architecture')!
+			legacy := Inventory{ ...inventory, source: Source{previous_repository, update_test_commit} }
+			os.write_file(manifest_path, json2.encode(legacy) + '\n')!
+			legacy_assets := '${image.sha256}  ${iso_name}\n${pkgcore.hash_file(manifest_path)!}  ${manifest_name}\n'
+			fixture_seal(request, key, previous_repository, legacy_assets)!
+			assert review(request)!.candidate.repository == previous_repository
+			os.write_file(signers, trust)!
+			os.write_file(manifest_path, json2.encode(inventory) + '\n')!
+			fixture_sign(request, key, [iso_name, manifest_name])!
 			exercise_update_cache_capacity(request, inventory, key, work)!
 			target := os.join_path(work, 'new-cache')
 			stage_refused(request, '0'.repeat(64), target, update_stage_stopped, 'fingerprint differs')!

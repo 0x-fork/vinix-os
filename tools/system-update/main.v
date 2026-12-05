@@ -9,7 +9,8 @@ import tools.packages.pkgcore
 import tools.releasesignature
 import tools.releaseversion
 
-const repository = 'vlang/vinix'
+const repository = 'vinixorg/vinix'
+const previous_repository = 'vlang/vinix'
 const usage = 'Usage\n  vinix-system-update review DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update check FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update stage FINGERPRINT DIRECTORY ALLOWED_SIGNERS ARCH INSTALLED_TAG EXPECTED_TAG EXPECTED_COMMIT NEW_CACHE_DIR\n  vinix-system-update select-media FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT\n  vinix-system-update boot-challenge\n  vinix-system-update check-boot FINGERPRINT MEDIA_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE RECEIPT\n  vinix-system-update check-installed FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID FLEET_INVENTORY HOST [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ready FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-ready-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update check-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT HEALTH_CHALLENGE HEALTH_RECEIPT [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update observe-installed-health FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update observe-installed-health-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS ARCH REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID FLEET_INVENTORY HOST READINESS_SECONDS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update confirm-managed-trial FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE READY_RECEIPT FLEET_INVENTORY HOST\n  vinix-system-update confirm-managed-trial-ssh FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT VM_STATE FLEET_INVENTORY HOST\n  vinix-system-update stage-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT OVMF_VARS CURRENT_ESP NEW_VARS [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update select-healthy-promotion FINGERPRINT CACHE_DIR ALLOWED_SIGNERS x86_64 REVIEW_BASE_TAG EXPECTED_TAG EXPECTED_COMMIT BOOT_CHALLENGE ESP_PARTUUID PREVIOUS_BOOT_ID READY_RECEIPT FLEET_INVENTORY HOST PROMOTION_FINGERPRINT TEMPLATE_BANK EXPECTED_TEMPLATE_SHA256 CURRENT_ESP [--slot-uuids DISK_UUID ROOT_PARTUUID]\n  vinix-system-update compare-images ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update export-image-changes ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update compare-packages ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n  vinix-system-update export-package-changes ALLOWED_SIGNERS BEFORE_CACHE BEFORE_REVIEW BEFORE_FINGERPRINT AFTER_CACHE AFTER_REVIEW AFTER_FINGERPRINT\n'
 
 struct Request {
@@ -110,13 +111,19 @@ fn review_candidate_inventory(request Request) !(Review, string, string) {
 	if !version.newer_than(installed) {
 		return error('the candidate must be newer than the installed release')
 	}
+	checksums_path := os.join_path(request.directory, 'SHA256SUMS')
+	signature_path := os.join_path(request.directory, releasesignature.signature_name)
+	mut signed_repository := repository
 	checksums := releasesignature.verify_checksums(repository, request.expected_tag, request.commit,
-		os.join_path(request.directory, 'SHA256SUMS'),
-		os.join_path(request.directory, releasesignature.signature_name), request.signers)!
+		checksums_path, signature_path, request.signers) or {
+		signed_repository = previous_repository
+		releasesignature.verify_checksums(previous_repository, request.expected_tag, request.commit,
+			checksums_path, signature_path, request.signers)!
+	}
 	text, manifest := verify_metadata(request.directory, 'vinix-image-${suffix}.json', checksums)!
 	inventory := json2.decode[Inventory](text) or { return error('invalid release image inventory') }
 	if inventory.format != 1 || inventory.tag != request.expected_tag || inventory.channel != version.channel
-		|| inventory.architecture != request.architecture || inventory.source.repository != repository
+		|| inventory.architecture != request.architecture || inventory.source.repository != signed_repository
 		|| inventory.source.commit != request.commit || inventory.image.installed_release != request.expected_tag {
 		return error('image inventory does not identify the expected release and target architecture')
 	}
@@ -134,7 +141,7 @@ fn review_candidate_inventory(request Request) !(Review, string, string) {
 		return error('the image inventory omits the signed package receipt')
 	}
 	candidate := Candidate{
-		repository:       repository
+		repository:       signed_repository
 		architecture:     request.architecture
 		installed_tag:    request.installed_tag
 		candidate_tag:    request.expected_tag

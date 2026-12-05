@@ -32,12 +32,12 @@ virtual machines.
 
 The latest release has a bootable desktop image for each architecture:
 
-- [vinix-amd64.iso](https://github.com/vlang/vinix/releases/latest/download/vinix-amd64.iso):
+- [vinix-amd64.iso](https://github.com/vinixorg/vinix/releases/latest/download/vinix-amd64.iso):
   x86-64 PCs and VMs, BIOS or UEFI
-- [vinix-arm64.iso](https://github.com/vlang/vinix/releases/latest/download/vinix-arm64.iso):
+- [vinix-arm64.iso](https://github.com/vinixorg/vinix/releases/latest/download/vinix-arm64.iso):
   arm64 VMs, UEFI (QEMU, VirtualBox on Apple Silicon Macs)
 
-Older and nightly images are at https://github.com/vlang/vinix/releases.
+Older and nightly images are at https://github.com/vinixorg/vinix/releases.
 
 The Google Pixel 6a has an experimental RAM boot image with a software
 framebuffer console. [Build and test the Pixel 6a image](apple-boot/README.md#google-pixel-6a-bluejay).

@@ -35,7 +35,7 @@ Never write, edit, or run Python.
   headings for installation, desktop and apps, hardware and drivers, kernel and
   Linux compatibility, and packaging as relevant. Summarize user-visible changes
   by topic and identify example or development-only work. End with
-  `[Full source comparison with <previous tag>](https://github.com/vlang/vinix/compare/<previous tag>...<new tag>).`
+  `[Full source comparison with <previous tag>](https://github.com/vinixorg/vinix/compare/<previous tag>...<new tag>).`
 - Pass the required file to `scripts/deploy-iso.sh --whats-new=FILE` for
   preparation or publishing. It appears first in the release notes. If omitted
   from a published release, add it with `gh release edit <tag> --notes-file <file>`.

@@ -29,7 +29,7 @@ VOFFICE_SHA256_URL=${VINIX_VOFFICE_SHA256_URL:-$VOFFICE_URL.sha256}
 # architecture beside the ISOs; an image takes its own release's bundle, and an
 # image built outside a release the latest one.
 X11_URL=${VINIX_X11_URL:-}
-X11_RELEASES=${VINIX_X11_RELEASES:-https://github.com/vlang/vinix/releases}
+X11_RELEASES=${VINIX_X11_RELEASES:-https://github.com/vinixorg/vinix/releases}
 
 usage() {
 	cat <<'EOF'

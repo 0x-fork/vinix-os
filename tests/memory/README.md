@@ -50,10 +50,10 @@ Adams' magazine design and FreeBSD UMA in its cache description.
 
 Primary references:
 
-- Vinix heap and PMM: https://github.com/vlang/vinix/blob/7c085707f535e498ff2ce9a6447d8a5b59844388/kernel/modules/memory/physical.v
+- Vinix heap and PMM: https://github.com/vinixorg/vinix/blob/7c085707f535e498ff2ce9a6447d8a5b59844388/kernel/modules/memory/physical.v
 - XNU zone implementation, including cache design near lines 250-370: https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/zalloc.c
 - Apple's allocator architecture and type-isolation explanation: https://security.apple.com/blog/towards-the-next-generation-of-xnu-memory-safety/
-- Existing ARM64 interrupt-state snapshot: https://github.com/vlang/vinix/blob/7c085707f535e498ff2ce9a6447d8a5b59844388/kernel/modules/klock/klock_arm64.v
+- Existing ARM64 interrupt-state snapshot: https://github.com/vinixorg/vinix/blob/7c085707f535e498ff2ce9a6447d8a5b59844388/kernel/modules/klock/klock_arm64.v
 
 ## Implemented scope
 

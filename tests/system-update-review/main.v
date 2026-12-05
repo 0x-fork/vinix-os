@@ -12,7 +12,7 @@ import tools.sourcecommand
 
 const test_tag = 'iso-preview-2026-12-01-3'
 const previous_tag = 'iso-preview-2026-12-01-2'
-const repository = 'vlang/vinix'
+const repository = 'vinixorg/vinix'
 
 struct Plan {
 	format      int

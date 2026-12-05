@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This patch targets `vlang/vinix` **master** at
+This patch targets `vinixorg/vinix` **master** at
 `cf9d952376ca96af721a182b3604a07742717050`, not the separate `main` branch.
 It adds the built-in M1 MacBook Air touchpad to the existing ARM64
 `/dev/pointer` interface used by the Vinix framebuffer desktop.
@@ -206,7 +206,7 @@ debugger. These counters are not exposed through a new userspace ABI.
 
 ## Primary references and provenance
 
-- Vinix base tree: `https://github.com/vlang/vinix/tree/cf9d952376ca96af721a182b3604a07742717050`.
+- Vinix base tree: `https://github.com/vinixorg/vinix/tree/cf9d952376ca96af721a182b3604a07742717050`.
 - Existing transport: `kernel/c/apple_spi_keyboard.c` and
   `kernel/modules/apple/spi_keyboard/spi_keyboard.v` in that tree.
 - Existing pointer ABI/consumer: `kernel/modules/dev/pointerdev/pointerdev.v`

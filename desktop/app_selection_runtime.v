@@ -10,7 +10,7 @@ import encoding.binary
 // scripts/deploy-iso.sh publishes it beside the images.
 const first_run_ios_payload = '/usr/share/vinix/optional/ios-runtime/run-ios'
 const first_run_ios_asset = 'vinix-ios-runtime-arm64'
-const first_run_ios_releases = 'https://github.com/vlang/vinix/releases'
+const first_run_ios_releases = 'https://github.com/vinixorg/vinix/releases'
 
 // The runner of the release the image is (/etc/vinix-release, as for pkg's
 // X11 bundle), or of the newest release for an image that names none.

@@ -79,7 +79,7 @@ jobs:
           test "$(stat -f %z "dist/$INSTALLER_ASSET")" -lt 50000000
 
       - name: Publish rolling GitHub release
-        if: github.repository == 'vlang/vinix' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.repository == 'vinixorg/vinix' && github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -90,7 +90,7 @@ jobs:
           grep -Fx "$PAYLOAD_CHECKSUM_ASSET" <<<"$release_assets"
           expected_payload_sha=$(sed -n 's/^PAYLOAD_SHA256=//p' installer/macos/fetch-vinix-payload.sh)
           published_payload_sha=$(curl --fail --location --silent --show-error \
-            "https://github.com/vlang/vinix/releases/download/$INSTALLER_TAG/$PAYLOAD_CHECKSUM_ASSET" | awk 'NR == 1 { print $1 }')
+            "https://github.com/vinixorg/vinix/releases/download/$INSTALLER_TAG/$PAYLOAD_CHECKSUM_ASSET" | awk 'NR == 1 { print $1 }')
           test "$published_payload_sha" = "$expected_payload_sha"
           gh release edit "$INSTALLER_TAG" \
             --title "Vinix Installer for Apple M1" \
