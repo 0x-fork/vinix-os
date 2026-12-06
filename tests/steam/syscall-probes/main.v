@@ -13,6 +13,8 @@ import os
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/epoll.h>
+#include <sys/signalfd.h>
+#include <sys/syscall.h>
 #include <netinet/in.h>
 #include <time.h>
 #include <sys/mount.h>
@@ -230,6 +232,14 @@ fn ppoll_sleep() ! {
 	require((after.tv_sec - before.tv_sec) * 1000000000 + after.tv_nsec - before.tv_nsec >= 100000000, 'ppoll slept less than 100 ms')!
 }
 
+fn signal_descriptor() ! {
+	mask := u64(1) << u64(C.SIGTERM - 1)
+	fd := i32(C.syscall(C.SYS_signalfd4, u64(0xffffffff), &mask, u64(sizeof(u64)),
+		C.SFD_NONBLOCK | C.SFD_CLOEXEC))
+	require(fd >= 0, 'signalfd4 with a zero-extended -1 descriptor')!
+	require(C.close(fd) == 0, 'signalfd close')!
+}
+
 fn shared_mapping(path string) ! {
 	length := uint(26214416)
 	mut fd := C.open(path.str, 0o302, 0o600)
@@ -280,7 +290,7 @@ fn run(arguments []string) ! {
 			before := os.ls('/proc/self/fd')!.len
 			for _ in 0 .. 10 {
 				for name in ['semaphores', 'lazy-buffer', 'unix-hangup', 'ipv4-ancillary', 'ppoll',
-					'shared-mapping'] {
+					'signalfd', 'shared-mapping'] {
 					run([name])!
 					println('STEAM SDK PASS: ' + name)
 				}
@@ -295,10 +305,10 @@ fn run(arguments []string) ! {
 		}
 	}
 	if arguments.len == 0 {
-		return error('expected semaphores|lazy-buffer|unix-hangup|ipv4-ancillary|ppoll|shared-mapping')
+		return error('expected semaphores|lazy-buffer|unix-hangup|ipv4-ancillary|ppoll|signalfd|shared-mapping')
 	}
 	if arguments == ['--help'] {
-		println('steam-syscall-probe semaphores|lazy-buffer|unix-hangup|ipv4-ancillary|ppoll|shared-mapping [probe input/path]')
+		println('steam-syscall-probe semaphores|lazy-buffer|unix-hangup|ipv4-ancillary|ppoll|signalfd|shared-mapping [probe input/path]')
 		return
 	}
 	if arguments.len > 2 { return error('too many probe arguments') }
@@ -313,6 +323,7 @@ fn run(arguments []string) ! {
 		'unix-hangup' { unix_hangup()! }
 		'ipv4-ancillary' { ipv4_ancillary()! }
 		'ppoll' { ppoll_sleep()! }
+		'signalfd' { signal_descriptor()! }
 		'shared-mapping' {
 			shared_mapping(if arguments.len == 2 {
 				arguments[1]

@@ -245,14 +245,17 @@ fn (mut this SignalFD) grow(_handle voidptr, _new_size u64) ? {
 // signalfd4(fd, mask, sizemask, flags): a new descriptor for the signals in
 // `mask` when `fd` is -1, or a new mask for the signalfd `fd` is.
 pub fn syscall_signalfd4(_ voidptr, fdnum int, mask_ptr u64, sizemask u64, flags int) (u64, u64) {
-	if flags & ~(sfd_nonblock | sfd_cloexec) != 0 || sizemask != sigset_size {
+	// Linux takes C int arguments. On amd64 a caller can pass -1 in a
+	// 32-bit register and leave the high half zero.
+	open_flags := int(u32(flags))
+	if open_flags & ~(sfd_nonblock | sfd_cloexec) != 0 || sizemask != sigset_size {
 		return errno.err, errno.einval
 	}
 	mut mask := u64(0)
 	if !usercopy.copy_from_user(voidptr(&mask), mask_ptr, sigset_size) {
 		return errno.err, errno.efault
 	}
-	return signalfd_set(fdnum, proc.sigset_from_user(mask) & ~unblockable_mask(), flags)
+	return signalfd_set(int(i32(fdnum)), proc.sigset_from_user(mask) & ~unblockable_mask(), open_flags)
 }
 
 // Make a signalfd for `mask`, given in this kernel's layout, or give the one

@@ -79,6 +79,10 @@ echo "VINIX STEAM PASS: IPv4 recvmsg ancillary length"
 /bin/busybox timeout 5 /usr/bin/steam-syscall-probe ppoll || fail "empty ppoll sleep failed"
 echo "VINIX STEAM PASS: empty ppoll sleeps"
 
+# The native Steam runtime launcher starts by creating a signalfd.
+/usr/bin/steam-syscall-probe signalfd || fail "signalfd descriptor creation failed"
+echo "VINIX STEAM PASS: signalfd descriptor creation"
+
 # Chromium creates shared-memory segments above 16 MiB. They must live on
 # tmpfs: devtmpfs regular files grow as one contiguous allocation and can
 # stall when its heap cannot extend one to the requested size.
