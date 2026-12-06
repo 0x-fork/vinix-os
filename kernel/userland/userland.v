@@ -410,19 +410,29 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 	randomize := proc.exec_randomizes()
 	mut program_envp := envp
 	omit_guest_loader := inherits_x86_preload(envp)
-	if omit_guest_loader {
+	omit_i386_drivers := envp.contains('VINIX_X86_MULTIARCH=1')
+		&& envp.any(it.starts_with('LIBGL_DRIVERS_PATH=') && it.ends_with('/i386-linux-gnu/dri'))
+	sanitize_guest_env := omit_guest_loader || omit_i386_drivers
+	if sanitize_guest_env {
 		if !grow_exec_scratch(exec_strings_size(envp) * 4 + u64(envp.len) * 128 + 4096) {
 			return none
 		}
 		program_envp = []string{cap: envp.len} @[freed]
 		for entry in envp {
-			if !entry.starts_with('LD_PRELOAD=') && !entry.starts_with('LD_LIBRARY_PATH=') {
-				program_envp << entry.clone()
+			if omit_guest_loader && (entry.starts_with('LD_PRELOAD=')
+				|| entry.starts_with('LD_LIBRARY_PATH=')) {
+				continue
 			}
+			// A native Mesa loader must use its own default DRI directory.
+			if omit_i386_drivers && entry.starts_with('LIBGL_DRIVERS_PATH=')
+				&& entry.ends_with('/i386-linux-gnu/dri') {
+				continue
+			}
+			program_envp << entry.clone()
 		}
 	}
 	defer {
-		if omit_guest_loader {
+		if sanitize_guest_env {
 			unsafe { program_envp.free() }
 		}
 	}
@@ -660,7 +670,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 		t.process = kernel_process
 
 		mmap.delete_pagemap(mut old_pagemap) or {
-			if omit_guest_loader { unsafe { program_envp.free() } }
+			if sanitize_guest_env { unsafe { program_envp.free() } }
 			free_exec_arguments(path, argv, envp)
 			abort_exec(mut process, mut t)
 		}
@@ -688,7 +698,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 		inherited_sched := t.sched
 		mut new_thread := sched.new_user_thread(process, true, entry_point, unsafe { nil },
 			0, argv, program_envp, auxval, false) or {
-			if omit_guest_loader { unsafe { program_envp.free() } }
+			if sanitize_guest_env { unsafe { program_envp.free() } }
 			free_exec_arguments(path, argv, envp)
 			abort_exec(mut process, mut t)
 		}
@@ -721,7 +731,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 
 		// This never returns, so the caller cannot free what the exec was
 		// handed; the path was lost with every exec.
-		if omit_guest_loader { unsafe { program_envp.free() } }
+		if sanitize_guest_env { unsafe { program_envp.free() } }
 		free_exec_arguments(path, argv, envp)
   release_exec_scratch()
 		sched.dequeue_and_die()

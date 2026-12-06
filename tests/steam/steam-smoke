@@ -35,6 +35,12 @@ case "$output" in
 	"bash "[0-9]*" x86_64") echo "VINIX STEAM SMOKE PASS: x86-64 glibc bash ($output)" ;;
 	*) fail "unexpected x86-64 bash output: $output" ;;
 esac
+if [ "$native_arch" = x86_64 ]; then
+	LIBGL_DRIVERS_PATH="$root/usr/lib/i386-linux-gnu/dri" \
+		"$root/usr/bin/bash" -c '[ -z "${LIBGL_DRIVERS_PATH+x}" ]' ||
+		fail "a native helper inherited the translated i386 DRI path"
+	echo "VINIX STEAM SMOKE PASS: AMD64 helpers use native DRI paths"
+fi
 
 # The 64-bit robust-list preload belongs to translated glibc processes.
 # When Bash starts a native shell helper, the kernel must remove that foreign
