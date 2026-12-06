@@ -552,7 +552,7 @@ fn check_release_desktop(image Image, steam_arch string) ! {
 		return
 	}
 	mut steam_commands := ['/usr/bin/steam', '/usr/bin/steam-hosted', '/usr/bin/steam-smoke',
-		'/usr/bin/qemu-i386', '/usr/bin/Xvfb', '/usr/bin/vinix-wine-host',
+		'/usr/bin/qemu-i386', '/usr/bin/Xvfb', '/usr/bin/Xvfb-glx', '/usr/bin/vinix-wine-host',
 		'/usr/libexec/vinix-steam/bin/bash',
 		'/usr/libexec/vinix-steam/bin/steamrt-direct/_v2-entry-point']
 	if steam_arch == 'aarch64' {
@@ -567,6 +567,9 @@ fn check_release_desktop(image Image, steam_arch string) ! {
 	}
 	if '/usr/bin/env' !in executables && members['/usr/bin/env'].type != 'symlink' {
 		return error('release ISO is missing /usr/bin/env for Steam restarts')
+	}
+	if members['/usr/lib/liblzma.so.5'].type !in ['file', 'hardlink', 'symlink']! {
+		return error('release ISO is missing liblzma.so.5 for the X11 software GL stack')
 	}
 	bootstrap := '/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz'
 	if members[bootstrap].type != 'file' || members[bootstrap].bytes == 0 {

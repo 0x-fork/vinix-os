@@ -303,6 +303,18 @@ done
 if [ "$WITH_STEAM" -eq 1 ]; then
     echo "==> Staging Steam"
     merge_staging_tree "$STEAM_STAGING"
+    sh "$SCRIPT_DIR/build-support/xorg-server/build-wine-host.sh" x86_64 \
+        "$X11_STAGING" "$SYSROOT" --output="$BUILD_DIR/vinix-wine-host"
+    install -m755 "$BUILD_DIR/vinix-wine-host" "$STAGING/usr/bin/vinix-wine-host"
+    # Give Xvfb the X11 layer's Mesa and its software DRI driver.
+    x11_software="$STAGING/usr/lib/vinix-x11-software"
+    x11_dri="$STAGING/usr/lib/dri"
+    mkdir -p "$x11_software" "$x11_dri"
+    for library in libGL.so.1 libglapi.so.0; do
+        install -m755 "$X11_STAGING/usr/lib/$library" "$x11_software/$library"
+    done
+    ln -sfn ../xorg/modules/dri/libgallium_dri.so "$x11_dri/libgallium_dri.so"
+    ln -sfn libgallium_dri.so "$x11_dri/swrast_dri.so"
     install -m755 "$STEAM_TRANSLATORS/usr/bin/qemu-i386" "$STEAM_TRANSLATORS/usr/bin/qemu-x86_64" \
         "$STAGING/usr/bin/"
     mkdir -p "$STAGING/usr/share/vinix/provenance"
@@ -544,6 +556,9 @@ if [ -n "$X11_BUNDLE" ]; then
     mkdir -p "$X11_ROOT/usr/bin"
     cp -a "$X11_STAGING/." "$X11_ROOT/"
     install -m755 "$SCRIPT_DIR/build-support/xorg-server/startx" "$X11_ROOT/usr/bin/startx"
+    if [ "$WITH_STEAM" -eq 1 ]; then
+        install -m755 "$STAGING/usr/bin/vinix-wine-host" "$X11_ROOT/usr/bin/vinix-wine-host"
+    fi
     rm -f "$X11_ROOT"/usr/lib/libOSMesa.so* "$X11_ROOT"/usr/lib/libGLU.so* \
         "$X11_ROOT"/usr/lib/libxatracker.so*
     if [ "$WITH_STEAM" -eq 0 ]; then

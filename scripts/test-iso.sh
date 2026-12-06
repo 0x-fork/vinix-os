@@ -10,12 +10,12 @@
 #   --no-virtualbox    skip VirtualBox
 #   --keep-qemu-disks  retain the raw QEMU installation disks under --out
 #   --timeout=SECONDS  per boot (default: 240, or 900 without acceleration)
-#   --default-memory=MB  memory for the default amd64 QEMU case (default: 2048)
+#   --amd64-memory=MB   override memory for all amd64 boots
 #   --out=DIR          serial logs and screenshots (default: a temporary dir)
 #
 # Test live CD boots, installation from the boot menu, and disk-only boots:
 #
-#   amd64  QEMU defaults, 2 GiB, no extra devices or CPU options
+#   amd64  QEMU defaults, 2 GiB unless overridden, no extra devices or CPU options
 #          QEMU, BIOS, i440fx, no HPET, one CPU (what VirtualBox gives a new VM)
 #          QEMU, UEFI, q35, two CPUs, a blank SATA disk
 #          UEFI and BIOS disk boots with the CD detached
@@ -40,6 +40,7 @@ RUN_VBOX=auto
 KEEP_QEMU_DISKS=0
 TIMEOUT=''
 DEFAULT_MEMORY=2048
+AMD64_MEMORY=4096
 OUT=''
 ISOS=()
 
@@ -54,11 +55,12 @@ for arg in "$@"; do
         --no-virtualbox) RUN_VBOX=0 ;;
         --keep-qemu-disks) KEEP_QEMU_DISKS=1 ;;
         --timeout=*) TIMEOUT="${arg#*=}" ;;
-        --default-memory=*)
-            DEFAULT_MEMORY="${arg#*=}"
-            case "$DEFAULT_MEMORY" in
+        --amd64-memory=*)
+            AMD64_MEMORY="${arg#*=}"
+            case "$AMD64_MEMORY" in
                 ''|0*|*[!0-9]*) usage >&2; exit 2 ;;
             esac
+            DEFAULT_MEMORY="$AMD64_MEMORY"
             ;;
         --out=*) OUT="${arg#*=}" ;;
         --help|-h) usage; exit 0 ;;
@@ -379,7 +381,7 @@ qemu_amd64() {
     fi
     # Each boot has a network card, so the drivers pkg relies on come up too.
     run_qemu_boot qemu-amd64-bios "$qemu_bin" "${accel[@]}" \
-        -machine pc,hpet=off -m 4096 -smp 1 -vga std -cdrom "$iso" \
+        -machine pc,hpet=off -m "$AMD64_MEMORY" -smp 1 -vga std -cdrom "$iso" \
         -nic user,model=e1000
     if ovmf="$(qemu_firmware "$qemu_bin" edk2-x86_64-code.fd \
         /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.fd \
@@ -390,17 +392,17 @@ qemu_amd64() {
         blank_disk "$disk"
         install_timeout "$name"
         run_qemu_boot "$name" "$qemu_bin" "${accel[@]}" \
-            -machine q35 -m 4096 -smp 2 -vga std -boot order=d \
+            -machine q35 -m "$AMD64_MEMORY" -smp 2 -vga std -boot order=d \
             -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf" \
             -cdrom "$iso" -drive "file=$disk,format=raw" -nic user,model=e1000
         TIMEOUT=$boot_timeout
         if require_installed "$name" "$disk"; then
             run_qemu_boot qemu-amd64-uefi-disk "$qemu_bin" "${accel[@]}" \
-                -machine q35 -m 4096 -smp 2 -vga std \
+                -machine q35 -m "$AMD64_MEMORY" -smp 2 -vga std \
                 -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf" \
                 -drive "file=$disk,format=raw" -nic user,model=e1000
             run_qemu_boot qemu-amd64-bios-disk "$qemu_bin" "${accel[@]}" \
-                -machine pc,hpet=off -m 4096 -smp 1 -vga std \
+                -machine pc,hpet=off -m "$AMD64_MEMORY" -smp 1 -vga std \
                 -drive "file=$disk,format=raw" -nic user,model=e1000
         fi
         if [ "$KEEP_QEMU_DISKS" -eq 0 ]; then
@@ -417,13 +419,13 @@ qemu_amd64() {
         dd if="$iso" of="$nvme" bs=1048576 conv=notrunc 2>/dev/null
         install_timeout "$name"
         run_qemu_boot "$name" "$qemu_bin" "${accel[@]}" \
-            -machine q35 -m 4096 -smp 2 -vga std -boot order=d \
+            -machine q35 -m "$AMD64_MEMORY" -smp 2 -vga std -boot order=d \
             -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf" \
             -cdrom "$iso" "${nvme_drive[@]}" -nic user,model=e1000
         TIMEOUT=$boot_timeout
         if require_installed "$name" "$nvme"; then
             run_qemu_boot qemu-amd64-nvme-disk "$qemu_bin" "${accel[@]}" \
-                -machine q35 -m 4096 -smp 2 -vga std \
+                -machine q35 -m "$AMD64_MEMORY" -smp 2 -vga std \
                 -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf" \
                 "${nvme_drive[@]}" -nic user,model=e1000
         fi
@@ -528,7 +530,8 @@ find_vboxmanage() {
 
 virtualbox_boot() {
     local iso="$1" arch="$2"
-    local name="virtualbox-$arch" dir status=0
+    local name="virtualbox-$arch" dir status=0 memory=4096
+    if [ "$arch" = amd64 ]; then memory="$AMD64_MEMORY"; fi
     dir="$OUT/$name"
     rm -rf "$dir"
     mkdir -p "$dir"
@@ -545,7 +548,7 @@ virtualbox_boot() {
             >/dev/null 2>&1 || rm -f "$folder/$VM_NAME-system.vdi"
     fi
     if ! VBOXMANAGE="$VBOXMANAGE_BIN" "$SCRIPT_DIR/scripts/run-iso-virtualbox.sh" --headless \
-        --name="$VM_NAME" --arch="$arch" --serial="$dir/serial.log" "$iso" \
+        --name="$VM_NAME" --arch="$arch" --memory="$memory" --serial="$dir/serial.log" "$iso" \
         > "$dir/virtualbox.log" 2>&1; then
         cat "$dir/virtualbox.log" >&2
         FAILED+=("$name (the VM did not start; see $dir)")

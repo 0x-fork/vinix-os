@@ -68,7 +68,8 @@ image and print the included FuseCode revision.
 ### Install Vinix on a disk
 
 1. Boot the ISO or USB installer with one writable disk of at least
-   4 GiB. Use 16 GiB or more for apps and at least 4 GiB of RAM in a VM.
+   4 GiB. Use 16 GiB or more for apps. Give an amd64 VM 8 GiB of RAM and an
+   arm64 VM 4 GiB.
 2. For a blank disk, select **Install Vinix on an empty disk**. To replace an
    older OS, back up the target and disconnect other drives. Select **Erase a
    disk and install Vinix**, then **Confirm erase of the only target disk**.
@@ -85,7 +86,7 @@ choose **Boot or update a legacy Vinix disk** and keep the ISO attached.
 
 ```sh
 qemu-img create -f qcow2 vinix-amd64.qcow2 16G
-qemu-system-x86_64 -machine q35 -accel kvm -cpu host -m 4096 -smp 2 -cdrom vinix-amd64.iso \
+qemu-system-x86_64 -machine q35 -accel kvm -cpu host -m 8192 -smp 2 -cdrom vinix-amd64.iso \
     -drive file=vinix-amd64.qcow2,format=qcow2 -nic user,model=e1000
 
 qemu-img create -f qcow2 vinix-arm64.qcow2 16G
@@ -103,19 +104,19 @@ To boot the installed QEMU systems, rerun the commands with the ISO and its
 virtual CD drive removed.
 
 In VirtualBox, create a VM of type *Other/Unknown (64-bit)* or *Other/Unknown
-(ARM 64-bit)* with 4096 MB of memory, attach the ISO, and set the network
-adapter type to *Intel PRO/1000 MT Desktop (82540EM)*. For amd64, add a new
-16 GB hard disk on a SATA controller; Vinix has no driver for the disk
-controllers VirtualBox gives an arm64 VM, so that one runs from memory.
-`./scripts/run-iso-virtualbox.sh vinix-amd64.iso` creates such a VM, disk included.
+(ARM 64-bit)* with 8192 MB of memory on amd64 or 4096 MB on arm64. Attach the
+ISO and set the network adapter type to *Intel PRO/1000 MT Desktop (82540EM)*.
+For amd64, add a new 16 GB hard disk on a SATA controller. The arm64 VirtualBox
+guest runs from memory. The command
+`./scripts/run-iso-virtualbox.sh --memory=8192 vinix-amd64.iso` creates the amd64
+VM with a disk.
 VirtualBox only runs guests of its host's architecture.
 
-Both images carry the same software: the desktop, GCC, git, curl and `pkg`.
-Firefox, Chromium and the other larger apps are not on the image; the first
-launch offers them and `pkg install` downloads them, which is why the commands
-above give the VM a network card. X11 comes with the first graphical Linux
-application, and Python with `pkg install python3`. Vinix drives VirtIO and
-Intel e1000 network cards.
+Both images carry the desktop, GCC, git, curl, `pkg`, Steam and its X11
+runtime. Steam downloads the client from Valve on first launch. The desktop
+offers Firefox, Chromium and other optional applications through `pkg install`.
+Install Python with `pkg install python3`. Vinix drives VirtIO and Intel e1000
+network cards.
 
 ### Virtualization and KVM
 

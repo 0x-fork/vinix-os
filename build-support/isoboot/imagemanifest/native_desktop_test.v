@@ -167,7 +167,8 @@ fn test_release_desktop_requires_the_steam_bootstrap_and_host() ! {
 		'/usr/libexec/vinix-vendetta/vendetta', '/usr/bin/vox',
 		'/usr/libexec/vinix-vox/root/usr/bin/vox', '/usr/bin/witty', '/usr/bin/rg',
 		'/usr/bin/steam', '/usr/bin/steam-hosted', '/usr/bin/steam-smoke',
-		'/usr/bin/qemu-i386', '/usr/bin/qemu-x86_64', '/usr/bin/Xvfb', '/usr/bin/vinix-wine-host',
+		'/usr/bin/qemu-i386', '/usr/bin/qemu-x86_64', '/usr/bin/Xvfb', '/usr/bin/Xvfb-glx',
+		'/usr/bin/vinix-wine-host',
 		'/usr/libexec/vinix-steam/bin/bash',
 		'/usr/libexec/vinix-steam/bin/steamrt-direct/_v2-entry-point'].map(Member{
 		path: it
@@ -180,6 +181,10 @@ fn test_release_desktop_requires_the_steam_bootstrap_and_host() ! {
 	}
 	members << Member{
 		path: '/usr/bin/env'
+		type: 'symlink'
+	}
+	members << Member{
+		path: '/usr/lib/liblzma.so.5'
 		type: 'symlink'
 	}
 	mut missing := false
