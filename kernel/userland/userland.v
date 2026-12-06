@@ -258,7 +258,7 @@ pub fn start_program(execve bool, dir &fs.VFSNode, _path string, argv []string, 
 	if execve && path.str != _path.str && !argv.any(it.str == _path.str) {
 		unsafe { _path.free() }
 	}
-	return start_program_node(execve, dir, held, prog_mount, path, argv, envp, stdin_path,
+	return load_program_node(execve, dir, held, prog_mount, path, argv, envp, stdin_path,
 		stdout_path, stderr_path, false)
 }
 
@@ -266,7 +266,7 @@ pub fn start_program(execve bool, dir &fs.VFSNode, _path string, argv []string, 
 // descriptor comes here directly: a memfd has no name to be found by. What an
 // exec was handed is freed here when it fails, unless load_program_image()
 // has handed it on to a script interpreter's exec, which frees it.
-fn start_program_node(execve bool, dir &fs.VFSNode, held fs.PathTarget, prog_mount &lib.MountContext, path string, argv []string, envp []string, stdin_path string, stdout_path string, stderr_path string, description bool) ?&proc.Process {
+fn load_program_node(execve bool, dir &fs.VFSNode, held fs.PathTarget, prog_mount &lib.MountContext, path string, argv []string, envp []string, stdin_path string, stdout_path string, stderr_path string, description bool) ?&proc.Process {
 	mut mac_thread := proc.current_thread()
 	mac_previous := mac_thread.mac_loading
 	if execve { mac_thread.mac_loading = true }
@@ -383,10 +383,13 @@ fn load_program_image(execve bool, dir &fs.VFSNode, mut image ExecImage, prog_mo
 		return process
 	}
 
-	// Only x86-64 programs run here. arm64 hands x86 programs to a
-	// translator; there is none for the other way round, and no 32-bit
-	// support, so anything else is not an executable to this machine.
 	architecture := elf.architecture(prog) or { return exec_format_error(err) }
+	// The Steam launcher opts its i386 processes into the userspace translator.
+	// The x86-64 helpers and other native programs still execute directly.
+	if architecture == elf.arch_i386 && envp.contains('VINIX_X86_MULTIARCH=1') {
+		return start_x86_translator(architecture, execve, mut image, path, argv, envp,
+			stdin_path, stdout_path, stderr_path, handed_on)
+	}
 	if architecture != elf.arch_x86_64 {
 		errno.set(errno.enoexec)
 		return none
@@ -405,6 +408,24 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 	prog := image.target.res
 	// personality(ADDR_NO_RANDOMIZE) in the exec'ing thread fixes the new layout.
 	randomize := proc.exec_randomizes()
+	mut program_envp := envp
+	omit_guest_loader := inherits_x86_preload(envp)
+	if omit_guest_loader {
+		if !grow_exec_scratch(exec_strings_size(envp) * 4 + u64(envp.len) * 128 + 4096) {
+			return none
+		}
+		program_envp = []string{cap: envp.len} @[freed]
+		for entry in envp {
+			if !entry.starts_with('LD_PRELOAD=') && !entry.starts_with('LD_LIBRARY_PATH=') {
+				program_envp << entry.clone()
+			}
+		}
+	}
+	defer {
+		if omit_guest_loader {
+			unsafe { program_envp.free() }
+		}
+	}
 	// Made after the shebang check: a script never used it, and lost it.
 	mut new_pagemap := memory.new_user_pagemap(proc.kernel_owner())?
  mut map_transferred := false
@@ -536,7 +557,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 		defer { if !started { proc.clear_command_line(mut new_process) } }
 
 		sched.new_user_thread(new_process, true, entry_point, unsafe { nil }, 0, argv,
-			envp, auxval, true)?
+			program_envp, auxval, true)?
 		started = true
  process_started = true
  map_transferred = true
@@ -639,6 +660,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 		t.process = kernel_process
 
 		mmap.delete_pagemap(mut old_pagemap) or {
+			if omit_guest_loader { unsafe { program_envp.free() } }
 			free_exec_arguments(path, argv, envp)
 			abort_exec(mut process, mut t)
 		}
@@ -665,7 +687,8 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 		// installed before the thread is enqueued: `chrt -f 50 ./program`.
 		inherited_sched := t.sched
 		mut new_thread := sched.new_user_thread(process, true, entry_point, unsafe { nil },
-			0, argv, envp, auxval, false) or {
+			0, argv, program_envp, auxval, false) or {
+			if omit_guest_loader { unsafe { program_envp.free() } }
 			free_exec_arguments(path, argv, envp)
 			abort_exec(mut process, mut t)
 		}
@@ -698,6 +721,7 @@ fn load_native_program_image(execve bool, mut image ExecImage, prog_mount &lib.M
 
 		// This never returns, so the caller cannot free what the exec was
 		// handed; the path was lost with every exec.
+		if omit_guest_loader { unsafe { program_envp.free() } }
 		free_exec_arguments(path, argv, envp)
   release_exec_scratch()
 		sched.dequeue_and_die()
@@ -812,7 +836,7 @@ pub fn syscall_execveat(_ voidptr, dirfd int, _path charptr, _argv &charptr, _en
 	// not.
 	if direct_target.node != unsafe { nil } {
 		target_transferred = true
-		start_program_node(true, directory, direct_target, direct_mount, target, argv, envp, '', '', '', description) or {
+		load_program_node(true, directory, direct_target, direct_mount, target, argv, envp, '', '', '', description) or {
 			return errno.err, errno.get()
 		}
 		return errno.err, errno.get()

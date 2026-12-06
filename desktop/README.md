@@ -139,7 +139,9 @@ What it does:
   configured Alpine repositories lack VSCodium, Zed, Discord, Slack, Spotify or
   Steam, setup downloads the official Linux release on demand, with a private
   Debian library tree and x86 translation where needed. Stable Alpine images
-  keep their existing repositories. **iOS** allows running iOS apps and games;
+  keep their existing repositories. The desktop release ISOs include Steam
+  and its runtime. Steam updates itself from Valve on first launch.
+  **iOS** allows running iOS apps and games;
   setup installs the optional native ARM64 runner, or builds it from official
   Vinix sources with the image's V toolchain when the payload is absent
 - optional **VOffice Writer and Calc** (`pkg install voffice`), downloaded from

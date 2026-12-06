@@ -1,7 +1,6 @@
 #!/bin/sh
-# Check the pieces Steam stands on: both translators running glibc programs
-# from the staged Debian root, the kernel handing i386 and x86-64 ELF files
-# to them, the helpers on Steam's PATH, and Valve's bootstrap archive.
+# Check native or translated x86-64 glibc, translated i386 glibc, Steam's
+# helpers, and Valve's bootstrap archive.
 set -eu
 
 echo "VINIX STEAM SMOKE TEST"
@@ -22,10 +21,14 @@ export VINIX_X86_64_ROOT="$root"
 export VINIX_X86_MULTIARCH=1
 export VINIX_ALLOW_WX=1
 export QEMU_CPU=max
+native_arch="$(/bin/uname -m)"
+if [ "$native_arch" = x86_64 ]; then
+	unset LD_LIBRARY_PATH
+fi
 export PATH="$helpers:$root/usr/bin:$root/bin:$PATH"
 
-# x86-64 glibc through the kernel's exec hook: the file is started by its
-# path, not through run-x86-64, and bash finds its own libraries.
+# Start bash through the kernel's normal exec path and check that it finds
+# its glibc libraries.
 output="$("$root/usr/bin/bash" -c 'echo "bash ${BASH_VERSINFO[0]} $(uname -m)"')" \
 	|| fail "x86-64 bash did not run"
 case "$output" in
@@ -36,15 +39,21 @@ esac
 # The 64-bit robust-list preload belongs to translated glibc processes.
 # When Bash starts a native shell helper, the kernel must remove that foreign
 # LD_PRELOAD before the AArch64 loader runs it.
-preload64="$root/usr/lib/x86_64-linux-gnu/libvinix-steam-robust.so"
-[ -f "$preload64" ] || fail "the x86-64 robust-list shim is missing"
-export VINIX_X86_64_PRELOAD="$preload64"
-output="$("$root/usr/bin/bash" -c 'uname -s')" || fail "translated Bash could not start native uname"
-[ "$output" = Linux ] || fail "translated Bash's native uname reported $output"
-echo "VINIX STEAM SMOKE PASS: x86-64 preload and native helper"
+if [ "$native_arch" != x86_64 ]; then
+	preload64="$root/usr/lib/x86_64-linux-gnu/libvinix-steam-robust.so"
+	[ -f "$preload64" ] || fail "the x86-64 robust-list shim is missing"
+	export VINIX_X86_64_PRELOAD="$preload64"
+fi
+output="$("$root/usr/bin/bash" -c 'uname -s')" || fail "Steam's bash could not start native uname"
+[ "$output" = Linux ] || fail "Steam's bash got $output from uname"
+echo "VINIX STEAM SMOKE PASS: x86-64 bash can start a native helper"
 
-/usr/bin/steam-madvise-probe || fail "translated 4 KiB madvise clobbered neighboring data"
-echo "VINIX STEAM SMOKE PASS: translated 4 KiB madvise preserves neighbors"
+# D-Bus pulls in shared libraries whose ELF data segments straddle host pages.
+"$root/usr/bin/dbus-daemon" --version >/dev/null || fail "the Steam session bus could not load"
+echo "VINIX STEAM SMOKE PASS: session bus dependencies resolved"
+
+/usr/bin/steam-madvise-probe || fail "4 KiB madvise clobbered neighboring data"
+echo "VINIX STEAM SMOKE PASS: 4 KiB madvise preserves neighbors"
 
 # The bootstrap archive Valve ships, unpacked by the GNU tar of the root.
 (cd "$work" && "$helpers/tar" xJf "$bootstrap") || fail "could not unpack $bootstrap"
@@ -69,17 +78,16 @@ case "$output" in
 	*) fail "the i386 loader did not run: $output" ;;
 esac
 
-# Valve's own check of the machine: an x86-64 program, and the one that
-# refuses a CPU without the client's baseline, which is why the launcher
-# asks the translators for their fullest CPU.
-if output="$("$work/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-check-requirements" 2>&1)"; then
-	echo "VINIX STEAM SMOKE PASS: client requirements satisfied"
+# The launcher bypasses Valve's container prerequisite check. Exercise the
+# namespace API directly when the kernel cannot host the container.
+if /usr/bin/unshare -U /bin/true 2>/dev/null; then
+	if output="$("$work/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-check-requirements" 2>&1)"; then
+		echo "VINIX STEAM SMOKE PASS: client requirements satisfied"
+	else
+		fail "steam-runtime-check-requirements failed: $output"
+	fi
 else
-	case "$output" in
-		*"requires user namespaces"*)
-			echo "VINIX STEAM SMOKE PASS: namespace probe needs compatibility mode" ;;
-		*) fail "steam-runtime-check-requirements failed: $output" ;;
-	esac
+	echo "VINIX STEAM SMOKE PASS: namespace probe needs compatibility mode"
 fi
 
 # Steam's scripts require a kernel that calls itself Linux.

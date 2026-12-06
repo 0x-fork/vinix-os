@@ -51,8 +51,7 @@
 #   SHA256SUMS
 #   vinix-image-ARCH.json     image contents, source inputs and license notices
 #   vinix-packages-ARCH.json  verified package selection (when inputs are selected)
-#   vinix-x11-ARCH.tar.gz(.sha256)  the X11 that pkg installs with the first
-#                     graphical application; the images leave it out
+#   vinix-x11-ARCH.tar.gz(.sha256)  X11 bundle for images without built-in X11
 #   vinix-ios-runtime-arm64(.sha256)  the static iOS runtime the first-run app
 #                     page installs on arm64 (desktop/app_selection_runtime.v)
 #   RELEASE_NOTES.md  what the release page says
@@ -834,16 +833,29 @@ check_layer() {
     fi
 }
 
+# Older source selected with --ref predates the amd64 Steam layer.
+steam_options=()
+if git -C "$SRC" grep -q -e '--with-steam)' -- scripts/build-desktop-amd64.sh; then
+    steam_options=(--with-steam)
+    export VINIX_STEAM_DOWNLOADS="${VINIX_STEAM_DOWNLOADS:-$CACHE/steam-downloads}"
+fi
+
 if [ "$BUILD_AMD64" -eq 1 ]; then
     step "Building the amd64 image"
     for layer in x11 network-tools; do
         check_layer "$SCRIPT_DIR/build-amd64-$layer/staging" "./build-$layer-amd64.sh"
     done
     [ "$layer_missing" -eq 0 ] || die "build the missing layers in $SCRIPT_DIR first"
+    if [ "${steam_options[0]:-}" = --with-steam ]; then
+        VINIX_X86_64_BUILD_DIR="$CACHE/amd64-steam-translators" \
+            "$SRC/scripts/build-x86-translation-aarch64.sh" --translator-only --host-arch=x86_64
+    fi
     rm -f "$OUT/vinix-amd64.iso"
     VINIX_UI2_SOURCE="$UI2_SOURCE" \
     VINIX_AMD64_X11_STAGING="$SCRIPT_DIR/build-amd64-x11/staging" \
     VINIX_AMD64_NETWORK_TOOLS_STAGING="$SCRIPT_DIR/build-amd64-network-tools/staging" \
+    VINIX_AMD64_STEAM_TRANSLATORS="$CACHE/amd64-steam-translators/staging" \
+    VINIX_STEAM_BUILD_DIR="$CACHE/amd64-steam" \
     VINIX_AMD64_DESKTOP_BUILD_DIR="$WORK/amd64-desktop" \
     VINIX_AMD64_USERLAND_BUILD_DIR="$CACHE/amd64-userland" \
     VINIX_AMD64_BUILD_DIR="$SRC/build-amd64-kernel" \
@@ -851,7 +863,8 @@ if [ "$BUILD_AMD64" -eq 1 ]; then
     VINIX_AMD64_X11_BUNDLE="$OUT/vinix-x11-amd64.tar.gz" \
     VINIX_VENDETTA_CACHE="$CACHE/vendetta-x86_64" \
     VINIX_REQUIRE_VOX=1 \
-        "$SRC/scripts/build-desktop-amd64.sh" --with-vendetta --without-codex
+        "$SRC/scripts/build-desktop-amd64.sh" --with-vendetta --without-codex \
+            ${steam_options[@]+"${steam_options[@]}"}
     [ -f "$OUT/vinix-amd64.iso" ] || die "the amd64 build made no ISO"
     [ -s "$OUT/vinix-x11-amd64.tar.gz.sha256" ] || die "the amd64 build made no X11 bundle"
     IMAGES+=("$OUT/vinix-amd64.iso")
@@ -877,18 +890,29 @@ if [ "$BUILD_ARM64" -eq 1 ]; then
     VINIX_AARCH64_BUILD_DIR="$SRC/build-arm64-kernel" \
         "$SRC/scripts/build-aarch64.sh" --no-userland --no-iso
 
+    if [ "${steam_options[0]:-}" = --with-steam ]; then
+        VINIX_X86_64_BUILD_DIR="$CACHE/arm64-steam-translators" \
+            "$SRC/scripts/build-x86-translation-aarch64.sh" --translator-only
+        VINIX_AARCH64_SYSROOT="$SCRIPT_DIR/build-aarch64-userland/staging" \
+        VINIX_STEAM_BUILD_DIR="$CACHE/arm64-steam" \
+            "$SRC/scripts/build-steam-aarch64.sh"
+    fi
+
     VINIX_UI2_SOURCE="$UI2_SOURCE" \
     VINIX_AARCH64_USERLAND_BUILD_DIR="$SCRIPT_DIR/build-aarch64-userland" \
     VINIX_AARCH64_APP_CACHE="$CACHE/arm64-desktop-apps" \
     VINIX_CODEX_BUILD_DIR="$CACHE/arm64-codex" \
     VINIX_NETWORK_TOOLS_STAGING="$SCRIPT_DIR/build-aarch64-network-tools/staging" \
     VINIX_X11_STAGING="$SCRIPT_DIR/build-aarch64-x11/staging" \
+    VINIX_STEAM_STAGING="$CACHE/arm64-steam/staging" \
+    VINIX_X86_TRANSLATION_STAGING="$CACHE/arm64-steam-translators/staging" \
     VINIX_GPU_SYSROOT="$SCRIPT_DIR/build-aarch64-x11/sysroot" \
     VINIX_DESKTOP_INITRAMFS="$WORK/arm64-initramfs-desktop.tar" \
     VINIX_X11_BUNDLE="$OUT/vinix-x11-arm64.tar.gz" \
     VINIX_VENDETTA_CACHE="$CACHE/vendetta-aarch64" \
     VINIX_REQUIRE_VOX=1 \
-        "$SRC/scripts/build-desktop-aarch64.sh" --compact-initramfs --with-vendetta --without-codex
+        "$SRC/scripts/build-desktop-aarch64.sh" --compact-initramfs --with-vendetta --without-codex \
+            ${steam_options[@]+"${steam_options[@]}"}
     [ -s "$OUT/vinix-x11-arm64.tar.gz.sha256" ] || die "the arm64 build made no X11 bundle"
     BUNDLES+=("$OUT/vinix-x11-arm64.tar.gz" "$OUT/vinix-x11-arm64.tar.gz.sha256")
 
@@ -980,7 +1004,8 @@ for image in "${IMAGES[@]}"; do
     "$ASSET_WORK/image-manifest" record "$ASSET_DIRECTORY/${image##*/}" "$architecture" "$TAG" \
         "$CHANNEL" "${REPO:-vinixorg/vinix}" "$SRC" "$COMMIT" "$UI2_SOURCE" "$V" \
         ${receipt[@]+"${receipt[@]}"} > "$ASSET_WORK/$name"
-    "$ASSET_WORK/image-manifest" check-release-desktop "$ASSET_WORK/$name"
+    "$ASSET_WORK/image-manifest" check-release-desktop "$ASSET_WORK/$name" \
+        ${steam_options[@]+"${steam_options[@]}"}
     mv -f "$ASSET_WORK/$name" "$ASSET_DIRECTORY/$name"
     if [ "$ASSET_DIRECTORY" != "$OUT" ]; then
         cp "$ASSET_DIRECTORY/$name" "$ASSET_WORK/$name"
@@ -1014,7 +1039,12 @@ TEST_SUMMARY=''
 if [ "$RUN_TESTS" -eq 1 ]; then
     step "Boot-testing the images"
     rm -rf "$OUT/test"
-    if ! "$SRC/scripts/test-iso.sh" --out="$OUT/test" "${staged_images[@]}" | tee "$OUT/test.log"; then
+    test_options=()
+    if [ "${steam_options[0]:-}" = --with-steam ]; then
+        test_options=(--default-memory=4096)
+    fi
+    if ! "$SRC/scripts/test-iso.sh" --out="$OUT/test" ${test_options[@]+"${test_options[@]}"} \
+        "${staged_images[@]}" | tee "$OUT/test.log"; then
         die "the boot tests failed; nothing was published (logs in $OUT/test)"
     fi
     "$ASSET_WORK/release-assets" check "$ASSET_STAGE" "$ASSET_WORK/SHA256SUMS"
@@ -1142,8 +1172,14 @@ describe_boot() {
     fi
     echo "Optional apps offered by legacy setup use \`pkg install\` and need networking."
     echo "Vinix drives VirtIO and Intel e1000 cards. FuseCode, Vendetta, Vox and Witty"
-    echo "open native Vinix windows. Hosted Linux applications install their X11 server"
-    echo "from this release's \`vinix-x11-*.tar.gz\` bundle. The ISOs omit Codex CLI, the V"
+    echo "open native Vinix windows."
+    if [ "${steam_options[0]:-}" = --with-steam ]; then
+        echo "Steam and its X11 runtime are included. Steam downloads"
+        echo "Valve's current client on first launch."
+    else
+        echo "Hosted Linux applications install X11 from this release's \`vinix-x11-*.tar.gz\` bundle."
+    fi
+    echo "The ISOs omit Codex CLI, the V"
     echo "compiler and Oh My Zsh. Install Python with \`pkg install python3\`. The optional"
     echo "arm64 iOS runtime is available as \`vinix-ios-runtime-arm64\`."
     if [ "$BUILD_ARM64" -eq 1 ] && [ -n "${VINIX_IOS_RELEASE_RUNTIME:-}" ]; then

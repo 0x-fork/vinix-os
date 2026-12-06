@@ -22,22 +22,22 @@ import os
 
 fn C.semget(i32, i32, i32) i32
 fn C.semctl(i32, i32, i32, ...int) i32
-fn C.semop(i32, &C.sembuf, usize) i32
+fn C.semop(i32, &C.sembuf, uint) i32
 fn C.eventfd(u32, i32) i32
 fn C.socketpair(i32, i32, i32, &i32) i32
 fn C.socket(i32, i32, i32) i32
 fn C.bind(i32, &C.sockaddr, u32) i32
-fn C.pread(i32, voidptr, usize, i64) isize
-fn C.mincore(voidptr, usize, &u8) i32
+fn C.pread(i32, voidptr, uint, i64) i64
+fn C.mincore(voidptr, uint, &u8) i32
 fn C.epoll_create1(i32) i32
 fn C.epoll_ctl(i32, i32, i32, &C.epoll_event) i32
 fn C.epoll_wait(i32, &C.epoll_event, i32, i32) i32
-fn C.recvmsg(i32, &C.msghdr, i32) isize
+fn C.recvmsg(i32, &C.msghdr, i32) i64
 fn C.getsockname(i32, &C.sockaddr, &u32) i32
-fn C.sendto(i32, voidptr, usize, i32, &C.sockaddr, u32) isize
+fn C.sendto(i32, voidptr, uint, i32, &C.sockaddr, u32) i64
 fn C.htonl(u32) u32
 fn C.clock_gettime(i32, &C.timespec) i32
-fn C.syscall(i64, ...voidptr) isize
+fn C.syscall(i64, ...voidptr) i64
 fn C.alarm(u32) u32
 fn C.usleep(u32) i32
 fn C.unlink(&char) i32
@@ -45,7 +45,7 @@ fn C.fork() i32
 fn C.waitpid(i32, &i32, i32) i32
 fn C.kill(i32, i32) i32
 fn C._exit(i32)
-fn C.mount(&char, &char, &char, usize, voidptr) i32
+fn C.mount(&char, &char, &char, uint, voidptr) i32
 fn C.reboot(i32) i32
 fn C.ioctl(i32, u64, ...voidptr) i32
 
@@ -63,7 +63,7 @@ struct C.sembuf {
 
 struct C.iovec {
 	iov_base voidptr
-	iov_len  usize
+	iov_len  uint
 }
 
 struct C.msghdr {
@@ -71,9 +71,9 @@ mut:
 	msg_name       voidptr
 	msg_namelen    u32
 	msg_iov        &C.iovec
-	msg_iovlen     usize
+	msg_iovlen     uint
 	msg_control    voidptr
-	msg_controllen usize
+	msg_controllen uint
 	msg_flags      i32
 }
 
@@ -231,7 +231,7 @@ fn ppoll_sleep() ! {
 }
 
 fn shared_mapping(path string) ! {
-	length := usize(26214416)
+	length := uint(26214416)
 	mut fd := C.open(path.str, 0o302, 0o600)
 	require(fd >= 0, 'exclusive shared-memory file')!
 	mut named := true

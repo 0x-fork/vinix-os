@@ -5,20 +5,19 @@ recommends the Steam Flatpak because Valve's Linux client requires glibc.
 Vinix does not have Flatpak, so this image uses Valve's official installer and
 a private Debian glibc root. The QEMU translators are staged from Alpine APKs.
 
-Valve publishes its Linux Steam client for x86 only: a bash launch script, a
-32-bit glibc bootstrapper that downloads and updates the client from Valve's
-CDN, and 64-bit helpers such as the Chromium-based `steamwebhelper`. The
-AArch64 image runs that unmodified client through the same QEMU user-mode
-translators that host Wine, with one difference: Steam is a glibc program, so
-it gets a Debian multiarch root of its own instead of the musl roots the Wine
-runtime lives in.
+The amd64 and arm64 desktop release ISOs include Valve's Steam bootstrap,
+the Debian glibc runtime, and the X11 bridge. Open **Steam** from the desktop
+to install updates from Valve and sign in.
+
+Valve's installer starts with a 32-bit x86 bootstrapper and uses x86-64
+helpers such as the Chromium-based `steamwebhelper`. Vinix uses QEMU user
+mode for i386 on both architectures and for x86-64 on arm64. The amd64 ISO
+runs the x86-64 programs directly with the staged glibc loader.
 
 ## Building the layer
 
-The x86 translators come from the x86 translation layer; Steam's own layer
-downloads Valve's installer package and the Debian libraries Valve's
-`steam-libs-i386` and `steam-libs-amd64` packages depend on, then assembles the
-desktop image with both:
+The release driver builds the translators and Steam layer automatically.
+Build an arm64 development image with these commands.
 
 ```sh
 ./scripts/build-x86-translation-aarch64.sh --translator-only
@@ -26,13 +25,15 @@ desktop image with both:
 ./scripts/build-desktop-aarch64.sh --compact-initramfs --with-steam
 ```
 
-The Steam layer adds about 1.3 GiB before compression. For a faster VM build,
-set `VINIX_DESKTOP_GZIP_LEVEL=1`; the default is `6`. Use a translator-only
-staging tree for `--with-steam` if the default x86 translation tree also holds
-Wine, or the combined image can exceed the boot disk's 4 GiB file limit.
-The resulting compressed Steam image is about 1 GiB with the current layers,
-which exceeds the 500 MiB Asahi EFI partition; this build currently targets
-the AArch64 VM.
+Build an amd64 development ISO with these commands.
+
+```sh
+./scripts/build-x86-translation-aarch64.sh --translator-only --host-arch=x86_64
+./scripts/build-desktop-amd64.sh --with-steam
+```
+
+Use a translator-only staging tree on arm64. The full Wine layer can push a
+combined image past the QEMU boot disk's 4 GiB file limit.
 
 `scripts/build-steam-aarch64.sh` fetches `steam.deb` from Valve's CDN and the packages
 from `deb.debian.org`; set `VINIX_STEAM_DEB_URL`, `DEBIAN_MIRROR` and
@@ -50,19 +51,18 @@ starts `steam.sh` with the Debian bash inside a UTS namespace, because Steam's
 scripts stop on any kernel whose `uname` is not `Linux` and Vinix answers
 `Linux` to whatever runs in its own namespace.
 
-Every x86 program the tree starts from then on, by the scripts or by the
-client itself, is handed to `qemu-i386` or `qemu-x86_64` by the kernel's exec
-path. `VINIX_I386_ROOT` and `VINIX_X86_64_ROOT` in the environment tell it to
-use the glibc root; without them the translators use the musl roots the Wine
-launchers expect. Steam opts into a library path for each x86 word size, so
-translated programs find Debian libraries before native AArch64 libraries.
+The kernel's exec path hands each translated program to `qemu-i386` or
+`qemu-x86_64`. `VINIX_I386_ROOT` and `VINIX_X86_64_ROOT` point it at the
+Debian libraries for Steam's process tree. On amd64, glibc's standard
+multiarch paths point into the runtime so native x86-64 Steam helpers can
+run alongside musl programs.
 The Debian tools come first on Steam's `PATH` so its scripts
 get GNU coreutils and xz. Native helpers provide archive extraction, report
 Steam's `zenity` prompts on the console, list x86 library dependencies with
 the glibc loader, and answer `uname` for the Linux machine the client believes
 it is on when no namespace could be entered. Valve's runtime scripts start
 with `#!/bin/bash`; an image without a native bash gets `/bin/bash` as a
-trampoline to the Debian one. The tar helper uses native Python for extraction
+trampoline to the Debian one. The native V tar helper handles extraction
 and GNU tar for other operations. GNU tar tries to chmod Valve's symlinks on
 Vinix and fails with `ELOOP`.
 
@@ -79,6 +79,8 @@ The i386 preload also loads `libXrandr` at process startup. Steam resolves
 `XRRGetOutputInfo` through `RTLD_NEXT` before it loads that library itself;
 without the preload its display lookup reports a missing function even when
 the X11 display and library are present.
+The i386 preload also lets Steam Input use a byte pipe for its single-byte
+wakeups when Vinix rejects its packet-mode pipe request.
 Steam authenticates its loopback WebSocket by asking `lsof` which process owns
 the TCP connection. Vinix exposes socket inodes and endpoints in
 `/proc/net/tcp` and `/proc/<pid>/fd`, and the Steam layer installs an `lsof`
@@ -91,7 +93,9 @@ and starts the client with `-no-cef-sandbox`. Steam's web helper script still
 calls a steamrt entry point, so the launcher points it at a staged x86-64
 `env` that starts the helper directly in the Debian root. A companion wrapper
 starts Valve's downloaded launcher service from the same root; the client uses
-that service to start its web helper. The launcher starts a D-Bus session bus
+that service to start its web helper. The launcher selects Valve's legacy
+i386 client and unpacks SteamRT for the launcher service after the updater
+has downloaded it. The launcher starts a D-Bus session bus
 when the desktop has not provided one and generates a machine ID on first use.
 This is Valve's unsupported runtime
 disabled mode. Container based games and Proton still need user

@@ -72,16 +72,28 @@ fn prepare_runtime(runtime Runtime, workspace string, cache string, mirror strin
 	return selected
 }
 
-fn stage(workspace string, cache string, mirror string, with_wine bool) ! {
+fn stage(workspace string, cache string, mirror string, with_wine bool, host_arch string) ! {
 	staging := '${workspace}/staging'
 	// Preserve the package requests and order used by the existing Wine variants.
 	guest_packages := if with_wine { ['busybox', 'font-carlito', ...wine_libraries[1..]] } else { ['busybox'] }
+	host_key, host_key_sha := if host_arch == 'aarch64' {
+		'616ae350', 'd11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d'
+	} else {
+		'6165ee59', '207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f'
+	}
 	mut runtimes := [
-		Runtime{'aarch64', 'native-packages', staging, '616ae350',
-			'd11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d', native_packages},
-		Runtime{'x86_64', 'guest-packages', '${staging}/usr/libexec/vinix-x86_64/root', '6165ee59',
-			'207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f', guest_packages},
+		Runtime{host_arch, 'native-packages', staging, host_key, host_key_sha, if with_wine {
+			native_packages
+		} else {
+			native_packages[..2]
+		}},
 	]
+	if host_arch == 'aarch64' {
+		runtimes << Runtime{'x86_64', 'guest-packages', '${staging}/usr/libexec/vinix-x86_64/root',
+			'6165ee59', '207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f', guest_packages}
+	} else {
+		os.write_file('${workspace}/guest-packages', '')!
+	}
 	if with_wine {
 		runtimes << Runtime{'x86', 'guest32-packages', '${staging}/usr/libexec/vinix-i386/root', '61666e3f',
 			'128d34d4aec39b0daedea8163cd8dc24dff36fd3d848630ab97eeb1d3084bbb3', wine_libraries}
@@ -117,17 +129,18 @@ fn stage(workspace string, cache string, mirror string, with_wine bool) ! {
 	os.write_file(selection, translators.join('\n') + '\n')!
 	receipt := staging + apkprovenance.qemu_user_receipt_path
 	os.mkdir_all(os.dir(receipt))!
-	os.write_file(receipt, apkprovenance.record('aarch64', mirror, selection, '${workspace}/archives',
+	os.write_file(receipt, apkprovenance.record(host_arch, mirror, selection, '${workspace}/archives',
 		arch_prefixed_cache: true)!)!
 	os.chmod(receipt, 0o644)!
 }
 
 fn main() {
-	if os.args.len != 5 || os.args[4] !in ['0', '1'] {
-		eprintln('usage: stage-qemu-user-alpine PRIVATE_WORKSPACE DOWNLOAD_CACHE ALPINE_MIRROR WITH_WINE')
+	if os.args.len != 6 || os.args[4] !in ['0', '1'] || os.args[5] !in ['aarch64', 'x86_64']
+		|| (os.args[4] == '1' && os.args[5] != 'aarch64') {
+		eprintln('usage: stage-qemu-user-alpine PRIVATE_WORKSPACE DOWNLOAD_CACHE ALPINE_MIRROR WITH_WINE HOST_ARCH')
 		exit(2)
 	}
-	stage(os.args[1], os.args[2], os.args[3].trim_right('/'), os.args[4] == '1') or {
+	stage(os.args[1], os.args[2], os.args[3].trim_right('/'), os.args[4] == '1', os.args[5]) or {
 		eprintln('stage-qemu-user-alpine: ${err}')
 		exit(1)
 	}

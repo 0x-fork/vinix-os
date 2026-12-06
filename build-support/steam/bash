@@ -2,6 +2,13 @@
 # /bin/bash for an image without a native bash: Steam's runtime scripts start
 # with #!/bin/bash, which the kernel resolves on the real root. Run them with
 # the Debian bash of the x86 glibc root through the translator.
+#
+# Steam also re-execs steam.sh through /usr/bin/env bash after an update.
+# Run the Vinix launcher again so it can prepare the newly installed runtime.
+if [ -n "${VINIX_STEAM_DATA:-}" ] && [ "${1:-}" = "$VINIX_STEAM_DATA/steam.sh" ]; then
+    shift
+    exec /usr/bin/steam "$@"
+fi
 root="${VINIX_X86_64_ROOT:-/usr/libexec/vinix-steam/root}"
 export VINIX_X86_64_ROOT="$root"
 export VINIX_I386_ROOT="${VINIX_I386_ROOT:-$root}"

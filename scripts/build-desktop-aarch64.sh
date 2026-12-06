@@ -271,11 +271,13 @@ build_x11_bundle() {
         done
     fi
     install_x11_runtime "$root"
-    (cd "$root" && find . ! -type d) | while IFS= read -r path; do
-        if [ -e "$STAGING/$path" ] || [ -L "$STAGING/$path" ]; then
-            rm -f "$root/$path"
-        fi
-    done
+    if [ "$WITH_STEAM" -eq 0 ]; then
+        (cd "$root" && find . ! -type d) | while IFS= read -r path; do
+            if [ -e "$STAGING/$path" ] || [ -L "$STAGING/$path" ]; then
+                rm -f "$root/$path"
+            fi
+        done
+    fi
     find "$root" -depth -type d -empty -delete
     if [ ! -x "$root/usr/bin/Xvfb" ] || [ ! -x "$root/usr/bin/vinix-wine-host" ]; then
         echo "ERROR: the X11 bundle has no Xvfb or vinix-wine-host" >&2
@@ -1248,9 +1250,13 @@ if [ "$REUSE_STAGING" -eq 0 ]; then
         # Valve's runtime scripts start with #!/bin/bash. An image without a
         # bash of its own gets one that runs the Debian bash through the
         # translator; an installed native bash is left alone.
-        if [ ! -e "$STAGING/bin/bash" ] && [ ! -e "$STAGING/usr/bin/bash" ]; then
+        if [ ! -x "$STAGING/bin/bash" ]; then
             install -m755 "$STEAM_STAGING/usr/libexec/vinix-steam/bash" \
                 "$STAGING/bin/bash"
+        fi
+        # Valve's launcher also uses #!/usr/bin/env bash on restart.
+        if [ ! -e "$STAGING/usr/bin/env" ] && [ ! -L "$STAGING/usr/bin/env" ]; then
+            ln -s ../../bin/busybox "$STAGING/usr/bin/env"
         fi
     fi
 
@@ -1856,13 +1862,17 @@ if [ "$WITH_ROBLOX" -eq 1 ]; then
 fi
 if [ "$WITH_STEAM" -eq 1 ]; then
     for command_path in usr/bin/qemu-i386 usr/bin/qemu-x86_64 usr/bin/steam \
-        usr/bin/steam-smoke usr/libexec/vinix-steam/root/usr/bin/bash \
+        usr/bin/steam-hosted usr/bin/steam-smoke usr/libexec/vinix-steam/root/usr/bin/bash \
         usr/libexec/vinix-steam/root/lib/ld-linux.so.2 bin/bash; do
         if [ ! -e "$STAGING/$command_path" ]; then
             echo "ERROR: Steam desktop is missing /$command_path" >&2
             exit 1
         fi
     done
+    if [ ! -e "$STAGING/usr/bin/env" ] && [ ! -L "$STAGING/usr/bin/env" ]; then
+        echo "ERROR: Steam desktop is missing /usr/bin/env" >&2
+        exit 1
+    fi
     if [ ! -f "$STAGING/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz" ]; then
         echo "ERROR: Steam desktop is missing Valve's bootstrap archive" >&2
         exit 1

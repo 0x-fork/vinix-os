@@ -10,6 +10,7 @@
 #   --no-virtualbox    skip VirtualBox
 #   --keep-qemu-disks  retain the raw QEMU installation disks under --out
 #   --timeout=SECONDS  per boot (default: 240, or 900 without acceleration)
+#   --default-memory=MB  memory for the default amd64 QEMU case (default: 2048)
 #   --out=DIR          serial logs and screenshots (default: a temporary dir)
 #
 # Test live CD boots, installation from the boot menu, and disk-only boots:
@@ -38,6 +39,7 @@ RUN_QEMU=1
 RUN_VBOX=auto
 KEEP_QEMU_DISKS=0
 TIMEOUT=''
+DEFAULT_MEMORY=2048
 OUT=''
 ISOS=()
 
@@ -52,6 +54,12 @@ for arg in "$@"; do
         --no-virtualbox) RUN_VBOX=0 ;;
         --keep-qemu-disks) KEEP_QEMU_DISKS=1 ;;
         --timeout=*) TIMEOUT="${arg#*=}" ;;
+        --default-memory=*)
+            DEFAULT_MEMORY="${arg#*=}"
+            case "$DEFAULT_MEMORY" in
+                ''|0*|*[!0-9]*) usage >&2; exit 2 ;;
+            esac
+            ;;
         --out=*) OUT="${arg#*=}" ;;
         --help|-h) usage; exit 0 ;;
         -*) echo "ERROR: unknown option: $arg" >&2; exit 1 ;;
@@ -356,7 +364,8 @@ qemu_amd64() {
         return
     fi
     if "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/tests/default-qemu/run.v" \
-        --desktop --state-parent "$iso" "$OUT/qemu-amd64-default" "$QMP_TOOL"; then
+        --desktop --state-parent "$iso" "$OUT/qemu-amd64-default" "$QMP_TOOL" \
+        -m "$DEFAULT_MEMORY"; then
         PASSED+=("qemu-amd64-default")
     else
         FAILED+=("qemu-amd64-default (see $OUT/qemu-amd64-default)")

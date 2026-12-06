@@ -520,16 +520,22 @@ fn check_checksums(manifest_path string, sums_path string) ! {
 	}
 }
 
-fn check_release_desktop(image Image) ! {
+fn check_release_desktop(image Image, steam_arch string) ! {
 	mut executables := map[string]bool{}
+	mut members := map[string]Member{}
 	for member in image.members {
 		if member.path in ['/usr/bin/codex', '/usr/bin/codex-code-mode-host', '/root/codex-smoke',
 			'/usr/lib/codex']! || member.path.starts_with('/usr/lib/codex/') {
 			return error('release ISO includes Codex CLI content at ${member.path}')
 		}
 		if os.file_name(member.path) in ['Xorg', 'Xvfb', 'Xvfb-glx', 'Xwayland']!
-			&& member.type in ['file', 'hardlink', 'symlink']! {
+			&& member.type in ['file', 'hardlink', 'symlink']!
+			&& !(steam_arch != '' && member.path in ['/usr/bin/Xorg', '/usr/bin/Xvfb',
+			'/usr/bin/Xvfb-glx']!) {
 			return error('release ISO includes an X server at ${member.path}')
+		}
+		if steam_arch != '' {
+			members[member.path] = member
 		}
 		if member.type in ['file', 'hardlink']! && member.mode & 0o111 != 0 {
 			executables[member.path] = true
@@ -541,6 +547,30 @@ fn check_release_desktop(image Image) ! {
 		if path !in executables {
 			return error('release ISO is missing native desktop executable ${path}')
 		}
+	}
+	if steam_arch == '' {
+		return
+	}
+	mut steam_commands := ['/usr/bin/steam', '/usr/bin/steam-hosted', '/usr/bin/steam-smoke',
+		'/usr/bin/qemu-i386', '/usr/bin/Xvfb', '/usr/bin/vinix-wine-host',
+		'/usr/libexec/vinix-steam/bin/bash',
+		'/usr/libexec/vinix-steam/bin/steamrt-direct/_v2-entry-point']
+	if steam_arch == 'aarch64' {
+		steam_commands << '/usr/bin/qemu-x86_64'
+	} else if members['/lib64/ld-linux-x86-64.so.2'].type != 'symlink' {
+		return error('release ISO is missing the native Steam glibc loader link')
+	}
+	for path in steam_commands {
+		if path !in executables {
+			return error('release ISO is missing Steam executable ${path}')
+		}
+	}
+	if '/usr/bin/env' !in executables && members['/usr/bin/env'].type != 'symlink' {
+		return error('release ISO is missing /usr/bin/env for Steam restarts')
+	}
+	bootstrap := '/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz'
+	if members[bootstrap].type != 'file' || members[bootstrap].bytes == 0 {
+		return error('release ISO is missing Valve’s Steam bootstrap archive')
 	}
 }
 
@@ -554,15 +584,19 @@ fn run() ! {
 	if os.args.len == 4 && os.args[1] == 'check-checksums' {
 		return check_checksums(os.args[2], os.args[3])
 	}
-	if os.args.len == 3 && os.args[1] == 'check-release-desktop' {
+	if (os.args.len == 3 || (os.args.len == 4 && os.args[3] == '--with-steam'))
+		&& os.args[1] == 'check-release-desktop' {
 		manifest := json2.decode[Manifest](pkgcore.read_metadata(os.args[2])!)!
-		return check_release_desktop(manifest.image)
+		if os.args.len == 4 && manifest.architecture !in ['aarch64', 'x86_64'] {
+			return error('unsupported Steam release architecture')
+		}
+		return check_release_desktop(manifest.image, if os.args.len == 4 { manifest.architecture } else { '' })
 	}
 	if os.args.len == 4 && os.args[1] == 'native-receipt' {
 		print(nativedesktopprovenance.record(os.args[2], os.args[3])!)
 		return
 	}
-	return error('usage: image-manifest record ISO ARCH TAG CHANNEL REPO CHECKOUT COMMIT UI2 V [PACKAGE_RECEIPT]\n       image-manifest verify ISO MANIFEST [PACKAGE_RECEIPT]\n       image-manifest check-checksums MANIFEST SHA256SUMS\n       image-manifest check-release-desktop MANIFEST\n       image-manifest native-receipt ARCH QUALIFICATION_PROOF')
+	return error('usage: image-manifest record ISO ARCH TAG CHANNEL REPO CHECKOUT COMMIT UI2 V [PACKAGE_RECEIPT]\n       image-manifest verify ISO MANIFEST [PACKAGE_RECEIPT]\n       image-manifest check-checksums MANIFEST SHA256SUMS\n       image-manifest check-release-desktop MANIFEST [--with-steam]\n       image-manifest native-receipt ARCH QUALIFICATION_PROOF')
 }
 
 fn main() {

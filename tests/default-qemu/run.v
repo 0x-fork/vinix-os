@@ -218,7 +218,7 @@ fn run() ! {
 	machine.set_args(args)
 	machine.run()
 	if desktop { t.desktop()! } else { t.exercise()! }
-	println('PASS: default QEMU input (2 GiB); evidence: ${state}')
+	println('PASS: default QEMU input; evidence: ${state}')
 }
 
 fn main() {

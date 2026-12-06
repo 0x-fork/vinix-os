@@ -5,6 +5,7 @@ module sessioncore
 import authclient
 import authproto
 import accountcore
+import crypto.rand
 import os
 import time
 
@@ -33,6 +34,35 @@ fn graphical_lock() !int {
 	}
 	if C.flock(fd, C.LOCK_EX | C.LOCK_NB) != 0 { C.close(fd); return error('a graphical manager already owns the seat') }
 	return fd
+}
+
+// Steam runs in the signed-in user's session. Prepare the system-owned D-Bus
+// identity and bash process substitution path before dropping privileges.
+fn prepare_steam_session() ! {
+	if !os.is_executable('/usr/libexec/vinix-steam/root/usr/bin/dbus-daemon') {
+		return
+	}
+	if !os.exists('/dev/fd') && os.is_dir('/proc/self/fd') {
+		os.symlink('/proc/self/fd', '/dev/fd')!
+	}
+	if os.file_size('/etc/machine-id') > 0 || os.file_size('/var/lib/dbus/machine-id') > 0 {
+		return
+	}
+	mut bytes := []u8{len: 16}
+	defer { unsafe { bytes.free() } }
+	rand.read(mut bytes)!
+	id := bytes.hex()
+	defer { unsafe { id.free() } }
+	line := id + '\n'
+	defer { unsafe { line.free() } }
+	temporary := '/etc/.vinix-machine-id-${os.getpid()}'
+	defer {
+		os.rm(temporary) or {}
+		unsafe { temporary.free() }
+	}
+	os.write_file(temporary, line)!
+	os.chmod(temporary, 0o644)!
+	os.mv(temporary, '/etc/machine-id', overwrite: true)!
 }
 
 fn run_setup(arguments []string, fallback []string, control int) ! {
@@ -139,6 +169,7 @@ pub fn graphical(desktop string, fallback string) ! {
 	}
 	held_fd := graphical_lock()!
 	defer { C.close(held_fd) }
+	prepare_steam_session() or { eprintln('Steam session setup: ${err.msg()}') }
 	// Import a valid existing registration first. On a clean image no person
 	// exists yet: root runs only its exclusive registration screen, then the
 	// account tool imports that hash and owns the home before login begins.

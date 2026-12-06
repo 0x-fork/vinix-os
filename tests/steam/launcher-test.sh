@@ -34,11 +34,12 @@ printf '%s\n' '#!/bin/sh' \
 	'printf "X86_64=%s\n" "$VINIX_X86_64_ROOT"' \
 	'printf "MULTIARCH=%s\n" "$VINIX_X86_MULTIARCH"' \
 	'printf "I386_PRELOAD=%s\n" "$VINIX_I386_PRELOAD"' \
-	'printf "X86_64_PRELOAD=%s\n" "$VINIX_X86_64_PRELOAD"' \
+	'printf "X86_64_PRELOAD=%s\n" "${VINIX_X86_64_PRELOAD-}"' \
 	'printf "MALLOC_MMAP_MAX=%s\n" "$MALLOC_MMAP_MAX_"' \
 	'printf "CPU=%s\n" "$QEMU_CPU"' \
 	'printf "ALLOW_WX=%s\n" "$VINIX_ALLOW_WX"' \
 	'printf "RUNTIME=%s\n" "$STEAM_RUNTIME"' \
+	'printf "SCOUT=%s\n" "${STEAM_RUNTIME_SCOUT-}"' \
 	'printf "LOGGER=%s\n" "$STEAM_RUNTIME_LOGGER"' \
 	'printf "STEAMRT=%s\n" "$STEAM_RUNTIME_STEAMRT"' \
 	'printf "VINIX_DATA=%s\n" "$VINIX_STEAM_DATA"' \
@@ -48,7 +49,12 @@ printf '%s\n' '#!/bin/sh' \
 	'} > "$VINIX_STEAM_TEST_LOG"' > "$runtime/usr/bin/bash"
 printf '%s\n' '#!/bin/sh' 'exec /usr/bin/tar "$@"' > "$runtime/usr/bin/tar"
 chmod +x "$runtime/usr/bin/bash" "$runtime/usr/bin/tar"
-install -m755 "$root/build-support/steam/tar" "$helpers/tar"
+ln -s "$(command -v xz)" "$runtime/usr/bin/xz"
+cat > "$helpers/tar" <<'EOF'
+#!/bin/sh
+exec "$VINIX_STEAM_TEST_TAR" "$@"
+EOF
+chmod +x "$helpers/tar"
 
 # unshare is asked for a UTS namespace; record that and run the rest.
 printf '%s\n' '#!/bin/sh' \
@@ -79,17 +85,17 @@ export VINIX_STEAM_HELPERS="$helpers"
 export VINIX_STEAM_BOOTSTRAP="$work/bootstraplinux_ubuntu12_32.tar.xz"
 export VINIX_STEAM_UNSHARE="$work/bin/unshare"
 export VINIX_STEAM_TEST_LOG="$work/launch.log"
+export VINIX_STEAM_TEST_TAR="$root/build-support/steam/tar"
 unset QEMU_CPU
 unset VINIX_I386_PRELOAD VINIX_X86_64_PRELOAD MALLOC_MMAP_MAX_
-unset STEAM_RUNTIME STEAM_RUNTIME_LOGGER
+unset STEAM_RUNTIME STEAM_RUNTIME_SCOUT STEAM_RUNTIME_LOGGER
 unset STEAM_RUNTIME_STEAMRT
 
 "$root/build-support/steam/steam" -silent
 data="$home/.local/share/Steam"
 [ -x "$data/steam.sh" ] || { echo "the bootstrap was not unpacked" >&2; exit 1; }
-[ ! -x "$data/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-check-requirements" ] || {
-	echo "the namespace requirement checker is still executable" >&2; exit 1;
-}
+[ -x "$data/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-check-requirements" ]
+grep -Fx "SCOUT=$runtime" "$VINIX_STEAM_TEST_LOG"
 [ "$(readlink "$home/.steam/steam")" = "$data" ] || { echo "~/.steam/steam is not linked" >&2; exit 1; }
 cmp -s "$VINIX_STEAM_BOOTSTRAP" "$data/bootstrap.tar.xz" || { echo "no bootstrap copy kept" >&2; exit 1; }
 mkdir -p "$work/old-style" "$work/checkpoint-style"
@@ -103,7 +109,11 @@ grep -Fx "I386=$runtime" "$VINIX_STEAM_TEST_LOG"
 grep -Fx "X86_64=$runtime" "$VINIX_STEAM_TEST_LOG"
 grep -Fx "MULTIARCH=1" "$VINIX_STEAM_TEST_LOG"
 grep -Fx "I386_PRELOAD=$runtime/usr/lib/i386-linux-gnu/libvinix-steam-robust.so:$runtime/usr/lib/i386-linux-gnu/libXrandr.so.2" "$VINIX_STEAM_TEST_LOG"
-grep -Fx "X86_64_PRELOAD=$runtime/usr/lib/x86_64-linux-gnu/libvinix-steam-robust.so" "$VINIX_STEAM_TEST_LOG"
+if [ "$(uname -m)" = x86_64 ]; then
+	grep -Fx "X86_64_PRELOAD=" "$VINIX_STEAM_TEST_LOG"
+else
+	grep -Fx "X86_64_PRELOAD=$runtime/usr/lib/x86_64-linux-gnu/libvinix-steam-robust.so" "$VINIX_STEAM_TEST_LOG"
+fi
 grep -Fx "MALLOC_MMAP_MAX=0" "$VINIX_STEAM_TEST_LOG"
 grep -Fx "CPU=max" "$VINIX_STEAM_TEST_LOG"
 grep -Fx "ALLOW_WX=1" "$VINIX_STEAM_TEST_LOG"

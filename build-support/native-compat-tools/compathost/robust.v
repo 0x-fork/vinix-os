@@ -32,8 +32,9 @@ pub fn diagnostic_declarations() !string {
 		if line.starts_with('__global C.stderr ') { global_type = c_type(line.all_after('__global C.stderr ').trim_space())! }
 	}
 	if parameters.len == 0 || result_type == '' || global_type == '' { return error('Missing diagnostic declarations') }
-	return '#if __has_include(<stdio.h>)\n#include <stdio.h>\n#else\n' + result_type +
-		' fprintf(' + parameters.join(', ') + ');\nextern ' + global_type + ' stderr;\n#endif\n'
+	return '#if __has_include(<stdio.h>)\n#include <stdio.h>\n#else\ntypedef void FILE;\n' +
+		result_type + ' fprintf(' + parameters.join(', ') + ');\nint fflush(FILE *);\nextern ' +
+		global_type + ' stdout, * stderr;\n#endif\n'
 }
 
 pub fn robust_generate(destination string, i386 bool, host bool) ! {
@@ -61,7 +62,8 @@ fn robust_compile(args []string) !int {
 fn robust_remaps() []string {
 	return ['-Ddlsym=robust_fixture_dlsym', '-Dpthread_self=robust_fixture_pthread_self',
 		'-Dsyscall=robust_subject_syscall', '-Dmmap=robust_subject_mmap', '-Dmmap64=robust_subject_mmap64',
-		'-Dmunmap=robust_subject_munmap', '-Duname=robust_subject_uname']
+		'-Dmunmap=robust_subject_munmap', '-Duname=robust_subject_uname',
+		'-Dpipe2=robust_subject_pipe2', '-D__errno_location=robust_fixture_errno_location']
 }
 
 fn robust_original(destination string, arch string) ! {

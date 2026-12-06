@@ -10,7 +10,7 @@
 # ./scripts/build-v-amd64.sh.
 #
 # Usage: ./scripts/build-desktop-amd64.sh [--no-iso|--no-initramfs] [--with-firefox] [--with-x11]
-#            [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta] [--without-codex]
+#            [--with-steam] [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta] [--without-codex]
 #
 #   --no-initramfs build the desktop and its services only. Use the existing
 #                   development sysroot at VINIX_AMD64_SYSROOT.
@@ -20,6 +20,7 @@
 #   --with-x11      keep X11 in the image; otherwise pkg installs it with the
 #                   first graphical application. VINIX_AMD64_X11_BUNDLE=FILE.tar.gz
 #                   writes the bundle it installs.
+#   --with-steam    build and stage the Steam bootstrap and runtime (implies --with-x11)
 #   --with-python   stage Python 3; otherwise `pkg install python3` adds it
 #   --with-v        stage the V compiler with TCC, and the desktop's sources
 #                   for rebuilding it in the guest
@@ -40,6 +41,7 @@ MAKE_ISO=1
 MAKE_INITRAMFS=1
 WITH_FIREFOX=0
 WITH_X11=0
+WITH_STEAM=0
 WITH_PYTHON=0
 WITH_V=0
 WITH_OH_MY_ZSH=0
@@ -53,6 +55,7 @@ for arg in "$@"; do
         --no-initramfs) MAKE_INITRAMFS=0 ;;
         --with-firefox) WITH_FIREFOX=1; WITH_X11=1 ;;
         --with-x11) WITH_X11=1 ;;
+        --with-steam) WITH_STEAM=1; WITH_X11=1 ;;
         --with-python) WITH_PYTHON=1 ;;
         --with-v) WITH_V=1 ;;
         --with-oh-my-zsh) WITH_OH_MY_ZSH=1 ;;
@@ -68,6 +71,10 @@ for arg in "$@"; do
             ;;
     esac
 done
+if [ "$WITH_STEAM" -eq 1 ] && [ "$MAKE_INITRAMFS" -eq 0 ]; then
+    echo "ERROR: --with-steam requires initramfs generation" >&2
+    exit 1
+fi
 
 V="${V:-}"
 . "$SCRIPT_DIR/build-support/find-v.sh"
@@ -94,6 +101,9 @@ fi
 # pkg with apk, curl and git. X.org with Mesa and LLVM, Firefox with its GTK
 # and media runtime, Python, and V with TCC only on request.
 X11_STAGING="${VINIX_AMD64_X11_STAGING:-$SCRIPT_DIR/build-amd64-x11/staging}"
+STEAM_BUILD="${VINIX_STEAM_BUILD_DIR:-$SCRIPT_DIR/build-x86_64-steam}"
+STEAM_STAGING="${VINIX_AMD64_STEAM_STAGING:-$STEAM_BUILD/staging}"
+STEAM_TRANSLATORS="${VINIX_AMD64_STEAM_TRANSLATORS:-$SCRIPT_DIR/build-x86_64-x86-translation/staging}"
 FIREFOX_STAGING="${VINIX_AMD64_FIREFOX_STAGING:-$SCRIPT_DIR/build-amd64-firefox/staging}"
 NETWORK_TOOLS_STAGING="${VINIX_AMD64_NETWORK_TOOLS_STAGING:-$SCRIPT_DIR/build-amd64-network-tools/staging}"
 PYTHON_STAGING="${VINIX_AMD64_PYTHON_STAGING:-$SCRIPT_DIR/build-amd64-python/staging}"
@@ -112,6 +122,13 @@ if [ "$WITH_X11" -eq 1 ] || [ -n "$X11_BUNDLE" ]; then
 fi
 if [ "$WITH_FIREFOX" -eq 1 ]; then
     LAYERS+=("$FIREFOX_STAGING:scripts/build-firefox-amd64.sh")
+fi
+if [ "$WITH_STEAM" -eq 1 ]; then
+    if [ ! -x "$STEAM_TRANSLATORS/usr/bin/qemu-i386" ]; then
+        echo "ERROR: --with-steam needs qemu-i386 in $STEAM_TRANSLATORS" >&2
+        echo "Run ./scripts/build-x86-translation-aarch64.sh --translator-only --host-arch=x86_64 first." >&2
+        exit 1
+    fi
 fi
 if [ "$MAKE_INITRAMFS" -eq 1 ]; then
     for layer in "${LAYERS[@]}"; do
@@ -174,6 +191,10 @@ fi
 if [ ! -f "$SYSROOT/usr/lib/libc.a" ] || [ ! -d "$SYSROOT/usr/include" ]; then
     echo "ERROR: Alpine development sysroot is incomplete: $SYSROOT" >&2
     exit 1
+fi
+if [ "$WITH_STEAM" -eq 1 ] && [ -z "${VINIX_AMD64_STEAM_STAGING:-}" ]; then
+    VINIX_AMD64_SYSROOT="$SYSROOT" VINIX_STEAM_BUILD_DIR="$STEAM_BUILD" \
+        "$SCRIPT_DIR/scripts/build-steam-aarch64.sh" --arch=x86_64
 fi
 GCCLIB="$(find "$SYSROOT/usr/lib/gcc/x86_64-alpine-linux-musl" \
     -mindepth 1 -maxdepth 1 -type d 2>/dev/null | LC_ALL=C sort | tail -n1)"
@@ -279,6 +300,21 @@ for layer in "${MERGE[@]}"; do
     echo "    merging $layer"
     merge_staging_tree "$layer"
 done
+if [ "$WITH_STEAM" -eq 1 ]; then
+    echo "==> Staging Steam"
+    merge_staging_tree "$STEAM_STAGING"
+    install -m755 "$STEAM_TRANSLATORS/usr/bin/qemu-i386" "$STEAM_TRANSLATORS/usr/bin/qemu-x86_64" \
+        "$STAGING/usr/bin/"
+    mkdir -p "$STAGING/usr/share/vinix/provenance"
+    install -m644 "$STEAM_TRANSLATORS/usr/share/vinix/provenance/alpine-qemu-user.json" \
+        "$STAGING/usr/share/vinix/provenance/alpine-qemu-user.json"
+    if [ ! -x "$STAGING/bin/bash" ]; then
+        install -m755 "$STEAM_STAGING/usr/libexec/vinix-steam/bash" "$STAGING/bin/bash"
+    fi
+    if [ ! -e "$STAGING/usr/bin/env" ] && [ ! -L "$STAGING/usr/bin/env" ]; then
+        ln -s ../../bin/busybox "$STAGING/usr/bin/env"
+    fi
+fi
 if [ "$WITH_CODEX" -eq 0 ]; then
     rm -rf "${STAGING:?}/usr/lib/codex" "$STAGING/usr/bin/codex" \
         "$STAGING/usr/bin/codex-code-mode-host" "$STAGING/root/codex-smoke"
@@ -400,6 +436,14 @@ if [ "$WITH_X11" -eq 1 ]; then
     optional_command_paths=(usr/bin/Xorg usr/bin/Xvfb usr/bin/Xvfb-glx usr/bin/startx
         usr/bin/vinix-wine-host usr/bin/vinix-xinput)
 fi
+if [ "$WITH_STEAM" -eq 1 ]; then
+    optional_command_paths+=(usr/bin/steam usr/bin/steam-hosted usr/bin/steam-smoke
+        usr/bin/qemu-i386 lib64/ld-linux-x86-64.so.2 bin/bash)
+    if [ ! -s "$STAGING/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz" ]; then
+        echo "ERROR: Steam desktop is missing Valve's bootstrap archive" >&2
+        exit 1
+    fi
+fi
 if [ "$WITH_PYTHON" -eq 1 ]; then
     optional_command_paths+=(usr/bin/python3)
 fi
@@ -502,11 +546,13 @@ if [ -n "$X11_BUNDLE" ]; then
     install -m755 "$SCRIPT_DIR/build-support/xorg-server/startx" "$X11_ROOT/usr/bin/startx"
     rm -f "$X11_ROOT"/usr/lib/libOSMesa.so* "$X11_ROOT"/usr/lib/libGLU.so* \
         "$X11_ROOT"/usr/lib/libxatracker.so*
-    (cd "$X11_ROOT" && find . ! -type d) | while IFS= read -r x11_path; do
-        if [ -e "$STAGING/$x11_path" ] || [ -L "$STAGING/$x11_path" ]; then
-            rm -f "$X11_ROOT/$x11_path"
-        fi
-    done
+    if [ "$WITH_STEAM" -eq 0 ]; then
+        (cd "$X11_ROOT" && find . ! -type d) | while IFS= read -r x11_path; do
+            if [ -e "$STAGING/$x11_path" ] || [ -L "$STAGING/$x11_path" ]; then
+                rm -f "$X11_ROOT/$x11_path"
+            fi
+        done
+    fi
     find "$X11_ROOT" -depth -type d -empty -delete
     if [ ! -x "$X11_ROOT/usr/bin/Xvfb" ] || [ ! -x "$X11_ROOT/usr/bin/vinix-wine-host" ]; then
         echo "ERROR: the X11 bundle has no Xvfb or vinix-wine-host" >&2

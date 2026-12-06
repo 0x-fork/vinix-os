@@ -17,7 +17,7 @@ fn owners(prefix string) ![]string {
 }
 
 fn qualify(binary string) ! {
-	declarations := '#if __has_include(<stdio.h>)\n#include <stdio.h>\n#else\nint fprintf(void * stream, char * format, ...);\nextern void * stderr;\n#endif\n'
+	declarations := '#if __has_include(<stdio.h>)\n#include <stdio.h>\n#else\ntypedef void FILE;\nint fprintf(void * stream, char * format, ...);\nint fflush(FILE *);\nextern void * stdout, * stderr;\n#endif\n'
 	check(compathost.diagnostic_declarations()! == declarations, 'Production diagnostic imports differ')!
 	check(compathost.office_exports('[Ordinal/Name Pointer] Table\n [ 2] Zeta\n [0] Alpha\n[ 3] +base[ 9] ab12 Beta\nThe Function Table\n[4] Ignore\n')! == ['Alpha', 'Beta', 'Zeta'], 'PE export table boundaries differ')!
 	check(compathost.shared_libraries('  (NEEDED) Shared library: [libc.so]\nOther [ignore]\n (NEEDED) Shared library: [libwine.so]\n') == ['libc.so', 'libwine.so'], 'ELF dependency names differ')!

@@ -4,9 +4,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD_DIR="${VINIX_X86_64_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-x86-translation}"
-DOWNLOADS="$BUILD_DIR/downloads"
-PUBLISHED_STAGING="$BUILD_DIR/staging"
 OFFICE2010_MEDIA="${VINIX_OFFICE2010_MEDIA:-}"
 OFFICE2010_PREFIX="${VINIX_OFFICE2010_PREFIX:-}"
 WORD2013_MEDIA="${VINIX_WORD2013_MEDIA:-}"
@@ -14,21 +11,28 @@ WORD2013_PREFIX="${VINIX_WORD2013_PREFIX:-}"
 
 ALPINE_MIRROR="${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine/v3.21}"
 WITH_WINE=1
+HOST_ARCH=aarch64
 
-case "${1:-}" in
-    "") ;;
-    --translator-only) WITH_WINE=0 ;;
-    --help|-h)
-        echo "usage: $0 [--translator-only]"
-        echo "  default: stage the x86-64/i386 translators, Wine and Calculator"
-        echo "  --translator-only: omit Wine and the Windows test applications"
-        exit 0
-        ;;
-    *)
-        echo "unknown option: $1" >&2
-        exit 2
-        ;;
-esac
+for arg in "$@"; do
+    case "$arg" in
+        --translator-only) WITH_WINE=0 ;;
+        --host-arch=x86_64) HOST_ARCH=x86_64 ;;
+        --help|-h)
+            echo "usage: $0 [--translator-only [--host-arch=x86_64]]"
+            echo "  default: stage the arm64 x86-64/i386 translators, Wine and Calculator"
+            echo "  --translator-only: omit Wine and the Windows test applications"
+            exit 0
+            ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+if [ "$HOST_ARCH" = x86_64 ] && [ "$WITH_WINE" -ne 0 ]; then
+    echo "--host-arch=x86_64 requires --translator-only" >&2
+    exit 2
+fi
+BUILD_DIR="${VINIX_X86_64_BUILD_DIR:-$SCRIPT_DIR/build-$HOST_ARCH-x86-translation}"
+DOWNLOADS="$BUILD_DIR/downloads"
+PUBLISHED_STAGING="$BUILD_DIR/staging"
 
 for tool in curl openssl tar cmp clang ld.lld file; do
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -133,17 +137,19 @@ mkdir -p "$STAGING/root" "$STAGING/usr/bin" "$STAGING/usr/share/vinix" \
 
 echo "=== staging authenticated Alpine x86 translation inputs ==="
 "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-qemu-user-alpine.v" \
-    "$work" "$DOWNLOADS" "$ALPINE_MIRROR" "$WITH_WINE"
+    "$work" "$DOWNLOADS" "$ALPINE_MIRROR" "$WITH_WINE" "$HOST_ARCH"
 
 # Wine invokes ntlm_auth from inside the translated process environment.
 # Keep the native helper behind a trampoline which removes the x86 library
 # search paths before execing it, otherwise the AArch64 dynamic loader is
 # asked to open x86-64 libraries.
-mkdir -p "$STAGING/usr/libexec/vinix-native-helpers"
-mv "$STAGING/usr/bin/ntlm_auth" \
-    "$STAGING/usr/libexec/vinix-native-helpers/ntlm_auth"
-install -m755 "$SCRIPT_DIR/build-support/x86-translation/run-native-ntlm-auth" \
-    "$STAGING/usr/bin/ntlm_auth"
+if [ "$WITH_WINE" -eq 1 ]; then
+    mkdir -p "$STAGING/usr/libexec/vinix-native-helpers"
+    mv "$STAGING/usr/bin/ntlm_auth" \
+        "$STAGING/usr/libexec/vinix-native-helpers/ntlm_auth"
+    install -m755 "$SCRIPT_DIR/build-support/x86-translation/run-native-ntlm-auth" \
+        "$STAGING/usr/bin/ntlm_auth"
+fi
 
 # Absolute package symlinks would otherwise escape the private x86 root and
 # resolve to native AArch64 files. Materialise their in-root targets instead.

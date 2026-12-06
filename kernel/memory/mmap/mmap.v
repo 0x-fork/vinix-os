@@ -13,6 +13,7 @@ import event
 import security
 import pager
 import vmstorage
+import stat
 
 pub const prot_none = 0x00
 pub const prot_read = 0x01
@@ -28,6 +29,7 @@ pub const map_anonymous = 0x20
 pub const map_locked = 0x2000
 
 const prot_mask = prot_read | prot_write | prot_exec
+const map_denywrite = 0x0800
 const ms_async = 1
 const ms_invalidate = 2
 const ms_sync = 4
@@ -1309,6 +1311,27 @@ pub fn map_pages(mut pagemap memory.Pagemap, virt_addr u64, phys_pages []u64, pr
 }
 
 pub fn mmap(_pagemap &memory.Pagemap, addr voidptr, _length u64, prot int, flags int, _resource &resource.Resource, offset i64, handle voidptr, handle_ref fn (voidptr), handle_unref fn (voidptr)) ?voidptr {
+	$if arm64 {
+		// The translated ELF loader initially maps the virtual span of a DSO
+		// from its file. QEMU then fills the final 4 KiB ELF fragments with
+		// pread into a 16 KiB host page that can be entirely beyond file EOF.
+		// Use the ELF segment's zero-filled tail for these loader mappings.
+		if flags & (map_shared | map_private | map_anonymous | map_denywrite)
+			== (map_private | map_denywrite) && _resource != unsafe { nil }
+			&& stat.isreg(_resource.stat.mode) && offset >= 0 {
+			path := proc.current_thread().process.executable_path
+			size := _resource.stat.size
+			if (path == '/usr/bin/qemu-x86_64' || path == '/usr/bin/qemu-i386')
+				&& offset < size && u64(size - offset) < _length {
+				return mmap_with_credit(_pagemap, addr, _length, prot, flags, _resource,
+					offset, handle, handle_ref, handle_unref, 0, MmapOptions{
+					lazy_file: true
+					segmented_file: true
+					file_data_length: u64(size - offset)
+				})
+			}
+		}
+	}
 	return mmap_with_credit(_pagemap, addr, _length, prot, flags, _resource, offset, handle, handle_ref, handle_unref, 0, MmapOptions{})
 }
 

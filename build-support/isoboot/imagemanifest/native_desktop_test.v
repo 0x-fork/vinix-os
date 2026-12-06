@@ -144,20 +144,61 @@ fn test_release_desktop_rejects_codex_x_servers_and_missing_apps() ! {
 		path: '/usr/libexec/vinix-fusecode/lib/libX11.so.6'
 		type: 'symlink'
 	}
-	check_release_desktop(Image{ members: members })!
+	check_release_desktop(Image{ members: members }, '')!
 	for unexpected in ['/usr/bin/codex', '/usr/lib/codex/bin/codex-exec-server', '/usr/bin/Xvfb',
 		'/usr/libexec/Xorg'] {
 		mut extra := members.clone()
 		extra << Member{ path: unexpected, type: 'file', mode: 0o755 }
-		check_release_desktop(Image{ members: extra }) or {
+		check_release_desktop(Image{ members: extra }, '') or {
 			assert err.msg().contains(unexpected)
 			continue
 		}
 		return error('unexpected release member was accepted')
 	}
-	check_release_desktop(Image{ members: members[1..].clone() }) or {
+	check_release_desktop(Image{ members: members[1..].clone() }, '') or {
 		assert err.msg().contains('missing native desktop executable /usr/bin/fusecode')
 		return
 	}
 	return error('release without FuseCode was accepted')
+}
+
+fn test_release_desktop_requires_the_steam_bootstrap_and_host() ! {
+	mut members := ['/usr/bin/fusecode', '/usr/libexec/vinix-fusecode/fusecode', '/usr/bin/vendetta',
+		'/usr/libexec/vinix-vendetta/vendetta', '/usr/bin/vox',
+		'/usr/libexec/vinix-vox/root/usr/bin/vox', '/usr/bin/witty', '/usr/bin/rg',
+		'/usr/bin/steam', '/usr/bin/steam-hosted', '/usr/bin/steam-smoke',
+		'/usr/bin/qemu-i386', '/usr/bin/qemu-x86_64', '/usr/bin/Xvfb', '/usr/bin/vinix-wine-host',
+		'/usr/libexec/vinix-steam/bin/bash',
+		'/usr/libexec/vinix-steam/bin/steamrt-direct/_v2-entry-point'].map(Member{
+		path: it
+		type: 'file'
+		mode: 0o755
+	})
+	members << Member{
+		path: '/lib64/ld-linux-x86-64.so.2'
+		type: 'symlink'
+	}
+	members << Member{
+		path: '/usr/bin/env'
+		type: 'symlink'
+	}
+	mut missing := false
+	check_release_desktop(Image{ members: members }, 'x86_64') or {
+		assert err.msg().contains('Steam bootstrap archive')
+		missing = true
+	}
+	assert missing
+	members << Member{
+		path: '/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz'
+		type: 'file'
+		bytes: 19
+	}
+	check_release_desktop(Image{ members: members }, 'aarch64')!
+	check_release_desktop(Image{ members: members }, 'x86_64')!
+	without_host := members.filter(it.path != '/usr/bin/vinix-wine-host')
+	check_release_desktop(Image{ members: without_host }, 'aarch64') or {
+		assert err.msg().contains('/usr/bin/vinix-wine-host')
+		return
+	}
+	return error('release without the Steam X11 host was accepted')
 }
