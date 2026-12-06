@@ -639,7 +639,7 @@ static void *build(uint8_t *roots, uint32_t count, uint32_t failure, bool no_rea
         size_t buses = topology_test_count(snapshot,0), functions = topology_test_count(snapshot,1);
         CHECK(live_objects == 1 + buses + functions);
         CHECK(live_bytes == topology_test_size(0) + buses*topology_test_size(1) + functions*topology_test_size(2));
-        CHECK(preparations - before_reads >= buses * 256);
+        CHECK(preparations - before_reads >= buses * 32);
     }
     return snapshot;
 }
@@ -670,7 +670,9 @@ static void *function_find(void *snapshot, uint32_t bdf) {
 }
 static void relationships(void) {
     reset(); uint8_t roots[] = {0, 200};
-    endpoint(0,2,7); /* Function zero absent: existing all-eight scan must find seven. */
+    add(0,0,0,0x9a148086,0x06000001,0);
+    struct Image *phantom = add(0,0,5,0x00000010,0x40660462,0xd2);
+    endpoint(0,2,7); /* A function can be isolated from function zero. */
     add(0,4,1,0x77778086,0x020000ab,0); /* Non-multifunction nonzero function. */
     add(0,4,0,0x66668086,0x020000cd,0x80);
     bridge(0,1,0,0,1,20,false);
@@ -678,8 +680,10 @@ static void relationships(void) {
     endpoint(2,31,7); endpoint(200,0,0);
     bridge(0,6,0,99,0,0,false); /* Unconfigured bridge retained without child. */
     void *snapshot = build(roots,2,0,false,0);
-    CHECK(topology_test_count(snapshot,0) == 4 && topology_test_count(snapshot,1) == 8);
-    CHECK(alloc_attempts == 13);
+    CHECK(topology_test_count(snapshot,0) == 4 && topology_test_count(snapshot,1) == 9);
+    CHECK(alloc_attempts == 14);
+    CHECK(function_find(snapshot,BDF(0,0,0)) && !function_find(snapshot,BDF(0,0,5)));
+    CHECK(phantom->transactions[0] == 0);
     unsigned before_reads = preparations;
     roots[0] = 99; roots[1] = 98; /* No retained caller storage. */
     void *root0 = bus_find(snapshot,0), *root200 = bus_find(snapshot,200);
@@ -766,7 +770,10 @@ static void allocation_failures(void) {
         build(&root,1,policy ? 0 : failure,false,-12);
         CHECK(alloc_attempts==failure-(policy ? 0 : 1));
     }
-    reset(); for(unsigned devfn=0;devfn<256;devfn++) endpoint(0,devfn>>3,devfn&7);
+    reset(); for(unsigned devfn=0;devfn<256;devfn++) {
+        struct Image *record = endpoint(0,devfn>>3,devfn&7);
+        if (!(devfn&7)) put(record,0x0e,1,0x80);
+    }
     snapshot=build(&root,1,0,false,0); CHECK(alloc_attempts==258 && topology_test_count(snapshot,1)==256); destroy(snapshot);
     for(unsigned round=0;round<200;round++) {
         alloc_attempts=0; snapshot=build(&root,1,0,false,0); CHECK(alloc_attempts==258); destroy(snapshot);

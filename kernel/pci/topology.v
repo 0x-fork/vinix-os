@@ -291,8 +291,10 @@ pub fn topology_build_report(roots &u8, root_count u32, topology_reader Topology
 		return unsafe { nil }, topology_invalid
 	}
 	for i := u32(0); i < root_count; i++ {
+		number := unsafe { roots[i] }
 		for j := u32(0); j < i; j++ {
-			if unsafe { roots[i] == roots[j] } {
+			previous := unsafe { roots[j] }
+			if number == previous {
 				return unsafe { nil }, topology_cycle
 			}
 		}
@@ -315,13 +317,17 @@ pub fn topology_build_report(roots &u8, root_count u32, topology_reader Topology
 	mut bus := snapshot.buses_first
 	for bus != unsafe { nil } {
 		for devfn := u32(0); devfn < 256; devfn++ {
-			// Preserve the native scanner's all-eight-functions behavior even
-			// without function zero/multifunction. This is no ARI/quirk claim.
 			bdf := (u32(bus.number) << 8) | devfn
 			status := snapshot.scan_function(bus, bdf, topology_reader, mut fault)
 			if status != topology_ok {
 				topology_destroy(snapshot)
 				return unsafe { nil }, status
+			}
+			// Some host bridges return stray data for unadvertised functions.
+			// Keep looking for isolated functions when function zero is absent.
+			device := snapshot.functions_last
+			if devfn & 7 == 0 && device != unsafe { nil } && device.bdf == bdf && !device.multifunction {
+				devfn += 7
 			}
 		}
 		bus = bus.next
