@@ -5,7 +5,7 @@ module main
 
 fn minimal_metadata_source() string {
 	mut declarations := ''
-	for name in ['Topology', 'TopologyBus', 'TopologyFunction', 'CapabilityInfo'] {
+	for name in ['Topology', 'TopologyBus', 'TopologyFunction', 'TopologyFault', 'CapabilityInfo'] {
 		declaration := 'typedef struct pci__' + name + ' pci__' + name + ';\n'
 		declarations += declaration + declaration
 	}
@@ -21,7 +21,7 @@ fn test_metadata_preserves_complete_functions_and_nested_blocks() {
 	assert bodies(raw) == bodies(compiled)
 	assert bodies(compiled).len == 4
 	assert bodies(compiled)[0].contains('if (nested()) {\n  return 1;')
-	assert metadata['removed_second_identical_forward_typedefs'].as_array().len == 4
+	assert metadata['removed_second_identical_forward_typedefs'].as_array().len == 5
 }
 
 fn test_rejects_native_tuple_type_or_field_changes() {

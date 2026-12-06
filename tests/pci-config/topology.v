@@ -141,7 +141,7 @@ fn callback_tuple(raw string) bool {
 fn compiler_metadata(raw string) !(string, map[string]json2.Any) {
 	mut compiled := raw
 	mut removed := []string{}
-	for name in ['Topology', 'TopologyBus', 'TopologyFunction', 'CapabilityInfo'] {
+	for name in ['Topology', 'TopologyBus', 'TopologyFunction', 'TopologyFault', 'CapabilityInfo'] {
 		line := 'typedef struct pci__' + name + ' pci__' + name + ';\n'
 		mut indices := []int{}
 		mut start := 0

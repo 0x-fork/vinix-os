@@ -17,6 +17,17 @@ pub const topology_cycle = -40
 pub const topology_io_error = -5
 pub const topology_malformed = -71
 
+// Written by the scan only when it rejects a function header or its bridge
+// routing. A zero identity means the failure was outside those checks.
+pub struct TopologyFault {
+pub mut:
+	bdf            u32
+	identity       u32
+	class_revision u32
+	header         u8
+	bridge_buses   u32
+}
+
 // These are native boot observations, not Linux pci_bus/pci_dev objects.
 // Graph pointers are borrowed until the uniquely owned Topology is destroyed.
 pub struct TopologyBus {
@@ -173,7 +184,7 @@ fn (snapshot &Topology) child_status(bus &TopologyBus, primary u8,
 }
 
 fn (mut snapshot Topology) scan_function(bus &TopologyBus, bdf u32,
-	topology_reader TopologyRead) int {
+	topology_reader TopologyRead, mut fault TopologyFault) int {
 	identity, identity_status := topology_reader(bdf, 0, 4)
 	if identity_status != 0 { return topology_io_error }
 	// Match genuine empty responses, including a vendor-only all-ones read.
@@ -193,6 +204,7 @@ fn (mut snapshot Topology) scan_function(bus &TopologyBus, bdf u32,
 	if header_type > 2 || (header_type == 1 && class_subclass != 0x0604)
 		|| (header_type == 2 && class_subclass != 0x0607)
 		|| (header_type == 0 && (class_subclass == 0x0604 || class_subclass == 0x0607)) {
+		fault = TopologyFault{ bdf: bdf, identity: identity, class_revision: class_revision, header: header_byte }
 		return topology_malformed
 	}
 	interrupt, interrupt_status := topology_reader(bdf, 0x3c, 4)
@@ -215,7 +227,16 @@ fn (mut snapshot Topology) scan_function(bus &TopologyBus, bdf u32,
 		secondary = u8(value >> 8)
 		subordinate = u8(value >> 16)
 		child_status := snapshot.child_status(bus, primary, secondary, subordinate)
-		if child_status != topology_ok { return child_status }
+		if child_status != topology_ok {
+			fault = TopologyFault{
+				bdf: bdf
+				identity: identity
+				class_revision: class_revision
+				header: header_byte
+				bridge_buses: value & 0xffffff
+			}
+			return child_status
+		}
 	}
 
 	mut node := unsafe { &TopologyFunction(snapshot.allocate(sizeof(TopologyFunction))) } @[freed]
@@ -258,6 +279,13 @@ fn (mut snapshot Topology) scan_function(bus &TopologyBus, bdf u32,
 // the fallible native allocator can run reclaimers under memory pressure.
 pub fn topology_build(roots &u8, root_count u32, topology_reader TopologyRead,
 	fail_after u32) (&Topology, int) {
+	mut fault := TopologyFault{}
+	return topology_build_report(roots, root_count, topology_reader, fail_after, mut fault)
+}
+
+pub fn topology_build_report(roots &u8, root_count u32, topology_reader TopologyRead,
+	fail_after u32, mut fault TopologyFault) (&Topology, int) {
+	fault = TopologyFault{}
 	if roots == unsafe { nil } || root_count == 0 || root_count > 256
 		|| topology_reader == unsafe { nil } {
 		return unsafe { nil }, topology_invalid
@@ -290,7 +318,7 @@ pub fn topology_build(roots &u8, root_count u32, topology_reader TopologyRead,
 			// Preserve the native scanner's all-eight-functions behavior even
 			// without function zero/multifunction. This is no ARI/quirk claim.
 			bdf := (u32(bus.number) << 8) | devfn
-			status := snapshot.scan_function(bus, bdf, topology_reader)
+			status := snapshot.scan_function(bus, bdf, topology_reader, mut fault)
 			if status != topology_ok {
 				topology_destroy(snapshot)
 				return unsafe { nil }, status
