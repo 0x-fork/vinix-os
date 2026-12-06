@@ -125,8 +125,9 @@ fn build(root string, efi string, limine string, bios_sys string, extra string, 
 			'::/EFI/BOOT/BOOTAA64.EFI'], cd_env)!
 	}
 	args := if extra == '' { '' } else { ' ${extra}' }
-	options := '    protocol: limine\n    kernel_path: boot():/boot/vinix\n    resolution: 1024x768x32\n    kaslr: no\n'
-	os.write_file(config, 'timeout: 0\nverbose: yes\n\n/Vinix\n${options}    cmdline: vinix.disk=installed${args}\n')!
+	options := '    protocol: limine\n    kernel_path: boot():/boot/vinix\n'
+	// Let Limine choose the display mode from the hardware on installed systems.
+	os.write_file(config, 'timeout: 0\nverbose: yes\n\n/Vinix\n${options}    kaslr: no\n    cmdline: vinix.disk=installed${args}\n')!
 
 	seed_gpt(disk)!
 	esp := '${disk}@@${disklayout.esp_start * disklayout.sector_bytes}'
@@ -159,7 +160,7 @@ fn build(root string, efi string, limine string, bios_sys string, extra string, 
 	compressed := gzip.compress(data)!
 	os.write_file_array(os.join_path(boot, 'install-disk.gz'), compressed)!
 
-	live := '${options}    module_path: boot():/boot/initramfs.tar.gz\n'
+	live := '${options}    resolution: 1024x768x32\n    kaslr: no\n    module_path: boot():/boot/initramfs.tar.gz\n'
 	install := '    module_path: boot():/boot/install-disk.gz\n    module_cmdline: vinix-install-disk\n'
 	os.write_file(os.join_path(boot, 'limine.conf'), 'timeout: 15\nserial: yes\nverbose: yes\n\n' +
 		'/Try Vinix (run from initramfs)\n${live}    cmdline: vinix.disk=live${args}\n\n' +
