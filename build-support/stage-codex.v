@@ -113,15 +113,33 @@ fn launcher(path string, contents string) ! {
 	os.chmod(path, 0o755)!
 }
 
-fn stage(arch string, root string, build string) ! {
+fn stage_tools(arch string, root string, cache string, scratch string) ! {
+	alpine := '${scratch}/alpine'
+	stage_alpine(arch, cache, scratch, alpine)!
+	for path in ['usr/bin/rg', 'usr/lib/libgcc_s.so.1', 'usr/lib/libpcre2-8.so.0',
+		'etc/ssl/certs/ca-certificates.crt'] {
+		copy_apk_file(alpine, root, path)!
+	}
+}
+
+fn stage(arch string, root string, build string, tools_only bool) ! {
 	default_sha := release_sha256[arch] or { return error('unsupported Codex architecture: ${arch}') }
 	custom := os.getenv('VINIX_CODEX_STAGING')
-	if arch == 'aarch64' && custom != '' {
+	if !tools_only && arch == 'aarch64' && custom != '' {
 		if !os.is_executable('${custom}/usr/bin/codex') {
 			return error('custom Codex staging lacks an executable usr/bin/codex: ${custom}')
 		}
 		run('rsync', ['-a', '${custom}/', '${root}/'])!
 		return
+	}
+	cache := os.abs_path('${build}/downloads')
+	os.mkdir_all(cache)!
+	work := os.exec(['mktemp', '-d', '${cache}/.codex.XXXXXX'])
+	if work.exit_code != 0 { return error(work.output) }
+	scratch := work.output.trim_space()
+	defer { os.rmdir_all(scratch) or {} }
+	if tools_only {
+		return stage_tools(arch, root, cache, scratch)
 	}
 	version := env_or('CODEX_VERSION', codex_version)
 	if !version.bytes().all(it.is_digit() || it == `.` || it == `-`
@@ -134,12 +152,6 @@ fn stage(arch string, root string, build string) ! {
 	}
 	name := 'codex-package-${arch}-unknown-linux-musl.tar.gz'
 	url := env_or('CODEX_URL', 'https://github.com/openai/codex/releases/download/rust-v${version}/${name}')
-	cache := os.abs_path('${build}/downloads')
-	os.mkdir_all(cache)!
-	work := os.exec(['mktemp', '-d', '${cache}/.codex.XXXXXX'])
-	if work.exit_code != 0 { return error(work.output) }
-	scratch := work.output.trim_space()
-	defer { os.rmdir_all(scratch) or {} }
 	archive := '${cache}/codex-package-${version}-${arch}-unknown-linux-musl.tar.gz'
 	println('==> Staging Codex CLI ${version} for ${arch}...')
 	download(url, archive, scratch, expected)!
@@ -160,8 +172,7 @@ fn stage(arch string, root string, build string) ! {
 	voice := '${package}/codex-resources/voice'
 	if os.is_dir(voice) { os.rmdir_all(voice)! }
 
-	alpine := '${scratch}/alpine'
-	stage_alpine(arch, cache, scratch, alpine)!
+	stage_tools(arch, root, cache, scratch)!
 	// The bundled Linux helpers may be linked against glibc. Use ripgrep from
 	// Alpine and the image's existing Alpine zsh at the upstream helper paths.
 	for path in ['codex-path/rg', 'codex-resources/zsh/bin/zsh'] {
@@ -172,10 +183,6 @@ fn stage(arch string, root string, build string) ! {
 	}
 	os.symlink('/usr/bin/rg', '${package}/codex-path/rg')!
 	os.symlink('/bin/zsh', '${package}/codex-resources/zsh/bin/zsh')!
-	for path in ['usr/bin/rg', 'usr/lib/libgcc_s.so.1', 'usr/lib/libpcre2-8.so.0',
-		'etc/ssl/certs/ca-certificates.crt'] {
-		copy_apk_file(alpine, root, path)!
-	}
 	install := '${root}/usr/lib/codex'
 	os.mkdir_all(os.dir(install))!
 	if os.is_link(install) {
@@ -190,11 +197,12 @@ fn stage(arch string, root string, build string) ! {
 }
 
 fn main() {
-	if os.args.len != 4 {
-		eprintln('usage: stage-codex ARCH STAGING BUILD_DIR')
+	tools_only := os.args.len == 5 && os.args[4] == '--tools-only'
+	if os.args.len != 4 && !tools_only {
+		eprintln('usage: stage-codex ARCH STAGING BUILD_DIR [--tools-only]')
 		exit(2)
 	}
-	stage(os.args[1], os.abs_path(os.args[2]), os.args[3]) or {
+	stage(os.args[1], os.abs_path(os.args[2]), os.args[3], tools_only) or {
 		eprintln('Codex staging failed: ${err}')
 		exit(1)
 	}

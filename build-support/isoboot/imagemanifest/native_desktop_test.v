@@ -131,3 +131,33 @@ fn test_native_receipt_binds_initramfs_members() ! {
 	legacy := capture_archive(path, Artifact{}, 'aarch64', none)!
 	assert !json2.encode(legacy).contains('"native_desktop"')
 }
+
+fn test_release_desktop_rejects_codex_x_servers_and_missing_apps() ! {
+	mut members := ['/usr/bin/fusecode', '/usr/libexec/vinix-fusecode/fusecode', '/usr/bin/vendetta',
+		'/usr/libexec/vinix-vendetta/vendetta', '/usr/bin/vox',
+		'/usr/libexec/vinix-vox/root/usr/bin/vox', '/usr/bin/witty', '/usr/bin/rg'].map(Member{
+		path: it
+		type: 'file'
+		mode: 0o755
+	})
+	members << Member{
+		path: '/usr/libexec/vinix-fusecode/lib/libX11.so.6'
+		type: 'symlink'
+	}
+	check_release_desktop(Image{ members: members })!
+	for unexpected in ['/usr/bin/codex', '/usr/lib/codex/bin/codex-exec-server', '/usr/bin/Xvfb',
+		'/usr/libexec/Xorg'] {
+		mut extra := members.clone()
+		extra << Member{ path: unexpected, type: 'file', mode: 0o755 }
+		check_release_desktop(Image{ members: extra }) or {
+			assert err.msg().contains(unexpected)
+			continue
+		}
+		return error('unexpected release member was accepted')
+	}
+	check_release_desktop(Image{ members: members[1..].clone() }) or {
+		assert err.msg().contains('missing native desktop executable /usr/bin/fusecode')
+		return
+	}
+	return error('release without FuseCode was accepted')
+}

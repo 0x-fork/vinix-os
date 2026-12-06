@@ -10,7 +10,7 @@
 # ./scripts/build-v-amd64.sh.
 #
 # Usage: ./scripts/build-desktop-amd64.sh [--no-iso|--no-initramfs] [--with-firefox] [--with-x11]
-#            [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta]
+#            [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta] [--without-codex]
 #
 #   --no-initramfs build the desktop and its services only. Use the existing
 #                   development sysroot at VINIX_AMD64_SYSROOT.
@@ -26,6 +26,7 @@
 #   --with-oh-my-zsh  keep Oh My Zsh for root's shell; otherwise root's
 #                   .zshrc is build-support/zshrc
 #   --with-vendetta build Vendetta with the native Vinix window backend
+#   --without-codex omit Codex CLI and its private runtime
 # SOURCE_DATE_EPOCH sets the desktop's embedded build time.
 set -euo pipefail
 
@@ -43,6 +44,7 @@ WITH_PYTHON=0
 WITH_V=0
 WITH_OH_MY_ZSH=0
 WITH_VENDETTA=0
+WITH_CODEX=1
 X11_BUNDLE="${VINIX_AMD64_X11_BUNDLE:-}"
 
 for arg in "$@"; do
@@ -55,6 +57,7 @@ for arg in "$@"; do
         --with-v) WITH_V=1 ;;
         --with-oh-my-zsh) WITH_OH_MY_ZSH=1 ;;
         --with-vendetta) WITH_VENDETTA=1 ;;
+        --without-codex) WITH_CODEX=0 ;;
         --help|-h)
             sed -n '2,/^set -/s/^# \{0,1\}//p' "$0"
             exit 0
@@ -163,6 +166,7 @@ fi
 if [ "$MAKE_INITRAMFS" -eq 1 ]; then
     echo "==> Staging Alpine's prebuilt amd64 userland and toolchain..."
     VINIX_AMD64_USERLAND_BUILD_DIR="$USERLAND_DIR" VINIX_ALPINE_DEVTOOLS=1 \
+        VINIX_STAGE_CODEX="$WITH_CODEX" \
         "$SCRIPT_DIR/scripts/build-userland-amd64.sh"
 fi
 # Existing/custom sysroots must use the optimized allocator for the static desktop.
@@ -238,7 +242,7 @@ STAGING="$BUILD_DIR/initramfs-root"
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
 cp -a "$SYSROOT/." "$STAGING/"
-if [ "$SYSROOT" != "$USERLAND_DIR/staging" ]; then
+if [ "$WITH_CODEX" -eq 1 ] && [ "$SYSROOT" != "$USERLAND_DIR/staging" ]; then
     "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
         x86_64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$USERLAND_DIR/codex}"
 fi
@@ -275,6 +279,13 @@ for layer in "${MERGE[@]}"; do
     echo "    merging $layer"
     merge_staging_tree "$layer"
 done
+if [ "$WITH_CODEX" -eq 0 ]; then
+    rm -rf "${STAGING:?}/usr/lib/codex" "$STAGING/usr/bin/codex" \
+        "$STAGING/usr/bin/codex-code-mode-host" "$STAGING/root/codex-smoke"
+    # FuseCode's project search also uses ripgrep.
+    "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
+        x86_64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$USERLAND_DIR/codex}" --tools-only
+fi
 rm -f "$STAGING/.PKGINFO" "$STAGING/.INSTALL" "$STAGING"/.SIGN.* \
     "$STAGING"/.pre-* "$STAGING"/.post-* "$STAGING"/.trigger*
 # What the image leaves out of the layers above, as the arm64 compact image
@@ -395,7 +406,10 @@ fi
 if [ "$WITH_V" -eq 1 ]; then
     optional_command_paths+=(usr/bin/v usr/bin/tcc)
 fi
-for command_path in bin/zsh usr/bin/pkg sbin/apk usr/bin/codex \
+if [ "$WITH_CODEX" -eq 1 ]; then
+    optional_command_paths+=(usr/bin/codex)
+fi
+for command_path in bin/zsh usr/bin/pkg sbin/apk \
     usr/bin/curl usr/bin/git ${optional_command_paths[@]+"${optional_command_paths[@]}"} \
     usr/bin/run-firefox; do
     if [ ! -x "$STAGING/$command_path" ]; then

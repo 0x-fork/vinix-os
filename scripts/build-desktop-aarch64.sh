@@ -146,11 +146,13 @@ write_staging_cache_manifest() {
     printf 'roblox=%s\n' "$WITH_ROBLOX"
     codex_key="$("$SCRIPT_DIR/build-support/content-key" "$SCRIPT_DIR/build-support/stage-codex.v" \
         "$SCRIPT_DIR/build-support/alpinecore")" || return
-    printf 'codex=%s\n' "$codex_key"
-    printf 'codex-inputs=%q %q %q %q %q\n' "${CODEX_VERSION:-}" "${CODEX_URL:-}" "${CODEX_SHA256:-}" \
-        "${ALPINE_MIRROR:-}" "${ALPINE_BRANCH:-}"
-    if [ -n "${VINIX_CODEX_STAGING:-}" ]; then
-        printf 'codex-staging=%s:%s\n' "$VINIX_CODEX_STAGING" "$(path_generation "$VINIX_CODEX_STAGING")"
+    printf 'cli-tools=%s\ncodex=%s\n' "$codex_key" "$WITH_CODEX"
+    printf 'cli-tools-alpine=%q %q\n' "${ALPINE_MIRROR:-}" "${ALPINE_BRANCH:-}"
+    if [ "$WITH_CODEX" -eq 1 ]; then
+        printf 'codex-inputs=%q %q %q\n' "${CODEX_VERSION:-}" "${CODEX_URL:-}" "${CODEX_SHA256:-}"
+        if [ -n "${VINIX_CODEX_STAGING:-}" ]; then
+            printf 'codex-staging=%s:%s\n' "$VINIX_CODEX_STAGING" "$(path_generation "$VINIX_CODEX_STAGING")"
+        fi
     fi
     package_key="$("$SCRIPT_DIR/build-support/content-key" --package-image aarch64)" || return
     printf 'package-image=%s\n' "$package_key"
@@ -307,6 +309,7 @@ WITH_OPENGOTHIC=0
 WITH_FIREFOX=0
 WITH_X11=0
 WITH_VENDETTA=
+WITH_CODEX=1
 # Python, V with TCC, and Oh My Zsh: a full image keeps them, a compact one
 # only on request.
 WITH_PYTHON=
@@ -336,6 +339,7 @@ for arg in "$@"; do
         --with-x11) WITH_X11=1 ;;
         --with-vendetta) WITH_VENDETTA=1 ;;
         --without-vendetta) WITH_VENDETTA=0 ;;
+        --without-codex) WITH_CODEX=0 ;;
         --with-python) WITH_PYTHON=1 ;;
         --with-v) WITH_V=1 ;;
         --with-oh-my-zsh) WITH_OH_MY_ZSH=1 ;;
@@ -345,7 +349,7 @@ for arg in "$@"; do
         --wifi-bundle=*) WIFI_BUNDLE="${arg#*=}" ;;
         --n1-firmware=*) N1_FIRMWARE="${arg#*=}" ;;
         --help|-h)
-            echo "usage: $0 [--no-initramfs] [--compact-initramfs] [--with-firefox] [--with-chromium] [--with-libreoffice] [--with-minecraft] [--with-opengothic] [--with-dota2] [--with-asahi-gpu] [--with-x86-translation] [--with-steam] [--with-qemu-system] [--with-android] [--with-roblox] [--wifi-bundle=DIR] [--n1-firmware=FILE] [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta|--without-vendetta]"
+            echo "usage: $0 [--no-initramfs] [--compact-initramfs] [--with-firefox] [--with-chromium] [--with-libreoffice] [--with-minecraft] [--with-opengothic] [--with-dota2] [--with-asahi-gpu] [--with-x86-translation] [--with-steam] [--with-qemu-system] [--with-android] [--with-roblox] [--wifi-bundle=DIR] [--n1-firmware=FILE] [--with-python] [--with-v] [--with-oh-my-zsh] [--with-vendetta|--without-vendetta] [--without-codex]"
             echo "  --compact-initramfs stages the desktop, pkg, GCC and Vendetta"
             echo "  --with-python adds Python 3 to a compact image; otherwise pkg install python3"
             echo "  --with-v adds the V compiler with TCC to a compact image, with the desktop"
@@ -358,6 +362,7 @@ for arg in "$@"; do
             echo "      bundle (the options for applications that need X11 imply it)"
             echo "  --with-vendetta adds the native Vinix player to a full image"
             echo "  --without-vendetta omits the player from a compact image"
+            echo "  --without-codex omits Codex CLI and its private runtime"
             echo "  --with-chromium adds a previously staged Chromium; otherwise it is a pkg install"
             echo "  --with-libreoffice adds a previously staged LibreOffice; otherwise it is a pkg install"
             echo "  --with-minecraft adds a previously staged Minecraft; otherwise it is a pkg install"
@@ -528,6 +533,7 @@ if [ "$MAKE_INITRAMFS" -eq 1 ]; then
         echo "==> AArch64 userland is missing Vim or btop; rebuilding it..."
         VINIX_AARCH64_USERLAND_BUILD_DIR="$USERLAND_BUILD_DIR" \
         VINIX_AARCH64_INITRAMFS="$BASE_INITRAMFS" \
+        VINIX_STAGE_CODEX="$WITH_CODEX" \
             "$SCRIPT_DIR/scripts/build-userland-aarch64.sh"
         if ! archive_has_members "$TOOLS_ARCHIVE" ./usr/bin/vim ./usr/bin/btop; then
             echo "ERROR: rebuilt AArch64 userland is missing Vim or btop in $TOOLS_ARCHIVE" >&2
@@ -999,7 +1005,7 @@ REUSE_STAGING=0
 if [ "$REFRESH_STAGING" -eq 0 ] &&
    [ -d "$STAGING" ] && [ -f "$STAGING_CACHE" ] &&
    cmp -s "$STAGING_CACHE_EXPECTED" "$STAGING_CACHE" &&
-   [ -x "$STAGING/usr/bin/codex" ] &&
+   { [ "$WITH_CODEX" -eq 0 ] || [ -x "$STAGING/usr/bin/codex" ]; } &&
    [ -x "$STAGING/bin/busybox" ] && [ -x "$STAGING/usr/bin/gcc" ]; then
     REUSE_STAGING=1
     echo "    reusing staged base/application layers"
@@ -1361,9 +1367,18 @@ if [ "$REUSE_STAGING" -eq 0 ]; then
         touch "$chromium_runtime/.complete"
     fi
 
-    # Compact images and cached base archives may lack the Codex runtime.
-    "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
-        aarch64 "$STAGING" "$CODEX_BUILD_DIR"
+    if [ "$WITH_CODEX" -eq 1 ]; then
+        # Compact images and cached base archives may lack the Codex runtime.
+        "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
+            aarch64 "$STAGING" "$CODEX_BUILD_DIR"
+    else
+        # A full image can inherit Codex from an earlier base userland build.
+        rm -rf "${STAGING:?}/usr/lib/codex" "$STAGING/usr/bin/codex" \
+            "$STAGING/usr/bin/codex-code-mode-host" "$STAGING/root/codex-smoke"
+        # FuseCode's project search also uses ripgrep.
+        "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
+            aarch64 "$STAGING" "$CODEX_BUILD_DIR" --tools-only
+    fi
 fi
 
 # What images leave out of the layers above, trimmed after them so that a

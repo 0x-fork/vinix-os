@@ -851,7 +851,7 @@ if [ "$BUILD_AMD64" -eq 1 ]; then
     VINIX_AMD64_X11_BUNDLE="$OUT/vinix-x11-amd64.tar.gz" \
     VINIX_VENDETTA_CACHE="$CACHE/vendetta-x86_64" \
     VINIX_REQUIRE_VOX=1 \
-        "$SRC/scripts/build-desktop-amd64.sh" --with-vendetta
+        "$SRC/scripts/build-desktop-amd64.sh" --with-vendetta --without-codex
     [ -f "$OUT/vinix-amd64.iso" ] || die "the amd64 build made no ISO"
     [ -s "$OUT/vinix-x11-amd64.tar.gz.sha256" ] || die "the amd64 build made no X11 bundle"
     IMAGES+=("$OUT/vinix-amd64.iso")
@@ -888,7 +888,7 @@ if [ "$BUILD_ARM64" -eq 1 ]; then
     VINIX_X11_BUNDLE="$OUT/vinix-x11-arm64.tar.gz" \
     VINIX_VENDETTA_CACHE="$CACHE/vendetta-aarch64" \
     VINIX_REQUIRE_VOX=1 \
-        "$SRC/scripts/build-desktop-aarch64.sh" --compact-initramfs --with-vendetta
+        "$SRC/scripts/build-desktop-aarch64.sh" --compact-initramfs --with-vendetta --without-codex
     [ -s "$OUT/vinix-x11-arm64.tar.gz.sha256" ] || die "the arm64 build made no X11 bundle"
     BUNDLES+=("$OUT/vinix-x11-arm64.tar.gz" "$OUT/vinix-x11-arm64.tar.gz.sha256")
 
@@ -980,6 +980,7 @@ for image in "${IMAGES[@]}"; do
     "$ASSET_WORK/image-manifest" record "$ASSET_DIRECTORY/${image##*/}" "$architecture" "$TAG" \
         "$CHANNEL" "${REPO:-vinixorg/vinix}" "$SRC" "$COMMIT" "$UI2_SOURCE" "$V" \
         ${receipt[@]+"${receipt[@]}"} > "$ASSET_WORK/$name"
+    "$ASSET_WORK/image-manifest" check-release-desktop "$ASSET_WORK/$name"
     mv -f "$ASSET_WORK/$name" "$ASSET_DIRECTORY/$name"
     if [ "$ASSET_DIRECTORY" != "$OUT" ]; then
         cp "$ASSET_DIRECTORY/$name" "$ASSET_WORK/$name"
@@ -1140,11 +1141,11 @@ describe_boot() {
         fi
     fi
     echo "Optional apps offered by legacy setup use \`pkg install\` and need networking."
-    echo "Vinix drives VirtIO and Intel e1000 cards. The images leave out"
-    echo "X11: the first graphical Linux application brings it, from the"
-    echo "\`vinix-x11-*.tar.gz\` files of this release. Python is a \`pkg install python3\`"
-    echo "away; the V compiler and Oh My Zsh are left out too. The iOS runtime the first"
-    echo "launch offers on arm64 is \`vinix-ios-runtime-arm64\`, prebuilt."
+    echo "Vinix drives VirtIO and Intel e1000 cards. FuseCode, Vendetta, Vox and Witty"
+    echo "open native Vinix windows. Hosted Linux applications install their X11 server"
+    echo "from this release's \`vinix-x11-*.tar.gz\` bundle. The ISOs omit Codex CLI, the V"
+    echo "compiler and Oh My Zsh. Install Python with \`pkg install python3\`. The optional"
+    echo "arm64 iOS runtime is available as \`vinix-ios-runtime-arm64\`."
     if [ "$BUILD_ARM64" -eq 1 ] && [ -n "${VINIX_IOS_RELEASE_RUNTIME:-}" ]; then
         echo
         echo "The optional iOS runtime is retained from $VINIX_IOS_RELEASE_RUNTIME_ORIGIN."

@@ -185,8 +185,10 @@ if [ "$ALPINE_ONLY" = 1 ]; then
     exit 0
 fi
 
-"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
-    x86_64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$BUILD_DIR/codex}"
+if [ "${VINIX_STAGE_CODEX:-1}" -eq 1 ]; then
+    "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
+        x86_64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$BUILD_DIR/codex}"
+fi
 echo "==> Installing Vinix's optimized musl allocator..."
 "$SCRIPT_DIR/build-support/musl/stage" --arch x86_64 --staging "$STAGING"
 "$SCRIPT_DIR/build-support/security-tools/stage" --arch x86_64 --staging "$STAGING"

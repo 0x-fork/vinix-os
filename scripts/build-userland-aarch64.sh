@@ -649,8 +649,10 @@ else
 fi
 
 echo "==> Packaging initramfs..."
-"$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
-    aarch64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-codex}"
+if [ "${VINIX_STAGE_CODEX:-1}" -eq 1 ]; then
+    "$SCRIPT_DIR/build-support/run-v-tool.sh" "$SCRIPT_DIR/build-support/stage-codex.v" \
+        aarch64 "$STAGING" "${VINIX_CODEX_BUILD_DIR:-$SCRIPT_DIR/build-aarch64-codex}"
+fi
 echo "==> Installing Vinix's optimized musl allocator..."
 "$SCRIPT_DIR/build-support/musl/stage" --arch aarch64 --staging "$STAGING"
 "$SCRIPT_DIR/build-support/security-tools/stage" --arch aarch64 --staging "$STAGING"

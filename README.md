@@ -470,9 +470,10 @@ the HotSpot runtime, threads, files, cryptography and loopback sockets.
 
 ### Codex CLI
 
-Vinix includes Codex CLI 0.172.0 by default on arm64 and amd64. Image builds
-verify OpenAI's musl release package and use Alpine's `ripgrep`, `zsh`, and
-CA certificates. Run `codex` in Terminal or select Codex in FuseCode.
+Release ISOs omit Codex CLI. Local arm64 and amd64 desktop builds include it
+by default and accept `--without-codex`. When included, the build verifies
+OpenAI's musl package and uses Alpine's `ripgrep`, `zsh`, and CA certificates.
+Run `codex` in Terminal or select Codex in FuseCode.
 
 For arm64 layer development, `scripts/build-codex-aarch64.sh` stages Codex
 with a native `/root/codex-smoke` test. Set `VINIX_CODEX_STAGING` to the layer's

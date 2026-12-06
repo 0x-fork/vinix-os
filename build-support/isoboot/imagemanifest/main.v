@@ -520,6 +520,30 @@ fn check_checksums(manifest_path string, sums_path string) ! {
 	}
 }
 
+fn check_release_desktop(image Image) ! {
+	mut executables := map[string]bool{}
+	for member in image.members {
+		if member.path in ['/usr/bin/codex', '/usr/bin/codex-code-mode-host', '/root/codex-smoke',
+			'/usr/lib/codex']! || member.path.starts_with('/usr/lib/codex/') {
+			return error('release ISO includes Codex CLI content at ${member.path}')
+		}
+		if os.file_name(member.path) in ['Xorg', 'Xvfb', 'Xvfb-glx', 'Xwayland']!
+			&& member.type in ['file', 'hardlink', 'symlink']! {
+			return error('release ISO includes an X server at ${member.path}')
+		}
+		if member.type in ['file', 'hardlink']! && member.mode & 0o111 != 0 {
+			executables[member.path] = true
+		}
+	}
+	for path in ['/usr/bin/fusecode', '/usr/libexec/vinix-fusecode/fusecode', '/usr/bin/vendetta',
+		'/usr/libexec/vinix-vendetta/vendetta', '/usr/bin/vox',
+		'/usr/libexec/vinix-vox/root/usr/bin/vox', '/usr/bin/witty', '/usr/bin/rg']! {
+		if path !in executables {
+			return error('release ISO is missing native desktop executable ${path}')
+		}
+	}
+}
+
 fn run() ! {
 	if os.args.len in [11, 12]! && os.args[1] == 'record' {
 		return record(os.args[2..])
@@ -530,11 +554,15 @@ fn run() ! {
 	if os.args.len == 4 && os.args[1] == 'check-checksums' {
 		return check_checksums(os.args[2], os.args[3])
 	}
+	if os.args.len == 3 && os.args[1] == 'check-release-desktop' {
+		manifest := json2.decode[Manifest](pkgcore.read_metadata(os.args[2])!)!
+		return check_release_desktop(manifest.image)
+	}
 	if os.args.len == 4 && os.args[1] == 'native-receipt' {
 		print(nativedesktopprovenance.record(os.args[2], os.args[3])!)
 		return
 	}
-	return error('usage: image-manifest record ISO ARCH TAG CHANNEL REPO CHECKOUT COMMIT UI2 V [PACKAGE_RECEIPT]\n       image-manifest verify ISO MANIFEST [PACKAGE_RECEIPT]\n       image-manifest check-checksums MANIFEST SHA256SUMS\n       image-manifest native-receipt ARCH QUALIFICATION_PROOF')
+	return error('usage: image-manifest record ISO ARCH TAG CHANNEL REPO CHECKOUT COMMIT UI2 V [PACKAGE_RECEIPT]\n       image-manifest verify ISO MANIFEST [PACKAGE_RECEIPT]\n       image-manifest check-checksums MANIFEST SHA256SUMS\n       image-manifest check-release-desktop MANIFEST\n       image-manifest native-receipt ARCH QUALIFICATION_PROOF')
 }
 
 fn main() {
