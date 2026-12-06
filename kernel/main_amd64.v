@@ -26,6 +26,7 @@ import x86.acpipm
 import x86.acpiec
 import pipe
 import futex
+import ntsync
 import pci
 import devcore
 import fwload
@@ -195,6 +196,7 @@ fn kmain_thread() {
 
 	streams.initialise()
 	random.initialise()
+	ntsync.initialise()
 	// Firmware-backed Wi-Fi probes after the initramfs and devtmpfs exist.
 	ath10k.initialise()
 	procdev.initialise()

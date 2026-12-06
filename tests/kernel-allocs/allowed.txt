@@ -38,6 +38,8 @@ memory/virtual_arm64.v string interpolation	2
 mqueue/filesystem.v array initialization	1
 mqueue/filesystem.v cast to interface	1
 mqueue/filesystem.v struct on the heap	1
+ntsync/resource.v cast to interface	1
+ntsync/resource.v struct on the heap	1
 proc/proc.v array initialization	2
 sched/sched_amd64.v array initialization	1
 sched/sched_arm64.v array initialization	1

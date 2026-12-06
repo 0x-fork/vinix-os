@@ -43,6 +43,7 @@ import proc
 import stat
 import pipe
 import futex
+import ntsync
 import socket
 import socket.inet
 import limine
@@ -361,6 +362,7 @@ fn kmain_thread(qemu_platform bool, acpi_platform bool) {
 	streams.initialise()
 	print('kmain_thread: streams done\n')
 	random.initialise()
+	ntsync.initialise()
 	print('kmain_thread: random done\n')
 	if qemu_platform {
 		$if apple_speaker_drain_fixture ? {
