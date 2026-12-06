@@ -1,0 +1,8 @@
+#!/bin/sh
+# Use Chromium's CPU compositor on the native amd64 web helper. The X11
+# display still supplies software GLX for Steam's i386 client.
+export LIBGL_ALWAYS_SOFTWARE=1
+export LIBGL_DRIVERS_PATH="${VINIX_X86_64_ROOT:-/usr/libexec/vinix-steam/root}/usr/lib/x86_64-linux-gnu/dri"
+exec /usr/libexec/vinix-steam/root/usr/bin/env "$@" \
+    --no-zygote --renderer-process-limit=1 \
+    --disable-vulkan --disable-gpu --disable-software-rasterizer

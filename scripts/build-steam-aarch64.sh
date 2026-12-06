@@ -265,10 +265,14 @@ install -m755 "$SCRIPT_DIR/build-support/steam/steam-runtime-launcher-service" \
     "$HELPERS/steam-runtime-launcher-service"
 # steamwebhelper.sh insists on a steamrt entry point even when the Steam
 # client runs with STEAM_RUNTIME=0. The wrapper uses GNU env for the script's
-# leading `--`, then starts Chromium with the software GL settings that work
-# on Vinix's translated X11 display.
+# leading `--`, then starts Chromium with the guest architecture's software
+# rendering settings.
 mkdir -p "$HELPERS/steamrt-direct"
-install -m755 "$SCRIPT_DIR/build-support/steam/steamrt-entry-point" \
+steamrt_entry_point=steamrt-entry-point
+if [ "$HOST_ARCH" = x86_64 ]; then
+    steamrt_entry_point=steamrt-entry-point-amd64
+fi
+install -m755 "$SCRIPT_DIR/build-support/steam/$steamrt_entry_point" \
     "$HELPERS/steamrt-direct/_v2-entry-point"
 mkdir -p "$HELPERS/steamrt-direct/bin"
 install -m755 "$SCRIPT_DIR/build-support/steam/steam-runtime-launcher-service" \
