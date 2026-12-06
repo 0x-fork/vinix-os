@@ -862,7 +862,7 @@ pub fn (mut c NVMEController) initialise(pci_device &pci.PCIDevice) int {
 
 	c.pci_bar = pci_device.get_bar(0x0)
 	if !c.pci_bar.is_mmio || c.pci_bar.size < page_size + 16 { return -1 }
-	registers := map_registers(c.pci_bar.base, page_size)
+	registers := memory.map_mmio(c.pci_bar.base, page_size)
 	if registers == 0 { return -1 }
 	c.regs = unsafe { &NVMERegisters(registers) }
 

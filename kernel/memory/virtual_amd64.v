@@ -24,6 +24,19 @@ pub fn user_address_limit() u64 {
 	return if la57 { u64(1) << 56 } else { u64(1) << 47 }
 }
 
+// Map a device register window, including physical addresses outside the RAM
+// direct map. The caller bounds the window to the device's aperture.
+pub fn map_mmio(phys u64, length u64) u64 {
+	if phys == 0 || length == 0 || length > 1024 * 1024
+		|| phys > u64(-1) - higher_half || length > u64(-1) - higher_half - phys { return 0 }
+	// PWT + PCD selects the uncached PAT entry.
+	flags := pte_present | pte_writable | pte_noexec | (u64(1) << 3) | (u64(1) << 4)
+	for page := phys & ~(kernel_page_size - 1); page < phys + length; page += kernel_page_size {
+		kernel_pagemap.map_page(page + higher_half, page, flags) or { return 0 }
+	}
+	return phys + higher_half
+}
+
 // Vinix installs bit 63 in non-executable PTEs, so NX is a required amd64
 // facility rather than an optional optimization. Enable EFER.NXE explicitly
 // on every CPU instead of depending on firmware or the bootloader to leave it

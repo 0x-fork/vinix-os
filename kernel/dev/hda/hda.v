@@ -21,6 +21,7 @@ const gcap_iss_mask = u8(0b1111)
 const gcap_iss_shift = 8
 const gcap_oss_mask = u8(0b1111)
 const gcap_oss_shift = 12
+const stream_registers_offset = u64(0x80)
 
 const gctl_crst = 1 << 0
 
@@ -865,7 +866,6 @@ pub mut:
 	volatile regs             &HDARegisters
 	in_streams       [16]HDAStream
 	out_streams      [16]HDAStream
-	pci_bar          pci.PCIBar
 	corb             &HDAVerbDescriptor
 	rirb             &HDAResponseDescriptor
 	dma_pos          &u32
@@ -965,40 +965,49 @@ fn irq_handler(mut c HDAController) {
 }
 
 pub fn (mut c HDAController) initialise(pci_device &pci.PCIDevice) int {
-	pci_device.enable_bus_mastering()
-
 	if pci_device.is_bar_present(0x0) == false {
 		print('hda: unable to locate BAR0\n')
 		return -1
 	}
 
-	c.pci_bar = pci_device.get_bar(0x0)
-	if !c.pci_bar.is_mmio {
-		print('hda: BAR0 is not MMIO\n')
+	bar := pci_device.get_bar(0x0)
+	if !bar.is_mmio || bar.size < sizeof(HDARegisters) {
+		print('hda: invalid BAR0 register window\n')
 		return -1
 	}
 
-	c.regs = unsafe { &HDARegisters(c.pci_bar.base + higher_half) }
+	stream_stride := sizeof(HDAStreamRegisters)
+	max_window := stream_registers_offset + u64(gcap_iss_mask + gcap_oss_mask) * stream_stride
+	window := if bar.size < max_window { bar.size } else { max_window }
+	register_base := memory.map_mmio(bar.base, window)
+	if register_base == 0 {
+		print('hda: unable to map BAR0\n')
+		return -1
+	}
+	if pci_device.update_command(0, 0x6) != pci.config_ok {
+		print('hda: unable to enable memory decoding and bus mastering\n')
+		return -1
+	}
+	c.regs = unsafe { &HDARegisters(register_base) }
+	streams_base := register_base + stream_registers_offset
+
+	// GCAP is read-only, including across controller reset.
+	gcap := c.regs.gcap
+	c.in_stream_count = u8((gcap >> gcap_iss_shift) & gcap_iss_mask)
+	c.out_stream_count = u8((gcap >> gcap_oss_shift) & gcap_oss_mask)
+	stream_count := c.in_stream_count + c.out_stream_count
+	if stream_registers_offset + u64(stream_count) * stream_stride > window {
+		print('hda: stream registers exceed BAR0\n')
+		return -1
+	}
 
 	mut gctl := c.regs.gctl
 
 	// if the controller is already running stop it
 	if gctl & gctl_crst != 0 {
-		gcap := c.regs.gcap
-		in_stream_count := (gcap >> gcap_iss_shift) & gcap_iss_mask
-		out_stream_count := (gcap >> gcap_oss_shift) & gcap_oss_mask
-		for i := u64(0); i < in_stream_count; i++ {
+		for i := u64(0); i < stream_count; i++ {
 			mut volatile stream_regs := unsafe {
-				&HDAStreamRegisters(c.pci_bar.base + 0x80 + i * 0x20 + higher_half)
-			}
-			mut ctl0 := stream_regs.ctl0
-			ctl0 &= ~sdctl0_run
-			stream_regs.ctl0 = ctl0
-		}
-		for i := u64(0); i < out_stream_count; i++ {
-			mut volatile stream_regs := unsafe {
-				&HDAStreamRegisters(c.pci_bar.base + 0x80 + c.in_stream_count * 0x20 + i * 0x20 +
-					higher_half)
+				&HDAStreamRegisters(streams_base + i * stream_stride)
 			}
 			mut ctl0 := stream_regs.ctl0
 			ctl0 &= ~sdctl0_run
@@ -1032,7 +1041,6 @@ pub fn (mut c HDAController) initialise(pci_device &pci.PCIDevice) int {
 		return -1
 	}
 
-	gcap := c.regs.gcap
 	if gcap & gcap_ok64 == 0 {
 		print("hda: controller doesn't support 64-bit\n")
 		return -1
@@ -1101,13 +1109,10 @@ pub fn (mut c HDAController) initialise(pci_device &pci.PCIDevice) int {
 	rintcnt |= 0xFF
 	c.regs.rintcnt = rintcnt
 
-	c.in_stream_count = u8((gcap >> gcap_iss_shift) & gcap_iss_mask)
-	c.out_stream_count = u8((gcap >> gcap_oss_shift) & gcap_oss_mask)
-
 	for i := u8(0); i < c.in_stream_count; i++ {
 		c.in_streams[i] = unsafe {
 			HDAStream{
-				regs:       &HDAStreamRegisters(c.pci_bar.base + 0x80 + u64(i) * 0x20 + higher_half)
+				regs:       &HDAStreamRegisters(streams_base + u64(i) * stream_stride)
 				controller: c
 				bdl:        0
 				dma_pos:    0
@@ -1118,8 +1123,7 @@ pub fn (mut c HDAController) initialise(pci_device &pci.PCIDevice) int {
 	for i := u8(0); i < c.out_stream_count; i++ {
 		c.out_streams[i] = unsafe {
 			HDAStream{
-				regs:       &HDAStreamRegisters(c.pci_bar.base + 0x80 + c.in_stream_count * 0x20 +
-					u64(i) * 0x20 + higher_half)
+				regs:       &HDAStreamRegisters(streams_base + u64(c.in_stream_count + i) * stream_stride)
 				controller: c
 				bdl:        0
 				dma_pos:    0

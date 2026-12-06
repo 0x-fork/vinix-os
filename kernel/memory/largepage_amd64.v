@@ -147,6 +147,21 @@ fn largepage_selftest() {
 	for i := u64(0); i < 512; i++ {
 		if i != 1 { kernel_pagemap.unmap_page(const_test_virt + i * page_size) or { panic('large-page self-test cleanup') } }
 	}
+	// Model the ThinkPad's high PCI aperture without touching the device.
+	phys := u64(0x60_3dbc_0000)
+	virt := phys + higher_half
+	if _ := kernel_pagemap.virt2phys(virt) { panic('MMIO self-test address collision') }
+	if _ := kernel_pagemap.virt2phys(virt + page_size) { panic('MMIO self-test address collision') }
+	if map_mmio(phys + page_size - 4, 8) != virt + page_size - 4 {
+		panic('MMIO self-test map')
+	}
+	for offset := u64(0); offset < 2 * page_size; offset += page_size {
+		pte := kernel_pagemap.virt2pte(virt + offset, false) or { panic('MMIO self-test missing page') }
+		expected := (phys + offset) | pte_present | pte_writable | pte_noexec | u64(0x18)
+		if unsafe { *pte } != expected { panic('MMIO self-test PTE flags or address') }
+		kernel_pagemap.unmap_page(virt + offset) or { panic('MMIO self-test cleanup') }
+	}
+	tlb_test_report('VMM: high PCI MMIO uncached mapping PASS')
 	C.kprintf(c'VMM: direct map has %llu large leaves; each replaces 512 base leaves\n', direct_large_entries)
 	tlb_test_report('VMM: large-page translation, split, protection, rollback and partial unmap PASS')
 }
