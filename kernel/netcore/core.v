@@ -663,6 +663,7 @@ pub const driver_rtl8169 = 4
 pub const driver_ath10k = 5
 pub const driver_usb_ecm = 6
 pub const driver_linuxkpi = 7
+pub const driver_i219 = 8
 
 @[export: 'vinix_net_owner']
 pub fn vinix_net_owner() i32 { return if net_link_attached != 0 { net_active_driver } else { driver_none } }
@@ -680,7 +681,7 @@ pub fn driver_send(driver i32) Driver_send_fn {
 			driver_apple_wifi {
 				return C.vinix_apple_wifi_send
 			}
-			driver_e1000 {
+			driver_e1000, driver_i219 {
 				return C.vinix_e1000_send
 			}
 			driver_rtl8169 {
@@ -1441,7 +1442,7 @@ pub fn vinix_net_attach(mac &u8, driver i32) i32 {
 		// Physical drivers report carrier after PHY negotiation or Wi-Fi
 		// authorization. DHCP waits until that event.
 		if driver != driver_rtl8169 && driver != driver_ath10k && driver != driver_usb_ecm
-			&& driver != driver_linuxkpi {
+			&& driver != driver_linuxkpi && driver != driver_i219 {
 			C.netif_set_link_up(&net_physical_netif)
 		}
 		C.netif_set_up(&net_physical_netif)

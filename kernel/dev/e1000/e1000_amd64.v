@@ -12,6 +12,9 @@ const pte_cache_disable = u64(1) << 4
 // firmware's MTRRs make the PCI hole there uncached. A BAR above that is
 // mapped here, uncached.
 fn map_registers(phys u64, length u64) u64 {
+	if e1000_pch {
+		return memory.map_mmio(phys, length)
+	}
 	hhdm := memory.get_hhdm_offset()
 	if phys + length <= u64(0x100000000) {
 		return phys + hhdm

@@ -61,21 +61,43 @@ also boot `EFI/BOOT/BOOTX64.EFI` from the **Vinix Boot** partition.
 ## ThinkPad T14 Gen 2 Ethernet
 
 The tested T14 Gen 2 Intel has an I219-V at `0000:00:1f.6`, PCI ID `8086:15fc`.
-Linux's `e1000e` selects its Tiger Lake PCH operations for this ID. Run its
-compile audit against the pinned Linux sources with:
+The Vinix e1000 driver uses the Tiger Lake PCH MAC and PHY sequences from
+Linux 6.6.157 `e1000e`, adapted to Vinix MMIO and timing. The native driver
+uses extended receive descriptors on the I219-V. It starts DHCP when the
+controller reports carrier and publishes link changes while it polls the ring.
+
+Connect a cable and boot Vinix. Run `ip link show eth0`, `ip addr show eth0`
+and `grep 'I219-V' /proc/bootlog` to check binding, carrier and the address.
+The traditional Intel PCI adapters retain their existing descriptor format.
+
+The C register-sequence fixture checks the firmware and direct PHY paths,
+DMA quiescence, setup errors and the descriptor mode. Run it with:
+
+```sh
+work=$(mktemp -d)
+cc -std=c99 -Wall -Wextra -Werror -c kernel/c/e1000e_i219.c -o "$work/i219.o"
+v -enable-globals -ldflags "$work/i219.o" -stats tests/e1000e/phy_test.v
+```
+
+The x86-64 and AArch64 builds and the x86-64 QEMU `network-interfaces` and
+`iommu-intel` tests passed with the changes based on `d0a211f5d`. The build and
+test evidence is under `~/.local/state/vinix/thinkpad-lan.rgRcWzCx`.
+The ThinkPad's carrier and DHCP still need an on-hardware check.
+
+### Unchanged Linux driver audit
+
+Run the full upstream compile audit against the pinned Linux sources with:
 
 ```sh
 build-support/run-v-tool.sh tests/linuxkpi/upstream_source.v fetch
 build-support/run-v-tool.sh tests/linuxkpi/audit_e1000e.v
 ```
 
-The audit attempts all 11 unchanged Linux C units and retains their logs.
-The run based on `b3c3f1773` with these compatibility changes compiled 0 of 11.
-LinuxKPI still needs `rwlock_t` and task credentials required by the upstream
-networking and VFS headers. Running the driver also requires the Linux PCI
-driver and network device lifecycles, packet buffers and NAPI. The I219-V
-remains unbound in Vinix. The default kernel passed QEMU's `network-interfaces`
-test with an emulated e1000. With `LINUXKPI=1`, the same scenario hit the
-native maskable IRQ context self-test panic on both the baseline and the
-updated kernel. The audit and QEMU logs are in
-`~/.local/state/vinix/thinkpad-i219.6L6tMJfh` on the test workstation.
+The initial audit based on `b3c3f1773` compiled 0 of 11 units. Its default
+kernel passed QEMU's `network-interfaces` test with an emulated e1000.
+With `LINUXKPI=1`, the same scenario hit the native maskable IRQ context
+self-test panic on both the baseline and updated kernel. The audit and QEMU
+logs are in `~/.local/state/vinix/thinkpad-i219.6L6tMJfh` on the test workstation.
+
+The standalone LinuxKPI driver now has separate build and QEMU qualification
+instructions. [Unchanged Linux e1000e on Vinix](e1000e.md)

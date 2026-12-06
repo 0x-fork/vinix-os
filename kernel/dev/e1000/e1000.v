@@ -25,7 +25,11 @@ module e1000
 import devcore
 import dma
 import klock
+import pci
 import socket.inet
+
+fn C.vinix_e1000e_i219_prepare() i32
+fn C.vinix_e1000e_i219_release()
 
 // Registers, as offsets into BAR 0.
 const reg_ctrl = u64(0x0000)
@@ -117,12 +121,16 @@ const id_82543gc = u16(0x1004)
 const id_82544gc = u16(0x100c)
 const id_82545em = u16(0x100f)
 const id_82574l = u16(0x10d3)
+const id_i219_v13 = u16(0x15fc)
 const supported_ids = [id_82540em, id_82545em, id_82543gc, id_82544gc, id_82574l]!
 
 __global (
 	e1000_ready        bool
 	e1000_regs         u64
 	e1000_new_eerd     bool
+	e1000_pch          bool
+	e1000_link         bool
+	e1000_link_sample  u64
 	e1000_mac          [6]u8
 	e1000_rx_ring      u64
 	e1000_rx_buffers   u64
@@ -152,6 +160,7 @@ fn model_name(device_id u16) string {
 		id_82544gc { '82544GC' }
 		id_82545em { '82545EM' }
 		id_82574l { '82574L' }
+		id_i219_v13 { 'I219-V (13)' }
 		else { 'unknown' }
 	}
 }
@@ -177,13 +186,16 @@ fn eeprom_read(word u32) ?u16 {
 fn read_mac() bool {
 	ral := reg_read(reg_ral0)
 	rah := reg_read(reg_rah0)
-	if ral != 0 || rah & 0xffff != 0 {
+	if (ral != 0 || rah & 0xffff != 0) && ral & 1 == 0 {
 		for i := 0; i < 4; i++ {
 			e1000_mac[i] = u8(ral >> (8 * i))
 		}
 		e1000_mac[4] = u8(rah)
 		e1000_mac[5] = u8(rah >> 8)
 		return true
+	}
+	if e1000_pch {
+		return false
 	}
 	for i := u32(0); i < 3; i++ {
 		word := eeprom_read(i) or { return false }
@@ -209,12 +221,43 @@ fn card_matches(dev &devcore.Device) bool {
 	if dev.bus != .pci || dev.vendor != intel_vendor {
 		return false
 	}
+	$if amd64 {
+		if dev.device == id_i219_v13 {
+			return dev.class == 2 && dev.subclass == 0
+		}
+	}
 	for id in supported_ids {
 		if dev.device == id {
 			return true
 		}
 	}
 	return false
+}
+
+fn network_driver() i32 {
+	return if e1000_pch { inet.driver_i219 } else { inet.driver_e1000 }
+}
+
+fn physical_link_up() bool {
+	status := reg_read(reg_status)
+	return status != u32(-1) && status & status_lu != 0
+}
+
+// The imported e1000e hardware routines use the same ordered MMIO accessors
+// as the native descriptor path.
+@[export: 'vinix_e1000e_read_reg']
+fn e1000e_read_reg(offset u32) u32 {
+	return reg_read(u64(offset))
+}
+
+@[export: 'vinix_e1000e_write_reg']
+fn e1000e_write_reg(offset u32, value u32) {
+	reg_write(u64(offset), value)
+}
+
+@[export: 'vinix_e1000e_delay_us']
+fn e1000e_delay_us(us u32) {
+	devcore.stall(u64(us) * devcore.microsecond)
 }
 
 // Register with the device core, which hands over a supported card if the
@@ -260,20 +303,33 @@ fn card_probe(mut dev devcore.Device) bool {
 	// Size the BAR with decoding off, so that the all-ones probe never lands
 	// on top of something else, then turn on memory decoding and bus
 	// mastering. The legacy interrupt stays off: this driver polls.
+	e1000_pch = card.device_id == id_i219_v13
+	if e1000_pch {
+		pm := card.capability(1)
+		if pm != 0 {
+			control := card.read[u16](u32(pm) + 4)
+			if control & 3 != 0 {
+				card.write[u16](u32(pm) + 4, control & ~u16(0x8003))
+				devcore.stall(10 * devcore.millisecond)
+			}
+		}
+	}
 	command := card.read[u16](0x4)
 	card.write[u16](0x4, command & ~u16(0x7))
 	bar := card.get_bar(0)
-	card.write[u16](0x4, (command & ~u16(1)) | 0x6 | (u16(1) << 10))
-	if !bar.is_mmio || bar.base == 0 {
+	if !bar.is_mmio || bar.base == 0 || (e1000_pch && bar.size < min_register_span) {
+		card.write[u16](0x4, command)
 		C.kprintf(c'e1000: %.*s has no memory BAR\n', i32(name.len), name.str)
 		return false
 	}
 	span := if bar.size >= min_register_span { bar.size } else { min_register_span }
 	e1000_regs = map_registers(bar.base, span)
 	if e1000_regs == 0 {
+		card.write[u16](0x4, command)
 		C.kprintf(c'e1000: could not map registers at 0x%llx\n', u64(bar.base))
 		return false
 	}
+	card.write[u16](0x4, (command & ~u16(7)) | 2 | (u16(1) << 10))
 	e1000_new_eerd = card.device_id == id_82574l
 
 	if !allocate_rings(mut dev) {
@@ -281,13 +337,15 @@ fn card_probe(mut dev devcore.Device) bool {
 		free_rings(mut dev)
 		return false
 	}
-	if !hardware_start(true) {
-		C.kprintf(c'e1000: %.*s did not come out of reset\n', i32(name.len), name.str)
+	if !hardware_start(card, true) {
+		C.kprintf(c'e1000: %.*s initialization failed\n', i32(name.len), name.str)
+		card.update_command(1 << 2, 0)
 		free_rings(mut dev)
 		return false
 	}
 
-	link := if reg_read(reg_status) & status_lu != 0 { 'up' } else { 'down' }
+	e1000_link = physical_link_up()
+	link := if e1000_link { 'up' } else { 'down' }
 	C.kprintf(c'e1000: %.*s at %llx:%llx.%llx, MAC %02llx:%02llx:%02llx:%02llx:%02llx:%02llx, link %.*s\n',
 		i32(name.len), name.str, u64(card.bus), u64(card.slot), u64(card.function),
 		u64(e1000_mac[0]), u64(e1000_mac[1]), u64(e1000_mac[2]), u64(e1000_mac[3]),
@@ -295,18 +353,25 @@ fn card_probe(mut dev devcore.Device) bool {
 
 	// Transmit has to work before attaching: DHCP sends its discover from
 	// inside attach().
-	e1000_device = unsafe { dev }
 	e1000_ready = true
-	if !inet.attach(&e1000_mac, inet.driver_e1000) {
+	if !inet.attach_if_idle(&e1000_mac, network_driver()) {
+		fence()
 		hardware_stop()
+		card.update_command(1 << 2, 0)
 		free_rings(mut dev)
 		e1000_device = unsafe { nil }
 		print('e1000: IP stack attach failed\n')
 		return false
 	}
+	if e1000_pch {
+		inet.set_link(network_driver(), e1000_link)
+	}
+	// Publish after the initial attach so carrier polling cannot race it and
+	// claim the stack before the probe has finished.
+	e1000_device = unsafe { dev }
 	// A frame arriving is what ends a sleep for a machine waiting on the
 	// network; whether it may is the administrator's choice, off by default.
-	dev.wakeup_capable = true
+	dev.wakeup_capable = !e1000_pch
 	print('e1000: ready\n')
 	return true
 }
@@ -314,7 +379,40 @@ fn card_probe(mut dev devcore.Device) bool {
 // Reset the card and program it from what the driver keeps: the station
 // address, and the rings where they already are. `first` reads the address
 // out of the card instead. Used to start it, to resume it and to reset it.
-fn hardware_start(first bool) bool {
+fn hardware_start(card &pci.PCIDevice, first bool) bool {
+	if e1000_pch {
+		// Some firmware provides the factory address only before a reset.
+		valid_mac := if first { read_mac() } else { true }
+		ret := C.vinix_e1000e_i219_prepare()
+		if ret != 0 {
+			C.kprintf(c'e1000: I219-V MAC/PHY setup failed at stage %d (status=%08x)\n', ret,
+				reg_read(reg_status))
+			C.vinix_e1000e_i219_release()
+			return false
+		}
+		if !valid_mac && !read_mac() {
+			print('e1000: I219-V has no valid station address\n')
+			C.vinix_e1000e_i219_release()
+			return false
+		}
+	} else if !reset_legacy(first) {
+		return false
+	}
+	if card.update_command(0, 1 << 2) != pci.config_ok {
+		if e1000_pch { C.vinix_e1000e_i219_release() }
+		return false
+	}
+	reg_write(reg_ral0, u32(e1000_mac[0]) | (u32(e1000_mac[1]) << 8) | (u32(e1000_mac[2]) << 16) | (u32(e1000_mac[3]) << 24))
+	reg_write(reg_rah0, u32(e1000_mac[4]) | (u32(e1000_mac[5]) << 8) | rah_av)
+	for i := u64(0); i < 128; i++ {
+		reg_write(reg_mta + i * 4, 0)
+	}
+	start_rx()
+	start_tx()
+	return true
+}
+
+fn reset_legacy(first bool) bool {
 	// Quiet the card and reset it. Firmware may have left it running: a
 	// network boot ROM, for one, does. The mask is written again after the
 	// reset, as Linux does, and reading ICR drops anything already latched.
@@ -338,13 +436,6 @@ fn hardware_start(first bool) bool {
 		e1000_mac = [u8(0x52), 0x54, 0x00, 0x12, 0x34, 0x57]!
 		print('e1000: no station address in the card or its EEPROM; using a made-up one\n')
 	}
-	reg_write(reg_ral0, u32(e1000_mac[0]) | (u32(e1000_mac[1]) << 8) | (u32(e1000_mac[2]) << 16) | (u32(e1000_mac[3]) << 24))
-	reg_write(reg_rah0, u32(e1000_mac[4]) | (u32(e1000_mac[5]) << 8) | rah_av)
-	for i := u64(0); i < 128; i++ {
-		reg_write(reg_mta + i * 4, 0)
-	}
-	start_rx()
-	start_tx()
 	return true
 }
 
@@ -440,8 +531,13 @@ fn start_tx() {
 	reg_write(reg_tdlen, tx_descriptors * u32(descriptor_bytes))
 	reg_write(reg_tdh, 0)
 	reg_write(reg_tdt, 0)
-	reg_write(reg_tipg, tipg_copper)
-	reg_write(reg_tctl, tctl_en | tctl_psp | tctl_ct | tctl_cold | tctl_rtlc)
+	if e1000_pch {
+		control := reg_read(reg_tctl) & ~u32(0x003ffff0)
+		reg_write(reg_tctl, control | tctl_en | tctl_psp | tctl_ct | (u32(63) << 12) | tctl_rtlc)
+	} else {
+		reg_write(reg_tipg, tipg_copper)
+		reg_write(reg_tctl, tctl_en | tctl_psp | tctl_ct | tctl_cold | tctl_rtlc)
+	}
 }
 
 // ── What the device core asks for ───────────────────────────────────────────
@@ -450,9 +546,10 @@ fn start_tx() {
 // and may no longer master the bus, and its memory is returned.
 fn card_remove(mut dev devcore.Device) {
 	fence()
-	inet.detach()
+	inet.detach_owned(network_driver())
 	hardware_stop()
 	dev.pci.update_command(1 << 2, 0)
+	if e1000_pch { C.vinix_e1000e_i219_release() }
 	free_rings(mut dev)
 	e1000_device = unsafe { nil }
 	dev.wakeup_capable = false
@@ -465,6 +562,7 @@ fn card_shutdown(mut dev devcore.Device) {
 	fence()
 	hardware_stop()
 	dev.pci.update_command(1 << 2, 0)
+	if e1000_pch { C.vinix_e1000e_i219_release() }
 }
 
 // For system sleep the card is stopped and everything else is kept: the
@@ -473,6 +571,12 @@ fn card_shutdown(mut dev devcore.Device) {
 fn card_suspend(mut dev devcore.Device) bool {
 	fence()
 	hardware_stop()
+	if e1000_pch {
+		e1000_link = false
+		inet.set_link(network_driver(), false)
+		dev.pci.update_command(1 << 2, 0)
+		C.vinix_e1000e_i219_release()
+	}
 	return true
 }
 
@@ -480,8 +584,8 @@ fn card_suspend(mut dev devcore.Device) bool {
 // power: nothing in it is assumed to have survived.
 fn card_resume(mut dev devcore.Device) bool {
 	command := dev.pci.read[u16](0x4)
-	dev.pci.write[u16](0x4, (command & ~u16(1)) | 0x6 | (u16(1) << 10))
-	if !hardware_start(false) {
+	dev.pci.write[u16](0x4, (command & ~u16(7)) | 2 | (u16(1) << 10))
+	if !hardware_start(dev.pci, false) {
 		return false
 	}
 	e1000_ready = true
@@ -493,7 +597,12 @@ fn card_resume(mut dev devcore.Device) bool {
 // recovers from.
 fn card_reset(mut dev devcore.Device) bool {
 	fence()
-	if !hardware_start(false) {
+	if e1000_pch {
+		e1000_link = false
+		inet.set_link(network_driver(), false)
+		dev.pci.update_command(1 << 2, 0)
+	}
+	if !hardware_start(dev.pci, false) {
 		return false
 	}
 	e1000_ready = true
@@ -564,58 +673,68 @@ pub fn send(frame voidptr, length u64) int {
 	return 0
 }
 
-fn rx_status(index u32) u32 {
-	return u32(unsafe { *&u8(e1000_rx_ring + u64(index) * descriptor_bytes + 12) })
-}
-
 // Hand every frame the card has received to the IP stack and give the buffers
 // back. Called from the scheduler's device poll, on any CPU.
 pub fn poll() {
-	if !e1000_ready {
-		return
-	}
-	// The usual answer, and it costs one read of ordinary memory. It is only
-	// a hint: the card may be on its way out on another CPU, so the ring is
-	// read through a copy of its address, and nothing is believed until the
-	// lock is held and the card is still there.
-	ring := e1000_rx_ring
-	if ring == 0 || u32(unsafe { *&u8(ring + u64(e1000_rx_next) * descriptor_bytes + 12) }) & desc_dd == 0 {
-		return
-	}
-	if !e1000_rx_lock.test_and_acquire() {
+	if !e1000_ready || !e1000_rx_lock.test_and_acquire() {
 		return
 	}
 	if !e1000_ready {
 		e1000_rx_lock.release()
 		return
 	}
+	if e1000_pch && e1000_device != unsafe { nil } {
+		now := devcore.now_ns()
+		if now - e1000_link_sample >= 100 * devcore.millisecond {
+			e1000_link_sample = now
+			link := physical_link_up()
+			if link != e1000_link {
+				e1000_link = link
+				inet.set_link(network_driver(), link)
+				C.kprintf(c'e1000: I219-V link %s\n', if link { c'up' } else { c'down' })
+			}
+			if link && inet.attach_if_idle(&e1000_mac, network_driver()) {
+				inet.set_link(network_driver(), true)
+			}
+		}
+	}
+	status_offset := if e1000_pch { u64(8) } else { u64(12) }
+	length_offset := if e1000_pch { u64(12) } else { u64(8) }
+	error_offset := if e1000_pch { u64(11) } else { u64(13) }
 	mut last := u32(0)
 	mut consumed := false
 	for n := u32(0); n < rx_descriptors; n++ {
 		index := e1000_rx_next
 		descriptor := e1000_rx_ring + u64(index) * descriptor_bytes
-		status := rx_status(index)
+		status := u32(unsafe { *&u8(descriptor + status_offset) })
 		if status & desc_dd == 0 {
 			break
 		}
 		// Only now is the rest of the descriptor, and the frame, the card's
 		// finished work.
 		dma_barrier()
-		length := u64(unsafe { *&u16(descriptor + 8) })
-		errors := u32(unsafe { *&u8(descriptor + 13) })
+		length := u64(unsafe { *&u16(descriptor + length_offset) })
+		errors := u32(unsafe { *&u8(descriptor + error_offset) })
 		if status & rx_eop == 0 {
 			// Part of a frame longer than a buffer. Long packets are off, so
 			// this should not happen; drop the pieces if it does.
 			e1000_rx_discard = true
 		} else {
-			if !e1000_rx_discard && errors & rx_error_mask == 0 && length >= 14 {
-				inet.receive(voidptr(e1000_rx_buffers + u64(index) * frame_buffer_bytes),
-					length)
+			if !e1000_rx_discard && errors & rx_error_mask == 0 && length >= 14
+				&& length <= frame_buffer_bytes {
+				inet.receive_owned(network_driver(),
+					voidptr(e1000_rx_buffers + u64(index) * frame_buffer_bytes), length)
 			}
 			e1000_rx_discard = false
 		}
 		unsafe {
-			*&u32(descriptor + 12) = 0
+			if e1000_pch {
+				// The extended write-back overwrites the DMA buffer address.
+				*&u64(descriptor) = e1000_rx_buffers_dma.bus + u64(index) * frame_buffer_bytes
+				*&u64(descriptor + 8) = 0
+			} else {
+				*&u32(descriptor + 12) = 0
+			}
 		}
 		last = index
 		consumed = true
