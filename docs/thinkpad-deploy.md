@@ -57,3 +57,25 @@ If a failure occurs after the GPT is written, inspect the saved table and new
 partition UUIDs before making further changes. If both partition images were
 verified and only firmware registration failed, the ThinkPad firmware can
 also boot `EFI/BOOT/BOOTX64.EFI` from the **Vinix Boot** partition.
+
+## ThinkPad T14 Gen 2 Ethernet
+
+The tested T14 Gen 2 Intel has an I219-V at `0000:00:1f.6`, PCI ID `8086:15fc`.
+Linux's `e1000e` selects its Tiger Lake PCH operations for this ID. Run its
+compile audit against the pinned Linux sources with:
+
+```sh
+build-support/run-v-tool.sh tests/linuxkpi/upstream_source.v fetch
+build-support/run-v-tool.sh tests/linuxkpi/audit_e1000e.v
+```
+
+The audit attempts all 11 unchanged Linux C units and retains their logs.
+The run based on `b3c3f1773` with these compatibility changes compiled 0 of 11.
+LinuxKPI still needs `rwlock_t` and task credentials required by the upstream
+networking and VFS headers. Running the driver also requires the Linux PCI
+driver and network device lifecycles, packet buffers and NAPI. The I219-V
+remains unbound in Vinix. The default kernel passed QEMU's `network-interfaces`
+test with an emulated e1000. With `LINUXKPI=1`, the same scenario hit the
+native maskable IRQ context self-test panic on both the baseline and the
+updated kernel. The audit and QEMU logs are in
+`~/.local/state/vinix/thinkpad-i219.6L6tMJfh` on the test workstation.
