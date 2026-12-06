@@ -35,8 +35,16 @@ fn check_platform() ! {
 		|| os.read_file('/sys/firmware/efi/fw_platform_size')!.trim_space() != '64' {
 		return error('boot the target into Linux x86_64 in 64-bit UEFI mode')
 	}
-	state := os.read_bytes(secure_boot)!
-	if state.len != 5 || state[4] != 0 {
+	check_secure_boot(secure_boot)!
+}
+
+fn check_secure_boot(path string) ! {
+	mut file := os.open(path)!
+	defer { file.close() }
+	// efivarfs rejects seeks. Read the four attribute bytes and the flag
+	// directly, with room for one more byte to reject malformed records.
+	mut state := []u8{len: 6}
+	if file.read(mut state)! != 5 || state[4] != 0 {
 		return error('the Vinix EFI loader requires Secure Boot to be off')
 	}
 }

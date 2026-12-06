@@ -4,6 +4,23 @@ module main
 
 import os
 
+fn test_secure_boot_reads_a_non_seekable_stream() {
+	directory := run(['mktemp', '-d', os.join_path(os.temp_dir(), 'vinix-efi-test.XXXXXXXX')])!.trim_space()
+	defer { os.rmdir_all(directory) or { panic(err) } }
+	path := os.join_path(directory, 'SecureBoot')
+	run(['mkfifo', path])!
+	writer := spawn os.write_bytes(path, [u8(6), 0, 0, 0, 0])
+	check_secure_boot(path)!
+	writer.wait()!
+	os.rm(path)!
+	for record in [[u8(6), 0, 0, 0, 1], [u8(6), 0, 0, 0], [u8(6), 0, 0, 0, 0, 0]] {
+		os.write_bytes(path, record)!
+		if _ := check_secure_boot(path) {
+			assert false, 'accepted an enabled or malformed Secure Boot record'
+		}
+	}
+}
+
 fn test_gap_aligns_and_preserves_existing_partitions() {
 	table := PartitionTable{
 		firstlba:   34
