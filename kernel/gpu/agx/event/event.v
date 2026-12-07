@@ -46,6 +46,11 @@ pub fn configure_event_manager(stamp_va u64, stamp_phys u64, fw_stamp_va u64,
 	if stamp_va == 0 || stamp_phys == 0 || fw_stamp_va == 0 || fw_stamp_phys == 0 {
 		return false
 	}
+	// Keep the same lock for reset and waiting scans. Reject live replacement
+	// before touching either candidate backing array.
+	gpu_event_mgr.lock.acquire()
+	defer { gpu_event_mgr.lock.release() }
+	if gpu_event_mgr.initialized { return false }
 	unsafe {
 		C.memset(voidptr(fw_stamp_phys + higher_half), 0, u64(max_stamps) * stamp_size)
 		// Match EventManager::new: each driver's initial counter identifies
@@ -55,13 +60,14 @@ pub fn configure_event_manager(stamp_va u64, stamp_phys u64, fw_stamp_va u64,
 			katomic.store(mut stamp, i << 24)
 		}
 	}
-	gpu_event_mgr = EventManager{
-		stamp_base: stamp_va
-		stamp_phys: stamp_phys
-		fw_stamp_base: fw_stamp_va
-		fw_stamp_phys: fw_stamp_phys
-		initialized: true
+	for i := u32(0); i < max_stamps; i++ {
+		gpu_event_mgr.stamps[i] = StampState{}
 	}
+	gpu_event_mgr.stamp_base = stamp_va
+	gpu_event_mgr.stamp_phys = stamp_phys
+	gpu_event_mgr.fw_stamp_base = fw_stamp_va
+	gpu_event_mgr.fw_stamp_phys = fw_stamp_phys
+	gpu_event_mgr.initialized = true
 	return true
 }
 
@@ -80,19 +86,19 @@ pub fn reset_event_manager() {
 }
 
 pub fn event_manager_ready() bool {
+	gpu_event_mgr.lock.acquire()
+	defer { gpu_event_mgr.lock.release() }
 	return gpu_event_mgr.initialized
 }
 
 // Allocate a stamp slot. Returns the slot index, or none if all slots
 // are in use.
 pub fn (mut em EventManager) alloc_stamp() ?u32 {
-	if !em.initialized {
-		return none
-	}
 	em.lock.acquire()
 	defer {
 		em.lock.release()
 	}
+	if !em.initialized { return none }
 
 	for i := u32(0); i < max_stamps; i++ {
 		if !em.stamps[i].in_use {
@@ -148,6 +154,9 @@ pub fn (mut em EventManager) retain_stamp(index u32) bool {
 
 // Return the GPU virtual address of a stamp slot.
 pub fn (em &EventManager) get_stamp_addr(index u32) u64 {
+	mut owned := unsafe { em }
+	owned.lock.acquire()
+	defer { owned.lock.release() }
 	if !em.initialized || index >= max_stamps {
 		return 0
 	}
@@ -155,6 +164,9 @@ pub fn (em &EventManager) get_stamp_addr(index u32) u64 {
 }
 
 pub fn (em &EventManager) get_fw_stamp_addr(index u32) u64 {
+	mut owned := unsafe { em }
+	owned.lock.acquire()
+	defer { owned.lock.release() }
 	if !em.initialized || index >= max_stamps {
 		return 0
 	}
@@ -162,7 +174,9 @@ pub fn (em &EventManager) get_fw_stamp_addr(index u32) u64 {
 }
 
 // Associate a DMA fence with a stamp slot. The fence will be signaled
-// when the stamp value is observed during completion scanning.
+// when the stamp value is observed during completion scanning. The borrowed
+// fence must outlive its slot; signaling runs under em.lock and must not
+// reenter this event manager.
 pub fn (mut em EventManager) set_fence(index u32, fence &syncobj.DmaFence) {
 	if index >= max_stamps {
 		return
@@ -173,6 +187,7 @@ pub fn (mut em EventManager) set_fence(index u32, fence &syncobj.DmaFence) {
 		em.lock.release()
 	}
 
+	if !em.initialized || !em.stamps[index].in_use { return }
 	em.stamps[index].fence = unsafe { fence }
 }
 
@@ -187,6 +202,7 @@ pub fn (mut em EventManager) set_expected(index u32, value u32) {
 		em.lock.release()
 	}
 
+	if !em.initialized || !em.stamps[index].in_use { return }
 	em.stamps[index].value = value
 	em.stamps[index].completed = false
 	em.stamps[index].armed = true
@@ -197,14 +213,14 @@ pub fn (mut em EventManager) set_expected(index u32, value u32) {
 // fence if the written value matches or exceeds the expected value.
 // Returns true if the stamp has completed.
 pub fn (mut em EventManager) check_completion(index u32) bool {
-	if !em.initialized || index >= max_stamps {
+	if index >= max_stamps {
 		return false
 	}
 	em.lock.acquire()
 	defer {
 		em.lock.release()
 	}
-	if !em.stamps[index].in_use || !em.stamps[index].armed {
+	if !em.initialized || !em.stamps[index].in_use || !em.stamps[index].armed {
 		return false
 	}
 	if em.stamps[index].completed {
@@ -230,14 +246,14 @@ pub fn (mut em EventManager) check_completion(index u32) bool {
 
 // Advance one event in the firmware's 0x100-unit sequence space.
 pub fn (mut em EventManager) next_stamp_value(index u32) ?u32 {
-	if !em.initialized || index >= max_stamps {
+	if index >= max_stamps {
 		return none
 	}
 	em.lock.acquire()
 	defer {
 		em.lock.release()
 	}
-	if !em.stamps[index].in_use { return none }
+	if !em.initialized || !em.stamps[index].in_use { return none }
 
 	value := em.stamps[index].value + u32(0x100)
 	em.stamps[index].value = value
@@ -250,13 +266,11 @@ pub fn (mut em EventManager) next_stamp_value(index u32) ?u32 {
 // event processing path (e.g., after receiving a firmware event channel
 // notification) to batch-check and signal fences.
 pub fn (mut em EventManager) scan_completions() {
-	if !em.initialized {
-		return
-	}
 	em.lock.acquire()
 	defer {
 		em.lock.release()
 	}
+	if !em.initialized { return }
 
 	for i := u32(0); i < max_stamps; i++ {
 		if !em.stamps[i].in_use {
