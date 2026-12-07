@@ -9,7 +9,7 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 
 ## aarch64
 
-270/312 baseline calls have a non-vacant dispatch (excluding known unavailable BPF/rseq).
+271/312 baseline calls have a non-vacant dispatch (excluding known unavailable BPF/rseq).
 
 | Number | Linux name | Handler | Dispatch status | Registered by |
 | --- | --- | --- | --- | --- |
@@ -297,7 +297,7 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | 291 | statx | `syscall_linux_statx` | wired; unqualified | `kernel/syscall/table/syscall_table_arm64.v:init_syscall_table` |
 | 292 | io_pgetevents | `vacant` | unavailable |  |
 | 293 | rseq | `vacant` | unavailable |  |
-| 294 | kexec_file_load | `vacant` | unavailable |  |
+| 294 | kexec_file_load | `storage_kexec_file_load` | wired; unqualified | `kernel/syscall/table/storage_arm64.v:init_storage_syscalls` |
 | 424 | pidfd_send_signal | `userland.syscall_pidfd_send_signal` | wired; unqualified | `kernel/syscall/table/syscall_table_arm64.v:init_syscall_table` |
 | 425 | io_uring_setup | `vacant` | unavailable |  |
 | 426 | io_uring_enter | `vacant` | unavailable |  |
@@ -720,9 +720,9 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | --- | --- |
 | `kernel/c/pthread.h` | `349a5a9d0b696749923c0632cd28a42e52d41bdc067d31d53fb686ce48f353d2` |
 | `kernel/event/event.v` | `9a8379885ddd62cb6ccdccf9379755652a9211d33d01d4b6d7f69f7e30dc0373` |
-| `kernel/file/file.v` | `17e97308c5d0ef1ce71f55099d61968b7467a946399d376f3802b240691f7cee` |
+| `kernel/file/file.v` | `6d50536fc2a3d48ae235d9af0af1aa9b819439c17f26cf9d615ede2194b368f1` |
 | `kernel/file/perf_event.v` | `f6b6502afe3283322d26f50b1cddc7dd7621fb6a84f0bc3e7ebff6d3aaf3bc2e` |
-| `kernel/fs/cachestat.v` | `a91f13d49f8fddfd26f3acf44014ccafec290ccfdae0865ec17e5fdfe424ab11` |
+| `kernel/fs/cachestat.v` | `dbe62516031e64adb974c647ba6f88d9b08908625f65ba5d70bed35bab0ce17c` |
 | `kernel/fs/memfd_policy.v` | `33534ea5547c7d52ce3fbb2d0d195955d60351b065ec992549496b6b9b7cc1f2` |
 | `kernel/fs/mount.v` | `3ff02cd758e77c8edfe167478fd752a170a01fb378fbbdc9608e88e9d2979aff` |
 | `kernel/fs/mount_policy.v` | `8ac39791e4d1a2139da5510ecb4de5737665c405be0b671fe8825dbbf95e4ae4` |
@@ -730,24 +730,24 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/fs/move_mount.v` | `999840de5cb64d6699ad11bb1b4231bc4e92be72665654460852f1aa26707bcf` |
 | `kernel/fs/namespaces.v` | `103e08343fb43a520807f500c0aec549141b8a20b4d8a527896e4a2294f9dfea` |
 | `kernel/fs/open_tree.v` | `0c194f803b90388619ffe76caf0a63f6444b6b6e00edf138acfb267e607212d1` |
-| `kernel/fs/procfs.v` | `8a63f83acdad2c9eae4ffb363e4d2d8df62e2d0a6308899ffca0c9b3e3c496fa` |
+| `kernel/fs/procfs.v` | `e7f2b4bd0bc88036ba95c49f1c125abf57728f84ed3c26a2d80612d249a86bf9` |
 | `kernel/fs/removed.v` | `b9da77e43848e2a691b7c01245d705f5f1240592d633c63f1675979e296ba435` |
 | `kernel/fs/stat.v` | `0dba3a52ea2974c2a5999c86afa110c24f82600b215733c2398c24db59a46a72` |
 | `kernel/fs/statmount.v` | `82bc993d71311a804006c2f04f6e03afe1cc2e7e52bf8eec7df6d9cfd5f4b9d2` |
-| `kernel/fs/sysfs.v` | `197e20b5b28b41d415e1d907175f4510f670f64174b4c8a82d409bf25c324cfa` |
+| `kernel/fs/sysfs.v` | `86f975d827171d39dc00e2cd4cf459ad78adef58bfc7ab43ce50d0e7d9a913ed` |
 | `kernel/fs/sysfs_numa.v` | `85b05aacc4debf0b40ef2bdfa9afd4b126ec4dbf8f8e9d0fed63a8a2b5cfe9ed` |
-| `kernel/fs/tmpfs.v` | `3c266bdad76ac22eadb11a0b1c938350a43d53411d9023715578ee904f30a09d` |
-| `kernel/fs/vfs.v` | `14af54ccccc7db96d9742dede0451939e76be488b125ce459f5a88056b68a989` |
+| `kernel/fs/tmpfs.v` | `859ce434636510f7542c116b5d59c73beb6bdf5b030a5d470b218bd844b0047c` |
+| `kernel/fs/vfs.v` | `9c9635e9511463c736407359fd31a34cf5b5307771d872389f9451578098d0c9` |
 | `kernel/futex/futex.v` | `ba169c793303a61f0d482b8faa6bc2374c4465d2d373a20dceb7cc4abe7176bd` |
 | `kernel/futex/futex2.v` | `a8b0642f5884e85ade87c3466e5fb05fc5e4f2f3e7d124a9d56646cb83bb83bf` |
 | `kernel/futex/pi.v` | `69a0a836bcaba1fc18b7e3298d31cb848f885798e37a8d6fdd095b910ba073ba` |
-| `kernel/kbudget/budget.v` | `980b9ae894bda6376f920e22bbca0aa953e02bd0349977bfe054a24580869b06` |
-| `kernel/kprint/kprint_amd64.v` | `fac3ed46448ec9e481dd44c2d8b715834087b2175374974170a2e0ce2286076b` |
+| `kernel/kbudget/budget.v` | `b6ba160b8985738f10748f5c1dbc6800196ecb240fe8dd9a7af97951d50ead03` |
+| `kernel/kprint/kprint_amd64.v` | `85a3a249afd28d61ac278390cb29d261ba46f8fc173387b327eacc55485a0864` |
 | `kernel/kprint/kprint_arm64.v` | `f7745a82aa8e57c8bfcb12697c29be47ce77c07feee6755150687ea78a4f113c` |
-| `kernel/kprint/printf_policy.v` | `76842880f6f9ad86c2c52b3e06a2ddf6ece110296d3ebd524a78a47d7316a0e2` |
+| `kernel/kprint/printf_policy.v` | `90945f01a8f7773ac27ddc3f047b90d39f3a0f484e3d098ff8e4da05e2436f8c` |
 | `kernel/lib/stubs/pthread.v` | `01fbf5114665adc10e951c3ec4d1e7ea6b25180b0b43f505fa44e39f8f41d500` |
-| `kernel/main_amd64.v` | `2982fb785aabd46ea11763f2618366d26e55d2db46c785b401468dadd0a2a380` |
-| `kernel/main_arm64.v` | `267d96044f31653f8f2d754e60d19a7cbd4c35ec87964b566508279522dcb302` |
+| `kernel/main_amd64.v` | `4711a7a98c4a023f69b30d583cfb1c1c66ab64c64068c6ea47c3cbe7718e59a5` |
+| `kernel/main_arm64.v` | `659fa4b6dad79f2acf0159594f351f6f0d498c11ec9edf707b54991aaa0d96c0` |
 | `kernel/memory/activity_amd64.v` | `bdce4cb065487a63d0b4e6c27ff331cd01cdd7b29ebd08919bc744f80ecc0535` |
 | `kernel/memory/activity_arm64.v` | `5ce679627ddaad370d7f7c87ffa7751f2573fa9988ceac82abba5677dd124941` |
 | `kernel/memory/mmap/immutable.v` | `2c4bebf1689d8dab9e4fb720813db3a4d9cff0571209ea79d4e14426dcf2e244` |
@@ -755,7 +755,7 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/memory/mmap/linux.v` | `672446cd0323116725223db5a9a8849a7760ba9ed3b98098b275972480c12b02` |
 | `kernel/memory/mmap/lock.v` | `ed62d24aad9c905dc291995dde114ef0ecb943746f034e66df09b5883b7711d8` |
 | `kernel/memory/mmap/mempolicy.v` | `eded0c2524b35c50ab030f2efbee25ebf09f4d76c0ba9e1bc266fe7fcc0452d8` |
-| `kernel/memory/mmap/mmap.v` | `2c59cb3a637187ad070d13a3ebe49aa15e293e08c3e22f9fffdb391ad06310f2` |
+| `kernel/memory/mmap/mmap.v` | `840087c22a6c165af585bdcdbb5ae0697aae407676685a1f06dbadc711204a79` |
 | `kernel/memory/mmap/mmap_amd64.v` | `1ee842a95d2d9fe094c6d0981395488dba7acd4aa73c9a3d5c1ebb11a2e1d06e` |
 | `kernel/memory/mmap/mmap_arm64.v` | `d9b29ef5d05c252aea2762b05098a44f148992cd654633cf9d5fe19c2a69fcfc` |
 | `kernel/memory/mmap/page_in.v` | `f37b556992669a62f673fca054c7741bb2d2b15613f309438d9c08b9c5efc0f9` |
@@ -766,17 +766,17 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/memory/mmap/remap_file.v` | `bbaf9dd7a1c9622318b20ec474e99092712378681ce735c632dd775736bb614f` |
 | `kernel/memory/mmap/seal.v` | `b2993dce142c0e59f7f5b5144fea491e5c8c1b973e9ae42ff77069a200b7bce8` |
 | `kernel/memory/mmap/shared_policy.v` | `5bd3e27f9cffb32840987cf10f388f3fdfd91e7556b883c967079524957cdad7` |
-| `kernel/memory/physical.v` | `bd28de5502a609afea9c71dc547a771fc14b6b3e3ac0a093a8f0d57bd9f7e5c5` |
+| `kernel/memory/physical.v` | `fe688cbe09fee5134c9e875dd0e7beef1bde5d52c36b4b47ba61dac588acd43a` |
 | `kernel/memory/physical_numa.v` | `f0cbc30dbeb2ee099c63a0b27835d8f740a1ef565af95f23ace9da6f48156658` |
 | `kernel/memory/slab.v` | `10fb53c07ba105ff216027c7e0d9d9bc9b419a500e5b8963537d7a4ac4fa8367` |
 | `kernel/memory/table_budget.v` | `5c5b5edfeff6ffcf5381d4b2d7f074df1dc3a1080ec24ec2375bb5f20ddfe88c` |
 | `kernel/memory/virtual.v` | `5299cd94992e338b4d97c73c1e6fc8e38874f50ce4e8c089e1e8e19863c04dfd` |
-| `kernel/memory/virtual_amd64.v` | `483bb2e7ac7a1248c6f09e182a8f27b8a250f4b3e4aeba2642b4be300b00bb9d` |
+| `kernel/memory/virtual_amd64.v` | `4e31c3bf7e9873ee7c93d62eff4d931941070b773f8d9112acacbc30e6e60088` |
 | `kernel/memory/virtual_arm64.v` | `3ee71d77de411dd1e6e9edf24a68976a315c889610aae4c88346a20379bbeba4` |
 | `kernel/numa/numa.v` | `c0a2952813ce1f5ccc83e2ef788fe024c3a1476aacb31c5cfa1a195b8869dcfa` |
 | `kernel/numa/range_policy.v` | `7c7082d3b78b23eb8a5add9ca14dc44bca04fc8072016e3dcd8d209ef401149b` |
 | `kernel/numa/shared_policy.v` | `585554fe064ac27cb069ede7793201912c06b3fc6aee8034a57991bc2552d811` |
-| `kernel/pipe/pipe.v` | `fd5941aedfd8345f76940db898cae368659dd9ffb8e8c7b8f20b083c7fbac292` |
+| `kernel/pipe/pipe.v` | `e9f6108f67b04779e6b6dc2c9309f4a9bf0e69e4173a65b87cea3bbd2f523199` |
 | `kernel/pipe/usercopy.v` | `7af5925a4de313f7d8847269f2e07a293cbfb9c585eeaf2ab926d712983cad9b` |
 | `kernel/proc/container.v` | `7c0bec754e257d69291f3e2302ba9d68ab5c9e5b7fb16aa7e3ae812447ab6ab2` |
 | `kernel/proc/inspect.v` | `9a83545d8e3773608234be3043958f2b49e4cad934fc8199521305c51d183fe3` |
@@ -793,17 +793,17 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/proc/thread_attach.v` | `82bd0e99771585e9cc56d2e1b4c71cbc75ef899f437e4c783b356517c1e05bc1` |
 | `kernel/resource/cache.v` | `178a229c7b0d2b9faa1ec6fa9079be74d44233e238d0b4cd2f1523578d9a5ffa` |
 | `kernel/resource/numa_policy.v` | `4584ba61c073b9832607bcdfc6ec941cc360457648069fabd52ca5d6f158b418` |
-| `kernel/resource/resource.v` | `733418b5911430a386d0ff6aab152dc928a92a68c2cf3b6562a4b11545d8278a` |
+| `kernel/resource/resource.v` | `2158ee06ba47234a15658474c06f2fa514f88552f5235e2ab6d9992228a9a10a` |
 | `kernel/sched/inherit.v` | `efb3e2767be81c4064db53948dbf229c09118bfc05482ef7b39e678df18e2f82` |
 | `kernel/sched/reap.v` | `58ba75716ed70697e25209943e38d798b8b4f297a4b8d8e5eb63a38d21411423` |
 | `kernel/sched/sched_amd64.v` | `f73674fb4b1320af2fd5cc549db21d5e335cb54aefd8464bb90d80c7122587d7` |
-| `kernel/sched/sched_arm64.v` | `5619d2631de6c5cad39a50176888f5162c5ce248b6c98c5220c82c89430e0ca2` |
+| `kernel/sched/sched_arm64.v` | `6d71bd245678264310f00ec90823c8a1e12649476d2832874a819e3c1cc4efa6` |
 | `kernel/socket/unix/unix.v` | `b2be69d040eece5050c0a0c5de96ecb00b14ad1476f299ea0e87dfe7a0642368` |
 | `kernel/syscall/table/clock_control_amd64.v` | `d0f57fad9e51eddcf3805bef72e885c7ac160e2e25a67e7a032ac54c4a2ea712` |
 | `kernel/syscall/table/clock_control_arm64.v` | `d68badaf3327b07ec56fd424204fda71615ac7f3387d0c7fa1823be83d42969b` |
 | `kernel/syscall/table/container.v` | `2c3ac96ebc1b8213bc293b71acb79404e89e3b8f7f31594bbf034e41b7645e39` |
 | `kernel/syscall/table/container_arm64.v` | `13b4623072c1c966af706d8f8954c7273f5827ee912247496e80154ad4a6dc36` |
-| `kernel/syscall/table/linux_common.v` | `213c612fb0c41f01acf691667601dbdf8bcaf58eddbddd60c5599479abadde8e` |
+| `kernel/syscall/table/linux_common.v` | `003c24ea3538a9f4a970515468a9c11409929e27cd1aa21ec5be9e5967144f91` |
 | `kernel/syscall/table/linux_compat.v` | `e858670f253704374f82d5a8469ed32412580df6b1987b4615710ea5a2b85984` |
 | `kernel/syscall/table/linux_table_amd64.v` | `09a2913b11883f0348ec30fa8a2a129045970229e88ed9c0bb3d64d2ac3d2e0b` |
 | `kernel/syscall/table/mempolicy.v` | `50791a68d9442a6780668d50d55e2460f829ec402dca62fa3831aa9b22d58c46` |
@@ -813,7 +813,7 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/syscall/table/process_madvise.v` | `ec71833c8a6cb05f99bcd5b48a06acc09010a8289f617fcd11d0e39c0ad7dde3` |
 | `kernel/syscall/table/security_amd64.v` | `5b6929162ebb0682c2c98cf9aab4cf12aa62021576b898ec60ab804b2a63749a` |
 | `kernel/syscall/table/storage_amd64.v` | `ad3b72a321de8a00e39b1584e1ef2cdcff73157cbe1a99f4b9350ffd342bfb63` |
-| `kernel/syscall/table/storage_arm64.v` | `e4e8be0aa3679c61a824290f2741e91d8172b8cad4d291448602d5468e983da6` |
+| `kernel/syscall/table/storage_arm64.v` | `9caeeca40b81c48a9f5d187d8eb277a8b029723162197160e6b4b1fe0b335b1c` |
 | `kernel/syscall/table/syscall_table_arm64.v` | `16ebdb4d6d0cb0121c21cdf0cac3d3d3abae3a4b55c2fd010b11dd986f6c9af2` |
 | `kernel/syscall/table/sysv_message.v` | `0c7c2f8912ab1903a717699975d954352d0ab8350d74915fde581a957ca7323d` |
 | `kernel/syscall/table/trace_amd64.v` | `2b7977a7d687e5fc6e6190a71bea37aca8d0aca586a782951a27a35278444a2b` |
@@ -828,8 +828,8 @@ See [behavior and runtime matrix](linux-posix-compatibility.md) for qualificatio
 | `kernel/userland/linux_signal_amd64.v` | `774da4d91661caa55d8b24f05cc30600e7b9aed6a765a7363fd58b1048f94c8e` |
 | `kernel/userland/linux_task.v` | `60fd1a465da1c29f964879a0b9619833efe9b14178552eb1f620588fc48cb4ac` |
 | `kernel/userland/seccomp_signal.v` | `b6fb6b23e10c8663d88b6d3fd6794eae1d906e162797b0c298e9bc674182f1f4` |
-| `kernel/userland/userland.v` | `0fd863836138a1c18e7a801e1350099fda65d2e75539a90535fc9fb54942143f` |
-| `kernel/userland/userland_arm64.v` | `93fd83444ed44df472c366dc0f27cdee6e7758c11a9acc36a35d1cfdd9d79c8a` |
+| `kernel/userland/userland.v` | `193b051acdfaa0dcc530cc2228055d66818c350be7569cbe81e1832ec2745913` |
+| `kernel/userland/userland_arm64.v` | `215fc6c9ffc9b7e2b725962a38b84694d1209dc673526c2794a742f5c27c4b36` |
 | `kernel/vmstorage/storage.v` | `df6ee1fc37aa7858401f19576d8f450278987acfc3f083f956e8e750174cea7d` |
 | `tools/linux-compat/coverage.v` | `c2af1d3daa1582eb16bfe88b0bd474a85eb6ddc497d698b915c4ab11806cce7d` |
 | `tools/linux-compat/reference/aarch64-syscall.h` | `7b20fe57bf92c6b3cf800d4f83998419e92e19a88ead2d57c89c5725e0cfb816` |
