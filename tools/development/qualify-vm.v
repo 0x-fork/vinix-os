@@ -7,6 +7,7 @@ import json2
 import net
 import net.unix
 import os
+import qmpclient
 import sourcecommand
 import time
 import tools.development.vmfixture.guestsetup
@@ -80,6 +81,35 @@ fn check_agent(cli string, root string, state string) ! {
 	println('Guest agent ${version} returned Alpine OS details and network interfaces')
 }
 
+fn check_resources(ssh []string, config vmcore.Config, root string, state string) ! {
+	mut monitor := qmpclient.connect_checked(state + '/qmp.sock',
+		time.sys_mono_now() + u64(5 * time.second), unsafe { nil })!
+	defer { monitor.close() }
+	cpus := monitor.request('query-cpus-fast', {})!
+	memory := monitor.request('query-memory-size-summary', {})!
+	os.write_file(root + '/qmp-cpus.json', json2.encode(cpus) + '\n')!
+	os.write_file(root + '/qmp-memory.json', json2.encode(memory) + '\n')!
+	if cpus.as_array().len != config.cpus || memory.as_map()['base-memory']!.i64() != i64(config.memory_mib) * 1024 * 1024 {
+		return error('QMP resources differ from the VM configuration')
+	}
+	readback := command([...ssh, 'grep "^MemTotal:" /proc/meminfo && cat /sys/devices/system/cpu/online'], 15)!
+	os.write_file(root + '/ssh-resources.txt', readback + '\n')!
+	lines := readback.split_into_lines()
+	online := if config.cpus == 1 { '0' } else { '0-${config.cpus - 1}' }
+	if lines.len != 2 || lines[1] != online { return error('guest online CPUs differ from the VM configuration') }
+	fields := lines[0].fields()
+	if fields.len != 3 || fields[0] != 'MemTotal:' || fields[2] != 'kB' {
+		return error('invalid guest memory total')
+	}
+	usable_kib := fields[1].int()
+	configured_kib := config.memory_mib * 1024
+	// Linux reserves part of the physical address space before reporting MemTotal.
+	if usable_kib < configured_kib * 7 / 8 || usable_kib > configured_kib {
+		return error('guest memory differs from the VM configuration')
+	}
+	println('Guest confirmed ${config.cpus} online vCPUs and ${usable_kib} KiB usable with ${config.accelerator}')
+}
+
 fn verify_guest(cli string, config vmcore.Config, root string, state string) ! {
 	mut owner := os.new_process(cli)
 	owner.set_args(['start-install', state])
@@ -102,23 +132,24 @@ fn verify_guest(cli string, config vmcore.Config, root string, state string) ! {
 	}
 	prepare_guest(mut owner, cli, config, state)!
 	check_agent(cli, root, state)!
-	ssh_proof := command(['ssh', '-F', '/dev/null', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
+	ssh := ['ssh', '-F', '/dev/null', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
 		'-o', 'IdentityAgent=none', '-o', 'StrictHostKeyChecking=yes', '-o',
 		'UserKnownHostsFile=${root}/known_hosts', '-o', 'GlobalKnownHostsFile=/dev/null', '-o',
-		'ConnectTimeout=5', '-i', root + '/client', '-p', config.ssh_port.str(), 'vmcheck@127.0.0.1',
-		guestsetup.readback], 15)!
+		'ConnectTimeout=5', '-i', root + '/client', '-p', config.ssh_port.str(), 'vmcheck@127.0.0.1']
+	ssh_proof := command([...ssh, guestsetup.readback], 15)!
 	if ssh_proof + '\n' != guestsetup.share_proof
 		|| os.read_file(root + '/share/share-proof')! != guestsetup.share_proof {
 		return error('wrong SSH share readback or the host share changed')
 	}
 	os.write_file(root + '/ssh-readback.txt', ssh_proof + '\n')!
+	check_resources(ssh, config, root, state)!
 	command([cli, 'stop', state], 15)!
 	owner.wait()
 	if owner.code != 0 { return error('VM manager return code ${owner.code}') }
 	println('Authenticated loopback SSH and read-only 9p passed on ${config.architecture}')
 }
 
-fn qualify(architecture string, accelerator string, firmware string, iso devcore.Pin, repo string, destination string) ! {
+fn qualify(architecture string, accelerator string, firmware string, iso devcore.Pin, repo string, destination string, memory_mib int, cpus int) ! {
 	devcore.verify(iso)!
 	devcore.fresh_directory(os.abs_path(destination))!
 	root := os.real_path(destination)
@@ -141,7 +172,8 @@ fn qualify(architecture string, accelerator string, firmware string, iso devcore
 	config := vmcore.Config{
 		architecture:     architecture
 		accelerator:      accelerator
-		memory_mib:       768
+		memory_mib:       memory_mib
+		cpus:             cpus
 		disk_size_mib:    128
 		qemu:             pin(os.find_abs_path_of_executable('qemu-system-${architecture}')!)!
 		qemu_img:         pin(os.find_abs_path_of_executable('qemu-img')!)!
@@ -169,16 +201,25 @@ fn qualify(architecture string, accelerator string, firmware string, iso devcore
 }
 
 fn main() {
-	if os.args.len != 8 || os.args[1] !in ['aarch64', 'x86_64'] || os.args[2] !in [
+	if os.args.len !in [8, 10] || os.args[1] !in ['aarch64', 'x86_64'] || os.args[2] !in [
 		'hvf',
 		'tcg',
 		'kvm',
 	] {
-		eprintln('Usage: qualify-vm ARCH ACCEL FIRMWARE-DIR ALPINE-ISO SHA256 APK-REPO FRESH-DIR')
+		eprintln('Usage: qualify-vm ARCH ACCEL FIRMWARE-DIR ALPINE-ISO SHA256 APK-REPO FRESH-DIR [MEMORY_MIB CPUS]')
 		exit(2)
 	}
+	mut memory_mib, mut cpus := 768, 2
+	if os.args.len == 10 {
+		memory_mib, cpus = os.args[8].int(), os.args[9].int()
+		if memory_mib < 64 || memory_mib > 65536 || cpus < 1 || cpus > 64
+			|| memory_mib.str() != os.args[8] || cpus.str() != os.args[9] {
+			eprintln('Provide a whole memory size from 64 through 65536 MiB and a vCPU count from 1 through 64')
+			exit(2)
+		}
+	}
 	iso := devcore.Pin{os.real_path(os.args[4]), os.args[5]}
-	qualify(os.args[1], os.args[2], os.args[3], iso, os.real_path(os.args[6]), os.args[7]) or {
+	qualify(os.args[1], os.args[2], os.args[3], iso, os.real_path(os.args[6]), os.args[7], memory_mib, cpus) or {
 		eprintln(err)
 		exit(1)
 	}
