@@ -40,6 +40,9 @@ pub mut:
 	readers   int
 	writers   int
 	event     eventstruct.Event
+	// A splice to a non-pipe destination has copied the head into scratch
+	// space. Readers wait until it accounts for the destination's write.
+	read_reserved bool
 	// Named FIFOs, from mknod(2), count the ends as they are opened rather
 	// than starting with one of each, and remember how many times each end has
 	// been opened so that a blocking open can wait for the other side.
@@ -74,10 +77,12 @@ fn (mut this Pipe) poll_status(access int) int {
 	defer { this.l.release() }
 	// Named FIFO hangups need per-open writer-generation accounting. Preserve
 	// their existing path here; this callback qualifies anonymous endpoints.
-	if this.fifo { return this.status }
+	if this.fifo {
+		return if this.read_reserved { this.status & ~file.pollin } else { this.status }
+	}
 	mut ready := 0
 	if access == resource.o_rdonly || access == resource.o_rdwr {
-		if this.used != 0 { ready |= file.pollin | 0x40 } // RDNORM
+		if this.used != 0 && !this.read_reserved { ready |= file.pollin | 0x40 } // RDNORM
 		if this.writers == 0 { ready |= file.pollhup }
 	}
 	if access == resource.o_wronly || access == resource.o_rdwr {
@@ -301,50 +306,36 @@ fn (mut this Pipe) read(_handle voidptr, buf voidptr, _loc u64, _count u64) ?i64
 	handle := unsafe { &file.Handle(_handle) }
 	// Kernel-internal callers can read a named FIFO without an open handle.
 	nonblocking := _handle != unsafe { nil } && handle.flags & resource.o_nonblock != 0
-	return this.read_with_mode(buf, _count, nonblocking)
+	return this.read_with_mode(buf, _count, nonblocking, false)
 }
 
-fn (mut this Pipe) read_with_mode(buf voidptr, requested u64, nonblocking bool) ?i64 {
+fn (mut this Pipe) read_with_mode(buf voidptr, requested u64, nonblocking bool, reserve bool) ?i64 {
 	// A zero-byte read neither waits for data nor changes readiness. The
 	// descriptor layer has already checked the access mode and MAC policy.
 	if requested == 0 { return 0 }
-	mut count := requested
-
 	this.l.acquire()
 	defer {
 		this.l.release()
 	}
 
 	this.wait_readable_locked(nonblocking)?
-	if this.used == 0 { return 0 }
-
-	if this.used < count {
-		count = this.used
-	}
-
-	// Calculate sizes before and after wrap-around and new ptr location
-	mut before_wrap := u64(0)
-	mut after_wrap := u64(0)
-	mut new_ptr_loc := u64(0)
-	if this.read_ptr + count > this.capacity {
-		before_wrap = this.capacity - this.read_ptr
-		after_wrap = count - before_wrap
-		new_ptr_loc = after_wrap
+	count := this.peek_locked(buf, requested)
+	if count == 0 { return 0 }
+	if reserve {
+		this.read_reserved = true
 	} else {
-		before_wrap = count
-		after_wrap = 0
-		new_ptr_loc = this.read_ptr + count
-		if new_ptr_loc == this.capacity {
-			new_ptr_loc = 0
-		}
+		this.consume_read_locked(count)
+		event.trigger(mut this.event, false)
 	}
+	return i64(count)
+}
 
-	unsafe { C.memcpy(buf, &this.data[this.read_ptr], before_wrap) }
-	if after_wrap != 0 {
-		unsafe { C.memcpy(voidptr(u64(buf) + before_wrap), this.data, after_wrap) }
+// The caller holds the pipe lock and has checked that count bytes are queued.
+fn (mut this Pipe) consume_read_locked(count u64) {
+	this.read_ptr += count
+	if this.read_ptr >= this.capacity {
+		this.read_ptr -= this.capacity
 	}
-
-	this.read_ptr = new_ptr_loc
 	this.used -= count
 
 	if this.used == 0 {
@@ -353,18 +344,26 @@ fn (mut this Pipe) read_with_mode(buf voidptr, requested u64, nonblocking bool) 
 	if this.used < this.capacity {
 		this.status |= file.pollout
 	}
-	event.trigger(mut this.event, false)
+}
 
-	return i64(count)
+// The splice caller pins the source description through the destination write.
+fn (mut this Pipe) finish_splice_read(count u64) {
+	this.l.acquire()
+	defer { this.l.release() }
+	if count != 0 {
+		this.consume_read_locked(count)
+	}
+	this.read_reserved = false
+	event.trigger(mut this.event, count == 0)
 }
 
 // The caller holds the pipe lock and retains it on every return.
 fn (mut this Pipe) wait_readable_locked(nonblocking bool) ? {
-	for katomic.load(&this.used) == 0 {
+	for this.read_reserved || this.used == 0 {
 		// EOF begins only after the last write-side open-file description is
 		// gone. The resource refcount also includes readers, so it cannot tell
 		// this apart once shells have made more than one pipe endpoint.
-		if this.writers == 0 {
+		if this.used == 0 && this.writers == 0 {
 			return
 		}
 		if nonblocking {
@@ -727,7 +726,10 @@ pub fn (mut this Pipe) peek(buf voidptr, count u64) u64 {
 	defer {
 		this.l.release()
 	}
+	return this.peek_locked(buf, count)
+}
 
+fn (this &Pipe) peek_locked(buf voidptr, count u64) u64 {
 	mut to_copy := count
 	if to_copy > this.used {
 		to_copy = this.used

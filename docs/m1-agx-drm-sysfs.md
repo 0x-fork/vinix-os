@@ -1059,15 +1059,25 @@ updated ARM64 and x86-64 QEMU kernels. It checked explicit and implicit
 offsets in both directions, counts above the signed limit, EOF at the
 boundary, and a valid retry that transferred the original pipe data. The
 previous splice regressions and DRM syncobj host suite passed. The allocation
-scan reproduced its 150 baseline findings. A backend write error after a
-valid range check can still consume source bytes. Native M1 validation
-remains open.
+scan reproduced its 150 baseline findings. At that revision, a backend
+write error after a valid range check could still consume source bytes.
+Native M1 validation remains open.
 
 The tested base was `af293a559e7a2f319d42b35f0afc3fd2cd25faa7` plus the
 archived patch and the simple DRM named-device fixture. Evidence is stored
 at `/Users/alex/.local/state/vinix/m1-drm-splice-range-20261122.GUkhvg/`.
 The `bundle.tar.gz` SHA-256 is
 `f9e268708c785ef6b600502eea0af8acb5d5e903ce712a341034dd3ba39734d1`.
+
+#### Splice destination write results
+
+When a splice from a pipe writes to a file or socket, it reserves the
+queued bytes until the destination reports how many it accepted. An error
+leaves the entire chunk queued. A short write removes only the accepted
+prefix. The pipe lock is released during the destination write, so other
+threads can append or resize the pipe. Reads wait for the reservation to
+clear, and poll withholds read readiness while the head is reserved.
+[Pinned Linux splice write accounting](https://github.com/omacom/linux-aurora/blob/bed544bdf93a496ebf70ba180923bab12b6e01cf/fs/splice.c#L818-L850)
 
 #### PRIME DMA-BUF copy_file_range
 

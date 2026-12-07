@@ -50,9 +50,11 @@ fn C.__errno_location() &i32
 fn C.dup(i32) i32
 fn C.dup2(i32, i32) i32
 fn C.fork() i32
+fn C.kill(i32, i32) i32
 fn C.signal(i32, voidptr) voidptr
 fn C.sigaction(i32, &C.sigaction, &C.sigaction) i32
 fn C.alarm(u32) u32
+fn C.usleep(u32) i32
 fn C._exit(i32)
 fn C.waitpid(i32, &i32, i32) i32
 fn C.WIFSIGNALED(i32) i32
@@ -81,6 +83,7 @@ fn C.unshare(i32) i32
 fn C.setrlimit(i32, &C.rlimit) i32
 fn C.setresuid(u32, u32, u32) i32
 fn C.socketpair(i32, i32, i32, &i32) i32
+fn C.getsockopt(i32, i32, i32, voidptr, &u32) i32
 fn C.sendmsg(i32, &C.msghdr, i32) i64
 fn C.recvmsg(i32, &C.msghdr, i32) i64
 
@@ -1702,6 +1705,95 @@ fn test_splice_file_range() bool {
 		&& C.strncmp(&data[0], c'keep', 4) == 0
 }
 
+fn test_splice_sealed_destination() bool {
+	file := i32(C.syscall(C.SYS_memfd_create, c'splice-sealed-destination', u32(C.MFD_ALLOW_SEALING)))
+	if file < 0 { return false }
+	defer { C.close(file) }
+	mut channel := [2]i32{}
+	if C.pipe(&channel[0]) != 0 { return false }
+	defer {
+		C.close(channel[0])
+		C.close(channel[1])
+	}
+	mut offset := i64(1)
+	if C.fcntl(file, C.F_ADD_SEALS, C.F_SEAL_WRITE) != 0
+		|| C.fcntl(channel[0], C.F_SETFL, C.O_NONBLOCK) != 0
+		|| C.write(channel[1], c'keep', 4) != 4 || C.lseek(file, 2, C.SEEK_SET) != 2
+		|| !splice_replies(channel[0], unsafe { nil }, file, unsafe { nil }, C.EPERM)
+		|| !splice_replies(channel[0], unsafe { nil }, file, &offset, C.EPERM)
+		|| offset != 1 || C.lseek(file, 0, C.SEEK_CUR) != 2 {
+		return false
+	}
+	mut data := [5]char{}
+	return C.read(channel[0], &data[0], u64(data.len)) == 4
+		&& C.strncmp(&data[0], c'keep', 4) == 0
+}
+
+fn test_splice_short_destination_write() bool {
+	mut socket := [2]i32{}
+	if C.socketpair(C.AF_UNIX, C.SOCK_STREAM | C.SOCK_NONBLOCK, 0, &socket[0]) != 0 { return false }
+	defer {
+		C.close(socket[0])
+		C.close(socket[1])
+	}
+	mut channel := [2]i32{}
+	if C.pipe(&channel[0]) != 0 { return false }
+	defer {
+		C.close(channel[0])
+		C.close(channel[1])
+	}
+	mut capacity := i32(0)
+	mut size := u32(sizeof(i32))
+	if C.getsockopt(socket[1], C.SOL_SOCKET, C.SO_RCVBUF, &capacity, &size) != 0 || capacity < 8
+		|| C.fcntl(channel[0], C.F_SETFL, C.O_NONBLOCK) != 0
+		|| C.write(channel[1], c'abcdefgh', 8) != 8 {
+		return false
+	}
+	mut data := [4096]char{}
+	mut remaining := capacity - 3
+	for remaining > 0 {
+		count := if remaining < data.len { remaining } else { data.len }
+		if C.write(socket[0], &data[0], u64(count)) != count { return false }
+		remaining -= count
+	}
+	if C.syscall(C.SYS_splice, channel[0], unsafe { nil }, socket[0], unsafe { nil }, u64(8), u32(0)) != 3
+		|| !splice_replies(channel[0], unsafe { nil }, socket[0], unsafe { nil }, C.EAGAIN)
+		|| C.fcntl(socket[0], C.F_SETFL, 0) != 0 {
+		return false
+	}
+	action := C.sigaction{sa_handler: splice_wait_deadline}
+	child := C.fork()
+	if child < 0 { return false }
+	if child == 0 {
+		if C.sigaction(C.SIGALRM, &action, unsafe { nil }) != 0 { C._exit(1) }
+		C.alarm(5)
+		interrupted := splice_replies(channel[0], unsafe { nil }, socket[0], unsafe { nil }, C.EINTR)
+		C._exit(if interrupted { 0 } else { 1 })
+	}
+	mut interest := C.pollfd{fd: channel[0], events: C.POLLIN}
+	mut reserved := false
+	for _ in 0 .. 1000 {
+		if C.poll(&interest, 1, 0) == 0 {
+			reserved = true
+			break
+		}
+		C.usleep(1000)
+	}
+	pipe_capacity := C.fcntl(channel[0], C.F_GETPIPE_SZ)
+	mut pending := i32(0)
+	queued := reserved && pipe_capacity > 0
+		&& C.ioctl(channel[0], C.FIONREAD, &pending) == 0 && pending == 5
+		&& C.read(channel[0], &data[0], 1) == -1 && unsafe { *C.__errno_location() } == C.EAGAIN
+		&& C.write(channel[1], c'!', 1) == 1
+		&& C.fcntl(channel[0], C.F_SETPIPE_SZ, pipe_capacity * 2) == pipe_capacity * 2
+	interrupted := C.kill(child, C.SIGALRM) == 0
+	mut status := i32(-1)
+	reaped := C.waitpid(child, &status, 0) == child
+	return queued && interrupted && reaped && status == 0
+		&& C.poll(&interest, 1, 0) == 1 && interest.revents & C.POLLIN != 0
+		&& C.read(channel[0], &data[0], 8) == 6 && C.strncmp(&data[0], c'defgh!', 6) == 0
+}
+
 fn copy_range_replies(input i32, input_offset voidptr, output i32, output_offset voidptr, length u64, flags u32, code i32) bool {
 	return C.syscall(C.SYS_copy_file_range, input, input_offset, output, output_offset, length, flags) == -1
 		&& unsafe { *C.__errno_location() } == code
@@ -1854,6 +1946,16 @@ fn check_prime_export_pair(card i32, first i32, duplicate i32) bool {
 		C.puts(c'VINIX DRM SPLICE FILE RANGE: PASS')
 	} else {
 		C.puts(c'DRM SPLICE FILE RANGE FAIL: incorrect range reply, pipe data or file position')
+	}
+	if test_splice_sealed_destination() {
+		C.puts(c'VINIX DRM SPLICE WRITE ERROR: PASS')
+	} else {
+		C.puts(c'DRM SPLICE WRITE ERROR FAIL: incorrect reply, position or pipe data')
+	}
+	if test_splice_short_destination_write() {
+		C.puts(c'VINIX DRM SPLICE SHORT WRITE: PASS')
+	} else {
+		C.puts(c'DRM SPLICE SHORT WRITE FAIL: incorrect progress, interruption or pipe data')
 	}
 	if test_prime_copy_range(first, export.fd) {
 		C.puts(c'VINIX DRM PRIME COPY FILE RANGE: PASS')

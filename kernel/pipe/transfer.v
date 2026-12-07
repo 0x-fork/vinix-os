@@ -411,6 +411,7 @@ fn move_between(mut source file.FD, requested_source_offset TransferOffset, mut 
 	}
 	mut source_pipe := pipe_from_fd(source) or { unsafe { nil } }
 	mut sink_pipe := pipe_from_fd(sink) or { unsafe { nil } }
+	reserve_input := source_pipe != unsafe { nil } && sink_pipe == unsafe { nil }
 	source_without_io := source_handle.resource is resource.NoByteIOResource
 	nonblocking := flags & splice_f_nonblock != 0
 		|| (sink_pipe != unsafe { nil } && sink_handle.flags & resource.o_nonblock != 0)
@@ -450,7 +451,7 @@ fn move_between(mut source file.FD, requested_source_offset TransferOffset, mut 
 			u64(transfer_position(mut source_handle, source_selected))
 		}
 		read_result := if source_pipe != unsafe { nil } {
-			source_pipe.read_with_mode(buffer, chunk, nonblocking || moved != 0)
+			source_pipe.read_with_mode(buffer, chunk, nonblocking || moved != 0, reserve_input)
 		} else {
 			source_handle.resource.read(voidptr(source_handle), buffer, read_from, chunk)
 		}
@@ -473,7 +474,13 @@ fn move_between(mut source file.FD, requested_source_offset TransferOffset, mut 
 		} else {
 			u64(transfer_position(mut sink_handle, sink_selected))
 		}
-		put := sink_handle.resource.write(voidptr(sink_handle), buffer, write_to, u64(got)) or {
+		write_result := sink_handle.resource.write(voidptr(sink_handle), buffer, write_to, u64(got))
+		if reserve_input {
+			written := write_result or { i64(0) }
+			accepted := if written > got { got } else { written }
+			source_pipe.finish_splice_read(if accepted > 0 { u64(accepted) } else { u64(0) })
+		}
+		put := write_result or {
 			unsafe { free(buffer) }
 			security.end_user_device_write(block_token)
 			if moved > 0 {
