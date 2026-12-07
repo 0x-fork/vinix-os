@@ -2878,6 +2878,10 @@ application catalog without host-side image rebuilds or manual runtime surgery.
   reclamation on both architectures.
   See [the initramfs mapping receipts](docs/linux-tmpfs-eof.md#mappings-of-borrowed-initramfs-files).
 
+- [x] Count borrowed initramfs pages in `cachestat` after private faults and
+  recheck scan bounds across concurrent truncation on both architectures.
+  See [the cache accounting receipts](docs/linux-cachestat.md#archived-pages-and-concurrent-truncate).
+
 - [x] Match native `fadvise64` descriptor and range validation. Qualify
   error ordering, signed ranges, argument widths, and libc return values
   on both architectures. See [the file advice receipts](docs/linux-fadvise.md).

@@ -30,6 +30,7 @@ fn C.pread(i32, voidptr, u64, i64) i64
 fn C.printf(&char, ...) i32
 fn C.puts(&char) i32
 fn C.pwrite(i32, voidptr, u64, i64) i64
+fn C.read(i32, voidptr, u64) i64
 fn C.setgid(u32) i32
 fn C.setuid(u32) i32
 fn C.strcmp(&char, &char) i32
@@ -37,6 +38,8 @@ fn C.syscall(i64, ...) i64
 fn C.sysconf(i32) i64
 fn C.waitpid(i32, &i32, i32) i32
 fn C.write(i32, voidptr, u64) i64
+fn C.__atomic_load_n(&i32, i32) i32
+fn C.__atomic_store_n(&i32, i32, i32)
 
 const sys_cachestat = i64(451)
 const repeats = 128
@@ -219,14 +222,77 @@ fn check_memfd(page u64) {
 	}
 }
 
+fn check_archive_cache(page u64) {
+	unsafe {
+		archive_size := u64(2 * 1024 * 1024)
+		pages := archive_size / page
+		fd := C.open(c'/tmp/linux-mmap-borrowed', C.O_RDWR)
+		need(fd >= 0, c'open archived fixture before mounting a fresh /tmp')
+		check_count(fd, 0, 0, pages, c'count the original archive backing')
+		private := C.mmap(nil, page, C.PROT_READ, C.MAP_PRIVATE, fd, i64(page))
+		need(private != voidptr(-1) && *(&u8(private)) == u8(1 + page % 251),
+			c'fault one page into the inode cache')
+		check_count(fd, page - 1, page + 2, 3, c'count cached and untouched archive pages once each')
+		need(C.munmap(private, page) == 0, c'unmap the private page')
+		check_count(fd, archive_size - 1, 0, 1, c'count the untouched tail after unmap')
+		need(C.pwrite(fd, c'x', 1, i64(archive_size + 4 * page)) == 1, c'write a sparse extension')
+		check_count(fd, 0, 0, pages + 1, c'combine the archive prefix with an allocated extension')
+		check_count(fd, archive_size - 1, 0, 2, c'clip the prefix and skip extension holes')
+		need(C.ftruncate(fd, i64(2 * page + 17)) == 0, c'cut inside an archived page')
+		check_count(fd, 0, 0, 3, c'count only the surviving archive prefix after truncate')
+		need(C.ftruncate(fd, i64(archive_size)) == 0, c'regrow into the removed archive bytes')
+		check_count(fd, 0, 0, 3, c'keep the regrown archive span sparse')
+		need(C.close(fd) == 0, c'close archived fixture')
+	}
+}
+
+fn check_concurrent_truncate(page u64) {
+	unsafe {
+		fd := temp_file(c'/tmp/cachestat-race', 0o600)
+		stop := &i32(C.mmap(nil, page, C.PROT_READ | C.PROT_WRITE, C.MAP_SHARED | C.MAP_ANONYMOUS, -1, 0))
+		need(voidptr(stop) != voidptr(-1), c'map the truncation worker control')
+		mut pipe := [2]i32{}
+		need(C.pipe(&pipe[0]) == 0, c'create the truncation worker startup pipe')
+		far_offset := i64(4095 * page)
+		child := C.fork()
+		need(child >= 0, c'fork the truncation worker')
+		if child == 0 {
+			C.close(pipe[0])
+			need(C.pwrite(fd, c'x', 1, far_offset) == 1 && C.write(pipe[1], c'!', 1) == 1,
+				c'prepare the initial multi-batch cache scan')
+			C.close(pipe[1])
+			for C.__atomic_load_n(stop, 5) == 0 {
+				need(C.ftruncate(fd, 0) == 0 && C.pwrite(fd, c'x', 1, far_offset) == 1,
+					c'repeatedly shorten and regrow the vector during scans')
+			}
+			C._exit(0)
+		}
+		C.close(pipe[1])
+		mut ready := u8(0)
+		need(C.read(pipe[0], &ready, 1) == 1 && ready == `!`, c'wait for the truncation worker')
+		C.close(pipe[0])
+		query := CacheRange{}
+		for _ in 0 .. repeats {
+			stats := CacheStat{cached: canary}
+			need(C.syscall(sys_cachestat, fd, &query, &stats, 0) == 0 && stats.cached <= 1,
+				c'scan safely during truncate and count the lone resident page at most once')
+		}
+		C.__atomic_store_n(stop, 1, 5)
+		mut status := i32(-1)
+		need(C.waitpid(child, &status, 0) == child && status == 0, c'reap the truncation worker')
+		need(C.munmap(stop, page) == 0 && C.close(fd) == 0, c'release the truncation controls')
+	}
+}
+
 @[export: 'main']
 pub fn run(argc i32, argv &&char) i32 {
 	unsafe {
 		C.mount(c'proc', c'/proc', c'proc', 0, nil)
 		C.mount(c'devtmpfs', c'/dev', c'devtmpfs', 0, nil)
-		need(C.mount(c'tmpfs', c'/tmp', c'tmpfs', 0, nil) == 0, c'mount tmpfs')
 		page := C.sysconf(C._SC_PAGESIZE)
 		need(page > 0, c'get native page size')
+		check_archive_cache(u64(page))
+		need(C.mount(c'tmpfs', c'/tmp', c'tmpfs', 0, nil) == 0, c'mount tmpfs')
 		fd := temp_file(c'/tmp/cachestat-private', 0o644)
 		check_errors(fd, u64(page))
 		check_sparse_file(fd, u64(page))
@@ -234,6 +300,8 @@ pub fn run(argc i32, argv &&char) i32 {
 		C.close(fd)
 		check_cacheless()
 		check_memfd(u64(page))
+		check_concurrent_truncate(u64(page))
+		C.puts(c'LINUX CACHESTAT ARCHIVE: PASS with concurrent truncate')
 		C.printf(c'LINUX CACHESTAT SUMMARY: sparse=exact permissions=checked repeats=%d\n', repeats)
 		C.puts(if argc > 1 && C.strcmp(argv[1], c'--reference') == 0 {
 			c'LINUX CACHESTAT REFERENCE: PASS'

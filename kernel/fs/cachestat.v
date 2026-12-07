@@ -3,6 +3,7 @@ module fs
 
 import errno
 import file
+import lib
 import proc
 import resource
 import sched
@@ -76,21 +77,25 @@ fn cacheless_resource(res &resource.Resource) bool {
 fn (mut this TmpFSResource) cached_file_pages(first u64, last u64) u64 {
 	this.l.acquire()
 	defer { this.l.release() }
-	size := u64(this.stat.size)
-	if size == 0 || first > last || first > (size - 1) / page_size {
-		return 0
-	}
-	file_end := (size - 1) / page_size + 1
-	end := if last >= file_end { file_end } else { last + 1 }
-	if !this.paged {
-		// Small files store their data in a resident buffer. The initramfs
-		// can also supply a larger, permanently resident borrowed buffer.
-		return if this.storage == unsafe { nil } { u64(0) } else { end - first }
-	}
-	page_end := if end < u64(this.pages.len) { end } else { u64(this.pages.len) }
 	mut cached := u64(0)
 	mut page := first
-	for page < page_end {
+	for page <= last {
+		file_end := lib.div_roundup(u64(this.stat.size), page_size)
+		end := if last >= file_end { file_end } else { last + 1 }
+		if page >= end { break }
+		if !this.paged {
+			return if this.storage == unsafe { nil } { u64(0) } else { end - page }
+		}
+		// The archive prefix is resident even where no cache slot exists.
+		// Start counting slots beyond it so copied pages are counted once.
+		backing_end := lib.div_roundup(this.capacity, page_size)
+		prefix_end := if backing_end < end { backing_end } else { end }
+		if page < prefix_end {
+			cached += prefix_end - page
+			page = prefix_end
+		}
+		page_end := if end < u64(this.pages.len) { end } else { u64(this.pages.len) }
+		if page >= page_end { break }
 		stop := if page_end - page > cachestat_scan_batch { page + cachestat_scan_batch } else { page_end }
 		for page < stop {
 			if this.pages[int(page)] != 0 {
@@ -98,13 +103,11 @@ fn (mut this TmpFSResource) cached_file_pages(first u64, last u64) u64 {
 			}
 			page++
 		}
-		if page < page_end {
-			// Allow writers and other tasks to run between batches. Only the
-			// index is retained: a writer may replace the page vector.
-			this.l.release()
-			sched.yield(true)
-			this.l.acquire()
-		}
+		if page == page_end { break }
+		// A writer can replace or shorten the vector while unlocked.
+		this.l.release()
+		sched.yield(true)
+		this.l.acquire()
 	}
 	return cached
 }

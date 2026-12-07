@@ -51,3 +51,32 @@ Tmpfs reports its actual resident storage. A small extension can use an
 inline buffer, and a regrown file can reuse pages retained after truncation.
 Large queries sample the page vector in bounded batches, so writes during
 a query can change the residency observed in later batches.
+
+## Archived pages and concurrent truncate
+
+Tmpfs counts the resident archive prefix together with allocated slots
+beyond it. A fault into the prefix leaves the count unchanged. Truncating
+an archived file drops the removed prefix pages from the count, and a
+sparse extension contributes only its allocated pages.
+
+The scanner checks the current EOF and vector length whenever it resumes
+after a batch. It keeps a forward-only page index, so a concurrent shrink
+or regrowth can affect later observations without recounting earlier pages.
+
+The extended probe faults a private page in a 2 MiB archived file, queries
+through both ends of the prefix, then shrinks and regrows the file. It also
+queries a sparse tmpfs file 128 times while a child repeatedly truncates it
+to zero and writes the same far page. Each query may observe zero or one
+cached page.
+
+Both `d8e6fde63` control kernels counted one page instead of three across
+the archive prefix after the private fault. The same probe ELF per
+architecture passed on the updated Vinix kernel and on Linux 6.12.51.
+
+| Architecture | Probe ELF SHA-256 prefix | Vinix kernel SHA-256 prefix |
+| --- | --- | --- |
+| AArch64 | `32525e13be49eeca` | `fb8c9b556360ce4e` |
+| x86-64 | `3de3224d83c133d7` | `11c054c45f4b0fcc` |
+
+The allocation checker reproduced the baseline findings of 307 AArch64
+and 255 x86-64 sites. The Linux dispatch coverage check passed.
