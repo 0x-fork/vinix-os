@@ -89,6 +89,7 @@ fn (mut e Engine) ack(h browseripc.Header) {
 fn (mut e Engine) fail(h browseripc.Header, code string) {
 	// Only fixed error codes cross the channel; no GLib error/URI/form/cookie
 	// text is printed to stderr or returned as an accidental diagnostic.
+	eprintln('webview-engine: request ' + int(h.op).str() + ' failed: ' + code)
 	e.enqueue(response(h, .failure, code.len), code.bytes())
 }
 
@@ -119,13 +120,18 @@ fn load_changed(_ voidptr, stage i32, data voidptr) {
 	v.engine.event(v, .navigation, payload)
 }
 
-fn load_failed(_ voidptr, _ i32, _ &char, _ &GError, data voidptr) i32 {
+fn load_failed(_ voidptr, _ i32, _ &char, error &GError, data voidptr) i32 {
 	mut v := unsafe { &EngineView(data) }
+	// The GError's numbers only (no message: it can name the URL).
+	if error != unsafe { nil } {
+		eprintln('webview-engine: load failed: domain ' + error.domain.str() + ' code ' + error.code.str())
+	}
 	if v.alive && v.load_started { v.engine.event(v, .failure, 'navigation-failed'.bytes()) }
 	return 0
 }
 
 fn process_failed(_ voidptr, _ i32, data voidptr) {
+	eprintln('webview-engine: web process terminated')
 	mut v := unsafe { &EngineView(data) }
 	if v.alive { v.engine.event(v, .failure, 'web-process-terminated'.bytes()) }
 }
