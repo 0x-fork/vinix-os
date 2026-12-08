@@ -1,0 +1,819 @@
+# Sony VAIO Fit 15A (SVF15N190X) network bring-up
+
+Status (2026-12-06): driver in `kernel/dev/iwm` (amd64 only). Confirmed on the Vaio:
+firmware bring-up (INIT and REGULAR images), configuration, passive scan, and
+`/dev/wlan0` listing, rescanning and radio on/off from Settings (2.4 GHz only). Not
+implemented: joining a network (no station queue, no WPA), 5 GHz (the SKU has it off), and
+the single-interface policy. Written 2026-11-29 as a plan; the sections below are the
+dated record, newest last. The hardware owner has Vinix installed on the machine and no
+Windows or Linux boot media available.
+
+## What is known and what is not
+
+| Part | Evidence | Confidence |
+|---|---|---|
+| Wi-Fi: Intel Wireless-N 7260 (`7260HMW BN`), half-size mini PCIe, 2x2 802.11a/b/g/n, PCI `8086:08b1` at `02:00.0` | Label on the card, and the PCI ID read from the running machine (M0, 2026-11-29) | confirmed |
+| Ethernet: Realtek `10ec:8168` at `03:00.0`, TxConfig `53900d00` = XID `0x509` (RTL8168GU, MAC version 42) | `/proc/bootlog` on `iso-2026-11-28`, M0 | confirmed. Already supported by `rtl8169`; the log ends `link down; waiting for carrier before DHCP` (no cable plugged in) |
+| Platform | host bridge `8086:0a04`, graphics `8086:0a16`, Lynx Point-LP PCH `9c..`: Haswell ULT, not the HM76 (Ivy Bridge) chipset a series page listed | confirmed |
+
+M0 is done: the Ethernet revision is one `rtl8169` already drives, so the
+remaining Ethernet work is a cable test, not code. The Wi-Fi card is
+confirmed. Milestones M0 and M1 below are kept for the record.
+
+## What already exists upstream (checked on `origin/master` 0564d5c1a)
+
+- `kernel/dev/rtl8169`: PCI `10ec:8168` only. It reads TxConfig, logs
+  `rtl8169: PCI ... TxConfig=%08x, MAC version %d`, and drives only
+  RTL8168G/GU (XID `0x4c0`, `0x509`). Other revisions are logged as
+  `unsupported silicon revision; leaving it unbound`. Register sequences are
+  adapted from Linux r8169 (the repository is GPL-2.0).
+- `kernel/dev/ath10k`: a Qualcomm Atheros station driver (QCA9377) with scan,
+  join, a host-side WPA2-PSK/CCMP handshake (`wpa.v`, `wpa_crypto.v`, ISC
+  licence) and the `/dev/wlan0` ABI the desktop's Settings pane reads. It is
+  the closest existing design for an x86 PCIe Wi-Fi card, and the template for
+  the Intel driver.
+- `/proc/bootlog` (kernel console text, readable after boot) and
+  `/sys/bus/pci/devices` give a way to identify hardware without another OS.
+  They exist in release `iso-2026-11-28`. The release the owner installed from
+  may predate them.
+- The stack supports one physical interface (`docs/thinkpad-e470-ethernet.md`).
+
+## Corrections to earlier statements in this session
+
+1. "The 7260's firmware does most of the 802.11 work (scan, authenticate,
+   associate)" was too strong. In OpenBSD `iwm(4)` and Linux `iwlwifi/mvm`
+   the firmware offloads scanning and transmit/receive mechanics, but the host
+   builds the authentication and association frames, runs the state machine,
+   and performs the WPA2 four-way handshake. So the work is: Intel
+   command/queue driver + minimal 802.11 management + EAPOL, with CCMP done by
+   firmware once keys are installed. The first honest Wi-Fi milestone is scan
+   and join an open network; WPA2 follows by reusing the ath10k supplicant.
+2. "Vinix has no USB host controller on x86" was wrong: `kernel/x86/xhci`
+   exists (HID, mass storage, hub). What is missing is any USB network class
+   or vendor driver, so a USB Wi-Fi dongle is still not usable without a new
+   driver, which is about as much work as the PCIe route.
+
+## Milestones (one in hardware test at a time)
+
+QEMU emulates neither chip, so every hardware claim below needs the owner to
+boot an image on the Vaio. Local controls: register-model fixtures in `tests/`
+(as `tests/rtl8169` does), x86_64 and aarch64 builds, and a QEMU boot with
+`-nic model=e1000` to show existing drivers still attach. These do not prove
+the new drivers work on real silicon and must not be reported as if they do.
+
+- **M0, identify (no code).** Owner boots `iso-2026-11-28` or newer and sends:
+  `cat /proc/bootlog | grep -i rtl8169` and the vendor/device pairs under
+  `/sys/bus/pci/devices`. Exit: Ethernet XID and the Wi-Fi PCI ID are facts.
+- **M1, Ethernet.**
+  - XID `0x4c0` or `0x509`: nothing to write; validate DHCP on the Vaio.
+  - Other 8168 XID: add that revision to `rtl8169` (references: Linux
+    `r8169_main.c`/`r8169_phy_config.c`, OpenBSD `re(4)`), extend the
+    `tests/rtl8169` fixture first, then hardware-test.
+  - `10ec:8136` (RTL8101/8106): needs its own probe path; scope it after M0.
+- **M2, Intel 7260 bring-up (`kernel/dev/iwm`).** PCI probe, reset, load the
+  `iwlwifi-7260` ucode through the DMA path, receive the firmware's
+  "alive" notification, start the host command ring. Exit: bootlog shows
+  alive with the firmware version. Requires a firmware delivery path that
+  works before any network exists (ISO/initramfs, as ath10k's loader does).
+  Intel's firmware redistribution terms must be checked before bundling it.
+- **M3, scan.** Offloaded scan, beacon/probe-response parsing, results in the
+  `/dev/wlan0` list.
+- **M4, open join.** PHY context, MAC context, binding, station add, host-built
+  auth/assoc frames; data path into the stack.
+- **M5, WPA2-PSK.** Reuse or share the ath10k supplicant, install keys with
+  the Intel station-key command. Treat the supplicant as security-critical:
+  attack it with forged/replayed EAPOL, not only happy-path vectors.
+- **M6, interface policy.** One physical interface means an Ethernet port that
+  attaches first (even without a cable) can keep Wi-Fi from ever attaching.
+  `rtl8169` attaches without carrier, so on this laptop Wi-Fi would lose. A
+  policy is needed (Ethernet only when carrier is up, or more than one
+  interface) before Wi-Fi is usable alongside Ethernet.
+
+## Isolation tactics
+
+- New code lives in `kernel/dev/iwm` behind the existing `/dev/wlan0` ABI and
+  the `vinix_*_send` weak-symbol hook, so nothing outside it changes until M6.
+- The supplicant is copied or shared only after the ath10k tests pass
+  unchanged, so the working driver is not destabilised.
+
+## Open questions
+
+- Can the owner boot an ISO from USB on the Vaio, and is a cable and router
+  port available for the Ethernet test?
+- Which release did the owner install from?
+
+## Progress
+
+- **M2a, firmware container parser: done on the host.** `kernel/dev/iwm/firmware.v`
+  parses Intel TLV microcode images with borrowed views and strict size,
+  repeat and limit checks. `v run tests/iwm/run.v` runs synthetic tests (every
+  proper prefix refused or unusable, wrong-size and repeated TLVs, forged
+  length fields, limits). Set `VINIX_IWM_UCODE=<path to iwlwifi-7260-17.ucode>`
+  to also run the real image: it parses, and its three images (regular, init,
+  wowlan) each hold 3 sections totalling 262,176 bytes, 26 command versions,
+  matching a separate TLV dump made with a different program. The runner
+  prints a NOTE when that control is not run, because a passing V test is
+  silent. The firmware binary is not committed (Intel licence: unmodified
+  redistribution with the notice; no disassembly).
+- Facts the loader will need: sections load at the device offsets in the
+  image; offset `0xffffcccc` marks the boundary between the two embedded CPUs
+  (a separator, not a load address); the image's header version word is only
+  `0x11`, so the version to display is the FW_VERSION record (17.0xbfb58538).
+- **M2b, bring-up to "alive": done against a model, untested on silicon.**
+  `kernel/dev/iwm/{regs,nic,boot}.v` power the card, set up its receive ring,
+  keep-warm page and command-queue ring, upload an image through the flow
+  handler's service channel (one or two chunks of up to 128 KiB per section),
+  release the CPU and wait for the firmware's ALIVE notification (the three
+  layouts, 44/64/68 bytes). Hardware access goes through `Hardware`
+  callbacks; `tests/iwm/fake_card.v` models the registers and DMA engines.
+  Injected faults (card never ready, MAC clock never stable, chunk DMA never
+  completes, CPU released but no answer, bad status, firmware error, oversized
+  section, too-small pool) each end in their own `Failure` with a register
+  snapshot. Deliberately breaking the driver three ways turned the tests red.
+  The model is written from the reference driver's expectations, so a pass
+  shows the driver's logic, not that the real card agrees.
+- **Deviation from the reference, to check first if the card never goes
+  alive:** the loader stops at the CPU1/CPU2 separator section (device offset
+  `0xffffcccc`) and does not write it to the device, as Linux does. OpenBSD
+  writes every section including the separator. Loaded totals for the 7260 image: 2 sections,
+  3 chunks, 262,144 bytes per image.
+- **Interrupts are not used.** Firmware chunk completion and the alive
+  notification are polled from CSR_INT / the receive status area. PCI INTx is
+  disabled in the command register, so a card that does raise its line cannot
+  interrupt the CPU. This assumes CSR_INT latches causes while the mask is
+  set, which is how the reference interrupt handler reads it; it is the
+  likeliest wrong assumption if chunk loading times out on real hardware.
+- `kernel/dev/iwm/platform_amd64.v` attaches to PCI `8086:08b1/08b2`, runs the
+  INIT image to alive once, writes the outcome and register snapshot to
+  `/proc/bootlog`, and puts the card back to sleep. It attaches no network
+  interface. `build-support/iwm/stage.v` stages the pinned firmware (linux-firmware
+  commit 078946281c84, SHA-256 checked) and Intel's licence into the image.
+
+## First run on the Vaio (2026-12-03, ISO from release c34a6707 + the code above)
+
+- **Ethernet:** `rtl8169` bound (`TxConfig=53900d00`, MAC version 42), link came
+  up, DHCP lease 192.168.1.211, `RX packets` rose through the boot log. The
+  wired path works on this machine with no code change.
+- **Intel 7260:** found at PCI 2:0.0 (`8086:08b1`), hardware revision `00000144`,
+  firmware parsed (17.bfb58538). Power-up (`apm_init`), NIC lock and ring setup
+  all succeeded on real silicon. The first firmware chunk then timed out:
+  `CSR_INT=0 FH_INT=0 GP_CNTRL=080003c5 RESET=00000101 TX_STATUS=05ff0000`.
+  The service channel (bit 25 of `TX_STATUS`) was the one channel not idle.
+- **Cause:** `platform_amd64.v` called `update_command(5, 2 | 1<<10)`, which
+  clears the I/O and **bus-master** bits and sets only memory decoding. The
+  Atheros driver this line was copied from re-enables bus mastering later; this
+  driver never did, so the card could not read the firmware from host memory.
+  The model did not catch it because it had no bus-master bit. It does now: the
+  rig derives `bus_master` from `pci_command_for_polling`, and a test reproduces
+  the Vaio's failure with it off.
+- **Also changed:** chunk completion is now confirmed by reading the last 16
+  bytes back out of SRAM (after overwriting them with their complement before
+  the transfer, so stale data cannot pass), in addition to the status bits.
+  This removes the "status bits may not latch while masked" risk from the first
+  real success. The log line reports how many chunks were seen by each means.
+
+## Second run on the Vaio (2026-12-04, `vinix-vaio-test2.iso`): INIT firmware alive
+
+Boot log, photographed from the Vaio's terminal:
+
+```
+iwm: PCI 2:0.0 Intel Wireless 7260 8086:08b1
+iwm: firmware intel/iwlwifi/iwlwifi-7260-17.ucode: version 17.bfb58538, 1049340 byte(s), 2 TLV(s) skipped
+iwm: hardware revision 00000144; starting INIT firmware
+iwm: INIT firmware alive: status cafe, 2 section(s), 3 chunk(s) [3 seen by status bits, 0 by readback], 262144 bytes; error table 0080b924, log table 00801f74, scheduler 0080d700, 0 other notification(s)
+```
+
+- **M2b is confirmed on silicon.** The bus-master fix was the whole cause of the
+  first failure. Alive status `0xcafe` is the firmware's OK value.
+- **Sizes cross-checked** against the image rather than taken from the log: the
+  INIT image's two loadable sections are 81,920 and 180,224 bytes (sum 262,144),
+  the second needing two chunks (131,072 + 49,152), hence 3 chunks. The 32-byte
+  separator section is not loaded. The three table addresses lie in the device's
+  `0x0080xxxx` SRAM window.
+- **Resolved:** the separator-skip deviation (see Progress) is harmless for the
+  INIT image, and CSR_INT does latch while masked: all 3 chunks completed by
+  status bits.
+- **Not resolved by this run:** the SRAM readback fallback never ran (0 by
+  readback), so it is still exercised only against the model. It only matters if
+  a later image or card revision stops latching.
+- **Not yet shown:** the REGULAR (runtime) image, any host command, and the NVM
+  read for the MAC address. The firmware has answered "alive" once; no command
+  has been sent to it yet.
+- **Next (M2c):** post-alive setup, host command ring, the NVM access command to
+  read the MAC address, then load the REGULAR image. M3 (scan) follows.
+
+## Allocation check (2026-12-05, rebased onto origin/master 2e57cb907)
+
+`tests/kernel-allocs/run.sh`, run with V 0.5.2 `b563203` (the V the kernel was
+built with), reports two heap allocations in this driver, both in
+`kernel/dev/iwm/platform_amd64.v`:
+
+- `firmware_names` (`const` string array): made once at boot. Needs an
+  `allowed.txt` entry, or the array can become two explicit lookups.
+- `fw := load_firmware()` in `card_probe`: `&fw` is passed to `boot`, so V moves
+  the `Firmware` struct (it holds fixed arrays) to the heap, and nothing frees
+  it. One leak per probe, so once per boot on this laptop. Make it a module
+  global (no allocation) in the next change that rebuilds the kernel.
+
+The same run also reports 41 other NEW sites in files this branch does not
+touch, three of them unchanged since before `allowed.txt` was last updated
+(`pipe/pipe.v`, `pci/scan.v`, `x86/cpu/features.v`), so that V reports sites the
+list was not generated with, or the list is stale. Upstream `check.yml` is red
+on this commit for an unrelated reason and does not run this check. Until the
+project's pinned V is confirmed, treat pass/fail as unreliable and compare site
+lists instead. The runtime measurements in `AGENTS.md` (`PERF-OPS`, `PERF-CHURN`)
+are deferred: the probe runs once, and M2c will change the code they would
+measure.
+
+Rerun with V master (0.5.3 `d839b03`, 2026-12-05): 163 NEW sites instead of 41,
+and the labels differ from `allowed.txt` (`conversion to interface` where the
+list says `cast to interface`), so the list matches neither compiler and
+pass/fail from this check is not usable here. The two `dev/iwm` sites above are
+reported at the same lines by both compilers, so they stand. Going forward this
+work builds with V master; the kernel build with it is still to be done
+(M2c's build will be the first).
+
+## M2c: host commands, MAC address, calibration, REGULAR image (2026-12-05)
+
+Done against the register model, then **confirmed on silicon** (third run, below). The
+bootlog should read, in order (each line appears only if the step before it
+worked, and the first step that fails prints `iwm: <INIT|REGULAR> startup FAILED:
+<reason>` plus register and counter lines):
+
+1. `iwm: INIT firmware alive: ...` (as before)
+2. `iwm: INIT commands done: MAC xx:xx:xx:xx:xx:xx (NVM HW section N bytes)`
+3. `iwm: command queue Q, scheduler base ..., radio enabled, calibration complete [N PHY DB notification(s)], ...`
+4. `iwm: REGULAR firmware alive: ...`
+5. `iwm: REGULAR firmware alive with its command queue ready (queue Q)`
+
+What it does (`kernel/dev/iwm/cmd.v`): post-alive set-up of the transmit
+scheduler (byte-count table address, command-queue enable, DMA channels); one
+host command at a time through the command queue, matched to its answer by
+queue, slot and code; a single receive path that tells answers from
+unsolicited notifications by the queue byte's top bit and hands the receive
+buffers back to the card after each batch; BT coexistence config; an NVM read of
+the HW section's first 2 KiB, from which the MAC is taken (word 0x15, bytes
+swapped per pair) and validated (not all zeros, not all ones, not multicast);
+antenna and PHY configuration; wait for `INIT_COMPLETE` and a PHY DB
+notification; then stop, boot the REGULAR image and repeat the post-alive step.
+
+Deviations from OpenBSD's `if_iwm.c`, so a hardware result can be read against
+them:
+- `iwm_ict_reset` is not called (no interrupts are used).
+- `iwm_sf_config` (smart FIFO) is not sent during INIT.
+- NVM: only the HW section is read, one chunk; channel and regulatory sections
+  are for scanning (M3).
+- NVM and calibration happen in one INIT boot (as Linux does); OpenBSD boots INIT
+  twice, once for each.
+- Calibration is skipped, not failed, when the radio switch forbids transmitting
+  (CSR_GP_CNTRL bit 27 clear); the MAC is still read and reported.
+- The PHY DB notifications are counted, not stored. They must be stored before
+  the REGULAR image can be configured for scanning (M3).
+
+The model's assumptions (all three held on the Vaio's first run; see the third run, below):
+- Receive availability is `(write pointer - buffers filled) mod 256`, read from
+  how the reference driver writes the pointer. It is why the model drops a frame
+  when the host stopped restocking.
+- The card ignores a doorbell unless the ring base, the queue's active bit, the
+  scheduler table address and the slot's byte count are all in place. The
+  reference sets them up in that order; the model has no independent source for
+  *which* of them silicon really requires.
+- Answers to BT, antenna and PHY commands are modelled as empty frames; real
+  ones may carry a status word the driver does not read.
+
+Tests (`tests/iwm/cmd_test.v`: 22 new, 47 across the suite): set-up register by
+register, the command sequence and payloads, MAC un-swapping, a blocked radio,
+calibration that never completes, the dynamic-queue layout (queue 0), a model
+control showing it refuses a command when the queue is not set up, attackers on
+the answers (never, wrong slot, wrong queue, notification dressed as an answer,
+duplicated, firmware failure flag, six malformed NVM answers, three bad MACs, a
+too-short section), 700 commands across both ring wraps, a second boot, buffer
+wiping and frame walking at buffer ends.
+
+Mutation checks (each a real bug, each applied to a fresh copy, each must turn
+the suite red on an assertion; all nine did): no byte-count entry before the
+doorbell; no receive restock; no buffer wipe; no scheduler table address; the
+origin bit ignored; MAC bytes not swapped; slot not matched; wrong queue
+enabled; short NVM answer believed. An earlier version of this check reported
+"red" for every mutant because V falls back to compiling test files one at a
+time when a run fails, and one test file borrowed helpers from another;
+those were compile errors, not test failures. The helpers now live in
+`fixture.v`, and the script treats any compile error as an invalid mutant.
+
+Also changed: `tests/iwm/run.v` copies every driver and test file by pattern
+(it listed names by hand, and a new file was silently left out).
+The allocation findings above are fixed: the parsed firmware is a module global
+cleared with its image, and the file-name array is two literals.
+
+## Third run on the Vaio (2026-12-05, `vinix-vaio-test3.iso`): M2c confirmed on silicon
+
+Release base c34a6707 plus the M2c commit. Photo of the bootlog, first attempt:
+
+```
+iwm: INIT firmware alive: status cafe, 2 section(s), 3 chunk(s) [3 seen by status bits, 0 by readback], 262144 bytes; error table 0080b924, log table 00801f74, scheduler 0080d700, 0 other notification(s)
+iwm: INIT commands done: MAC 0c:8b:fd:dd:58:56 (NVM HW section 896 bytes)
+iwm: command queue 0, scheduler base 0080d700 (register says 0080d700), radio enabled, calibration complete [15 PHY DB notification(s)], 4 command(s) sent, 0 stray answer(s), 0 error notification(s), 0 other notification(s)
+iwm: REGULAR firmware alive: status cafe, 2 section(s), 3 chunk(s) [3 seen by status bits, 0 by readback], 262144 bytes; error table 008093ec, log table 00802aa0, scheduler 0080b380, 0 other notification(s)
+iwm: REGULAR firmware alive with its command queue ready (queue 0)
+```
+
+What this shows:
+- All four host commands were answered (4 sent, 0 stray answers, 0 error
+  notifications). The command queue is queue 0, so this firmware uses the
+  dynamic-queue layout, as the model assumed. The scheduler base read back from
+  the register equals the one written.
+- Receive availability, the doorbell prerequisites and empty acknowledgements
+  for the BT, antenna and PHY commands (the three model assumptions above) all
+  held: the exchange worked end to end.
+- The radio switch allows transmitting and calibration completed, with 15 PHY
+  database notifications (counted, not yet stored: M3 must store them).
+- The NVM hardware section is 896 bytes (the read asked for up to 2 KiB).
+- The REGULAR image booted to ALIVE after the INIT image was stopped, with its
+  own error/log tables and scheduler address, and its command queue came up.
+- MAC `0c:8b:fd:dd:58:56` passed the plausibility checks. It has not yet been
+  compared with a printed label; that is an open independent check.
+- Still not exercised on silicon: the readback fallback for firmware chunks
+  (all six chunks were confirmed by status bits), the failure paths, and
+  anything after the REGULAR image is alive (scan is M3).
+
+## M3: configure the REGULAR image and scan (2026-12-05)
+
+Done against the card model only. **Nothing here has run on silicon yet**: the
+fourth run (`vinix-vaio-test4.iso`) is the first. The bootlog now continues after
+`REGULAR firmware alive with its command queue ready` with, in order:
+
+1. `iwm: REGULAR configuration: N of 12 step(s) run, M refused or unanswered; auxiliary station status S (1 is success), K PHY DB command(s) unanswered`,
+   then one `step N (name) was refused or got no answer` line per failed step.
+2. `iwm: PHY database from INIT: ...` (how many sections of each kind were kept
+   and replayed, and how many notifications could not be kept, by reason).
+3. `iwm: NVM SW section: version, radio config, SKU (2.4 GHz on/off, 5 GHz on/off); N usable 2.4 GHz and M usable 5 GHz channel(s)`.
+4. `iwm: scan completed|DID NOT COMPLETE: ...`, then `iwm: scan frames: ...`
+   (every counter of where frames went), then up to 16 networks, strongest
+   first: `#rank  SSID  ch N (band)  -X dBm  bssid  secure|open`.
+
+SSIDs come off the air, so the log shows anything that is not printable ASCII as
+`?`.
+
+What it does:
+- **INIT image** (extra): reads the NVM SW section (SKU at word 2; 39 channel
+  flag words from byte 0x40) and stores every PHY DB notification (type,
+  length, data; per-group for PAPD and TX power). Notifications that cannot be
+  kept are counted by reason, never dropped silently.
+- **REGULAR image**, in the order of OpenBSD's `iwm_init_hw`: TX antennas, PHY
+  database (configuration, calibration, PAPD groups, TX-power groups), PHY
+  configuration, BT coexistence, the DQA switch (wide 8-byte header, group 5),
+  the auxiliary queue (`SCD_QUEUE_CFG`), the auxiliary station (`ADD_STA` v7,
+  44 bytes), three PHY contexts, thermal back-off, device power mode.
+  A step the firmware refuses is recorded in a bit mask and the next step
+  still runs, so one run names every refused step. A step that gets no answer,
+  or a card that flags an error, ends the sequence.
+- **Large commands**: a command that does not fit its 512-byte slot (the PHY DB
+  entries and the 1772-byte scan request) is built in one of four 4 KiB
+  buffers and described by the same single buffer pointer, as the reference
+  does. The descriptor's length field is 12 bits.
+- **Scan**: one passive LMAC scan over every usable NVM channel (1-13, 36-165
+  where the SKU enables 5 GHz), nothing transmitted. Completion is the
+  iteration-complete or the offload-complete notification; the deadline is 15 s
+  and a timeout sends a scan abort. Received frames come as a PHY-info
+  notification then an MPDU notification; both are dispatched by code, not by
+  the origin bit on the queue byte, because that marking is not known to hold
+  for them.
+
+Left out on purpose: station TX queues and beacon filter (association, M4),
+MCC (this firmware has no LAR), UMAC scan config (no UMAC scan), LTR, and the
+non-DQA queue layout (refused with a named failure; the hardware's firmware
+uses DQA).
+
+Everything received is radio input anyone nearby can send. The parser checks
+every element against what is left of the frame, caps SSIDs at 32 bytes, takes
+the channel from the beacon's own DS element (falling back to where it was
+heard), normalises hidden SSIDs to empty without letting a later hidden beacon
+erase a name learnt from a probe response, spends each PHY-info record on
+exactly one frame, rejects multicast and zero addresses, and keeps a fixed
+32-entry table (overflow is counted). Nothing allocates.
+
+Model assumptions that silicon has not confirmed (a hardware result that
+disagrees with one of these is information, not necessarily a driver bug):
+- The order the model enforces (DQA switch, then auxiliary queue, then station,
+  then scan) is the reference driver's order; whether the firmware really
+  refuses a different order is unknown.
+- Answers to the new commands are modelled as empty acknowledgements, except
+  `ADD_STA` (a status word, success = 1) and the scan request (a status word).
+- Scan frames are dispatched by code; if the firmware marks them as unsolicited
+  they are handled the same way, and a test covers both.
+- PHY DB commands are sent without insisting on an answer in time (as the
+  reference sends them without waiting); the count of unanswered ones is in the log.
+- The 15-second deadline against a passive scan of about 39 channels (about
+  4-5 s expected) is a guess about dwell behaviour.
+- The scan request layout (1772 bytes for this firmware: 764 fixed, 40 channel entries of 12, 528 of probe request; `SCAN_REQUEST_CMD` with the version-7
+  fixed part) comes from the reference driver and this firmware's capability
+  flags; a wrong layout would show as a refused scan request, with the status
+  word in the log.
+
+Tests: `tests/iwm/m3_test.v` (36 tests; 83 across the suite): the configure order and every body,
+PHY DB replay order regardless of arrival order, notifications that cannot be
+kept, a large command byte for byte (the model faults a buffer outside the DMA
+pool or a length that disagrees with the wide header), refused steps and the
+dependants they take down, a card that stops answering, the channel list and the
+SKU gate, the request layout field by field, a scan finding networks on both
+bands with a control for a channel that is not listed, a scan that never ends,
+and attackers on the receive path (overrunning elements, 33-byte SSIDs, hidden
+networks, truncated and over-claiming frames, CRC and overrun flags, multicast
+and zero addresses, wrong frame types, an MPDU with no PHY info, a DS channel
+that disagrees with where it was heard, duplicates, a full table, 900 frames
+through a 256-buffer ring).
+
+`tests/iwm/mutants.v` runs 26 injected bugs against the suite (see the
+header of that file for what counts as killed). Run it with
+`v run tests/iwm/mutants.v`.
+
+A review before the fourth run found a real defect in the first M3 draft: the
+scan request's channel entries were 16 bytes (the model, the test and the driver
+all derived the layout from the same constant, so all three agreed with the
+mistake). The reference headers (OpenBSD `if_iwmreg.h`, Linux `fw/api/scan.h`)
+give 12 bytes (`flags u32, channel_num u16, iter_count u16, iter_interval u32`),
+a 764-byte fixed part and a 528-byte probe request, with the probe request after
+one channel entry per slot the firmware's `N_SCAN_CHANNELS` names (40 for the
+real 7260 image, 52 at most). Fixed: the request is sized from the firmware's
+slot count (refused by name for 0 or more than 52), the card model now checks
+the length and the template's position against literals copied from the
+headers instead of the driver's constants, and a mutant that restores the
+16-byte entry is killed. Also fixed in the same pass: the scan deadline is read
+from the clock (counting 15000 one-millisecond sleeps would stretch to minutes
+if a sleep rounds up to a scheduler tick), and an MPDU's PHY info is spent on
+that frame alone. What this does not prove: that the firmware accepts the
+request. Only the fourth run can say, and the scan request's status word is in
+the log (`request answer`).
+
+## Fourth run on the Vaio (2026-12-05, `vinix-vaio-test4.iso`): the REGULAR image crashed during PHY database replay
+
+What the bootlog showed (photo, SVF15N190X, Intel 7260):
+- INIT image, MAC, calibration (15 PHY DB notifications) and the REGULAR image
+  alive with its command queue: all as in run 3.
+- `REGULAR configuration: 2 of 12 step(s) run, 1 refused or unanswered`, first
+  problem `step 2 (PHY database): card flagged a hardware or firmware error`.
+  `CSR_INT=82000001`: bit 25 is the firmware's software-error bit. 4 commands
+  were sent (TX antennas, then three PHY DB commands), one PHY DB command got no
+  answer in 100 ms. The scan never ran.
+- `PHY database from INIT: 1 configuration, 0 calibration, 0 PAPD group(s), 9
+  TX-power group(s); 5 notification(s) not kept (type 0, group 0, length 5)`:
+  all five rejections were for length. 1 + 9 + 5 = the 15 notifications the INIT
+  image sent, so the five dropped were the non-channel calibration and the PAPD
+  groups, i.e. the large ones.
+- NVM SW section: version 0a2a, radio config 33d0, **SKU 0005** (2.4 GHz on,
+  5 GHz off), 13 usable 2.4 GHz and 0 usable 5 GHz channels.
+
+Cause (the part that is established): the driver held at most 1024 bytes per
+PHY DB section. That number was a guess of mine; the card model's sections were
+4 to 24 bytes, so every test passed with it. The real sections are larger than
+1024 bytes, so five were dropped and the REGULAR image was then sent a
+zero-length non-channel calibration. Whether that zero-length section (or the
+missing PAPD groups) is what made the firmware raise its error is the most
+likely reading, not a proven one; the firmware's own error table was not read,
+so its error id is unknown.
+
+Changes for the next run:
+- `phy_db_entry_bytes` is 4084: the most a section can be, given a 4 KiB
+  receive buffer (8 bytes of frame header, 4 of section header) and the
+  4095-byte transmit buffer limit. The `PhyDb` (20 entries) is now about 82 KB
+  inside the global `Nic`.
+- A calibration or configuration missing at replay time is not sent as an empty
+  section; it is counted (`skipped_empty`) and the log says how many.
+- New log line `PHY database sizes`: the largest section the firmware claimed,
+  the last notification that could not be kept (type, claimed size, bytes in
+  the notification), and the number of sections missing at replay.
+- New log line `NVM channel flags mark N 5 GHz channel(s) valid, whatever the
+  SKU says`, to separate "the card is 2.4 GHz only" from "the SKU word is read
+  wrongly". The scan still honours the SKU, as the reference drivers do.
+- On a firmware error the driver reads the firmware's error table (address from
+  the alive notification, 24 words: valid, error id, diagnostics, last host
+  command header) and prints it. If the table cannot be read it says so; it
+  does not print zeros.
+
+Tests: the card model's default PHY database now has a 2600-byte calibration
+and PAPD sections of 1200-2400 bytes, on both sides of the old limit; three new
+tests (largest section kept and replayed byte for byte; an absent calibration is
+not replayed empty; the error table reaches the failure state, and is reported
+as not read when its address was never learned). Three new mutants, each
+killed: restoring the 1024-byte entry (the model then keeps 10 sections and
+drops 5, the same picture as the hardware log), replaying an empty section, and
+never reading the error table.
+
+Lesson: a limit chosen without a measurement needs a model whose data
+straddles it. The mutation runner proved the tests could see the *defences*;
+it could not see a guess the model and the driver shared. The hardware run
+supplied the missing measurement.
+
+The "Nothing here has run on silicon" claims in the M3 section above are
+superseded: the REGULAR image's first two configuration steps ran in run 4.
+Steps 3-12 and the scan are still unconfirmed.
+
+## Fifth run on the Vaio (2026-12-06, `vinix-vaio-test5.iso`): configuration and passive scan confirmed on silicon
+
+Bootlog (photo): REGULAR configuration **12 of 12 steps run, 0 refused**,
+auxiliary station status 1, 0 PHY DB commands unanswered. PHY database from
+INIT: 1 configuration, 1 calibration, 4 PAPD groups, 9 TX-power groups, 0 not
+kept; the largest section is **2944 bytes** (the 1024-byte guess of run 4 was
+wrong by almost 3x). NVM: version 0a2a, radio config 33d0, SKU 0005, **0 5 GHz
+channels marked valid in the NVM flags either**, 13 usable 2.4 GHz channels: the
+SKU and the flags agree, so this card is a 2.4 GHz-only 7260 variant, not a
+misread SKU. Scan: 13 channels asked for, firmware says 13 scanned (status 1,
+last channel 13), request answer 0, **1701 ms**, not aborted; 6 PHY-info and 6
+MPDU notifications, 0 without PHY info, 0 short, 0 flagged bad, 0 wrong type, 0
+malformed; 6 kept, 5 networks, completion: iteration 1, offload 1. Networks
+(all reported on channel 1): two hidden (-49 and -50 dBm), `Torial` twice
+(-52 and -63 dBm, two different BSSIDs, both user's own), and a
+`DIRECT-...-TS8200series` printer (-70 dBm).
+
+Confirmed on silicon, therefore: the order DQA switch, auxiliary queue, auxiliary
+station, scan; empty acknowledgements for the new commands; the scan request
+layout (1772 bytes, status word 0); both completion notifications arriving; the
+PHY DB replay of 15 sections up to 2944 bytes; the 15 s deadline (the scan took
+1.7 s). Still not confirmed: the readback fallback and the failure paths other
+than a firmware error.
+
+Open observation (not yet explained): all six frames were heard on channel 1,
+none on 6 or 11. That is plausible if the neighbourhood really is on channel 1
+(both `Torial` access points are the user's own) but unusual; the log does not
+say which channel each PHY-info record named, so "firmware only listened on
+channel 1" and "nothing else is on the air" cannot be told apart from this run.
+A per-channel frame count (from the PHY info) is the cheapest discriminator, and
+a comparison with a phone's channel list is the independent one.
+
+`/dev/wlan0` is not wired yet; the Settings label is still hardcoded.
+
+Update (same day): the open observation is largely resolved. A Windows scan from
+another machine saw the same access point's 5 GHz radio (`94:2a:6f:14:76:55`,
+channel 40, matching the user's phone), and the user reports every device on
+their router's 2.4 GHz radio is on channel 1, which is where the Vaio heard
+`Torial` (`94:2a:6f:14:76:54`, 2.4 GHz twin of that radio). So the 2.4 GHz scan
+agrees with an independent source for the user's own network. Not established:
+that no other access point exists on channels 2-13 (nothing else was reported
+by either scanner, which fits a quiet neighbourhood). A per-channel frame
+count is still the cheap way to make "the firmware listened on all 13" visible
+in the log; it is not needed to call the scan working.
+
+## `/dev/wlan0` for the Intel 7260 (2026-12-06): list networks in Settings, 2.4 GHz only
+
+Scope agreed with the owner: only what has been confirmed on silicon, which is a
+2.4 GHz passive scan. Not in this step: joining a network (the join ioctl answers
+`-95`, not supported, and the desktop shows no join button for this adapter),
+5 GHz (the card cannot), the IP interface.
+
+What it does:
+- The driver registers `/dev/wlan0` at probe, before the card is started, so a
+  card that fails to start (or has no microcode) still answers with its state.
+- The card is **left running** after the boot-time scan (INIT image, REGULAR
+  image, configuration, scan: the sequence confirmed in run 5), instead of being
+  put to sleep. The firmware image stays loaded for as long as the card runs.
+- Ioctls of the shared ABI: `0x5700` status (state, error, chip `0x7260` at
+  offset 8, MAC, radio, scanning flag, network count, scan error), `0x5706`
+  start a scan, `0x5707` list networks (strongest first), `0x5705`/`0x5702`/
+  `0x5704` radio on, start and off (off stops the firmware; on repeats the cold
+  start), `0x5703` join (refused by name).
+- The scan is **asynchronous**: the ioctl only sends the request; the
+  scheduler's device poll (`iwm.poll()` in `poll_network`) reads the receive
+  ring and ends the scan. Settings calls the scan from its UI thread, so a
+  blocking scan would freeze it. `poll()` sends no command and never sleeps or
+  wakes a thread; a scan that passed its 15 s deadline is flagged there and
+  aborted by the next ioctl (`settle_scan`). Scan frames that arrive while no
+  scan runs are counted (`scan_idle_frames`) and kept out of the table and out of
+  the next scan's completion flags.
+- Locking: the ioctls serialise on a sleeping mutex and mark the card claimed
+  (a flag under a spinlock) for their whole duration; the poll takes the
+  spinlock only to read the ring and skips the card while it is claimed. The
+  spinlock is never held across a sleep.
+- Packing is written to the desktop's own validator
+  (`desktop/wifi_client.v`): it discards a whole answer for one bad field, so an
+  entry with channel 0 or above 233 is left out, a signal above 0 or below -127
+  dBm is clamped, an SSID length is capped at 32, and the header count is the
+  number of entries written.
+- Desktop: the adapter is named from chip `0x7260` ("Intel Wireless-N 7260
+  (2.4 GHz)"), `can_join()` is false for it, no password prompt appears.
+
+Tests: `tests/iwm/wlan_test.v` (packing against an oracle that is a literal copy
+of the desktop validator, with the attacker entries planted in the table, states,
+a full table, a scan in progress) and the start/poll/settle tests in
+`m3_test.v` (a poll that sends nothing and does not sleep, a card error found by
+the poll and failed by settling, stragglers between scans, a second scan after a
+timed-out one, no scan started over a running one); 18 new mutants in
+`mutants.v`; a desktop test for the adapter. The device node, the poll hook and
+the locking are glue and have **only been compiled and booted in QEMU, which has
+no 7260**: they are first exercised on the Vaio.
+
+Not confirmed on silicon (what the next hardware run should show): a second
+scan on the running REGULAR image; the firmware staying healthy while idle for
+minutes (the poll drains the ring); the radio-off and radio-on cycle; how long a
+cold start takes (the log now says `card up in N ms`); and the Settings pane
+itself (the test ISO is built on a release whose Settings does not know the
+adapter, so it will show the old adapter name until the desktop is rebuilt).
+
+## Sixth run on the Vaio (2026-12-06, `vinix-vaio-test6.iso`): the card stays up after bring-up (partial result)
+
+What the photographed `/proc/bootlog | grep -i iwm` shows (the only evidence
+received so far; no photo of Settings, of a second scan or of an idle period):
+- Same sequence as run 5, to the end: INIT image, MAC `0c:8b:fd:dd:58:56`,
+  REGULAR image, 12 of 12 configuration steps, 15 PHY database notifications
+  replayed, scan of 13 channels (firmware says 13 scanned, status 1, 1698 ms,
+  aborted 0), 5 frames kept, 5 networks.
+- The new line is there: `card up in 2715 ms (INIT and REGULAR images,
+  configuration and one scan)`. A cold start therefore takes about 2.7 s on this
+  machine (the scan itself is 1.7 s of that).
+- Networks listed, all on channel 1: a hidden one at -49 dBm, `Torial` at -60,
+  `DIRECT-Na99-TS8200series` at -63, `hug2g292958` at -83, a hidden one at -84;
+  all secure. Consistent with the earlier observation that the owner's
+  2.4 GHz devices are on channel 1. Only channel 1 was heard in two runs; a
+  per-channel frame count in the scan log would settle whether other channels
+  hear nothing or the card does not receive on them.
+
+What this confirms: the `/dev/wlan0` change did not break bring-up on silicon,
+and the log line works. What it does **not** confirm (still open): the device
+node and ioctls, Settings listing the networks, a second scan on the running
+firmware, health after an idle period with the poll draining the ring, and the
+radio off/on cycle. The ISO's Settings is the old release one.
+
+### Sixth run, Settings: "Permission denied", no networks (cause: `/dev/wlan0` was root's)
+
+The owner's photo of Settings > Wi-Fi on test6: subtitle "Broadcom BCM4378
+wireless" (the old Settings' default adapter name; it does not know chip 0x7260),
+a red "Permission denied. Wi-Fi controls require write access.", and "Network
+scanning is unavailable until the Wi-Fi device is present." The last line is what
+Settings shows when it could not read the device at all; Settings falls back from
+read-write to read-only only on a permission error, so both opens failed.
+
+Cause: the node is created `0o600` root, and the release kernel's
+`seat_device_name` (kernel/fs/devtmpfs.v) did not list `wlan0`, so a signed-in
+desktop session was refused. The main branch already lists it (commit 7427c449a,
+written for the M1 and "not tried on the hardware yet"); the release base used for
+the test ISOs predates it. test6 therefore never reached the ioctls: **the
+`/dev/wlan0` ioctls, the poll hook and the locking are still unexercised.**
+test7 carries only that one-line change (`174f2e038` on `vaio-net-rel`).
+
+Lesson: the host-side tests and QEMU cannot see a permission problem on a device
+node, because QEMU has no 7260 and the tests call the packers directly. A check
+that the node is openable by the desktop user is now on the test sheet.
+
+Confirmed by the owner on the test6 stick: `/dev/wlan0` exists, its mode is
+`crw-------`, and the session's `id` is 1000. That is the cause as stated above.
+test7 (`vinix-vaio-test7.iso`, sha256 `d731c182204e363cdcab2f25d53ea8ff4afd04d850845bbb524ec2a69c46a845`)
+carries the fix; its kernel is byte-identical to the release-tree build and a QEMU
+boot reaches the desktop with no panic (QEMU has no 7260, so this says nothing
+about the ioctls).
+
+### Correction after the seventh run: the seat list was not the cause
+
+test7 (seat list fixed) still showed "Permission denied", and the owner's photo of
+`ls -l /dev/wlan0` still read `crw------- 1 root root` with `id` = `uid=1000(sean)`.
+The sections above named the missing `wlan0` entry in `seat_device_name` as the
+cause; that was wrong, or at best insufficient. The seat flag only decides **which
+login session** may open a device (`kernel/fs/vfs.v`, `fd_create_from_node`,
+`proc.seat_may_open`); the node's mode bits are checked first. The node was created
+`0o600` root, which refuses uid 1000 whatever the seat says. The other seat devices
+(`fbdev`, `pointer`, `mouse`) and the Apple Wi-Fi node are `0o666`.
+
+Fix: the node is `0o666` (`caed2f334`; `a733278f9` on `vaio-net-rel`), test8. The
+ath10k node is also `0o600` and has the same problem for a signed-in user; not
+changed here because it is not under test.
+
+How the first diagnosis went wrong: I read that a commit existed which made the
+node "a device of the seat", saw the release base lacked it, and stopped there. The
+reasoning fitted the symptom, and I presented it as the cause before testing it.
+The `ls -l` photo is what refuted it. Host tests and QEMU cannot see this class of
+failure (no 7260 in QEMU, and the tests call the packers directly), so the
+hardware run is the only check; the test sheet asks for `ls -l /dev/wlan0` first
+for that reason.
+
+Boot log of test7 (same bring-up as before, `card up in 2680 ms`, 4 networks all on
+channel 1, `Torial` at -38 dBm): bring-up is stable across boots. The scan, rescan,
+idle and radio parts were not run because Settings could not open the device.
+
+### test8 and test9 (2026-12-06)
+
+- test8 (`vinix-vaio-test8.iso`, sha256 `c4b66e6ae9d826ee6a027ae894db8b38bdfee3366484f4c4582f5d09d3fd2ea8`):
+  test6 plus the `0o666` node mode (and the seat-list entry). Kernel byte-identical to
+  the build; QEMU boot reaches the desktop. Not yet run on the Vaio.
+- test9 (`vinix-vaio-test9.iso`, sha256 `8669d458f81a4817a9846c666918bb6ae485fc977204f41d1bd0dd0d2125b314`):
+  test8 plus the per-channel scan line (`4547804e0`):
+  `iwm: scan by channel (channel:heard/beacons) 1:a/b ... 14:c/d; other numbers x/y; N beacon(s) named a channel other than the one they were heard on`.
+  "Heard" is the PHY info's receive channel, counted for every frame that has PHY info
+  (including ones dropped later); "beacons" is the channel the beacon itself names.
+  Reading it: all frames heard on channel 1 only means the other channels hear nothing;
+  frames heard on several channels but beacons only on 1 means the table is filing
+  them wrongly; a non-zero last count means receive and named channels disagree.
+  Verified: 5 tests, 4 mutants (all killed), kernel compiled, string present in the
+  built kernel, QEMU boot reaches the desktop. The log line is glue and was compiled
+  but not run before hardware.
+
+### Ninth run (test9, 2026-12-06): Settings lists and rescans networks on silicon
+
+Result of the hardware run (photos from the owner). Confirmed:
+
+- `ls -l /dev/wlan0` = `crw-rw-rw- 1 root root`, `id` = `uid=1000(sean)`. The `0o666`
+  node mode was the cause of "Permission denied" (see the correction above).
+- Settings > Wi-Fi lists 5 networks (`Torial` -32 dBm, `Torial` -46 dBm,
+  `DIRECT-Na99-TS8200series` -49 dBm, two `<Hidden network>` at -53 and -75 dBm), all
+  "Secured", all `ch 1`. The tray popover reads "Wi-Fi: on, 5 networks nearby". The ioctls
+  0x5700 (status) and 0x5707 (networks) therefore work on the card, and the desktop
+  validator accepted the 1552-byte list.
+- Pressing Scan shows "Scanning" / "Searching for wireless networks...", then a new list
+  with different RSSI values (`Torial` -35, `<Hidden>` -35, `Torial` -52, `DIRECT` -66,
+  `<Hidden>` -76): a second scan on the already-running firmware works through
+  0x5706, and the screen did not freeze.
+- Boot-time scan: 13 channels, 1698 ms, aborted 0, 6 PHY info, 6 frames, 6 kept, 5 networks,
+  `card up in 2786 ms` (the same ~2.7 s as runs 6 and 7).
+
+The per-channel line, verbatim:
+`1:5/6 2:1/0 3:0/0 ... 14:0/0; other numbers 0/0; 1 beacon(s) named a channel other than the one they were heard on`.
+
+What it says: 5 frames were received on channel 1 and 1 on channel 2; all 6 beacons name
+channel 1. So the table is not misfiling frames from other channels: the single frame
+received on channel 2 is a channel-1 beacon (adjacent-channel leakage from the strongest
+access point, which is at -32 dBm), correctly filed under the channel it names.
+Channels 3..14 received nothing at all. Two explanations remain and this run cannot
+separate them: (a) nothing else transmits on 2.4 GHz at the owner's location, or (b) the
+card does not receive on channels other than 1 and 2. A control is needed: a phone hotspot
+fixed to channel 6 or 11 (or the owner's Windows Wi-Fi list on the same machine, which
+shows which channels are occupied). If the hotspot is not heard, the receive path or the
+channel tuning is the next suspect.
+
+Not covered by the photos (not claimed): the idle ~3 minute rescan, the radio off/on
+cycle. Settings scans do not write to the boot log: `report_scan` runs only during
+bring-up (`platform_amd64.v`), so the only per-scan evidence from Settings is the list on
+screen.
+
+Still not done before a PR: V-master full kernel build of the rebased branch, aarch64
+build, `tests/kernel-allocs`; the ISOs carry the old Settings, so the adapter reads
+"Broadcom BCM4378 wireless" until a desktop rebuild.
+
+Control for the empty channels (owner, same session): a phone hotspot with "Maximize
+Compatibility" on was listed on channel 1; with it off and after a rescan it was listed on
+channel 6. So the card hears an access point on channel 6, which makes "the card cannot
+receive beyond channel 1" much less likely, and the empty channels 3..14 in the boot scan
+are most simply an empty neighbourhood. What this does not prove: the channel shown is the
+one the beacon declares (its DS element), and a strong beacon can also be heard on a
+neighbouring tuned channel, so it does not show that the card was tuned to channel 6 when
+it heard it. The per-channel line for a Settings scan is not logged (only the bring-up scan
+reports), so the heard-on counts for that scan were not captured.
+
+### Allocation check, 2026-12-06 (branch `vaio-net`, 26 commits on origin/master a8fdc9f83)
+
+`tests/kernel-allocs/run.sh` with V 0.5.2 `b563203` (and, for comparison, V 0.5.3
+`704ce5b`: same result) reports one heap allocation in the driver:
+`platform_amd64.v` `card_box = &resource.Resource(unsafe { &card_node })`, a cast to an
+interface. It is made once, under the `card_box == nil` guard, then reused for every
+reopen of the node and freed with it never (the node lives for the boot), which is the
+"one `box` made once" pattern from AGENTS.md. It is listed in `allowed.txt` with that
+reason. The two sites found on 2026-12-05 (`firmware_names`, `fw`) are gone.
+
+The script as a whole exits 1: 162 `NEW` lines, 161 of them in files this branch does not
+touch (`apple/`, `aarch64/`, `userland/`, ...), because `allowed.txt` on origin/master
+does not list them. That baseline was red before this branch; it was not re-run on a
+clean origin/master checkout, so "pre-existing" rests on the file list, not on a
+baseline run. A dry run of the harness also needs the kernel dependencies
+(`kernel/get-deps`); a checkout without them fails with "Please run the ./get-deps
+script first", which is not a result.
+
+Radio toggle (owner, same session): Settings "Turn off" then "Turn on" works, and after it
+the list's signal strengths are refreshed. That confirms ioctl 0x5705 (radio) and the
+restart behind it on silicon. Not covered: the exact elapsed time of the restart, and
+whether the list is empty while the radio is off (not photographed).
+
+## Review of the first pull request (2026-12-08, commit `c0aed05d4`)
+
+A reviewer found four defects. All four were real and each was checked against the code. None was
+reachable in the hardware runs so far (the card was never put to sleep, the hardware switch was
+never blocked, and no scan has timed out on silicon).
+
+1. **No suspend or resume callback** (`platform_amd64.v`). `devcore.pci_power_down_blocker()`
+   (`kernel/devcore/pci_state.v`) refuses every system sleep while a bound PCI device's driver lacks
+   either callback, so a machine with a 7260 could neither suspend nor hibernate, even with the radio
+   off or the microcode missing. Now registered: `suspend` stops the card (the existing shutdown), and
+   `resume` starts it again from cold only if the user's radio setting (`card_radio`) is on and the
+   microcode is present. A card that does not come back is reported by its status (fault); it does not
+   fail the machine's resume. **Not run on silicon.** The glue cannot be compiled by the model tests, so
+   the automatic check is a text check in `tests/iwm/run.v` (`check_glue_seams`): it finds the driver
+   registration block (its `shutdown:` entry is the control: if that is not found the check refuses to
+   report) and fails if `suspend:` or `resume:` is missing. It was seen to fail on glue with either
+   removed, and to refuse when the control was removed.
+2. **Hardware radio switch blocked at start-up read as "booting" for ever.** `run_init_commands`
+   returns success with the radio disabled; `bring_up` then stopped the card, leaving the stage short
+   of `configured`, which the status reports as state 2. The desktop refuses radio control in state 2
+   and the poll skips a card that is not up, so only a reboot or a manual start ioctl recovered.
+   `Nic.radio_blocked` now records what the last start-up read; the status then says state 3 (ready)
+   with the radio flag 0 and no error, and the log says why. Settings' "Turn on" (ioctl 0x5705) starts
+   the card again, which succeeds once the switch is released (`boot` clears the flag). The driver
+   still does not notice the switch being released by itself: a person has to turn the radio on again.
+3. **An aborted scan's end report could be taken for the next scan's** and
+4. **a failed abort was recorded as a recoverable scan timeout** were fixed by the reviewer in
+   `89c244509` ("settle expired scans before starting another"): `settle_scan` keeps reading until the
+   scan reports its end (bounded to 1 s, then `scan_abort_timeout`, a broken-command-path failure
+   that refuses further scans until the radio is turned off and on), a scan that already reported its
+   end is not aborted, and a failed abort keeps its own failure. **Unconfirmed on silicon:** that this
+   firmware sends an end report after an abort. If it does not, the first timed-out scan needs a radio
+   restart, and the failure name says so.
+
+What this change added around items 3 and 4: the model's abort end report now survives a later scan
+request and arrives at its own time (before, a new request erased it, so a driver that did not wait
+passed the tests), a knob for an unanswered abort command (`no_abort_answer`), the tests in
+`tests/iwm/review_test.v`, and mutants tagged `(review)`. Items 1 and 2 are covered by the same
+tests and the text check above.
